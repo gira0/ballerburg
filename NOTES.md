@@ -19,9 +19,10 @@ Update a task's `"s"` (todo/doing/done/blocked), then run `python3 tracker/build
 and open `tracker/tracker.html` for the visual overview.
 
 ## Environment (cloud session, 2026-12-14)
-- `api.adoptium.net` is blocked by the proxy, so setup.sh cannot fetch JDK 25. Workaround: symlink `tools/jdk` to the system JDK 21 (`ln -sfn /usr/lib/jvm/java-21-openjdk-amd64 tools/jdk`); Ghidra 12.2 accepts 21. Not yet verified with a real Ghidra import (see P0.3).
-- `gh release download` fails (uses GraphQL). Use `gh api -H "Accept: application/octet-stream" repos/gira0/ballerburg/releases/assets/<id>` (asset id of game-media ISO: 880331482), then `7z x`.
-- The `rea` MCP tools only appear after the session starts with the server approved; this session had none, so P0.3 is `blocked` until a session with the rea server loaded.
+- `api.adoptium.net` is reachable in this session: `setup.sh` installed Temurin JDK 25.0.5.1 into `tools/jdk` (verified with `java -version`). The system JDK 21 fallback in setup.sh was not needed here.
+- `gh release download` fails (GraphQL is refused: "GraphQL is not available from Claude Code sessions"). setup.sh then falls back to the REST API and fetched the ISO (663 MB) and extracted it with `7z` (apt `p7zip-full` was already present at `/usr/bin/7z`).
+- `gh pr create` is also GraphQL-only here; open PRs with `gh api repos/gira0/ballerburg/pulls -f title=... -f head=... -f base=main -f body=...`.
+- The `rea` MCP tools did NOT appear in this session's tool list (ToolSearch finds no `mcp__rea__*`), so they cannot be called as tools here. The server itself works: `scripts/rea-mcp.sh` started, `tools/list` returned 285 tools (server v7.1.0), and over stdio `open_binary` on `extracted/exe/Ballerburg.exe` returned format `pe`, arch `x86`, sha256 66f6c1ee…2405126b. A session restart with the server approved is still needed to use them as MCP tools.
 
 ## Manual + Readme (P0.4; sources: extracted/Handbuch/Ballerburg.pdf, extracted/Readme.txt, German)
 Game: 2D-physics artillery (3D rendered, DirectX 8, TCP/IP LAN via Winsock2) between castles on a plateau; up to 3 AI opponents (level 1-10) or humans (hotseat/LAN, 2-4 players).
@@ -35,6 +36,7 @@ Game: 2D-physics artillery (3D rendered, DirectX 8, TCP/IP LAN via Winsock2) bet
 - Stats: medals, records, best times; ghost mode in multiplayer; in-game comment verbosity levels (Infos .. Alle).
 - Not yet derived: exact damage numbers, physics constants, wind, AI behavior; these must come from the binary (P7 golden vectors).
 
+<<<<<<< HEAD
 ## Data containers: Main.cpr / AutoData.cpr (P2.2; verified by tools_src/cpr_list.py on this machine, no REA)
 - Magic at 0x00: `ASCARON_ARCHIVE V0.9` (20 bytes, 0x00-0x13). Header u32s from 0x20: 0x20=0x1000, 0x24=0x1000 (Main) / 0x75 (AutoData), 0x28 = record count (Main 0x71 = 113, matches parser; AutoData 3, matches parser). Field semantics beyond this are unverified.
 - Directory starts at 0x3C. Record = `u32 type (=2)` · `name\0` · `u32 offset` · `u32 size`; the next record's type dword sits right after the size, so the walk is name → +8 → +4 → next name. Names are Windows paths with `\`, e.g. `Data\ml_phrasen.dat`, `Data\Plateaus\plateau.10`, `AutoData\Ballerburg.bmp`.
@@ -44,3 +46,10 @@ Game: 2D-physics artillery (3D rendered, DirectX 8, TCP/IP LAN via Winsock2) bet
 - Archiver.dll (64,512 bytes, PE, extracted/Archiver.dll): exports the MFC-side file API as strings `cpr_OpenArchive`, `cpr_OpenArchiveRO`, `cpr_ReadFromFile`, `cpr_SeekFile`, `cpr_GetFileLength`, `cpr_FindFirstFile`/`cpr_FindNextFile`, `cpr_AddFile`, `cpr_ReOrganize`, `cpr_DumpArchiveContents`, `cpr_SetVendor`, and `arc_ArchiveOpen`/`arc_Read`/`arc_Seek`/`arc_ValidateArchive`. It imports KERNEL32, USER32, GDI32, COMCTL32. No codec name appears in its strings (no "compress", "lzss", "huff"), so the decoder is probably code, not a string. Next: disassemble `cpr_ReadFromFile` (P2.2b).
 - Tooling: `tools_src/cpr_list.py <archive.cpr>` prints the directory; run with `python3 -I`. Output must stay in `extracted_out/` (gitignored).
 - Status: P2.2 done (container, directory and entry header established). P2.3 (extractor) still blocked on the payload codec (P2.2b).
+=======
+## Data inventory (P2.1; tool: `tools_src/inventory.py`, output `extracted_out/inventory.json`, verified by running it on 763 files)
+- `extracted/` by type: 646 MP3 in `Sound/` (114 MB: 635 `Speech/`, 5 `Atmos/`, 6 music/fanfare), 15 Bink `.bik` in `Videos/` (222 MB, magic `BIK`), 1 manual PDF (`Handbuch`, 15 MB), 66 loose JPG in `Data/{640x480,800x600,1024x768}` and `Data/ampel*.jpg` (UI skins for 3 resolutions), `files/` = 6 CAB + redistributables (DirectX etc.), `directx/`, `WS2/` (Winsock2 redistributables), `exe/` (Ballerburg.exe, Spawn.exe).
+- Unknown/custom formats (only these hold game data): `Data/Main.cpr` (155 MB), `AutoData.cpr` (276 KB), `Data/cdrombench.dat` (3,000,000 bytes, magic `fda48392…`, likely CD speed-test filler, unverified), `Data/cbs.ini` (plain INI for CBS.exe launcher UI: button pictures and positions).
+- **Both `.cpr` files start with the 16-byte magic `ASCARON_ARCHIVE ` followed by `V0.9` (zero padded to 16)**. Then (observed, not yet decoded): `00 10 00 00` (0x1000, probably block/alignment), a count (AutoData `0x75`=117 and Main `0x1000`,`0x71`=113 fields differ, unclear), and records that contain NUL-terminated relative paths such as `AutoData\Ballerburg.bmp` and `Data\ml_phrasen.dat` with what look like u32 offset/size pairs. Layout decoding is P2.2.
+- Game data is therefore mostly inside Main.cpr; the loose JPGs are only for the CBS launcher.
+>>>>>>> origin/main
