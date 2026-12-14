@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the GitHub Pages progress site into site/ from tracker/tracker.json.
+"""Generate the progress visuals (chart, tables, history) into site/ from tracker/tracker.json, locally, for PR images (not published).
 Outputs: progress.html, progress.svg, progress.json, history.html, history.svg, index.html.
 History is rebuilt from the git log of tracker.json (needs full clone: fetch-depth 0).
 Usage: python3 tracker/progress.py [outdir]"""
