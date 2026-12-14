@@ -17,12 +17,18 @@ Run these and fix what is missing:
 [ -x tools/rea/node_modules/.bin/rea ] && echo rea:ok || echo rea:MISSING
 [ -d tools/ghidra/Ghidra ] && echo ghidra:ok || echo ghidra:MISSING
 [ -f extracted/exe/Ballerburg.exe ] && echo media:ok || echo media:MISSING
-[ -f .mcp.json ] && echo mcp:ok || echo mcp:MISSING
 git status --short | head
 ```
-- Anything MISSING: run `./setup.sh` (needs `gh` auth for the private `game-media` release,
-  Node >= 20, 7z). If `.mcp.json` was just generated, tell the user to restart Claude Code
-  and approve the `rea` server, then stop (the tools only load after restart).
+- The committed `.mcp.json` starts the `rea` server through `scripts/rea-mcp.sh`, which installs
+  REA/JDK/Ghidra into `tools/` on first start. In the cloud a SessionStart hook (guarded by
+  `CLAUDE_CODE_REMOTE`) runs `./setup.sh` for the ISO. So at session start the tools and
+  the server should already be there. Check `/tmp/ballerburg-setup.log` if media is MISSING.
+- Media still MISSING: run `./setup.sh` yourself (needs `gh` auth for the private `game-media`
+  release, and 7z: `apt-get install -y p7zip-full`).
+- Only if the `rea` tools do not exist in this session (the server failed to start or was not
+  approved): fix the cause (`bash scripts/rea-mcp.sh </dev/null` shows its errors), then tell
+  the user to restart and approve the `rea` server. Do not wait for a restart that cannot happen:
+  do the tracker tasks that need no REA tools (e.g. P0.4) first.
 - Verify REA works: `mcp__rea__list_documents`. "No app is open" means the server is fine.
   Then `open_binary` on `extracted/exe/Ballerburg.exe` (first load is slow). Reopen it
   every session; an opened target persists across turns but not across restarts.

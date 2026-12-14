@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 # Sets up REA + Ghidra + JDK 25 under ./tools and fetches the game files.
-# Usage: ./setup.sh [path-to-ISO]   (default: download from the private release)
+# Usage: ./setup.sh [--tools-only] [path-to-ISO]   (default ISO: download from the private release)
+# Idempotent: does nothing for parts that already exist. The MCP server is started by
+# scripts/rea-mcp.sh from the committed .mcp.json, so no restart-time generation is needed.
 set -euo pipefail
 cd "$(dirname "$0")"
+TOOLS_ONLY=0
+if [ "${1:-}" = "--tools-only" ]; then TOOLS_ONLY=1; shift; fi
 mkdir -p tools
 
 # 1. REA (needs Node >= 20)
@@ -27,32 +31,18 @@ if [ ! -d tools/ghidra/Ghidra ]; then
   rm -f tools/ghidra.zip
 fi
 
+[ "$TOOLS_ONLY" = 1 ] && { echo "tools OK"; exit 0; }
+
 # 4. Game files (not in git): ISO from private release, then extract
 ISO="${1:-ballerburg/ASCARON_BALLERBURG_2001_1.00.ISO}"
 if [ ! -f "$ISO" ]; then
   mkdir -p ballerburg
-  gh release download game-media -R gira0/ballerburg -D ballerburg
+  gh release download game-media -R gira0/ballerburg -D ballerburg --pattern '*.ISO'
 fi
 if [ ! -d extracted/exe ]; then
+  command -v 7z >/dev/null || { echo "7z missing (apt-get install -y p7zip-full)" >&2; exit 1; }
   mkdir -p extracted
   7z x -y -oextracted -- "$ISO" >/dev/null
 fi
 
-# 5. Write .mcp.json with absolute paths (generated, not committed)
-ROOT="$(pwd)"
-cat > .mcp.json <<JSON
-{
-  "mcpServers": {
-    "rea": {
-      "command": "node",
-      "args": ["$ROOT/tools/rea/node_modules/.bin/rea", "mcp"],
-      "env": {
-        "GHIDRA_INSTALL_DIR": "$ROOT/tools/ghidra",
-        "JAVA_HOME": "$ROOT/tools/jdk"
-      }
-    }
-  }
-}
-JSON
-
-echo "OK. Restart Claude Code in this folder and approve the 'rea' server from .mcp.json."
+echo "OK. REA is started from .mcp.json via scripts/rea-mcp.sh."

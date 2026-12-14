@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "rea": {
+      "command": "bash",
+      "args": ["${CLAUDE_PROJECT_DIR:-.}/scripts/rea-mcp.sh"],
+      "env": {"MCP_TIMEOUT": "600000"}
+    }
+  }
+}
