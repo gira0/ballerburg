@@ -91,7 +91,7 @@ Rules for these images (follow strictly):
   that contain those assets. Use placeholder art, plain shapes or data plots instead.
 - Store images under `docs/pr/` (committed, small, PNG/SVG) so the PR can link them
   by relative path or raw URL. Do not upload them to third-party hosts.
-- Strip metadata and re-check before committing (global rule):
+- Strip metadata and re-check before committing (global rule; if `exiftool` is missing: `apt-get install -y libimage-exiftool-perl`):
   `exiftool -s -G1 -a -GPS:all -EXIF:all -XMP:all -Comment <files>`, then
   `exiftool -all= <file>`. Report anything found to the user, especially GPS.
 - Add a one-line caption under each image saying what it shows.
