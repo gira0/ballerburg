@@ -20,10 +20,12 @@
     {"id": "P2", "name": "Data formats (extracted/Data, Sound, Videos)", "tasks": [
       {"id": "P2.1", "t": "Inventory all files: type, size, magic bytes", "s": "done"},
       {"id": "P2.2", "t": "Main.cpr / AutoData.cpr container format + Archiver.dll", "s": "done"},
-      {"id": "P2.2b", "t": "Decode per-entry payload codec (entry method flag 1; not zlib)", "s": "blocked"},
+      {"id": "P2.2b", "t": "Decode per-entry payload codec: LZ77 in Archiver.dll (FUN_10007784), tools_src/cpr_lz_decode.py", "s": "done"},
       {"id": "P2.2c", "t": "Test whether entry payloads are raw (flag 1 = stored?) via game-side readers FUN_00401190/FUN_004a9680", "s": "done"},
       {"id": "P2.2d", "t": "Map AutoData.cpr directory (names vs. bodies; 3rd row overlaps entry 2)", "s": "done"},
       {"id": "P2.2e", "t": "Identify the unlisted binary region in AutoData.cpr (0x1000-0x41B90, no directory row covers it)", "s": "done"},
+      {"id": "P2.2f", "t": "Fix Main.cpr directory: names shifted by one record, walk breaks after ~30 records; map names to entries", "s": "todo"},
+      {"id": "P2.2g", "t": "Find the header of the 74,831-byte ml_phrasen text entry (arc_Read 0x1244F)", "s": "todo"},
       {"id": "P2.3", "t": "Extractor tool (Python) for .cpr archives", "s": "todo"},
       {"id": "P2.4", "t": "Image formats (sprites, terrain, UI) to PNG", "s": "todo"},
       {"id": "P2.5", "t": "Level / map / scenario files", "s": "todo"},
