@@ -81,8 +81,10 @@ git status --short | head
    the PR is the standing delivery for REA workers; pushing to `main` and merging are not.
    Never open a PR for tracker-only edits.
 6. Continue with the next task on a new branch (based on `main`, or on the previous branch if
-   it depends on it and say so in the PR). Stop and summarise after a phase completes or on
-   a blocker.
+   it depends on it and say so in the PR). Keep going task after task: a `blocked` task is not a
+   reason to stop. Take its follow-up task or the next `todo` (open one PR per finished or
+   blocked task). Stop and summarise only after a phase completes, or when every remaining
+   task needs a decision from the user (section 6).
 
 ## 4b. Pull requests: show what was added
 Every REA worker PR **must** contain the progress chart image; a PR without it is not
