@@ -5,13 +5,13 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**4 / 51 tasks done (7%)** `██░░░░░░░░░░░░░░░░░░░░░░░░░░░░`
+**5 / 51 tasks done (9%)** `███░░░░░░░░░░░░░░░░░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
 | P1 Static inventory | `░░░░░░░░░░░░░░░░░░░░` | 0/7 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `░░░░░░░░░░░░░░░░░░░░` | 0/8 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `██░░░░░░░░░░░░░░░░░░` | 1/8 |
 | P3 Program structure | `░░░░░░░░░░░░░░░░░░░░` | 0/7 |
 | P4 Game logic | `░░░░░░░░░░░░░░░░░░░░` | 0/8 |
 | P5 UI & content | `░░░░░░░░░░░░░░░░░░░░` | 0/4 |
@@ -42,7 +42,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 
 <details><summary><b>P2 Data formats (extracted/Data, Sound, Videos)</b></summary>
 
-- ⬜ `P2.1` Inventory all files: type, size, magic bytes
+- ✅ `P2.1` Inventory all files: type, size, magic bytes
 - ⬜ `P2.2` Main.cpr / AutoData.cpr container format + Archiver.dll
 - ⬜ `P2.3` Extractor tool (Python) for .cpr archives
 - ⬜ `P2.4` Image formats (sprites, terrain, UI) to PNG
