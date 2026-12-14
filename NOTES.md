@@ -67,3 +67,10 @@ Game: 2D-physics artillery (3D rendered, DirectX 8, TCP/IP LAN via Winsock2) bet
 - The directory row at 0x2C-based table (offset 0x424C0, size 0x1020) points into the middle of the second body (0x41FE0 to 0x424C0 is inside it), so it is not a separate payload. Its real meaning is open; tracked as P2.2d.
 - Consequence for P2.3: AutoData can be extracted with the directory alone (raw slices). Main.cpr still needs the codec (P2.2b).
 - Did not identify file types beyond text: the AutoData bodies are XML and script text. Directory names do not clearly match bodies (the 0x41BA0 XML is listed as `Ballerburg.bmp`), so the name-to-body mapping is unverified.
+
+## AutoData.cpr directory mapping (P2.2d; byte scan of extracted/AutoData.cpr, no REA)
+- File size 0x434E0. Header table at 0x2C: first row is `off=0x424C0, size=0x1020`, and `0x424C0+0x1020 = 0x434E0` is exactly EOF. Then `0x40B78` and `type=1`, then the first named row `AutoData\Ballerburg.bmp` (off 0x41BA0, size 0x430).
+- Text bodies found by a scan for printable runs of 64+ bytes: **0x41BA0–0x41FD0 (1072 bytes)**, XML (`<?xml ...<Autorun>`, ends `</Autorun>`), and **0x41FE0–0x434D3 (5363 bytes)**, script text (`--` comments, ends `end`), zero-padded to EOF. Both match the first two named rows. The name `Ballerburg.bmp` labels the XML body, which is a name/body mismatch (unverified cause).
+- Row `off=0x424C0, size=0x1020` lies inside the Lua body (0x41FE0–0x434D3), and both end at the same tail. It is an alias window, not a separate payload. Named row 3 (`menu_main.lua`) could not be resolved; the byte parse of its row gives off 0.
+- **Not covered by any directory row:** 0x1000–0x41B90 (about 260 KB). Most of it is NUL blocks. From about 0x27417 to 0x32477 and from 0x30F05 onward there are dense non-text bytes (the 0x2D-0x7E range dominates, no text). No Main-style 16-byte header (`A==A2`, flag 1) appears anywhere in AutoData. Layout of this region is open: tracked as P2.2e.
+- Status: P2.2d done for the text bodies. Extraction from AutoData is raw slices for the two text bodies only.

@@ -5,13 +5,13 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**7 / 54 tasks done (12%)** `████░░░░░░░░░░░░░░░░░░░░░░░░░░`
+**8 / 55 tasks done (14%)** `████░░░░░░░░░░░░░░░░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
 | P1 Static inventory | `░░░░░░░░░░░░░░░░░░░░` | 0/7 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `█████░░░░░░░░░░░░░░░` | 3/11 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `███████░░░░░░░░░░░░░` | 4/12 |
 | P3 Program structure | `░░░░░░░░░░░░░░░░░░░░` | 0/7 |
 | P4 Game logic | `░░░░░░░░░░░░░░░░░░░░` | 0/8 |
 | P5 UI & content | `░░░░░░░░░░░░░░░░░░░░` | 0/4 |
@@ -46,7 +46,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P2.2` Main.cpr / AutoData.cpr container format + Archiver.dll
 - 🟥 `P2.2b` Decode per-entry payload codec (entry method flag 1; not zlib)
 - ✅ `P2.2c` Test whether entry payloads are raw (flag 1 = stored?) via game-side readers FUN_00401190/FUN_004a9680
-- ⬜ `P2.2d` Map AutoData.cpr directory (names vs. bodies; 3rd row overlaps entry 2)
+- ✅ `P2.2d` Map AutoData.cpr directory (names vs. bodies; 3rd row overlaps entry 2)
+- ⬜ `P2.2e` Identify the unlisted binary region in AutoData.cpr (0x1000-0x41B90, no directory row covers it)
 - ⬜ `P2.3` Extractor tool (Python) for .cpr archives
 - ⬜ `P2.4` Image formats (sprites, terrain, UI) to PNG
 - ⬜ `P2.5` Level / map / scenario files
