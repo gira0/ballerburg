@@ -19,9 +19,10 @@ Update a task's `"s"` (todo/doing/done/blocked), then run `python3 tracker/build
 and open `tracker/tracker.html` for the visual overview.
 
 ## Environment (cloud session, 2026-12-14)
-- `api.adoptium.net` is blocked by the proxy, so setup.sh cannot fetch JDK 25. Workaround: symlink `tools/jdk` to the system JDK 21 (`ln -sfn /usr/lib/jvm/java-21-openjdk-amd64 tools/jdk`); Ghidra 12.2 accepts 21. Not yet verified with a real Ghidra import (see P0.3).
-- `gh release download` fails (uses GraphQL). Use `gh api -H "Accept: application/octet-stream" repos/gira0/ballerburg/releases/assets/<id>` (asset id of game-media ISO: 880331482), then `7z x`.
-- The `rea` MCP tools only appear after the session starts with the server approved; this session had none, so P0.3 is `blocked` until a session with the rea server loaded.
+- `api.adoptium.net` is reachable in this session: `setup.sh` installed Temurin JDK 25.0.5.1 into `tools/jdk` (verified with `java -version`). The system JDK 21 fallback in setup.sh was not needed here.
+- `gh release download` fails (GraphQL is refused: "GraphQL is not available from Claude Code sessions"). setup.sh then falls back to the REST API and fetched the ISO (663 MB) and extracted it with `7z` (apt `p7zip-full` was already present at `/usr/bin/7z`).
+- `gh pr create` is also GraphQL-only here; open PRs with `gh api repos/gira0/ballerburg/pulls -f title=... -f head=... -f base=main -f body=...`.
+- The `rea` MCP tools did NOT appear in this session's tool list (ToolSearch finds no `mcp__rea__*`), so they cannot be called as tools here. The server itself works: `scripts/rea-mcp.sh` started, `tools/list` returned 285 tools (server v7.1.0), and over stdio `open_binary` on `extracted/exe/Ballerburg.exe` returned format `pe`, arch `x86`, sha256 66f6c1ee…2405126b. A session restart with the server approved is still needed to use them as MCP tools.
 
 ## Manual + Readme (P0.4; sources: extracted/Handbuch/Ballerburg.pdf, extracted/Readme.txt, German)
 Game: 2D-physics artillery (3D rendered, DirectX 8, TCP/IP LAN via Winsock2) between castles on a plateau; up to 3 AI opponents (level 1-10) or humans (hotseat/LAN, 2-4 players).
