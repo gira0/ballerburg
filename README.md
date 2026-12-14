@@ -5,11 +5,11 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**2 / 51 tasks done (3%)** `█░░░░░░░░░░░░░░░░░░░░░░░░░░░░░`
+**3 / 51 tasks done (5%)** `██░░░░░░░░░░░░░░░░░░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
-| P0 Setup & triage | `██████████░░░░░░░░░░` | 2/4 |
+| P0 Setup & triage | `███████████████░░░░░` | 3/4 |
 | P1 Static inventory | `░░░░░░░░░░░░░░░░░░░░` | 0/7 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `░░░░░░░░░░░░░░░░░░░░` | 0/8 |
 | P3 Program structure | `░░░░░░░░░░░░░░░░░░░░` | 0/7 |
@@ -23,8 +23,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 
 - ✅ `P0.1` setup.sh, REA MCP, Ghidra project
 - ✅ `P0.2` PE overview of Ballerburg.exe / Spawn.exe
-- ⬜ `P0.3` Open Ballerburg.exe in REA and confirm tools work
-- ⬜ `P0.4` Read Handbuch + Readme.txt: rules, units, features checklist
+- 🟥 `P0.3` Open Ballerburg.exe in REA and confirm tools work
+- ✅ `P0.4` Read Handbuch + Readme.txt: rules, units, features checklist
 
 </details>
 
