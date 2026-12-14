@@ -81,3 +81,8 @@ Game: 2D-physics artillery (3D rendered, DirectX 8, TCP/IP LAN via Winsock2) bet
 - The earlier "dense non-text" bytes in 0x1000–0x41B90 are the BMP's pixel data (palette indices), not a separate format. The JPEG-like byte hits there are coincidences in pixel data. No zlib stream was found at the BMP's start. Nothing in AutoData is a PNG or RIFF.
 - Note: this BMP is game art, so it must not be committed or shown in a PR image. Keep it in `extracted_out/` only.
 - Status: P2.2e done for the BMP location and size. Tracker follow-up: confirm the name mapping in P2.2d by reading the directory parser (`cpr_list.py` row order), if needed.
+
+## Clean-room boundary and licence (P8.0; decision, no analysis)
+- Port code, tools and notes are MIT (`LICENSE`). The licence does not cover Ballerburg or its assets (Ascaron).
+- The port loads assets at run time from the user's own copy of the game through our extractor. No original text, art, sound, video or extracted data is committed, shipped or shown in PR images.
+- Ported logic is written from our own notes and golden vectors (P7.3), not by pasting decompiler output. Decompiled dumps stay local (`tools/`, `extracted_out/`).
