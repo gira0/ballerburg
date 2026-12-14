@@ -25,14 +25,18 @@ git status --short | head
   the server should already be there. Check `/tmp/ballerburg-setup.log` if media is MISSING.
 - Media still MISSING: run `./setup.sh` yourself (needs `gh` auth for the private `game-media`
   release, and 7z: `apt-get install -y p7zip-full`).
-- The server may start but its tools may not show up as MCP tools (ToolSearch finds no
-  `mcp__rea__*`). Fallback: drive it over stdio (`bash scripts/rea-mcp.sh`, JSON-RPC
-  `initialize`, `tools/call`). Note in the PR that the MCP tools were absent.
-- Only if the `rea` tools do not exist in this session (the server failed to start or was not
-  approved): fix the cause (`bash scripts/rea-mcp.sh </dev/null` shows its errors), then tell
-  the user to restart and approve the `rea` server. Do not wait for a restart that cannot happen:
-  do the tracker tasks that need no REA tools (e.g. P0.4) first.
-- Verify REA works: `mcp__rea__list_documents`. "No app is open" means the server is fine.
+- **Project threads (claude.ai Projects) never load `.mcp.json` servers or `.claude/settings.json`
+  hooks**, so there are usually no `mcp__rea__*` tools there. Do not wait for them and do not
+  ask the user to restart. Use the Bash wrapper, which gives the same tools:
+  ```bash
+  python3 scripts/rea-call.py start          # once per session (first start installs tools, slow)
+  python3 scripts/rea-call.py call open_binary '{"path":"extracted/exe/Ballerburg.exe"}'
+  python3 scripts/rea-call.py call list_strings '{"limit":20}'   # tool names: rea-call.py list [substring]
+  ```
+  The daemon keeps the opened target between calls; output is cut at 6000 chars (`--max N`).
+  If `start` fails, read the log path it prints. In a normal single-repo cloud session the MCP
+  tools may exist; prefer them when `mcp__rea__*` is present.
+- Verify REA works: `mcp__rea__list_documents`, or `rea-call.py list`. "No app is open" means the server is fine.
   Then `open_binary` on `extracted/exe/Ballerburg.exe` (first load is slow). Reopen it
   every session; an opened target persists across turns but not across restarts.
 - `gh` fails or the ISO is unavailable: stop and tell the user. Do not look for the game elsewhere.
