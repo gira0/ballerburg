@@ -4,6 +4,15 @@ import html, json, pathlib
 d = pathlib.Path(__file__).parent
 data = json.loads((d / "tracker.json").read_text())
 COL = {"todo": "#d0d5dd", "doing": "#f5b942", "done": "#3dae6b", "blocked": "#d9534f"}
+if set(COL) != set(data["status_values"]):
+    raise SystemExit(f"COL keys {sorted(COL)} differ from status_values {data['status_values']}")
+for p in data["phases"]:
+    for t in p["tasks"]:
+        if t["s"] not in COL:
+            raise SystemExit(f"{t['id']}: unknown status {t['s']!r}, expected one of {sorted(COL)}")
+def pct(a, b):
+    # Integer percentage, 0 when there is nothing to count (avoids ZeroDivisionError).
+    return 100 * a // b if b else 0
 tot = {k: 0 for k in COL}
 rows = []
 for p in data["phases"]:
@@ -30,7 +39,7 @@ h2 small{{color:#667085;font-weight:400;margin-left:.6rem}}
 ul{{list-style:none;padding:0;margin:.5rem 0}} li{{padding:.2rem 0;border-bottom:1px solid #f2f4f7}}
 li em{{float:right;color:#667085;font-style:normal;font-size:.85em}} code{{color:#667085;margin-right:.4em}}
 </style><h1>{html.escape(data["title"])}</h1>
-<p>{tot["done"]} of {N} tasks done ({100*tot["done"]//N}%)</p>
+<p>{tot["done"]} of {N} tasks done ({pct(tot["done"], N)}%)</p>
 <div class="bar" style="height:16px">{"".join(f'<i style="flex:{tot[k]};background:{COL[k]}"></i>' for k in COL if tot[k])}</div>
 <p class="legend">{legend}</p>{"".join(rows)}</html>"""
 (d / "tracker.html").write_text(out)
@@ -41,7 +50,7 @@ ICON = {"todo": "⬜", "doing": "🟨", "done": "✅", "blocked": "🟥"}
 def bar(done, n, w=20):
     f = round(w * done / n) if n else 0
     return "█" * f + "░" * (w - f)
-md = [f"## Progress\n\n**{tot['done']} / {N} tasks done ({100*tot['done']//N}%)** `{bar(tot['done'], N, 30)}`\n",
+md = [f"## Progress\n\n**{tot['done']} / {N} tasks done ({pct(tot['done'], N)}%)** `{bar(tot['done'], N, 30)}`\n",
       "| Phase | Progress | Done |", "|---|---|---|"]
 for p in data["phases"]:
     n = len(p["tasks"]); dn = sum(t["s"] == "done" for t in p["tasks"])
