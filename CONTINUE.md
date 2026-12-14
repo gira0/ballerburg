@@ -26,6 +26,10 @@ git status --short | head
    in phase order (P0 → P8). Respect the gates: do not start P8 game-logic porting before
    P7 golden vectors exist; P2 (data extractor) unblocks P5 and P8 assets.
 2. Set that task to `doing` before starting.
+3. Work on the tracker's tasks, not side projects. Do not pick tooling or cleanup (for example
+   hardening `tracker/build.py`) unless it blocks the next task. Every PR must move at least one
+   task's status (`todo` to `doing` to `done`), so its progress chart shows a real change.
+   Open a PR for a task as soon as it is `done` (or `blocked`), not for tracker-only edits.
 
 ## 3. Working method
 - Prefer REA tools over reading raw disassembly: `list_strings`, `search_strings`, `xrefs`,
@@ -45,10 +49,36 @@ git status --short | head
 2. Set the task's `"s"` to `done` (or `blocked` plus a reason in NOTES.md), add follow-up
    tasks to `tracker/tracker.json` if you discovered new work.
 3. `python3 tracker/build.py` (regenerates `tracker/tracker.html` and the README section).
+   `python3 tracker/progress.py site` builds the Pages site (progress chart, tables, history)
+   into `site/` (gitignored); CI publishes it from `main` via `.github/workflows/progress.yml`.
 4. Commit with the repo's default GitHub identity (gira0). Commits are GPG-signed and need
    the user's PIN at the pinentry popup: batch work into meaningful commits, do not
    commit after every tiny step. Never push unless asked.
 5. Continue with the next task. Stop and summarise after a phase completes or on a blocker.
+
+## 4b. Pull requests: show what was added
+When opening a PR, include at least one image in the description that shows what the PR adds,
+so a reviewer sees it without checking out the branch. Pick what fits the change:
+- Every PR that changes task statuses: the progress chart. Run `python3 tracker/progress.py site`,
+  convert `site/progress.svg` to PNG (`magick -density 96 site/progress.svg docs/pr/<name>.png`)
+  and put it in the PR so the reviewer sees the progress change.
+- Analysis results: a diagram we generate ourselves (call graph, state machine, file-format
+  layout, memory map) from the notes, e.g. SVG/PNG made with Python or Mermaid.
+- Own tools/port code: output of our own code (test plot, trajectory chart, UI mockup).
+
+Rules for these images (they conflict with nothing above only if followed strictly):
+- **Never show original game content**: no screenshots of the running original, no
+  extracted or converted sprites, textures, UI art, videos or sounds, and no port screenshots
+  that contain those assets. Use placeholder art, plain shapes or data plots instead.
+- Store images under `docs/pr/` (committed, small, PNG/SVG) so the PR can link them
+  by relative path or raw URL. Do not upload them to third-party hosts.
+- Strip metadata and re-check before committing (global rule):
+  `exiftool -s -G1 -a -GPS:all -EXIF:all -XMP:all -Comment <files>`, then
+  `exiftool -all= <file>`. Report anything found to the user, especially GPS.
+- Add a one-line caption under each image saying what it shows.
+- If no image is possible without original content, say so in the PR and use text only.
+- Open the PR only when the user asked for one. End the description with the
+  attribution line from the session's system reminder.
 
 ## 5. Hard rules
 - Never commit or publish game media or derivatives: `ballerburg/`, `extracted/`,
