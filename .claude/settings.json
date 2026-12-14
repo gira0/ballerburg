@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -n \"$CLAUDE_CODE_REMOTE\" ] && { \"${CLAUDE_PROJECT_DIR:-.}/setup.sh\" >/tmp/ballerburg-setup.log 2>&1 || echo \"setup.sh failed, see /tmp/ballerburg-setup.log\"; } || true",
+            "timeout": 1200
+          }
+        ]
+      }
+    ]
+  }
+}
