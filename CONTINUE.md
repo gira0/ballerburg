@@ -25,6 +25,9 @@ git status --short | head
   the server should already be there. Check `/tmp/ballerburg-setup.log` if media is MISSING.
 - Media still MISSING: run `./setup.sh` yourself (needs `gh` auth for the private `game-media`
   release, and 7z: `apt-get install -y p7zip-full`).
+- The server may start but its tools may not show up as MCP tools (ToolSearch finds no
+  `mcp__rea__*`). Fallback: drive it over stdio (`bash scripts/rea-mcp.sh`, JSON-RPC
+  `initialize`, `tools/call`). Note in the PR that the MCP tools were absent.
 - Only if the `rea` tools do not exist in this session (the server failed to start or was not
   approved): fix the cause (`bash scripts/rea-mcp.sh </dev/null` shows its errors), then tell
   the user to restart and approve the `rea` server. Do not wait for a restart that cannot happen:
@@ -64,10 +67,13 @@ git status --short | head
 3. `python3 tracker/build.py` (regenerates `tracker/tracker.html` and the README section).
    `python3 tracker/progress.py site` generates the progress chart and tables into `site/`
    (gitignored, local only, nothing is published). It exists to produce the PR image (see 4b).
-4. Work on a branch `rea/<task-id>` (for example `rea/P0.3`), never on `main`. Commit with the
+4. Work on a branch `rea/<task-id>` (for example `rea/P0.3`), never on `main`. If the session
+   is pinned to its own branch (e.g. `claude/...`), use that branch instead and never touch `main`. Commit with the
    repo's default GitHub identity (gira0). Commits are GPG-signed and need the user's PIN at
    the pinentry popup (local sessions): batch work into meaningful commits.
-5. Push the branch and open a PR for the task (see 4b). Pushing the `rea/*` branch and opening
+5. Push the branch and open a PR for the task (see 4b). In Claude cloud sessions GraphQL is
+   refused, so `gh pr create` fails: use
+   `gh api repos/gira0/ballerburg/pulls -f title=... -f head=<branch> -f base=main -f body=...`. Pushing the `rea/*` branch and opening
    the PR is the standing delivery for REA workers; pushing to `main` and merging are not.
    Never open a PR for tracker-only edits.
 6. Continue with the next task on a new branch (based on `main`, or on the previous branch if
@@ -102,7 +108,7 @@ Rules for these images (follow strictly):
 
 ## 5. Hard rules
 - Never commit or publish game media or derivatives: `ballerburg/`, `extracted/`,
-  `extracted_out/`, `tools/`, `.mcp.json`, decompiled dumps, converted assets, screenshots
+  `extracted_out/`, `tools/`, decompiled dumps, converted assets, screenshots
   of the original. Check `git status` and `git diff --cached --stat` before every commit,
   and add new output directories to `.gitignore` first.
 - Only the tracker, notes, our own tools and our own code go in git.

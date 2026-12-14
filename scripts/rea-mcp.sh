@@ -6,6 +6,11 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REA="$ROOT/tools/rea/node_modules/.bin/rea"
 if [ ! -x "$REA" ] || [ ! -x "$ROOT/tools/jdk/bin/java" ] || [ ! -d "$ROOT/tools/ghidra/Ghidra" ]; then
+  # Auto-install only in the cloud (or when asked): locally the user has their own REA install.
+  if [ -z "${CLAUDE_CODE_REMOTE:-}" ] && [ -z "${REA_AUTO_INSTALL:-}" ]; then
+    echo "REA tools missing in $ROOT/tools; run ./setup.sh --tools-only or set REA_AUTO_INSTALL=1" >&2
+    exit 1
+  fi
   mkdir -p "$ROOT/tools"
   exec 9>"$ROOT/tools/.setup.lock"
   flock 9   # the SessionStart hook may run setup.sh concurrently
