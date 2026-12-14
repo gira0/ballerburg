@@ -69,8 +69,9 @@ git status --short | head
 2. Set the task's `"s"` to `done` (or `blocked` plus a reason in NOTES.md), add follow-up
    tasks to `tracker/tracker.json` if you discovered new work.
 3. `python3 tracker/build.py` (regenerates `tracker/tracker.html` and the README section).
-   `python3 tracker/progress.py site` generates the progress chart and tables into `site/`
-   (gitignored, local only, nothing is published). It exists to produce the PR image (see 4b).
+   The progress chart is rendered last, after the final tracker edit and after any rebase onto
+   `main` (see 4b): `git fetch origin && python3 tracker/progress.py site`. It writes into `site/`
+   (gitignored, local only, nothing is published) and exists to produce the PR image.
 4. Work on a branch `rea/<task-id>` (for example `rea/P0.3`), never on `main`. If the session
    is pinned to its own branch (e.g. `claude/...`), use that branch instead and never touch `main`. Commit with the
    repo's default GitHub identity (gira0). Commits are GPG-signed and need the user's PIN at
@@ -90,9 +91,17 @@ git status --short | head
 Every REA worker PR **must** contain the progress chart image; a PR without it is not
 finished. Add a second image of the findings when it helps. Include at least one image in the description that shows what the PR adds,
 so a reviewer sees it without checking out the branch. Pick what fits the change:
-- Always (mandatory): the progress chart, since every PR changes task statuses. Run `python3 tracker/progress.py site`,
-  convert `site/progress.svg` to PNG (`magick -density 96 site/progress.svg docs/pr/<name>.png`)
-  and put it in the PR so the reviewer sees the progress change.
+- Always (mandatory): the progress chart, which **shows the change against `main` by itself**:
+  `git fetch origin && python3 tracker/progress.py site` compares the working tree's tracker with
+  `origin/main` (override: `--base <ref>`). Each row shows `was a/b, +n done, +m tasks`, a dark tick marks
+  the baseline done count, and the title line shows the overall delta. Convert
+  `site/progress.svg` to PNG (`magick -density 96 site/progress.svg docs/pr/<name>.png`) and put it
+  in the PR. Do not hand-build before/after charts.
+  Before committing the PNG, look at it (or read `site/progress.json`) and check: the rows of the
+  phases you touched show a non-zero change that matches your task moves. "no change" on a touched phase
+  means the chart was rendered from the wrong tree, a stale `origin/main`, or before the tracker edit:
+  fix that and re-render. Re-render after every rebase/merge of `main`, since the baseline moves.
+  State the numbers in the PR text: `main: X/Y done -> this PR: X'/Y' done` plus the P-phase line.
 - Analysis results: a diagram we generate ourselves (call graph, state machine, file-format
   layout, memory map) from the notes, e.g. SVG/PNG made with Python or Mermaid.
 - Own tools/port code: output of our own code (test plot, trajectory chart, UI mockup).

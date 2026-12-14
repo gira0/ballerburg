@@ -2,11 +2,18 @@
 """Generate the progress visuals (chart, tables, history) into site/ from tracker/tracker.json, locally, for PR images (not published).
 Outputs: progress.html, progress.svg, progress.json, history.html, history.svg, index.html.
 History is rebuilt from the git log of tracker.json (needs full clone: fetch-depth 0).
-Usage: python3 tracker/progress.py [outdir]"""
+Usage: python3 tracker/progress.py [outdir] [--base REF]
+The chart shows the change against a baseline: REF (default origin/main, else main) read from git.
+Baseline marker = dark tick at the baseline "done" position; text shows "was a/b, +n done, +m tasks".
+If the baseline equals the current tracker, the chart says "no change vs <ref>"."""
 import datetime, html, json, pathlib, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "site"
+_args = sys.argv[1:]
+BASE_REF = None
+if "--base" in _args:
+    i = _args.index("--base"); BASE_REF = _args[i + 1]; del _args[i:i + 2]
+OUT = pathlib.Path(_args[0]) if _args else ROOT / "site"
 COL = {"done": "#3dae6b", "doing": "#f5b942", "blocked": "#d9534f", "todo": "#d0d5dd"}
 data = json.loads((ROOT / "tracker/tracker.json").read_text())
 for p in data["phases"]:
@@ -29,6 +36,27 @@ now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"
 # ---- history from git ----
 def git(*a):
     return subprocess.run(["git", "-C", str(ROOT), *a], capture_output=True, text=True).stdout
+
+# ---- baseline (for change display) ----
+def load_base():
+    for ref in ([BASE_REF] if BASE_REF else ["origin/main", "main"]):
+        out = git("show", f"{ref}:tracker/tracker.json")
+        if out.strip():
+            try: return ref, json.loads(out)
+            except Exception: pass
+    return None, None
+base_ref, base_data = load_base()
+base_rows = {}
+if base_data:
+    for p in base_data["phases"]:
+        c = counts(p["tasks"]); base_rows[p["id"]] = {"total": len(p["tasks"]), **c}
+    base_tot = {k: sum(r[k] for r in base_rows.values()) for k in COL}; base_N = sum(base_tot.values())
+def delta_text(cur_done, cur_n, b):
+    if b is None: return "new"
+    dd, dn = cur_done - b["done"], cur_n - b["total"]
+    if dd == 0 and dn == 0: return f'no change (was {b["done"]}/{b["total"]})'
+    parts = [f'{dd:+d} done'] + ([f'{dn:+d} tasks'] if dn else [])
+    return f'was {b["done"]}/{b["total"]}, ' + ", ".join(parts)
 hist = {}
 for line in git("log", "--format=%H %cs", "--reverse", "--", "tracker/tracker.json").splitlines():
     sha, day = line.split()
@@ -44,13 +72,17 @@ history = [{"date": k, "done": v[0], "total": v[1]} for k, v in sorted(hist.item
 
 # ---- progress.svg: overall + per-phase stacked bars ----
 def svg_progress():
-    W, lab, bw, rh = 860, 250, 480, 30
+    W, lab, bw, rh = 1160, 250, 480, 30
     H = 90 + rh * (len(phases) + 1)
     s = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="system-ui,sans-serif" font-size="14">',
          f'<rect width="{W}" height="{H}" fill="#fff"/>',
          f'<text x="20" y="32" font-size="20" font-weight="600" fill="#1d2939">Ballerburg reverse engineering: {tot["done"]}/{N} tasks ({pct(tot["done"], N):.0f}%)</text>']
+    if base_data:
+        bt = {"done": base_tot["done"], "total": base_N}
+        s.append(f'<text x="{W-20}" y="32" text-anchor="end" font-size="14" fill="#667085">vs {html.escape(base_ref)}: {delta_text(tot["done"], N, bt)}</text>')
     rows = [("Overall", N, tot)] + [(f'{p["id"]} {p["name"].split(" (")[0]}', p["total"], p) for p in phases]
     for i, (name, n, c) in enumerate(rows):
+        b = (None if not base_data else (dict(done=base_tot["done"], total=base_N) if i == 0 else base_rows.get(phases[i-1]["id"])))
         y = 55 + i * rh + (10 if i else 0)
         s.append(f'<text x="20" y="{y+14}" fill="#1d2939"{" font-weight=\"600\"" if i == 0 else ""}>{html.escape(name)}</text>')
         x = lab
@@ -58,7 +90,15 @@ def svg_progress():
             w = bw * c[k] / n if n else 0
             if w: s.append(f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="18" fill="{COL[k]}"/>'); x += w
         s.append(f'<text x="{lab+bw+12}" y="{y+14}" fill="#667085">{c["done"]}/{n} · {pct(c["done"], n):.0f}%</text>')
+        if b is not None:
+            bx = lab + bw * b["done"] / b["total"] if b["total"] else lab
+            s.append(f'<rect x="{bx-1:.1f}" y="{y-3}" width="2" height="24" fill="#1d2939"/>')
+        if base_data:
+            d = delta_text(c["done"], n, b); changed = not d.startswith("no change")
+            s.append(f'<text x="{lab+bw+95}" y="{y+14}" font-size="13" fill="{("#b42318" if c["done"] < b["done"] else "#067647") if changed and b else "#98a2b3"}"{" font-weight=\"600\"" if changed else ""}>{html.escape(d)}</text>')
     ly = H - 14; x = 20
+    if base_data:
+        s.append(f'<rect x="{W-330}" y="{ly-11}" width="2" height="14" fill="#1d2939"/><text x="{W-322}" y="{ly}" fill="#667085">tick = done count on {html.escape(base_ref)}</text>')
     for k in COL:
         s.append(f'<rect x="{x}" y="{ly-10}" width="12" height="12" fill="{COL[k]}"/><text x="{x+18}" y="{ly}" fill="#667085">{k} {tot[k]}</text>'); x += 110
     return "\n".join(s) + "</svg>"
