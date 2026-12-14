@@ -15,11 +15,19 @@ if [ ! -x tools/rea/node_modules/.bin/rea ]; then
   (cd tools/rea && npm init -y >/dev/null && npm install rea-agents@7.1.0)
 fi
 
-# 2. JDK 25 (Temurin, linux x64)
+# 2. JDK 25 (Temurin, linux x64). If the download is blocked (proxy), fall back to a system
+#    JDK >= 21, which Ghidra 12.2 also accepts.
 if [ ! -x tools/jdk/bin/java ]; then
   mkdir -p tools/jdk
-  curl -fL "https://api.adoptium.net/v3/binary/latest/25/ga/linux/x64/jdk/hotspot/normal/eclipse" \
-    | tar -xz -C tools/jdk --strip-components=1
+  if ! curl -fL "https://api.adoptium.net/v3/binary/latest/25/ga/linux/x64/jdk/hotspot/normal/eclipse" \
+      | tar -xz -C tools/jdk --strip-components=1; then
+    echo "JDK 25 download failed, looking for a system JDK >= 21" >&2
+    rm -rf tools/jdk
+    for j in /usr/lib/jvm/java-2[1-9]-openjdk* /usr/lib/jvm/java-[3-9][0-9]-openjdk*; do
+      if [ -x "$j/bin/java" ]; then ln -sfn "$j" tools/jdk; break; fi
+    done
+    [ -x tools/jdk/bin/java ] || { echo "no JDK >= 21 available (apt-get install -y openjdk-21-jdk)" >&2; exit 1; }
+  fi
 fi
 
 # 3. Ghidra 12.2
@@ -37,7 +45,12 @@ fi
 ISO="${1:-ballerburg/ASCARON_BALLERBURG_2001_1.00.ISO}"
 if [ ! -f "$ISO" ]; then
   mkdir -p ballerburg
-  gh release download game-media -R gira0/ballerburg -D ballerburg --pattern '*.ISO'
+  if ! gh release download game-media -R gira0/ballerburg -D ballerburg --pattern '*.ISO'; then
+    # some sandboxes block GraphQL; the REST API works
+    echo "gh release download failed, trying the REST API" >&2
+    ID="$(gh api repos/gira0/ballerburg/releases/tags/game-media --jq '[.assets[]|select(.name|endswith(".ISO"))][0] | "\(.id) \(.name)"')"
+    gh api -H "Accept: application/octet-stream" "repos/gira0/ballerburg/releases/assets/${ID%% *}" > "ballerburg/${ID#* }"
+  fi
 fi
 if [ ! -d extracted/exe ]; then
   command -v 7z >/dev/null || { echo "7z missing (apt-get install -y p7zip-full)" >&2; exit 1; }
