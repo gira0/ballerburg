@@ -5,7 +5,7 @@
     {"id": "P0", "name": "Setup & triage", "tasks": [
       {"id": "P0.1", "t": "setup.sh, REA MCP, Ghidra project", "s": "done"},
       {"id": "P0.2", "t": "PE overview of Ballerburg.exe / Spawn.exe", "s": "done"},
-      {"id": "P0.3", "t": "Open Ballerburg.exe in REA and confirm tools work", "s": "blocked"},
+      {"id": "P0.3", "t": "Open Ballerburg.exe in REA and confirm tools work", "s": "done"},
       {"id": "P0.4", "t": "Read Handbuch + Readme.txt: rules, units, features checklist", "s": "done"}
     ]},
     {"id": "P1", "name": "Static inventory", "tasks": [
