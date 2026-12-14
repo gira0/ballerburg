@@ -63,6 +63,14 @@ git status --short | head
   `python3 -I`, output into `extracted_out/` (gitignored, never committed).
 - Record evidence, not guesses: in NOTES.md give address, function name and how you
   verified it. Mark unverified claims as such.
+- **Done needs evidence.** A task becomes `done` only with a NOTES.md section that names the task id,
+  gives the address or file offset, and a command that reproduces the result. Every tool you add or
+  change in `tools_src/` needs a `--selfcheck` mode that asserts the numbers you report in the PR
+  (counts, sizes, monotonic offsets). It must run on the local media and embed no game bytes.
+- **Completeness.** An extractor or decoder is done when it covers every entry, not a sample: print a
+  manifest (entries found vs. directory count, bytes decoded vs. declared) and assert equality.
+- **Stale `doing`.** A task left `doing` with no PR after your session ends must be set to `blocked`
+  with the reason in NOTES.md, or finished. At the start of a session, resume or re-classify it.
 
 ## 4. Finishing a task (every time)
 1. Update NOTES.md with findings (concise, addresses in hex, grouped by topic).
@@ -76,7 +84,9 @@ git status --short | head
    is pinned to its own branch (e.g. `claude/...`), use that branch instead and never touch `main`. Commit with the
    repo's default GitHub identity (gira0). Commits are GPG-signed and need the user's PIN at
    the pinentry popup (local sessions): batch work into meaningful commits.
-5. Push the branch and open a PR for the task (see 4b). In Claude cloud sessions GraphQL is
+5. Run `git fetch origin && scripts/check-pr.sh` and fix every FAIL (local, honor system, no CI).
+   After opening the PR run `scripts/check-pr.sh --pr <number>` to check the description too.
+   Push the branch and open a PR for the task (see 4b). In Claude cloud sessions GraphQL is
    refused, so `gh pr create` fails: use
    `gh api repos/gira0/ballerburg/pulls -f title=... -f head=<branch> -f base=main -f body=...`. Pushing the `rea/*` branch and opening
    the PR is the standing delivery for REA workers; pushing to `main` and merging are not.
@@ -126,13 +136,15 @@ Rules for these images (follow strictly):
   `extracted_out/`, `tools/`, decompiled dumps, converted assets, screenshots
   of the original. Check `git status` and `git diff --cached --stat` before every commit,
   and add new output directories to `.gitignore` first.
-- Only the tracker, notes, our own tools and our own code go in git.
+- Only the tracker, notes, our own tools and our own code go in git. Port code is MIT (`LICENSE`);
+  assets are loaded from the user's own game copy (see NOTES.md, "Clean-room boundary").
 - No secrets in files or output (see global instructions).
 - Do not export or run Godot exports (blocked in auto mode) unless the user asks.
 
 ## 6. When to ask the user
 - Stack choice for the port (P8.1) and anything that changes project scope.
-- Running the original game (P7: Wine/VM) or anything needing their desktop.
+- Running the original game (P7: Wine/VM) or anything needing their desktop. Do P7.0 first: write
+  the capture protocol so one desktop session of the user is enough, then ask once.
 - Pushing to `main`, merging, publishing or releases (pushing `rea/*` branches and opening PRs is allowed).
 - Otherwise decide, note the reasoning in NOTES.md, and continue.
 

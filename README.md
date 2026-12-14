@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**10 / 57 tasks done (17%)** `█████░░░░░░░░░░░░░░░░░░░░░░░░░`
+**11 / 59 tasks done (18%)** `██████░░░░░░░░░░░░░░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -16,8 +16,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P4 Game logic | `░░░░░░░░░░░░░░░░░░░░` | 0/8 |
 | P5 UI & content | `░░░░░░░░░░░░░░░░░░░░` | 0/4 |
 | P6 Networking & side programs | `░░░░░░░░░░░░░░░░░░░░` | 0/3 |
-| P7 Dynamic verification | `░░░░░░░░░░░░░░░░░░░░` | 0/3 |
-| P8 Port | `░░░░░░░░░░░░░░░░░░░░` | 0/7 |
+| P7 Dynamic verification | `░░░░░░░░░░░░░░░░░░░░` | 0/4 |
+| P8 Port | `██░░░░░░░░░░░░░░░░░░` | 1/8 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -50,7 +50,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P2.2e` Identify the unlisted binary region in AutoData.cpr (0x1000-0x41B90, no directory row covers it)
 - ⬜ `P2.2f` Fix Main.cpr directory: names shifted by one record, walk breaks after ~30 records; map names to entries
 - ⬜ `P2.2g` Find the header of the 74,831-byte ml_phrasen text entry (arc_Read 0x1244F)
-- ⬜ `P2.3` Extractor tool (Python) for .cpr archives
+- ⬜ `P2.3` Extractor tool (Python) for .cpr archives. Done = every directory entry extracted, manifest of counts/sizes checked against the directory, --selfcheck asserts it
 - ⬜ `P2.4` Image formats (sprites, terrain, UI) to PNG
 - ⬜ `P2.5` Level / map / scenario files
 - ⬜ `P2.6` Audio (Sound) to OGG/WAV; Videos to WebM
@@ -103,7 +103,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 
 <details><summary><b>P7 Dynamic verification</b></summary>
 
-- ⬜ `P7.1` Run original under Wine/VM; capture reference screenshots
+- ⬜ `P7.0` Write a capture protocol for the user: exact steps and what to record, so one desktop session of the user is enough (Wine/VM, screenshots, traces)
+- ⬜ `P7.1` Run original under Wine/VM following the P7.0 protocol (needs the user); capture reference screenshots
 - ⬜ `P7.2` Frida/trace: record physics inputs and outputs
 - ⬜ `P7.3` Golden test vectors (terrain per seed, shot trajectories, AI moves)
 
@@ -111,11 +112,12 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 
 <details><summary><b>P8 Port</b></summary>
 
+- ✅ `P8.0` Clean-room boundary and licence: port code is MIT, assets load from the user's own copy, no ported text/art/sound committed
 - ⬜ `P8.1` Choose stack (TypeScript + Canvas/WebGL, or Godot web export)
 - ⬜ `P8.2` Asset pipeline: converted assets from own extractor (never committed)
-- ⬜ `P8.3` Game logic port, checked against golden vectors
+- ⬜ `P8.3` Game logic port; accept only when golden vectors pass (terrain per seed, shot trajectories, AI moves on N seeds) via a headless test script
 - ⬜ `P8.4` Rendering, UI, audio
-- ⬜ `P8.5` Single-player playable end to end
+- ⬜ `P8.5` Single-player playable end to end; accept only with golden vectors green plus a headless smoke test that plays a full match
 - ⬜ `P8.6` Multiplayer (WebSocket/WebRTC) if protocol understood
 - ⬜ `P8.7` Web build, input for touch, packaging
 
