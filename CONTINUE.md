@@ -56,8 +56,8 @@ git status --short | head
 2. Set the task's `"s"` to `done` (or `blocked` plus a reason in NOTES.md), add follow-up
    tasks to `tracker/tracker.json` if you discovered new work.
 3. `python3 tracker/build.py` (regenerates `tracker/tracker.html` and the README section).
-   `python3 tracker/progress.py site` builds the Pages site (progress chart, tables, history)
-   into `site/` (gitignored); CI publishes it from `main` via `.github/workflows/progress.yml`.
+   `python3 tracker/progress.py site` generates the progress chart and tables into `site/`
+   (gitignored, local only, nothing is published). It exists to produce the PR image (see 4b).
 4. Work on a branch `rea/<task-id>` (for example `rea/P0.3`), never on `main`. Commit with the
    repo's default GitHub identity (gira0). Commits are GPG-signed and need the user's PIN at
    the pinentry popup (local sessions): batch work into meaningful commits.
