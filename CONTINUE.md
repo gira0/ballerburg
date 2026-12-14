@@ -108,7 +108,7 @@ Rules for these images (follow strictly):
 
 ## 5. Hard rules
 - Never commit or publish game media or derivatives: `ballerburg/`, `extracted/`,
-  `extracted_out/`, `tools/`, `.mcp.json`, decompiled dumps, converted assets, screenshots
+  `extracted_out/`, `tools/`, decompiled dumps, converted assets, screenshots
   of the original. Check `git status` and `git diff --cached --stat` before every commit,
   and add new output directories to `.gitignore` first.
 - Only the tracker, notes, our own tools and our own code go in git.
