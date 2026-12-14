@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Generate the GitHub Pages progress site into site/ from tracker/tracker.json.
+Outputs: progress.html, progress.svg, progress.json, history.html, history.svg, index.html.
+History is rebuilt from the git log of tracker.json (needs full clone: fetch-depth 0).
+Usage: python3 tracker/progress.py [outdir]"""
+import datetime, html, json, pathlib, subprocess, sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "site"
+COL = {"done": "#3dae6b", "doing": "#f5b942", "blocked": "#d9534f", "todo": "#d0d5dd"}
+data = json.loads((ROOT / "tracker/tracker.json").read_text())
+for p in data["phases"]:
+    for t in p["tasks"]:
+        if t["s"] not in COL:
+            sys.exit(f"{t['id']}: unknown status {t['s']!r}")
+
+def counts(tasks):
+    c = {k: 0 for k in COL}
+    for t in tasks: c[t["s"]] += 1
+    return c
+def pct(a, b): return 100 * a / b if b else 0.0
+
+phases = []
+for p in data["phases"]:
+    c = counts(p["tasks"]); phases.append({"id": p["id"], "name": p["name"], "total": len(p["tasks"]), **c})
+tot = {k: sum(p[k] for p in phases) for k in COL}; N = sum(tot.values())
+now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+# ---- history from git ----
+def git(*a):
+    return subprocess.run(["git", "-C", str(ROOT), *a], capture_output=True, text=True).stdout
+hist = {}
+for line in git("log", "--format=%H %cs", "--reverse", "--", "tracker/tracker.json").splitlines():
+    sha, day = line.split()
+    try:
+        d = json.loads(git("show", f"{sha}:tracker/tracker.json"))
+        ts = [t for p in d["phases"] for t in p["tasks"]]
+        hist[day] = (sum(t["s"] == "done" for t in ts), len(ts))
+    except Exception:
+        pass
+today = now[:10]
+hist[today] = (tot["done"], N)
+history = [{"date": k, "done": v[0], "total": v[1]} for k, v in sorted(hist.items())]
+
+# ---- progress.svg: overall + per-phase stacked bars ----
+def svg_progress():
+    W, lab, bw, rh = 860, 250, 480, 30
+    H = 90 + rh * (len(phases) + 1)
+    s = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="system-ui,sans-serif" font-size="14">',
+         f'<rect width="{W}" height="{H}" fill="#fff"/>',
+         f'<text x="20" y="32" font-size="20" font-weight="600" fill="#1d2939">Ballerburg reverse engineering: {tot["done"]}/{N} tasks ({pct(tot["done"], N):.0f}%)</text>']
+    rows = [("Overall", N, tot)] + [(f'{p["id"]} {p["name"].split(" (")[0]}', p["total"], p) for p in phases]
+    for i, (name, n, c) in enumerate(rows):
+        y = 55 + i * rh + (10 if i else 0)
+        s.append(f'<text x="20" y="{y+14}" fill="#1d2939"{" font-weight=\"600\"" if i == 0 else ""}>{html.escape(name)}</text>')
+        x = lab
+        for k in ("done", "doing", "blocked", "todo"):
+            w = bw * c[k] / n if n else 0
+            if w: s.append(f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="18" fill="{COL[k]}"/>'); x += w
+        s.append(f'<text x="{lab+bw+12}" y="{y+14}" fill="#667085">{c["done"]}/{n} · {pct(c["done"], n):.0f}%</text>')
+    ly = H - 14; x = 20
+    for k in COL:
+        s.append(f'<rect x="{x}" y="{ly-10}" width="12" height="12" fill="{COL[k]}"/><text x="{x+18}" y="{ly}" fill="#667085">{k} {tot[k]}</text>'); x += 110
+    return "\n".join(s) + "</svg>"
+
+def svg_history():
+    W, H, m = 860, 300, 50
+    xs = lambda i: m + (W - 2 * m) * (i / max(len(history) - 1, 1))
+    ys = lambda v: H - m - (H - 2 * m) * v
+    s = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="system-ui,sans-serif" font-size="12"><rect width="{W}" height="{H}" fill="#fff"/>']
+    for g in (0, .25, .5, .75, 1):
+        s.append(f'<line x1="{m}" x2="{W-m}" y1="{ys(g)}" y2="{ys(g)}" stroke="#eef0f3"/><text x="8" y="{ys(g)+4}" fill="#667085">{int(g*100)}%</text>')
+    pts = [(xs(i), ys(h["done"] / h["total"] if h["total"] else 0)) for i, h in enumerate(history)]
+    if len(pts) > 1:
+        s.append(f'<polyline fill="none" stroke="{COL["done"]}" stroke-width="2.5" points="{" ".join(f"{x:.1f},{y:.1f}" for x, y in pts)}"/>')
+    for (x, y), h in zip(pts, history):
+        s.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4" fill="{COL["done"]}"><title>{h["date"]}: {h["done"]}/{h["total"]}</title></circle>')
+    for i in {0, len(history) - 1}:
+        s.append(f'<text x="{xs(i):.1f}" y="{H-22}" text-anchor="middle" fill="#667085">{history[i]["date"]}</text>')
+    return "\n".join(s) + "</svg>"
+
+# ---- html ----
+CSS = ("body{font:15px system-ui;max-width:900px;margin:2rem auto;padding:0 1rem;color:#1d2939}"
+       "table{border-collapse:collapse;width:100%;margin:1rem 0}td,th{padding:.35rem .6rem;border-bottom:1px solid #eef0f3;text-align:left}"
+       "td.n,th.n{text-align:right}img{max-width:100%}code{color:#667085}.d{color:#3dae6b}.k{color:#667085}")
+def page(title, body): return f'<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title><style>{CSS}</style>{body}</html>'
+rows = "".join(f'<tr><td>{p["id"]}</td><td>{html.escape(p["name"])}</td><td class="n">{p["done"]}</td><td class="n">{p["doing"]}</td><td class="n">{p["total"]}</td><td class="n">{pct(p["done"], p["total"]):.0f}%</td></tr>' for p in phases)
+tasks = ""
+for p in data["phases"]:
+    tasks += f'<h3>{p["id"]} {html.escape(p["name"])}</h3><table><tr><th>Task</th><th></th><th>Status</th></tr>' + "".join(
+        f'<tr><td><code>{t["id"]}</code></td><td>{html.escape(t["t"])}</td><td style="color:{COL[t["s"]] if t["s"] != "todo" else "#667085"}">{t["s"]}</td></tr>' for t in p["tasks"]) + "</table>"
+body = (f'<h1>Progress</h1><p>Reverse engineering of Ballerburg (2001), generated by <code>tracker/progress.py</code> after pushes to <code>main</code>, daily, and on manual runs. '
+        f'Raw data: <a href="progress.json">progress.json</a>. Generated {now}.</p><img src="progress.svg" alt="progress chart">'
+        f'<h2>Phases</h2><table><tr><th>ID</th><th>Phase</th><th class="n">Done</th><th class="n">Doing</th><th class="n">Total</th><th class="n">%</th></tr>{rows}'
+        f'<tr><th></th><th>All</th><th class="n">{tot["done"]}</th><th class="n">{tot["doing"]}</th><th class="n">{N}</th><th class="n">{pct(tot["done"], N):.2f}%</th></tr></table>'
+        f'<h2>Tasks</h2>{tasks}<p><a href="history.html">History</a> (one point per day a task status changed)</p>'
+        f'<h2>Method</h2><p>A task counts as done only when its findings are in NOTES.md with evidence. Total grows when new work is discovered, so the percentage can drop. Plan: <code>tracker/tracker.json</code>.</p>')
+OUT.mkdir(parents=True, exist_ok=True)
+(OUT / "progress.html").write_text(page("Ballerburg progress", body))
+(OUT / "index.html").write_text('<!DOCTYPE html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=progress.html"><a href="progress.html">progress</a>')
+(OUT / "progress.svg").write_text(svg_progress())
+(OUT / "history.svg").write_text(svg_history())
+(OUT / "history.html").write_text(page("Ballerburg history", f'<h1>History</h1><p><a href="progress.html">Back to progress</a></p><img src="history.svg" alt="history">'
+    '<table><tr><th>Date</th><th class="n">Done</th><th class="n">Total</th></tr>' + "".join(f'<tr><td>{h["date"]}</td><td class="n">{h["done"]}</td><td class="n">{h["total"]}</td></tr>' for h in reversed(history)) + "</table>"))
+(OUT / "progress.json").write_text(json.dumps({"generated": now, "totals": {**tot, "total": N, "percent": round(pct(tot["done"], N), 2)}, "phases": phases, "history": history}, indent=1))
+print(f"wrote {OUT} ({tot['done']}/{N} done, {len(history)} history points)")
