@@ -1,5 +1,12 @@
 # Continuing the Ballerburg REA (read this at the start of every session)
 
+## Role: REA worker
+Anyone who follows this file (a local session, a cloud session, a subagent) is a **REA worker**:
+an agent that advances the reverse-engineering plan one tracker task at a time and delivers
+each finished task as a **pull request with a progress image**. All REA workers follow the
+same loop: environment check (1) → pick task (2) → analyse (3) → finish and open PR (4, 4b).
+Workers never push to `main` and never merge their own PR.
+
 Goal and rules are in CLAUDE.md; findings in NOTES.md; the plan is `tracker/tracker.json`.
 Work autonomously through the plan. Ask the user only when blocked on a real decision
 (see "When to ask").
@@ -51,22 +58,28 @@ git status --short | head
 3. `python3 tracker/build.py` (regenerates `tracker/tracker.html` and the README section).
    `python3 tracker/progress.py site` builds the Pages site (progress chart, tables, history)
    into `site/` (gitignored); CI publishes it from `main` via `.github/workflows/progress.yml`.
-4. Commit with the repo's default GitHub identity (gira0). Commits are GPG-signed and need
-   the user's PIN at the pinentry popup: batch work into meaningful commits, do not
-   commit after every tiny step. Never push unless asked.
-5. Continue with the next task. Stop and summarise after a phase completes or on a blocker.
+4. Work on a branch `rea/<task-id>` (for example `rea/P0.3`), never on `main`. Commit with the
+   repo's default GitHub identity (gira0). Commits are GPG-signed and need the user's PIN at
+   the pinentry popup (local sessions): batch work into meaningful commits.
+5. Push the branch and open a PR for the task (see 4b). Pushing the `rea/*` branch and opening
+   the PR is the standing delivery for REA workers; pushing to `main` and merging are not.
+   Never open a PR for tracker-only edits.
+6. Continue with the next task on a new branch (based on `main`, or on the previous branch if
+   it depends on it and say so in the PR). Stop and summarise after a phase completes or on
+   a blocker.
 
 ## 4b. Pull requests: show what was added
-When opening a PR, include at least one image in the description that shows what the PR adds,
+Every REA worker PR **must** contain the progress chart image; a PR without it is not
+finished. Add a second image of the findings when it helps. Include at least one image in the description that shows what the PR adds,
 so a reviewer sees it without checking out the branch. Pick what fits the change:
-- Every PR that changes task statuses: the progress chart. Run `python3 tracker/progress.py site`,
+- Always (mandatory): the progress chart, since every PR changes task statuses. Run `python3 tracker/progress.py site`,
   convert `site/progress.svg` to PNG (`magick -density 96 site/progress.svg docs/pr/<name>.png`)
   and put it in the PR so the reviewer sees the progress change.
 - Analysis results: a diagram we generate ourselves (call graph, state machine, file-format
   layout, memory map) from the notes, e.g. SVG/PNG made with Python or Mermaid.
 - Own tools/port code: output of our own code (test plot, trajectory chart, UI mockup).
 
-Rules for these images (they conflict with nothing above only if followed strictly):
+Rules for these images (follow strictly):
 - **Never show original game content**: no screenshots of the running original, no
   extracted or converted sprites, textures, UI art, videos or sounds, and no port screenshots
   that contain those assets. Use placeholder art, plain shapes or data plots instead.
@@ -77,7 +90,8 @@ Rules for these images (they conflict with nothing above only if followed strict
   `exiftool -all= <file>`. Report anything found to the user, especially GPS.
 - Add a one-line caption under each image saying what it shows.
 - If no image is possible without original content, say so in the PR and use text only.
-- Open the PR only when the user asked for one. End the description with the
+- PR title: `<task-id>: <what was found/built>`. The description lists the task ids moved, a
+  short findings summary pointing to NOTES.md, and the image(s). End it with the
   attribution line from the session's system reminder.
 
 ## 5. Hard rules
@@ -92,7 +106,7 @@ Rules for these images (they conflict with nothing above only if followed strict
 ## 6. When to ask the user
 - Stack choice for the port (P8.1) and anything that changes project scope.
 - Running the original game (P7: Wine/VM) or anything needing their desktop.
-- Pushing, publishing, or releases.
+- Pushing to `main`, merging, publishing or releases (pushing `rea/*` branches and opening PRs is allowed).
 - Otherwise decide, note the reasoning in NOTES.md, and continue.
 
 ## 7. Known facts to skip re-deriving
