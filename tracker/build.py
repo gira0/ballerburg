@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""Render tracker.json into a self-contained tracker.html. Usage: python3 tracker/build.py"""
+import html, json, pathlib
+d = pathlib.Path(__file__).parent
+data = json.loads((d / "tracker.json").read_text())
+COL = {"todo": "#d0d5dd", "doing": "#f5b942", "done": "#3dae6b", "blocked": "#d9534f"}
+tot = {k: 0 for k in COL}
+rows = []
+for p in data["phases"]:
+    c = {k: 0 for k in COL}
+    for t in p["tasks"]:
+        c[t["s"]] += 1; tot[t["s"]] += 1
+    n = len(p["tasks"])
+    bar = "".join(f'<i style="flex:{c[k]};background:{COL[k]}"></i>' for k in COL if c[k])
+    items = "".join(
+        f'<li><span class="dot" style="background:{COL[t["s"]]}"></span>'
+        f'<code>{t["id"]}</code> {html.escape(t["t"])}<em>{t["s"]}</em></li>' for t in p["tasks"])
+    rows.append(f'<section><h2>{p["id"]} {html.escape(p["name"])}'
+                f'<small>{c["done"]}/{n}</small></h2><div class="bar">{bar}</div><ul>{items}</ul></section>')
+N = sum(tot.values())
+legend = "".join(f'<span><span class="dot" style="background:{COL[k]}"></span>{k} {tot[k]}</span>' for k in COL)
+out = f"""<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>{html.escape(data["title"])}</title>
+<style>
+body{{font:15px system-ui;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1d2939}}
+h1{{margin-bottom:.2rem}} .legend span{{margin-right:1rem}}
+.dot{{display:inline-block;width:.7em;height:.7em;border-radius:50%;margin-right:.4em}}
+.bar{{display:flex;height:10px;border-radius:5px;overflow:hidden;background:#eef0f3}}
+.bar i{{display:block}} section{{margin:1.6rem 0}} h2{{font-size:1.05rem;margin:0 0 .4rem}}
+h2 small{{color:#667085;font-weight:400;margin-left:.6rem}}
+ul{{list-style:none;padding:0;margin:.5rem 0}} li{{padding:.2rem 0;border-bottom:1px solid #f2f4f7}}
+li em{{float:right;color:#667085;font-style:normal;font-size:.85em}} code{{color:#667085;margin-right:.4em}}
+</style><h1>{html.escape(data["title"])}</h1>
+<p>{tot["done"]} of {N} tasks done ({100*tot["done"]//N}%)</p>
+<div class="bar" style="height:16px">{"".join(f'<i style="flex:{tot[k]};background:{COL[k]}"></i>' for k in COL if tot[k])}</div>
+<p class="legend">{legend}</p>{"".join(rows)}</html>"""
+(d / "tracker.html").write_text(out)
+print("wrote", d / "tracker.html", f"{tot['done']}/{N} done")
+
+# --- README section for GitHub (no CSS there, so use Markdown + unicode bars) ---
+ICON = {"todo": "⬜", "doing": "🟨", "done": "✅", "blocked": "🟥"}
+def bar(done, n, w=20):
+    f = round(w * done / n) if n else 0
+    return "█" * f + "░" * (w - f)
+md = [f"## Progress\n\n**{tot['done']} / {N} tasks done ({100*tot['done']//N}%)** `{bar(tot['done'], N, 30)}`\n",
+      "| Phase | Progress | Done |", "|---|---|---|"]
+for p in data["phases"]:
+    n = len(p["tasks"]); dn = sum(t["s"] == "done" for t in p["tasks"])
+    md.append(f"| {p['id']} {p['name']} | `{bar(dn, n)}` | {dn}/{n} |")
+md.append("")
+for p in data["phases"]:
+    md.append(f"<details><summary><b>{p['id']} {p['name']}</b></summary>\n")
+    md += [f"- {ICON[t['s']]} `{t['id']}` {t['t']}" for t in p["tasks"]]
+    md.append("\n</details>\n")
+md.append("⬜ todo · 🟨 doing · ✅ done · 🟥 blocked. Source: [`tracker/tracker.json`](tracker/tracker.json), rendered by `tracker/build.py`.")
+rd = d.parent / "README.md"
+s = rd.read_text()
+a, b = "<!-- TRACKER:START -->", "<!-- TRACKER:END -->"
+i, j = s.index(a) + len(a), s.index(b)
+rd.write_text(s[:i] + "\n" + "\n".join(md) + "\n" + s[j:])
+print("updated", rd)

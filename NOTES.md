@@ -12,3 +12,8 @@
 2. imports: DirectX / Winsock / audio libs to replace.
 3. Locate game logic (cannons, physics, turns) vs MFC glue.
 4. Data file formats in extracted/Data.
+
+## Plan and tracking
+Phased REA plan (P0 setup → P8 port) lives in `tracker/tracker.json`.
+Update a task's `"s"` (todo/doing/done/blocked), then run `python3 tracker/build.py`
+and open `tracker/tracker.html` for the visual overview.

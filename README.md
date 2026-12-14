@@ -1,1 +1,119 @@
 # ballerburg
+
+Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to modern hardware and the web. No game media is included in this repository.
+
+<!-- TRACKER:START -->
+## Progress
+
+**2 / 51 tasks done (3%)** `█░░░░░░░░░░░░░░░░░░░░░░░░░░░░░`
+
+| Phase | Progress | Done |
+|---|---|---|
+| P0 Setup & triage | `██████████░░░░░░░░░░` | 2/4 |
+| P1 Static inventory | `░░░░░░░░░░░░░░░░░░░░` | 0/7 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `░░░░░░░░░░░░░░░░░░░░` | 0/8 |
+| P3 Program structure | `░░░░░░░░░░░░░░░░░░░░` | 0/7 |
+| P4 Game logic | `░░░░░░░░░░░░░░░░░░░░` | 0/8 |
+| P5 UI & content | `░░░░░░░░░░░░░░░░░░░░` | 0/4 |
+| P6 Networking & side programs | `░░░░░░░░░░░░░░░░░░░░` | 0/3 |
+| P7 Dynamic verification | `░░░░░░░░░░░░░░░░░░░░` | 0/3 |
+| P8 Port | `░░░░░░░░░░░░░░░░░░░░` | 0/7 |
+
+<details><summary><b>P0 Setup & triage</b></summary>
+
+- ✅ `P0.1` setup.sh, REA MCP, Ghidra project
+- ✅ `P0.2` PE overview of Ballerburg.exe / Spawn.exe
+- ⬜ `P0.3` Open Ballerburg.exe in REA and confirm tools work
+- ⬜ `P0.4` Read Handbuch + Readme.txt: rules, units, features checklist
+
+</details>
+
+<details><summary><b>P1 Static inventory</b></summary>
+
+- ⬜ `P1.1` Strings: paths, UI text, file names, format hints
+- ⬜ `P1.2` Imports: DirectX/Winsock/audio/video APIs to replace
+- ⬜ `P1.3` PE resources: dialogs, menus, icons, string tables
+- ⬜ `P1.4` Separate MFC library code from game code (signature matching)
+- ⬜ `P1.5` Name MFC classes: CWinApp, CWnd subclasses, message maps
+- ⬜ `P1.6` Identify the 50-byte overlay
+- ⬜ `P1.7` Diff Ballerburg.exe vs Spawn.exe (what differs)
+
+</details>
+
+<details><summary><b>P2 Data formats (extracted/Data, Sound, Videos)</b></summary>
+
+- ⬜ `P2.1` Inventory all files: type, size, magic bytes
+- ⬜ `P2.2` Main.cpr / AutoData.cpr container format + Archiver.dll
+- ⬜ `P2.3` Extractor tool (Python) for .cpr archives
+- ⬜ `P2.4` Image formats (sprites, terrain, UI) to PNG
+- ⬜ `P2.5` Level / map / scenario files
+- ⬜ `P2.6` Audio (Sound) to OGG/WAV; Videos to WebM
+- ⬜ `P2.7` ascaron.scripting.dll: is there a script language/data?
+- ⬜ `P2.8` cbs.ini, cdrombench.dat, config files
+
+</details>
+
+<details><summary><b>P3 Program structure</b></summary>
+
+- ⬜ `P3.1` Entry, InitInstance, startup sequence
+- ⬜ `P3.2` Main loop and timing (fixed step? frame-based?)
+- ⬜ `P3.3` Game state machine (menu, setup, play, end)
+- ⬜ `P3.4` Rendering path (GDI/DirectDraw), resolutions 640/800/1024
+- ⬜ `P3.5` Input handling (mouse, keyboard)
+- ⬜ `P3.6` Audio/video playback path
+- ⬜ `P3.7` The 32 MB .data buffer: what lives there
+
+</details>
+
+<details><summary><b>P4 Game logic</b></summary>
+
+- ⬜ `P4.1` Core data structures (players, castles, cannons, terrain)
+- ⬜ `P4.2` Terrain generation + RNG (seed, algorithm)
+- ⬜ `P4.3` Projectile physics (gravity, wind, drag, collision)
+- ⬜ `P4.4` Damage, destruction, terrain deformation
+- ⬜ `P4.5` Turn order, win/lose conditions
+- ⬜ `P4.6` Economy / purchases / upgrades (if present)
+- ⬜ `P4.7` Computer opponent AI
+- ⬜ `P4.8` Save/load game format
+
+</details>
+
+<details><summary><b>P5 UI & content</b></summary>
+
+- ⬜ `P5.1` Menus, dialogs, layout per resolution
+- ⬜ `P5.2` Text/localisation tables
+- ⬜ `P5.3` Animations and effects, intro videos
+- ⬜ `P5.4` Options / settings
+
+</details>
+
+<details><summary><b>P6 Networking & side programs</b></summary>
+
+- ⬜ `P6.1` Multiplayer protocol (Winsock/WS2)
+- ⬜ `P6.2` CBS.exe: purpose and relation to game
+- ⬜ `P6.3` Setup.exe / installer, copy protection / CD check
+
+</details>
+
+<details><summary><b>P7 Dynamic verification</b></summary>
+
+- ⬜ `P7.1` Run original under Wine/VM; capture reference screenshots
+- ⬜ `P7.2` Frida/trace: record physics inputs and outputs
+- ⬜ `P7.3` Golden test vectors (terrain per seed, shot trajectories, AI moves)
+
+</details>
+
+<details><summary><b>P8 Port</b></summary>
+
+- ⬜ `P8.1` Choose stack (TypeScript + Canvas/WebGL, or Godot web export)
+- ⬜ `P8.2` Asset pipeline: converted assets from own extractor (never committed)
+- ⬜ `P8.3` Game logic port, checked against golden vectors
+- ⬜ `P8.4` Rendering, UI, audio
+- ⬜ `P8.5` Single-player playable end to end
+- ⬜ `P8.6` Multiplayer (WebSocket/WebRTC) if protocol understood
+- ⬜ `P8.7` Web build, input for touch, packaging
+
+</details>
+
+⬜ todo · 🟨 doing · ✅ done · 🟥 blocked. Source: [`tracker/tracker.json`](tracker/tracker.json), rendered by `tracker/build.py`.
+<!-- TRACKER:END -->
