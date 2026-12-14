@@ -18,7 +18,7 @@
       {"id": "P1.7", "t": "Diff Ballerburg.exe vs Spawn.exe (what differs)", "s": "todo"}
     ]},
     {"id": "P2", "name": "Data formats (extracted/Data, Sound, Videos)", "tasks": [
-      {"id": "P2.1", "t": "Inventory all files: type, size, magic bytes", "s": "todo"},
+      {"id": "P2.1", "t": "Inventory all files: type, size, magic bytes", "s": "done"},
       {"id": "P2.2", "t": "Main.cpr / AutoData.cpr container format + Archiver.dll", "s": "todo"},
       {"id": "P2.3", "t": "Extractor tool (Python) for .cpr archives", "s": "todo"},
       {"id": "P2.4", "t": "Image formats (sprites, terrain, UI) to PNG", "s": "todo"},
