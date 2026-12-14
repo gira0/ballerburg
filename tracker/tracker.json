@@ -1,0 +1,75 @@
+{
+  "title": "Ballerburg REA tracker",
+  "status_values": ["todo", "doing", "done", "blocked"],
+  "phases": [
+    {"id": "P0", "name": "Setup & triage", "tasks": [
+      {"id": "P0.1", "t": "setup.sh, REA MCP, Ghidra project", "s": "done"},
+      {"id": "P0.2", "t": "PE overview of Ballerburg.exe / Spawn.exe", "s": "done"},
+      {"id": "P0.3", "t": "Open Ballerburg.exe in REA and confirm tools work", "s": "todo"},
+      {"id": "P0.4", "t": "Read Handbuch + Readme.txt: rules, units, features checklist", "s": "todo"}
+    ]},
+    {"id": "P1", "name": "Static inventory", "tasks": [
+      {"id": "P1.1", "t": "Strings: paths, UI text, file names, format hints", "s": "todo"},
+      {"id": "P1.2", "t": "Imports: DirectX/Winsock/audio/video APIs to replace", "s": "todo"},
+      {"id": "P1.3", "t": "PE resources: dialogs, menus, icons, string tables", "s": "todo"},
+      {"id": "P1.4", "t": "Separate MFC library code from game code (signature matching)", "s": "todo"},
+      {"id": "P1.5", "t": "Name MFC classes: CWinApp, CWnd subclasses, message maps", "s": "todo"},
+      {"id": "P1.6", "t": "Identify the 50-byte overlay", "s": "todo"},
+      {"id": "P1.7", "t": "Diff Ballerburg.exe vs Spawn.exe (what differs)", "s": "todo"}
+    ]},
+    {"id": "P2", "name": "Data formats (extracted/Data, Sound, Videos)", "tasks": [
+      {"id": "P2.1", "t": "Inventory all files: type, size, magic bytes", "s": "todo"},
+      {"id": "P2.2", "t": "Main.cpr / AutoData.cpr container format + Archiver.dll", "s": "todo"},
+      {"id": "P2.3", "t": "Extractor tool (Python) for .cpr archives", "s": "todo"},
+      {"id": "P2.4", "t": "Image formats (sprites, terrain, UI) to PNG", "s": "todo"},
+      {"id": "P2.5", "t": "Level / map / scenario files", "s": "todo"},
+      {"id": "P2.6", "t": "Audio (Sound) to OGG/WAV; Videos to WebM", "s": "todo"},
+      {"id": "P2.7", "t": "ascaron.scripting.dll: is there a script language/data?", "s": "todo"},
+      {"id": "P2.8", "t": "cbs.ini, cdrombench.dat, config files", "s": "todo"}
+    ]},
+    {"id": "P3", "name": "Program structure", "tasks": [
+      {"id": "P3.1", "t": "Entry, InitInstance, startup sequence", "s": "todo"},
+      {"id": "P3.2", "t": "Main loop and timing (fixed step? frame-based?)", "s": "todo"},
+      {"id": "P3.3", "t": "Game state machine (menu, setup, play, end)", "s": "todo"},
+      {"id": "P3.4", "t": "Rendering path (GDI/DirectDraw), resolutions 640/800/1024", "s": "todo"},
+      {"id": "P3.5", "t": "Input handling (mouse, keyboard)", "s": "todo"},
+      {"id": "P3.6", "t": "Audio/video playback path", "s": "todo"},
+      {"id": "P3.7", "t": "The 32 MB .data buffer: what lives there", "s": "todo"}
+    ]},
+    {"id": "P4", "name": "Game logic", "tasks": [
+      {"id": "P4.1", "t": "Core data structures (players, castles, cannons, terrain)", "s": "todo"},
+      {"id": "P4.2", "t": "Terrain generation + RNG (seed, algorithm)", "s": "todo"},
+      {"id": "P4.3", "t": "Projectile physics (gravity, wind, drag, collision)", "s": "todo"},
+      {"id": "P4.4", "t": "Damage, destruction, terrain deformation", "s": "todo"},
+      {"id": "P4.5", "t": "Turn order, win/lose conditions", "s": "todo"},
+      {"id": "P4.6", "t": "Economy / purchases / upgrades (if present)", "s": "todo"},
+      {"id": "P4.7", "t": "Computer opponent AI", "s": "todo"},
+      {"id": "P4.8", "t": "Save/load game format", "s": "todo"}
+    ]},
+    {"id": "P5", "name": "UI & content", "tasks": [
+      {"id": "P5.1", "t": "Menus, dialogs, layout per resolution", "s": "todo"},
+      {"id": "P5.2", "t": "Text/localisation tables", "s": "todo"},
+      {"id": "P5.3", "t": "Animations and effects, intro videos", "s": "todo"},
+      {"id": "P5.4", "t": "Options / settings", "s": "todo"}
+    ]},
+    {"id": "P6", "name": "Networking & side programs", "tasks": [
+      {"id": "P6.1", "t": "Multiplayer protocol (Winsock/WS2)", "s": "todo"},
+      {"id": "P6.2", "t": "CBS.exe: purpose and relation to game", "s": "todo"},
+      {"id": "P6.3", "t": "Setup.exe / installer, copy protection / CD check", "s": "todo"}
+    ]},
+    {"id": "P7", "name": "Dynamic verification", "tasks": [
+      {"id": "P7.1", "t": "Run original under Wine/VM; capture reference screenshots", "s": "todo"},
+      {"id": "P7.2", "t": "Frida/trace: record physics inputs and outputs", "s": "todo"},
+      {"id": "P7.3", "t": "Golden test vectors (terrain per seed, shot trajectories, AI moves)", "s": "todo"}
+    ]},
+    {"id": "P8", "name": "Port", "tasks": [
+      {"id": "P8.1", "t": "Choose stack (TypeScript + Canvas/WebGL, or Godot web export)", "s": "todo"},
+      {"id": "P8.2", "t": "Asset pipeline: converted assets from own extractor (never committed)", "s": "todo"},
+      {"id": "P8.3", "t": "Game logic port, checked against golden vectors", "s": "todo"},
+      {"id": "P8.4", "t": "Rendering, UI, audio", "s": "todo"},
+      {"id": "P8.5", "t": "Single-player playable end to end", "s": "todo"},
+      {"id": "P8.6", "t": "Multiplayer (WebSocket/WebRTC) if protocol understood", "s": "todo"},
+      {"id": "P8.7", "t": "Web build, input for touch, packaging", "s": "todo"}
+    ]}
+  ]
+}

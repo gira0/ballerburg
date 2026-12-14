@@ -6,3 +6,6 @@ Goal: reverse-engineer the 2001 Ascaron PC game Ballerburg (32-bit x86 MFC/C++ P
 - Game media (`ballerburg/`, `extracted/`) is copyrighted: never commit or publish it.
 - Main targets: `extracted/exe/Ballerburg.exe` (+ near-twin `Spawn.exe`), `extracted/CBS.exe`. Data files in `extracted/Data` (152 MB, format unknown).
 - Findings so far: see NOTES.md.
+
+# Session continuation
+@CONTINUE.md
