@@ -6,7 +6,8 @@ the caller chooses (keep it under extracted_out/, never commit it).
 
 Usage:
   python3 -I tools_src/pe_strings.py <file.exe> <out_dir> [--min N]
-  python3 -I tools_src/pe_strings.py --selfcheck <file.exe>
+  python3 -I tools_src/pe_strings.py --selfcheck [file.exe]
+  (default file: extracted/exe/Ballerburg.exe)
 
 --selfcheck parses the file, re-runs the extraction and asserts the
 structural numbers that P1.1 reports (section table, string counts that
@@ -142,7 +143,9 @@ def selfcheck(path):
 
 def main(argv):
     if len(argv) >= 2 and argv[1] == "--selfcheck":
-        selfcheck(argv[2])
+        target = argv[2] if len(argv) > 2 else os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "..", "extracted", "exe", "Ballerburg.exe")
+        selfcheck(target)
         return 0
     if len(argv) < 3:
         print(__doc__)
