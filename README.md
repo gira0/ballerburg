@@ -5,12 +5,12 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**10 / 57 tasks done (17%)** `█████░░░░░░░░░░░░░░░░░░░░░░░░░`
+**11 / 57 tasks done (19%)** `██████░░░░░░░░░░░░░░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
-| P1 Static inventory | `░░░░░░░░░░░░░░░░░░░░` | 0/7 |
+| P1 Static inventory | `███░░░░░░░░░░░░░░░░░` | 1/7 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `████████░░░░░░░░░░░░` | 5/12 |
 | P3 Program structure | `░░░░░░░░░░░░░░░░░░░░` | 0/7 |
 | P4 Game logic | `░░░░░░░░░░░░░░░░░░░░` | 0/8 |
@@ -30,7 +30,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 
 <details><summary><b>P1 Static inventory</b></summary>
 
-- ⬜ `P1.1` Strings: paths, UI text, file names, format hints
+- ✅ `P1.1` Strings: paths, UI text, file names, format hints
 - ⬜ `P1.2` Imports: DirectX/Winsock/audio/video APIs to replace
 - ⬜ `P1.3` PE resources: dialogs, menus, icons, string tables
 - ⬜ `P1.4` Separate MFC library code from game code (signature matching)
