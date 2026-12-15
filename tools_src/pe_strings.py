@@ -112,32 +112,42 @@ def write_outputs(rows, out_dir):
         f.write("total\t-\t%d\n" % len(rows))
 
 
+# Numbers reported in NOTES.md (P1.1) for extracted/exe/Ballerburg.exe.
+EXPECTED_SECTIONS = [
+    # name, virtual address (image base 0x400000 + RVA), rows
+    (".text", 0x00401000, 3774),
+    (".rdata", 0x004ED000, 1044),
+    (".data", 0x004FE000, 2198),
+    (".rsrc", 0x023C5000, 105),
+]
+EXPECTED_TOTAL = 7121
+
+
 def selfcheck(path):
     with open(path, "rb") as f:
         data = f.read()
     pe = parse_pe(data)
     rows = extract(data, pe, 4)
     secs = pe["sections"]
-    assert len(secs) >= 3, "too few sections"
+    got = [(s["name"], pe["image_base"] + s["vaddr"]) for s in secs]
+    assert got == [(n, va) for n, va, _ in EXPECTED_SECTIONS], "section table differs: %r" % got
     assert all(s["vaddr"] % 0x1000 == 0 for s in secs), "section VA not page aligned"
-    vas = [s["vaddr"] for s in secs]
-    assert vas == sorted(vas), "section table not in address order"
     assert len(rows) == len({(r["va"], r["enc"]) for r in rows}), "duplicate string rows"
+    per = {}
     for r in rows:
         s = next(x for x in secs if (pe["image_base"] + x["vaddr"]) <= r["va"] <
                  pe["image_base"] + x["vaddr"] + max(x["vsize"], x["rawsize"]))
         assert s["name"] == r["section"], "string outside its section"
-    total = sum(1 for _ in rows)
-    per = {}
-    for r in rows:
-        per[r["section"]] = per.get(r["section"], 0) + 1
-    assert sum(per.values()) == total, "manifest mismatch"
+        per[s["name"]] = per.get(s["name"], 0) + 1
+    for name, _, want in EXPECTED_SECTIONS:
+        assert per.get(name, 0) == want, "%s rows %d != %d" % (name, per.get(name, 0), want)
+    assert sum(per.values()) == len(rows) == EXPECTED_TOTAL, "total rows differ"
     print("sections=%d" % len(secs))
     for s in secs:
         print("  %-8s va=0x%08x vsize=0x%x raw=0x%x rows=%d" %
               (s["name"], pe["image_base"] + s["vaddr"], s["vsize"], s["rawsize"],
                per.get(s["name"], 0)))
-    print("strings_total=%d" % total)
+    print("strings_total=%d" % len(rows))
     print("selfcheck ok")
 
 
