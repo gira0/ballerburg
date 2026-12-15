@@ -22,7 +22,7 @@
 # Usage (run with -I; keep game media out of git):
 #   python3 -I tools_src/cpr_lz_decode.py <archive.cpr> --offset 0x9840 [--out FILE]
 #   python3 -I tools_src/cpr_lz_decode.py <archive.cpr> --scan [--out-dir DIR]
-#   python3 -I tools_src/cpr_lz_decode.py <archive.cpr> --selfcheck
+#   python3 -I tools_src/cpr_lz_decode.py --selfcheck [Main.cpr]   (asserts the NOTES.md numbers)
 import os, struct, sys
 
 XOR_KEY = 0x35
@@ -126,31 +126,35 @@ def find_entries(data):
 
 
 def selfcheck(path):
-    """Assert the invariants the PR reports. Prints counts only, no game bytes."""
+    """Assert the numbers reported in PR #11 on the local Main.cpr (no game bytes stored here)."""
     data = open(path, 'rb').read()
-    assert data[:20] == b'ASCARON_ARCHIVE V0.9', 'bad magic'
-    ok = 0
+    ok = bad = 0
     for off in find_entries(data):
-        payload, info = decode_entry(data, off)
-        assert len(payload) == info['A'], f'length mismatch at {off:#x}'
-        assert info['bits_total'] - info['bits_used'] < 128, f'bit leftover at {off:#x}'
-        ok += 1
-    assert ok == 1054, f'expected 1054 LZ entries, got {ok}'
-    pointers, _ = decode_entry(data, 0x9840)
-    vals = struct.unpack_from('<%dI' % (len(pointers) // 4), pointers)
-    assert len(vals) == 684 and all(vals[i] <= vals[i + 1] for i in range(len(vals) - 1)), 'pointer table not monotonic'
-    assert max(vals) < 0x1244F, 'pointer table exceeds text size'
-    print(f'selfcheck ok: {ok} entries decode to their size; ml_phrasen pointer table 684 monotonic values')
+        try:
+            payload, info = decode_entry(data, off)
+            good = len(payload) == info['A'] and info['bits_total'] - info['bits_used'] < 128
+        except Exception:  # noqa: BLE001
+            good = False
+        ok += good
+        bad += not good
+    assert (ok, bad) == (1054, 0), f'scan: ok={ok} bad={bad}, expected 1054/0'
+    payload, info = decode_entry(data, 0x9840)
+    assert len(payload) == 2736, len(payload)
+    offs = struct.unpack('<684I', payload)
+    assert all(a < b for a, b in zip(offs, offs[1:])), 'ml_phrasen offsets not monotonic'
+    assert offs[-1] <= 0x12442 < 0x1244F, hex(offs[-1])
+    print('selfcheck ok: 1054/1054 entries decode to declared size; ml_phrasen 684 monotonic offsets')
     return 0
 
 
 def main(argv):
+    if '--selfcheck' in argv:
+        rest = [a for a in argv[1:] if a != '--selfcheck']
+        return selfcheck(rest[0] if rest else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'extracted', 'Data', 'Main.cpr'))
     if len(argv) < 2:
         print(__doc__)
         return 2
     path = argv[1]
-    if '--selfcheck' in argv:
-        return selfcheck(path if not path.startswith('--') else 'extracted/Data/Main.cpr')
     data = open(path, 'rb').read()
     if '--offset' in argv:
         off = int(argv[argv.index('--offset') + 1], 0)

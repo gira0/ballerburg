@@ -10,8 +10,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
-| P1 Static inventory | `███░░░░░░░░░░░░░░░░░` | 1/7 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `█████████░░░░░░░░░░░` | 6/14 |
+| P1 Static inventory | `░░░░░░░░░░░░░░░░░░░░` | 0/7 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `██████████░░░░░░░░░░` | 7/14 |
 | P3 Program structure | `░░░░░░░░░░░░░░░░░░░░` | 0/7 |
 | P4 Game logic | `░░░░░░░░░░░░░░░░░░░░` | 0/8 |
 | P5 UI & content | `░░░░░░░░░░░░░░░░░░░░` | 0/4 |
@@ -30,7 +30,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 
 <details><summary><b>P1 Static inventory</b></summary>
 
-- ✅ `P1.1` Strings: paths, UI text, file names, format hints
+- ⬜ `P1.1` Strings: paths, UI text, file names, format hints
 - ⬜ `P1.2` Imports: DirectX/Winsock/audio/video APIs to replace
 - ⬜ `P1.3` PE resources: dialogs, menus, icons, string tables
 - ⬜ `P1.4` Separate MFC library code from game code (signature matching)
@@ -49,7 +49,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P2.2d` Map AutoData.cpr directory (names vs. bodies; 3rd row overlaps entry 2)
 - ✅ `P2.2e` Identify the unlisted binary region in AutoData.cpr (0x1000-0x41B90, no directory row covers it)
 - ⬜ `P2.2f` Fix Main.cpr directory: names shifted by one record, walk breaks after ~30 records; map names to entries
-- ⬜ `P2.2g` Find the header of the 74,831-byte ml_phrasen text entry (arc_Read 0x1244F)
+- ✅ `P2.2g` Find the header of the 74,831-byte ml_phrasen text entry (arc_Read 0x1244F)
 - ⬜ `P2.3` Extractor tool (Python) for .cpr archives. Done = every directory entry extracted, manifest of counts/sizes checked against the directory, --selfcheck asserts it
 - ⬜ `P2.4` Image formats (sprites, terrain, UI) to PNG
 - ⬜ `P2.5` Level / map / scenario files

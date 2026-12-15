@@ -9,7 +9,7 @@
       {"id": "P0.4", "t": "Read Handbuch + Readme.txt: rules, units, features checklist", "s": "done"}
     ]},
     {"id": "P1", "name": "Static inventory", "tasks": [
-      {"id": "P1.1", "t": "Strings: paths, UI text, file names, format hints", "s": "done"},
+      {"id": "P1.1", "t": "Strings: paths, UI text, file names, format hints", "s": "todo"},
       {"id": "P1.2", "t": "Imports: DirectX/Winsock/audio/video APIs to replace", "s": "todo"},
       {"id": "P1.3", "t": "PE resources: dialogs, menus, icons, string tables", "s": "todo"},
       {"id": "P1.4", "t": "Separate MFC library code from game code (signature matching)", "s": "todo"},
@@ -25,7 +25,7 @@
       {"id": "P2.2d", "t": "Map AutoData.cpr directory (names vs. bodies; 3rd row overlaps entry 2)", "s": "done"},
       {"id": "P2.2e", "t": "Identify the unlisted binary region in AutoData.cpr (0x1000-0x41B90, no directory row covers it)", "s": "done"},
       {"id": "P2.2f", "t": "Fix Main.cpr directory: names shifted by one record, walk breaks after ~30 records; map names to entries", "s": "todo"},
-      {"id": "P2.2g", "t": "Find the header of the 74,831-byte ml_phrasen text entry (arc_Read 0x1244F)", "s": "todo"},
+      {"id": "P2.2g", "t": "Find the header of the 74,831-byte ml_phrasen text entry (arc_Read 0x1244F)", "s": "done"},
       {"id": "P2.3", "t": "Extractor tool (Python) for .cpr archives. Done = every directory entry extracted, manifest of counts/sizes checked against the directory, --selfcheck asserts it", "s": "todo"},
       {"id": "P2.4", "t": "Image formats (sprites, terrain, UI) to PNG", "s": "todo"},
       {"id": "P2.5", "t": "Level / map / scenario files", "s": "todo"},
