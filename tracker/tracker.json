@@ -25,7 +25,7 @@
       {"id": "P2.2d", "t": "Map AutoData.cpr directory (names vs. bodies; 3rd row overlaps entry 2)", "s": "done"},
       {"id": "P2.2e", "t": "Identify the unlisted binary region in AutoData.cpr (0x1000-0x41B90, no directory row covers it)", "s": "done"},
       {"id": "P2.2f", "t": "Fix Main.cpr directory: names shifted by one record, walk breaks after ~30 records; map names to entries", "s": "todo"},
-      {"id": "P2.2g", "t": "Find the header of the 74,831-byte ml_phrasen text entry (arc_Read 0x1244F)", "s": "todo"},
+      {"id": "P2.2g", "t": "Find the header of the 74,831-byte ml_phrasen text entry (arc_Read 0x1244F)", "s": "done"},
       {"id": "P2.3", "t": "Extractor tool (Python) for .cpr archives. Done = every directory entry extracted, manifest of counts/sizes checked against the directory, --selfcheck asserts it", "s": "todo"},
       {"id": "P2.4", "t": "Image formats (sprites, terrain, UI) to PNG", "s": "todo"},
       {"id": "P2.5", "t": "Level / map / scenario files", "s": "todo"},
