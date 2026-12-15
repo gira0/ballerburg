@@ -5,13 +5,13 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**10 / 57 tasks done (17%)** `█████░░░░░░░░░░░░░░░░░░░░░░░░░`
+**11 / 57 tasks done (19%)** `██████░░░░░░░░░░░░░░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
 | P1 Static inventory | `░░░░░░░░░░░░░░░░░░░░` | 0/7 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `████████░░░░░░░░░░░░` | 5/12 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `██████████░░░░░░░░░░` | 6/12 |
 | P3 Program structure | `░░░░░░░░░░░░░░░░░░░░` | 0/7 |
 | P4 Game logic | `░░░░░░░░░░░░░░░░░░░░` | 0/8 |
 | P5 UI & content | `░░░░░░░░░░░░░░░░░░░░` | 0/4 |
@@ -53,7 +53,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ⬜ `P2.5` Level / map / scenario files
 - ⬜ `P2.6` Audio (Sound) to OGG/WAV; Videos to WebM
 - ⬜ `P2.7` ascaron.scripting.dll: is there a script language/data?
-- ⬜ `P2.8` cbs.ini, cdrombench.dat, config files
+- ✅ `P2.8` cbs.ini, cdrombench.dat, config files
 
 </details>
 
