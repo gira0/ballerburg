@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Pre-PR check for REA workers. Local, honor system, no CI needed. Run before every push:
 #   git fetch origin && scripts/check-pr.sh [--base REF] [--pr N]
-# Compares HEAD (plus the working tree) with the base (default origin/main). Exit 1 on any FAIL.
-# --pr N additionally checks the PR description of PR N through `gh` (run it after opening the PR).
+# Compares HEAD (plus the working tree) with its fork point from the base (default origin/main).
+# Exit 1 on any FAIL. The branch does not need to contain the latest base: it must only merge cleanly.
+# --pr N additionally checks the PR description of PR N through `gh api` (run it after opening the PR).
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
@@ -28,8 +29,13 @@ added="$({ git diff --name-only --diff-filter=AM "$BASE"...HEAD; git diff --name
 # 0. Branch hygiene
 br="$(git rev-parse --abbrev-ref HEAD)"
 [ "$br" = main ] && fail "on main; work on a branch (rea/<task-id> or the session branch)" || ok "branch $br"
-git merge-base --is-ancestor "$BASE" HEAD && ok "branch contains $BASE" \
-  || fail "branch is behind $BASE: rebase or merge it, then re-render the progress chart"
+FORK="$(git merge-base HEAD "$BASE")"
+if git merge-base --is-ancestor "$BASE" HEAD; then ok "branch contains $BASE"
+elif conflicts="$(git merge-tree --write-tree --name-only HEAD "$BASE" 2>/dev/null)"; then
+  ok "branch merges cleanly into $BASE (no need to merge $BASE first; do not re-render the chart)"
+else
+  fail "branch conflicts with $BASE in: $(printf '%s\n' "$conflicts" | sed -n '2,/^$/p' | tr '\n' ' ')"$'\n'"      merge $BASE, keep $BASE's version of generated files, see CLAUDE.md 'Parallel workers'"
+fi
 
 # 1. Game media and derivatives must not be in the change
 bad="$(printf '%s\n' "$added" | grep -E '^(ballerburg|extracted|extracted_out|tools|site)/' || true)"
@@ -69,63 +75,75 @@ if [ -n "$imgs" ]; then
   fi
 fi
 
-# 4. Tracker: valid, generated files fresh, progress chart present and changed
-python3 -I - <<'PY' || fail "tracker.json invalid (see message above)"
-import json, sys
-d = json.load(open("tracker/tracker.json"))
-ids, doing, bad = set(), [], []
-for p in d["phases"]:
-    for t in p["tasks"]:
-        if t["id"] in ids: bad.append(f"duplicate id {t['id']}")
-        ids.add(t["id"])
-        if t["s"] not in d["status_values"]: bad.append(f"{t['id']}: status {t['s']!r}")
-        if t["s"] == "doing": doing.append(t["id"])
-        if not t["id"].startswith(p["id"] + "."): bad.append(f"{t['id']} not in phase {p['id']}")
-if len(doing) > 1: bad.append(f"more than one task doing: {doing}")
-if bad: print("\n".join(bad)); sys.exit(1)
-print("ok:   tracker.json valid,", len(ids), "tasks")
-PY
-before="$(cat tracker/tracker.html README.md | sha256sum)"
-python3 tracker/build.py >/dev/null
-after="$(cat tracker/tracker.html README.md | sha256sum)"
-if [ "$before" = "$after" ]; then ok "tracker.html and README up to date"
-else fail "tracker.html/README were stale; build.py regenerated them, commit the result"; fi
+# 4. Tracker (tracker/phases.json + tracker/tasks/*.json): valid, progress chart new and showing a change
+python3 tracker/tasks.py check >/dev/null || { python3 tracker/tasks.py check; fail "tracker invalid (see message above)"; }
+python3 tracker/tasks.py check | sed 's/^ok:/ok:  /'
+python3 tracker/build.py >/dev/null || fail "tracker/build.py failed"
 
-tracker_changed=0; printf '%s\n' "$changed" | grep -qx 'tracker/tracker.json' && tracker_changed=1
-if [ "$tracker_changed" = 1 ]; then
-  pngs="$(printf '%s\n' "$added" | grep -E '^docs/pr/.*\.(png|svg)$' || true)"
-  [ -n "$pngs" ] && ok "progress image in change: $(echo "$pngs" | tr '\n' ' ')" \
-    || fail "tracker changed but no new docs/pr/*.png (render: python3 tracker/progress.py site, then magick)"
-  # chart must show the change: recompute deltas the way progress.py does
-  python3 -I - "$BASE" <<'PY' || fail "tracker delta vs base is zero or unreadable; the progress chart cannot show a change"
-import json, subprocess, sys
-base = json.loads(subprocess.run(["git", "show", f"{sys.argv[1]}:tracker/tracker.json"], capture_output=True, text=True, check=True).stdout)
-cur = json.load(open("tracker/tracker.json"))
-def c(d):
-    ts = [t for p in d["phases"] for t in p["tasks"]]
-    return sum(t["s"] == "done" for t in ts), len(ts)
-(b, bn), (a, an) = c(base), c(cur)
-st = {t["id"]: t["s"] for p in base["phases"] for t in p["tasks"]}
-moved = [t["id"] for p in cur["phases"] for t in p["tasks"] if st.get(t["id"]) != t["s"]]
-print(f"ok:   main {b}/{bn} done -> this branch {a}/{an} done; tasks moved/added: {', '.join(moved) or 'none'}")
-sys.exit(0 if moved else 1)
+# Generated or shared files: a task PR must not touch them (they made parallel PRs conflict)
+gen="$(printf '%s\n' "$changed" | grep -xE 'README\.md|tracker/tracker\.html|tracker/tracker\.json' || true)"
+if [ -n "$gen" ]; then
+  python3 -I - "$FORK" <<'PY' || fail "README.md progress section / tracker.html / tracker.json changed: they are generated on main; restore them (git checkout $BASE -- <file>)"
+import subprocess, sys, os
+def sect(s):
+    a, b = "<!-- TRACKER:START -->", "<!-- TRACKER:END -->"
+    return s[s.index(a):s.index(b)] if a in s and b in s else ""
+base = subprocess.run(["git", "show", f"{sys.argv[1]}:README.md"], capture_output=True, text=True).stdout
+cur = open("README.md").read()
+bad = sect(base) != sect(cur)
+for f in ("tracker/tracker.html", "tracker/tracker.json"):
+    tracked = subprocess.run(["git", "ls-files", "--error-unmatch", f], capture_output=True).returncode == 0
+    bad |= tracked
+sys.exit(1 if bad else 0)
 PY
-else
-  warn "tracker.json unchanged: every task PR must move a task (CONTINUE.md 2.3)"
 fi
 
-# 5. Evidence: every task newly done needs an entry in NOTES.md
-python3 -I - "$BASE" <<'PY' || fail "task(s) newly done without NOTES.md evidence (add address/offset + how verified)"
-import json, re, subprocess, sys
-base = json.loads(subprocess.run(["git", "show", f"{sys.argv[1]}:tracker/tracker.json"], capture_output=True, text=True, check=True).stdout)
-cur = json.load(open("tracker/tracker.json"))
-st = {t["id"]: t["s"] for p in base["phases"] for t in p["tasks"]}
-notes = open("NOTES.md").read()
-miss = [t["id"] for p in cur["phases"] for t in p["tasks"]
-        if t["s"] == "done" and st.get(t["id"]) != "done" and t["id"] not in notes]
-if miss: print("missing in NOTES.md:", ", ".join(miss)); sys.exit(1)
-print("ok:   NOTES.md mentions every newly done task")
+# A task PR is one that moves or adds a task (semantic diff against the fork point, not file paths)
+moved="$(python3 -I - "$FORK" <<'PY' || echo "?"
+import sys; sys.path.insert(0, "tracker"); import tasks as T
+b, c = T.flat(T.load_ref(sys.argv[1])), T.flat(T.load())
+print(" ".join(i for i in c if b.get(i, {}).get("s") != c[i]["s"]))
 PY
+)"
+tracker_changed=0; [ -n "$moved" ] && tracker_changed=1
+if [ "$moved" = "?" ]; then fail "cannot compare the tracker with the fork point $FORK"; tracker_changed=0; fi
+if [ "$tracker_changed" = 1 ]; then
+  ok "task PR: tasks moved/added: $moved"
+  shared="$(printf '%s\n' "$changed" | grep -xE 'NOTES\.md|CLAUDE\.md|CONTINUE\.md|README\.md|tracker/phases\.json|tracker/(build|progress|tasks)\.py|scripts/check-pr\.sh' || true)"
+  [ -z "$shared" ] && ok "no shared files touched" \
+    || fail "task PR edits shared files (put findings in notes/<task-id>-<slug>.md; tooling goes in its own PR):"$'\n'"$shared"
+  newpngs="$({ git diff --name-only --diff-filter=A "$BASE"...HEAD; git diff --name-only --diff-filter=A HEAD; git ls-files --others --exclude-standard; } | sort -u | grep -E '^docs/pr/.*\.(png|svg)$' || true)"
+  [ -n "$newpngs" ] && ok "new progress image: $(echo "$newpngs" | tr '\n' ' ')" \
+    || fail "task PR without a NEW docs/pr/<task-id>-progress.png (render: python3 tracker/progress.py site, then convert; never overwrite another PR's image)"
+  python3 -I - "$FORK" <<'PY'
+import sys; sys.path.insert(0, "tracker"); import tasks as T
+b, c = T.flat(T.load_ref(sys.argv[1])), T.flat(T.load())
+done = lambda d: sum(t["s"] == "done" for t in d.values())
+print(f"ok:   PR body line: base: {done(b)}/{len(b)} done -> this PR: {done(c)}/{len(c)} done")
+PY
+else
+  warn "no task moved: every task PR must move a task (tooling/process PRs are exempt)"
+fi
+modpngs="$(git diff --name-only --diff-filter=M "$BASE"...HEAD | grep -E '^docs/pr/' || true)"
+[ -z "$modpngs" ] || fail "modifies existing images of other PRs: $modpngs"
+
+# 5. Evidence: every task newly done or blocked needs a notes/ file of this branch naming it
+python3 -I - "$FORK" "$changed" <<'PY' || fail "task(s) newly done/blocked without evidence in a notes/*.md file changed by this branch"
+import sys, os; sys.path.insert(0, "tracker"); import tasks as T
+b, c = T.flat(T.load_ref(sys.argv[1])), T.flat(T.load())
+files = [f for f in sys.argv[2].split("\n") if f.startswith("notes/") and f.endswith(".md") and os.path.exists(f)]
+text = "".join(open(f).read() for f in files)
+need = [i for i in c if c[i]["s"] in ("done", "blocked") and b.get(i, {}).get("s") != c[i]["s"]]
+miss = [i for i in need if i not in text]
+if miss: print("missing in this branch's notes/ files:", ", ".join(miss)); sys.exit(1)
+if need: print("ok:   notes/ evidence for", ", ".join(need), "in", " ".join(files))
+PY
+# notes files: named by task id; editing another task's existing notes file is allowed but can conflict
+for f in $(printf '%s\n' "$changed" | grep -E '^notes/' || true); do
+  case "$(basename "$f")" in P[0-9]*.md|README.md) ;; *) fail "$f: notes files are named notes/<task-id>-<slug>.md" ;; esac
+done
+modnotes="$(git diff --name-only --diff-filter=M "$BASE"...HEAD -- notes/ || true)"
+[ -z "$modnotes" ] || warn "edits existing notes of earlier PRs (fine for corrections, may conflict with open PRs): $(echo "$modnotes" | tr '\n' ' ')"
 
 # 6. Tools: each changed tools_src/*.py needs a --selfcheck mode that asserts its claims
 for f in $(printf '%s\n' "$added" | grep -E '^tools_src/.*\.py$' || true); do
@@ -139,15 +157,19 @@ for f in $(printf '%s\n' "$added" | grep -E '^tools_src/.*\.py$' || true); do
   fi
 done
 
-# 7. PR description (optional, after opening the PR)
+# 7. PR description (optional, after opening the PR). REST only: gh pr view needs GraphQL, refused in cloud sessions.
 if [ -n "$PR" ]; then
-  body="$(gh pr view "$PR" --json body -q .body 2>/dev/null || true)"
-  [ -n "$body" ] || fail "cannot read PR $PR body"
-  echo "$body" | grep -qE 'docs/pr/[^ )]+\.(png|svg)' && ok "PR body links a docs/pr image" || fail "PR body has no docs/pr image"
-  echo "$body" | grep -qE 'main: *[0-9]+/[0-9]+ done *(->|→) *this PR: *[0-9]+/[0-9]+ done' \
-    && ok "PR body has the 'main: X/Y done -> this PR: X'/Y' done' line" || fail "PR body lacks the 'main: X/Y done -> this PR: X'/Y' done' line"
+  repo="$(git remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#\.git$##; s#^.*/git/##')"
+  body="$(gh api "repos/$repo/pulls/$PR" --jq .body 2>/dev/null || true)"
+  [ -n "$body" ] || fail "cannot read PR $PR body (gh api repos/$repo/pulls/$PR)"
+  if [ "$tracker_changed" = 1 ]; then
+    echo "$body" | grep -qE 'docs/pr/[^ )]+\.(png|svg)' && ok "PR body links a docs/pr image" || fail "PR body has no docs/pr image"
+    echo "$body" | grep -qE '(main|base): *[0-9]+/[0-9]+ done *(->|→) *this PR: *[0-9]+/[0-9]+ done' \
+      && ok "PR body has the 'base: X/Y done -> this PR: X'/Y' done' line" || fail "PR body lacks the 'base: X/Y done -> this PR: X'/Y' done' line"
+    echo "$body" | grep -qE 'notes/P[0-9]' && ok "PR body points to its notes/ file" || warn "PR body does not link its notes/<task-id>-*.md file"
+  fi
+  echo "$body" | grep -q 'claude-projects-attribution\|Requested by' && ok "requester attribution" || warn "PR body lacks the requester attribution lines (project threads)"
   echo "$body" | grep -q 'Generated with \[Claude Code\]\|Generated by \[Claude Code\]' && ok "attribution line" || fail "PR body lacks the attribution line"
-  echo "$body" | grep -qE 'NOTES\.md' && ok "PR body points to NOTES.md" || warn "PR body does not mention NOTES.md"
 fi
 
 echo
