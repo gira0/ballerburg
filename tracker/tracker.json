@@ -10,7 +10,7 @@
     ]},
     {"id": "P1", "name": "Static inventory", "tasks": [
       {"id": "P1.1", "t": "Strings: paths, UI text, file names, format hints", "s": "todo"},
-      {"id": "P1.2", "t": "Imports: DirectX/Winsock/audio/video APIs to replace", "s": "todo"},
+      {"id": "P1.2", "t": "Imports: DirectX/Winsock/audio/video APIs to replace", "s": "done"},
       {"id": "P1.3", "t": "PE resources: dialogs, menus, icons, string tables", "s": "todo"},
       {"id": "P1.4", "t": "Separate MFC library code from game code (signature matching)", "s": "todo"},
       {"id": "P1.5", "t": "Name MFC classes: CWinApp, CWnd subclasses, message maps", "s": "todo"},
