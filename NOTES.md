@@ -233,6 +233,62 @@ Transitions, in the order the code takes them:
 Not covered by this section (follow-up P3.8, P3.9): the menu screens. The code that sets DAT_0221D364, DAT_02378C75 and DAT_0053C374 from the UI is outside game_main_loop and was not traced. Also not traced: FUN_0040E970, the writers of DAT_00518DE0 and DAT_0052F080, and the meaning of DAT_0052BBCC.
 
 Renamed in the Ghidra project (names only, no bytes changed): game_startup (0x40d060), game_main_loop (0x40d413), app_init_instance (0x49ede0), frame_pace_and_dt (0x40e900), pump_messages (0x42d9b0), reset_keyboard_state (0x40ceb0), load_renderer_dll (0x4a18b0), renderer_call_slot_22d0 (0x4a22d0), renderer_call_slot_21a0 (0x4a21a0), load_player_dat (0x40cfd0), setup_round_tables (0x411f20; sine and random tables, unverified), noop_hook (0x40cb10).
+## Map rendering, input, media, data buffer (P3.4 to P3.7; tool: `tools_src/data_section_map.py`, `--selfcheck` passes on the local exe, REA xrefs as cross-check)
+Reproduce: `python3 -I tools_src/data_section_map.py extracted/exe/Ballerburg.exe --selfcheck` (about 0.3 s). Add `--iat <name> ...` to list the code sites of an import.
+Media note: the ISO (fetched by REST, see project memory) holds no `d3d_dll.dll`, `VTO.dll`, `mss32.dll`, `SchnellTransfer.dll` or `AIM.dll` (checked with `7z l`). So the call targets of those DLLs are seen only from the exe side (IAT slots and call sites), never from their code.
+
+### Section layout (P3.7)
+- `.text` VA 0x401000 size 0xEBE56; `.rdata` VA 0x4ED000; `.data` VA 0x4FE000, VirtualSize 0x1EC6268 (32,268,904 bytes), file-backed 0x3E000 (253,952 bytes), zero-filled 32,014,952 bytes; `.rsrc` VA 0x23C5000 (0x3B70 bytes).
+- So the "32 MB .data buffer" is the static `.data` section, not one allocated block. Only its first 248 KB come from the file; the other 98% is zeroed at load.
+- Byte scan of `.text` for dwords in the `.data` range: 63,829 hits, 19,338 distinct targets. 11,374 point into the file-backed head (0x4FE000 to 0x53C000), 52,455 into the zero-fill. Hits are per 1 MB bucket: most in +0 MB (13,354) and at the top end +28 to +30 MB (4,284 / 6,307 / 11,146). The scan is not an instruction decode, so small constants can count too (e.g. 0x6A006A, 0xFFE181 are probably not globals).
+- Named globals found in the `.data` range (REA xrefs or pseudo code):
+  - `DAT_0222B570`: LoadLibrary handle for `d3d_dll.dll`. Stored by `FUN_004A18B0`.
+  - `_DAT_0222B414`, `_DAT_0222B3E4`, `_DAT_0222B3B0`: function-pointer slots. The thunks `FUN_004A2000`, `FUN_004A20B0`, `FUN_004A21A0` are only `jmp [slot]`. These slots are the renderer and driver dispatch, filled after `d3d_dll` loads (the 193 `sgl_*` names of P1.2 are resolved into the same region).
+  - `DAT_0051A640`: screen width as set from settings (read by `FUN_00411860`, see Resolution).
+  - `DAT_0239AB9A/9B/9C`: music, effect and speech volumes (written by `FUN_00411860`).
+  - `DAT_02399D40..DAT_02399DD1` and the 10 x 0x20 table at `DAT_02399E40`, initialised to 35999 by `FUN_004A1600`. Unverified meaning (probably per-slot timing or sound state).
+- Not identified: what the big zero-fill ranges (+1 MB to +27 MB) hold. The most referenced addresses (0x2191E74, 0x52DCB4, 0x2378C6C) are not yet named. Open follow-up, not a P3.7 blocker.
+
+### Rendering path (P3.4)
+- The import table has no DirectDraw, Direct3D or DirectInput import (see P1.2). The 3D path is `d3d_dll.dll`, loaded by `FUN_004A18B0` (`LoadLibraryA`, string at VA 0x519040, the xref REA gives is code 0x40D0A9 in the startup `FUN_0040D060`, and the scan finds the operand there).
+- `FUN_004A18B0` returns 0 if `LoadLibraryA` fails or if `FUN_004A18F0` cannot resolve every `sgl_*` export. It then calls `FUN_004A1990` (cleanup). Whether `FUN_0040D060` then picks a GDI path is **not verified** (its pseudo code is too long for REA's output limit, so only callee lists were read).
+- GDI path: 40 IAT-slot references from code, all in GDI32: `BitBlt` (2 sites, at 0x4CE4D4 and 0x4CF850), plus `CreateDIBitmap`, `CreateCompatibleDC`, `PatBlt`, `SetStretchBltMode`, `SelectPalette`, `GetDeviceCaps`. The callers of these sites are not traced. An MFC `CDC` wrapper is a guess, not verified.
+- Output path summary: 3D through `sgl_*` (if `d3d_dll` loads), otherwise GDI through MFC `CDC`. There is no other display API.
+
+### Resolution (P3.4)
+- `FUN_00411860` writes `settings.dat` (format strings `ResolutionX = %d` at VA 0x51919C, `ResolutionY = %d` at 0x519188, plus `ScreenDepth`, `TextureDetail`, `TextureDepth`, `EffectVolume`, `SpeechVolume`, `MusicVolume`; the header is "Diese Datei wird automatisch erstellt"). Its switch maps the width in `DAT_0051A640` to a height:
+  - 640 to 480 (0x280 to 0x1E0), 800 to 600 (0x320 to 0x258), 1024 to 768 (0x400 to 0x300), 1280 to 1024 (0x500 to 0x400), 1600 to 1200 (0x640 to 0x4B0), 2048 to 1536 (0x800 to 0x600). Any other width uses a default pointer (not decoded).
+- Shipped data folders match the three modes in the media: `Data/640x480`, `Data/800x600`, `Data/1024x768`, 21 entries each (the 1280, 1600 and 2048 modes have no data folder).
+- Art is also chosen by resolution prefix: the names `images/Fonts/Font640.tga`, `0640Karte.tga` and `1024Font_14.tga`, `1024Kompass.tga` (`0640` and `1024` are seen; no `0800` name is verified), and by colour depth `%dBit` in the path. The format that builds `640x480` from the width and height is **not** found as a string (no `%dx%d` in the strings), so the folder choice is unverified.
+
+### Input (P3.5)
+- Win32 input only (no DirectInput): `GetKeyState` (8+ code sites, e.g. 0x4B41C9, 0x4D4351, 0x4E2040), `GetKeyboardState`, `SetKeyboardState`, `PeekMessageA`, `GetMessageA`, `GetMessageTime`, `GetMessagePos`, `WindowFromPoint` (USER32 has 85 IAT-slot references in code in total).
+- Mouse and keyboard injection: `SetCapture` (4 sites: 0x42EA38, 0x4CB354, 0x4DE26E, 0x4DE39B), `mouse_event` (0x42E9EF, 0x4CB34E), `keybd_event` (0x42DC07, 0x4CB31E). The cluster 0x42DC00 to 0x42EA40 may be a self-input or demo path. Unverified.
+- `SetWindowsHookExA` (5 sites: 0x4CB414, 0x4CC0AA, 0x4CC60C, 0x4D3ECB, 0x4D8505) is probably MFC's window-creation hook (MFC `AfxHookWindowCreate`). Unverified. The window procedure's message table was not traced (open).
+
+### Audio (P3.6: Miles, mss32)
+- `mss32.dll`: 57 functions, 377 IAT-slot references in code. Startup `_AIL_startup` at 0x4A3B65 and 0x4AC5E0; `_AIL_waveOutOpen` at 0x4A3B86; `_AIL_init_sample` at 0x4A3C97 and 0x4AC5B6. Streams: `_AIL_open_stream` at 0x4A805B, 0x4A81B0, 0x4A8414, 0x4AC6D2. Codec check: `_AIL_file_type` at 0x4A8A33 and `_AIL_decompress_ASI` at 0x4A8A67 (the ASI decoder for mp3, consistent with the media). 
+- Media: `Sound/*.mp3` (music `Menue.mp3`, `Level*.mp3`, `MedaillenFanfare.mp3`), `Sound/Speech/%s%.1d.mp3` (format at VA 0x529C78), `Sound/atmos/*.mp3` (VA 0x533F10 and later). These are streamed by Miles; the decoder is not checked beyond the import names.
+- Timing: `timeGetTime` 11 call sites (first at 0x40D10F, in the startup range), `timeBeginPeriod` once.
+
+### Video (P3.6: SKDN / VTO.dll)
+- `VTO.dll` (6 exports, see P1.2). Call sites: `SKDN_Init` 0x431B1F, `SKDN_InitVideo` 0x465A5C, `SKDN_StartVideo` 0x465A7A, `SKDN_RenderVideoFrame` 0x465B50, `SKDN_CloseVideo` 0x4659DB and 0x465ABC. The cluster 0x4659DB to 0x465B50 is the video player. Calls are made through IAT slots from one block at 0x4AC774 to 0x4AC792, which is the init sequence.
+- Media: `Videos/*.bik` (15 files: Intro, Kampagne1 to 4, the weapon clips, Zeppelin, ...). The format `Videos\%s.bik` (VA 0x528880) is used at 0x435F9B. Frame dump: `VideoStream/Picture_%.4d` (VA 0x519094) at 0x411620, the `.bmp` variant (VA 0x5190B0) is in the same table; `Videos/%.4d/%s_%.4d.sks` (VA 0x529C90) at 0x465A43. Whether `VTO.dll` decodes Bink is **unverified**: the DLL is not on the media.
+
+### Open follow-ups (not tracked as tasks; this PR touches only P3.4 to P3.7)
+- Trace the caller that chooses the GDI or d3d path after `FUN_004A18B0` returns 0 (needs a shorter pseudo-code window around 0x40D0A9).
+- Trace the window procedure message table (WM_KEYDOWN, WM_LBUTTONDOWN) and the `SetCapture` cluster at 0x42DC00 to 0x42EA40.
+- Name the top-referenced `.data` globals (0x2191E74, 0x52DCB4, 0x2378C6C, 0x2378C54) and check whether any region is used as a heap.
+
+## PE resources (P1.3; tool: `tools_src/pe_resources.py`, `--selfcheck` passes on the local exe, no REA needed)
+- Reproduce: `python3 -I tools_src/pe_resources.py --selfcheck extracted/exe/Ballerburg.exe` (summary: drop `--selfcheck`; with an output dir as second argument it writes `manifest.json`, which holds game text and stays in `extracted_out/`).
+- `.rsrc` is at RVA 0x1FC5000 (VA 0x23C5000), directory size 0x3B70, raw size 0x4000. Resource tree: 24 leaves, 13,762 bytes of data, all inside the file and the section. Parser consumes each dialog and string block to its declared end (padding under 4 bytes).
+- **Types present:** DIALOG 2 (ids 103 and 30721), STRING 11 blocks = 72 strings (ids 61440 to 61888, i.e. 0xF000 to 0xF1C0, 16 per block), GROUP_ICON 1 (id 128, two entries 16x16 and 32x32, 8 bpp, icon ids 1 and 2), ICON 2, GROUP_CURSOR 1 (id 30977, two cursors 32x64 and 16x32, 1 bpp), CURSOR 2 (ids 3 and 4), BITMAP 4 (id 26567 at 70x39 4 bpp; ids 30994 to 30996 at 12x10, 39x13 and 33x11 4 bpp), VERSION 1 (file and product version 1.0.0.1).
+- **Types absent:** MENU, ACCELERATOR, RCDATA, MANIFEST, FONT. No menu resource means the menu bar is built in code (inference from the absence; not yet traced to a `CreateMenu` call).
+- **Dialogs:** 103 has 4 controls (button 1000, edit 1001, static 1002 and 1003), font 8 pt, caption and popup styles. 30721 has 5 controls (static 65535, listbox 100, buttons 1, 2 and 57670), font 8 pt. Dialog captions and control texts are in `extracted_out/resources/Ballerburg/manifest.json`, not copied here.
+- **Spawn.exe:** its `.rsrc` is byte-identical to Ballerburg.exe's (16,384 bytes, 0 differing), and the parser gives the same counts. The two files differ only outside the resource section (903,361 differing bytes in total, which is code and data). So resources do not separate the two binaries.
+- Open (not done here): the dialog-to-code mapping (which `DoModal` or `CreateDialog` call uses 103 and 30721), and the string-table IDs as referenced from code. Both need REA xrefs.
+
 ## Capture protocol (P7.0; doc: `docs/capture-protocol.md`)
 - Status: done as a protocol only. Nothing has been run on the original yet; P7.1 needs one desktop session of the user (see the doc, section 6).
 - Covers: setup and hash check of the user's own `Ballerburg.exe` (and `Spawn.exe`), fixed settings (windowed, sound off, comment level "Alle"), four free-play scenarios S01 to S04, three repeats per scenario, per-shot screenshots (before, impact, result), and one CSV record sheet per run. Captures stay outside the repo; only the CSV and exe hashes are handed back.
