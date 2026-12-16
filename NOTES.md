@@ -233,3 +233,8 @@ Transitions, in the order the code takes them:
 Not covered by this section (follow-up P3.8, P3.9): the menu screens. The code that sets DAT_0221D364, DAT_02378C75 and DAT_0053C374 from the UI is outside game_main_loop and was not traced. Also not traced: FUN_0040E970, the writers of DAT_00518DE0 and DAT_0052F080, and the meaning of DAT_0052BBCC.
 
 Renamed in the Ghidra project (names only, no bytes changed): game_startup (0x40d060), game_main_loop (0x40d413), app_init_instance (0x49ede0), frame_pace_and_dt (0x40e900), pump_messages (0x42d9b0), reset_keyboard_state (0x40ceb0), load_renderer_dll (0x4a18b0), renderer_call_slot_22d0 (0x4a22d0), renderer_call_slot_21a0 (0x4a21a0), load_player_dat (0x40cfd0), setup_round_tables (0x411f20; sine and random tables, unverified), noop_hook (0x40cb10).
+## Capture protocol (P7.0; doc: `docs/capture-protocol.md`)
+- Status: done as a protocol only. Nothing has been run on the original yet; P7.1 needs one desktop session of the user (see the doc, section 6).
+- Covers: setup and hash check of the user's own `Ballerburg.exe` (and `Spawn.exe`), fixed settings (windowed, sound off, comment level "Alle"), four free-play scenarios S01 to S04, three repeats per scenario, per-shot screenshots (before, impact, result), and one CSV record sheet per run. Captures stay outside the repo; only the CSV and exe hashes are handed back.
+- Unverified: whether the terrain seed is shown in the game, whether Wine matches native Windows for these scenarios, and whether timing (`timeGetTime`, `FUN_0040d060`) changes shot results. The three repeats test the last one only.
+- Frida tracing (P7.2) is not part of the protocol yet; it needs its own hook script.
