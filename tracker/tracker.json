@@ -14,8 +14,8 @@
       {"id": "P1.3", "t": "PE resources: dialogs, menus, icons, string tables", "s": "todo"},
       {"id": "P1.4", "t": "Separate MFC library code from game code (signature matching)", "s": "todo"},
       {"id": "P1.5", "t": "Name MFC classes: CWinApp, CWnd subclasses, message maps", "s": "todo"},
-      {"id": "P1.6", "t": "Identify the 50-byte overlay", "s": "todo"},
-      {"id": "P1.7", "t": "Diff Ballerburg.exe vs Spawn.exe (what differs)", "s": "todo"}
+      {"id": "P1.6", "t": "Identify the 50-byte overlay", "s": "done"},
+      {"id": "P1.7", "t": "Diff Ballerburg.exe vs Spawn.exe (what differs)", "s": "done"}
     ]},
     {"id": "P2", "name": "Data formats (extracted/Data, Sound, Videos)", "tasks": [
       {"id": "P2.1", "t": "Inventory all files: type, size, magic bytes", "s": "done"},

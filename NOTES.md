@@ -3,7 +3,7 @@
 ## Ballerburg.exe
 - PE32 x86, image base 0x400000, entry 0xb9fd8 (in .text). Not packed (.text entropy 6.82).
 - Sections: .text 6.82, .rdata 4.96, .data 4.89 (32 MB in memory, 253 KB on disk: big static buffer), .rsrc 4.35.
-- MFC statically linked (olepro32/oledlg imports); 50-byte overlay after last section (unidentified).
+- MFC statically linked (olepro32/oledlg imports); the 50 bytes after the last section are a CodeView NB10 debug record (P1.6, see the end of this file).
 - Ghidra inventory: 3989 procedures, 2728 strings (coverage unknown).
 - Spawn.exe: another build, .text 16 bytes shorter, entry 0xb9fc8.
 
@@ -163,3 +163,38 @@ Next: P1.2 (imports) will check which of these DLLs are real IAT imports and whi
 - `extracted/WS2/` contains `WS2_32.DLL`, `WS2HELP.DLL`, `WS2THK.DLL`. These are Microsoft Winsock 2 binaries shipped with the game (the shipping reason is not verified). They are not imported by `Ballerburg.exe`. `WS2_32.DLL` imports ADVAPI32, KERNEL32, MSVCRT, USER32 and WS2HELP (90 functions in total), so it is a Winsock stub layer, not a DirectX one.
 - `extracted/directx/` holds only setup files (`dxsetup.exe`, `dsetup.dll`, `setupapi.dll`, ...). They are an installer, not a runtime.
 - Minor: the `Spawn.exe` string list matches `Ballerburg.exe` (same DLL names). Its import table is not compared here (P1.7).
+
+## Overlay and Spawn.exe diff (P1.6, P1.7; tools: `tools_src/pe_overlay.py`, `tools_src/rea_procs_map.py`, `tools_src/pe_diff.py`; all `--selfcheck` pass on the local media)
+
+**P1.6: the 50-byte overlay is a CodeView NB10 record, not appended data.** `pe_overlay.py` (pure stdlib).
+- Both files are 1,310,770 bytes. The last section (.rsrc) ends at file offset 0x140000; bytes 0x140000..0x140031 are the overlay.
+- The debug directory (data directory 6, one entry, type 2 = CODEVIEW) points at exactly that range: PointerToRawData 0x140000, SizeOfData 50.
+- Layout: `NB10` signature, 4 zero bytes (offset field), TimeDateStamp, Age (4 bytes each), then the PDB path `D:\Projects\Odin\Release\Odin.pdb` with a NUL (34 bytes). 16 + 34 = 50.
+- Ballerburg.exe: TimeDateStamp 0x3BFA5340 (2001-11-20 12:57:36 UTC), Age 2. Spawn.exe: 0x3BFA5521 (13:05:37 UTC), Age 1. Same PDB path. Both builds are from the same project; the PDB itself is not on the media.
+- No certificate table (data directory 4 is 0,0) and no checksum. So nothing protects or hides data there; it is debug metadata. (The name "Odin" is the internal project name of the build.)
+- Command: `python3 -I tools_src/pe_overlay.py --selfcheck`.
+
+**P1.7: what differs between Ballerburg.exe (A) and Spawn.exe (B).**
+- Headers: entry point A 0xB9FD8, B 0xB9FC8. Section names, VAs and sizes are equal except .text: VirtualSize A 966,230, B 966,214, so B's code is **16 bytes shorter** (net). Raw .text size is the same (966,656 on disk).
+- Section bytes (same file offset): .rsrc identical; .rdata 2,770 bytes differ; .data 29,544 bytes differ (raw size equal); .text differs everywhere after the first call displacement, so it needs the function-level view below.
+- Function list: REA `list_procedures` on both files gives 3,989 procedures, 3,404 internal starts each (`rea_procs_map.py`, maps written to `extracted_out/`, gitignored). Each A function is compared with B at the same VA (delta 0) or 16 bytes lower (delta 16), with E8/E9 rel32 operands masked for one class.
+
+| class (A function vs B at delta) | count | meaning |
+|---|---|---|
+| same (delta 0) | 26 | identical bytes, same VA |
+| same-call (delta 0) | 37 | identical except E8/E9 operands |
+| moved (delta 16) | 2,428 | identical bytes, 16 lower in B |
+| moved-call (delta 16) | 19 | identical except E8/E9 operands |
+| moved-abs16 | 426 | differs only in 32-bit fields that differ by exactly 16 (absolute code addresses that moved with the 16 bytes) |
+| changed | 465 | other byte differences (1 to 186 bytes per function) |
+| no start in B | 3 | A-only: `Catch@0040d5e9` (1,969 bytes), `Catch@0040dd9a` (2,131), `Catch@0040e5ed` (787) |
+| B-only starts | 17 | B starts with no A match: `Catch@0040d556` (2,101), `Catch@0040dd8b`, `Catch@0040e5de`, `Unwind@...` stubs, 8- and 16-byte `FUN_` entries |
+
+- Address map: functions from 0x401000 to 0x40D403 match at delta 0 (except the changed ones). Functions from 0x40E900 to the end of .text match at delta 16 (the first "moved" function is at 0x40E900, the last at 0x4ECE44). So the net 16 bytes are removed inside **0x40D413..0x40E8FF**, the exception-handler (`Catch@`) funclet region. The changed/A-only/B-only entries cluster there: FUN_0040D413 (A 470 bytes, B 147 bytes shorter), Catch@0040D5E9 vs Catch@0040D556 (B starts 147 bytes earlier), Catch@0040DD9A vs 0040DD8B (15 earlier, same size), Catch@0040E5ED (787 bytes) vs 0040E5DE (786 bytes, 15 earlier).
+- Not one 16-byte block: the sizes inside that region add up to the net -16, but individually they differ (-147, +132, -15, -1 and others), and 465 functions have small absolute-operand differences of 8 or other sizes, not only 16. So the two builds differ in more places than a single insertion; the net 16 bytes is certain (section size), the individual edits are not yet explained.
+- Verified: section sizes and entry point (both builds), NB10 fields, the function classes above (`--selfcheck` asserts the counts). Not verified: the instruction-level content of the changed functions, whether Spawn is a debug/demo build or a different feature set, and whether the 17 B-only starts are real functions or REA splitting artefacts.
+- Reproduce (needs the REA daemon: `python3 scripts/rea-call.py start`):
+  `python3 -I tools_src/rea_procs_map.py extracted/exe/Ballerburg.exe extracted_out/procs_ballerburg.map --selfcheck`,
+  the same for `Spawn.exe` into `extracted_out/procs_spawn.map`, then
+  `python3 -I tools_src/pe_diff.py extracted/exe/Ballerburg.exe extracted/exe/Spawn.exe --map-a extracted_out/procs_ballerburg.map --map-b extracted_out/procs_spawn.map --selfcheck`.
+- Follow-up (new tracker work): instruction-level diff of the 0x40D413..0x40E8FF region of both files (REA `procedure_assembly` on the Catch funclets), and the 465 "changed" functions grouped by the absolute value they change.
