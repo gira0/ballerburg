@@ -5,12 +5,12 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**41 / 72 tasks done (56%)** `█████████████████░░░░░░░░░░░░░`
+**41 / 73 tasks done (56%)** `█████████████████░░░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
-| P1 Static inventory | `██████████████████░░` | 8/9 |
+| P1 Static inventory | `████████████████░░░░` | 8/10 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 15/17 |
 | P3 Program structure | `██████████████████░░` | 11/12 |
 | P4 Game logic | `██░░░░░░░░░░░░░░░░░░` | 1/11 |
@@ -35,7 +35,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P1.3` PE resources: dialogs, menus, icons, string tables
 - ✅ `P1.4` Separate MFC library code from game code (signature matching)
 - ✅ `P1.4b` Create Ghidra functions at the 625 MFC seed addresses, then split MFC vs game code by owner
-- ⬜ `P1.4c` Resolve indirect calls and vtable slots to finish the game vs other split
+- 🟥 `P1.4c` Resolve indirect calls and vtable slots to finish the game vs other split
+- ⬜ `P1.4d` Resolve 1554 register and vtable call sites to shrink the other group
 - ✅ `P1.5` Name MFC classes: CWinApp, CWnd subclasses, message maps
 - ✅ `P1.6` Identify the 50-byte overlay
 - ✅ `P1.7` Diff Ballerburg.exe vs Spawn.exe (what differs)
