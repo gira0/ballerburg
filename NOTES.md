@@ -198,3 +198,10 @@ Next: P1.2 (imports) will check which of these DLLs are real IAT imports and whi
   the same for `Spawn.exe` into `extracted_out/procs_spawn.map`, then
   `python3 -I tools_src/pe_diff.py extracted/exe/Ballerburg.exe extracted/exe/Spawn.exe --map-a extracted_out/procs_ballerburg.map --map-b extracted_out/procs_spawn.map --selfcheck`.
 - Follow-up (new tracker work): instruction-level diff of the 0x40D413..0x40E8FF region of both files (REA `procedure_assembly` on the Catch funclets), and the 465 "changed" functions grouped by the absolute value they change.
+
+## Capture protocol (P7.0; doc: `docs/capture-protocol.md`)
+- Status: done as a protocol only. Nothing has been run on the original yet; P7.1 needs one desktop session of the user (see the doc, section 6).
+- Covers: setup and hash check of the user's own `Ballerburg.exe` (and `Spawn.exe`), fixed settings (windowed, sound off, comment level "Alle"), four free-play scenarios S01 to S04, three repeats per scenario, per-shot screenshots (before, impact, result), and one CSV record sheet per run. Captures stay outside the repo; only the CSV and exe hashes are handed back.
+- Unverified: whether the terrain seed is shown in the game, whether Wine matches native Windows for these scenarios, and whether timing (`timeGetTime`, `FUN_0040d060`) changes shot results. The three repeats test the last one only.
+- Frida tracing (P7.2) is not part of the protocol yet; it needs its own hook script.
+
