@@ -128,5 +128,5 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 
 </details>
 
-⬜ todo · 🟨 doing · ✅ done · 🟥 blocked. Source: [`tracker/tracker.json`](tracker/tracker.json), rendered by `tracker/build.py`.
+⬜ todo · 🟨 doing · ✅ done · 🟥 blocked. Source: [`tracker/tasks/`](tracker/tasks) (one file per task), rendered on main by `tracker/build.py --readme` (workflow `tracker-readme`); do not edit this section in a PR.
 <!-- TRACKER:END -->
