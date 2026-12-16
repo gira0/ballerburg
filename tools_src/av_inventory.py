@@ -140,7 +140,7 @@ def selfcheck(root):
 if __name__ == '__main__':
     args = sys.argv[1:]
     if args[:1] == ['--selfcheck']:
-        selfcheck(args[1])
+        selfcheck(args[1] if len(args) > 1 else 'extracted')
     else:
         root, out = args[0], args[1]
         rows = build(root, out, '--convert' in args)
