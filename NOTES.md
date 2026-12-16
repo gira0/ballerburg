@@ -210,3 +210,9 @@ Media note: the ISO (fetched by REST, see project memory) holds no `d3d_dll.dll`
 - Trace the caller that chooses the GDI or d3d path after `FUN_004A18B0` returns 0 (needs a shorter pseudo-code window around 0x40D0A9).
 - Trace the window procedure message table (WM_KEYDOWN, WM_LBUTTONDOWN) and the `SetCapture` cluster at 0x42DC00 to 0x42EA40.
 - Name the top-referenced `.data` globals (0x2191E74, 0x52DCB4, 0x2378C6C, 0x2378C54) and check whether any region is used as a heap.
+
+## Capture protocol (P7.0; doc: `docs/capture-protocol.md`)
+- Status: done as a protocol only. Nothing has been run on the original yet; P7.1 needs one desktop session of the user (see the doc, section 6).
+- Covers: setup and hash check of the user's own `Ballerburg.exe` (and `Spawn.exe`), fixed settings (windowed, sound off, comment level "Alle"), four free-play scenarios S01 to S04, three repeats per scenario, per-shot screenshots (before, impact, result), and one CSV record sheet per run. Captures stay outside the repo; only the CSV and exe hashes are handed back.
+- Unverified: whether the terrain seed is shown in the game, whether Wine matches native Windows for these scenarios, and whether timing (`timeGetTime`, `FUN_0040d060`) changes shot results. The three repeats test the last one only.
+- Frida tracing (P7.2) is not part of the protocol yet; it needs its own hook script.
