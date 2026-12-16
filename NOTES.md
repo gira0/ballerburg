@@ -164,6 +164,15 @@ Next: P1.2 (imports) will check which of these DLLs are real IAT imports and whi
 - `extracted/directx/` holds only setup files (`dxsetup.exe`, `dsetup.dll`, `setupapi.dll`, ...). They are an installer, not a runtime.
 - Minor: the `Spawn.exe` string list matches `Ballerburg.exe` (same DLL names). Its import table is not compared here (P1.7).
 
+## PE resources (P1.3; tool: `tools_src/pe_resources.py`, `--selfcheck` passes on the local exe, no REA needed)
+- Reproduce: `python3 -I tools_src/pe_resources.py --selfcheck extracted/exe/Ballerburg.exe` (summary: drop `--selfcheck`; with an output dir as second argument it writes `manifest.json`, which holds game text and stays in `extracted_out/`).
+- `.rsrc` is at RVA 0x1FC5000 (VA 0x23C5000), directory size 0x3B70, raw size 0x4000. Resource tree: 24 leaves, 13,762 bytes of data, all inside the file and the section. Parser consumes each dialog and string block to its declared end (padding under 4 bytes).
+- **Types present:** DIALOG 2 (ids 103 and 30721), STRING 11 blocks = 72 strings (ids 61440 to 61888, i.e. 0xF000 to 0xF1C0, 16 per block), GROUP_ICON 1 (id 128, two entries 16x16 and 32x32, 8 bpp, icon ids 1 and 2), ICON 2, GROUP_CURSOR 1 (id 30977, two cursors 32x64 and 16x32, 1 bpp), CURSOR 2 (ids 3 and 4), BITMAP 4 (id 26567 at 70x39 4 bpp; ids 30994 to 30996 at 12x10, 39x13 and 33x11 4 bpp), VERSION 1 (file and product version 1.0.0.1).
+- **Types absent:** MENU, ACCELERATOR, RCDATA, MANIFEST, FONT. No menu resource means the menu bar is built in code (inference from the absence; not yet traced to a `CreateMenu` call).
+- **Dialogs:** 103 has 4 controls (button 1000, edit 1001, static 1002 and 1003), font 8 pt, caption and popup styles. 30721 has 5 controls (static 65535, listbox 100, buttons 1, 2 and 57670), font 8 pt. Dialog captions and control texts are in `extracted_out/resources/Ballerburg/manifest.json`, not copied here.
+- **Spawn.exe:** its `.rsrc` is byte-identical to Ballerburg.exe's (16,384 bytes, 0 differing), and the parser gives the same counts. The two files differ only outside the resource section (903,361 differing bytes in total, which is code and data). So resources do not separate the two binaries.
+- Open (not done here): the dialog-to-code mapping (which `DoModal` or `CreateDialog` call uses 103 and 30721), and the string-table IDs as referenced from code. Both need REA xrefs.
+
 ## Capture protocol (P7.0; doc: `docs/capture-protocol.md`)
 - Status: done as a protocol only. Nothing has been run on the original yet; P7.1 needs one desktop session of the user (see the doc, section 6).
 - Covers: setup and hash check of the user's own `Ballerburg.exe` (and `Spawn.exe`), fixed settings (windowed, sound off, comment level "Alle"), four free-play scenarios S01 to S04, three repeats per scenario, per-shot screenshots (before, impact, result), and one CSV record sheet per run. Captures stay outside the repo; only the CSV and exe hashes are handed back.
