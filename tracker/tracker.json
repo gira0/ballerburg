@@ -39,10 +39,10 @@
       {"id": "P3.1", "t": "Entry, InitInstance, startup sequence", "s": "todo"},
       {"id": "P3.2", "t": "Main loop and timing (fixed step? frame-based?)", "s": "todo"},
       {"id": "P3.3", "t": "Game state machine (menu, setup, play, end)", "s": "todo"},
-      {"id": "P3.4", "t": "Rendering path (GDI/DirectDraw), resolutions 640/800/1024", "s": "todo"},
-      {"id": "P3.5", "t": "Input handling (mouse, keyboard)", "s": "todo"},
-      {"id": "P3.6", "t": "Audio/video playback path", "s": "todo"},
-      {"id": "P3.7", "t": "The 32 MB .data buffer: what lives there", "s": "todo"}
+      {"id": "P3.4", "t": "Rendering path (GDI/DirectDraw), resolutions 640/800/1024", "s": "done"},
+      {"id": "P3.5", "t": "Input handling (mouse, keyboard)", "s": "done"},
+      {"id": "P3.6", "t": "Audio/video playback path", "s": "done"},
+      {"id": "P3.7", "t": "The 32 MB .data buffer: what lives there", "s": "done"}
     ]},
     {"id": "P4", "name": "Game logic", "tasks": [
       {"id": "P4.1", "t": "Core data structures (players, castles, cannons, terrain)", "s": "todo"},
