@@ -5,14 +5,14 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**15 / 61 tasks done (24%)** `███████░░░░░░░░░░░░░░░░░░░░░░░`
+**19 / 61 tasks done (31%)** `█████████░░░░░░░░░░░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
 | P1 Static inventory | `███░░░░░░░░░░░░░░░░░` | 1/7 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `███████████░░░░░░░░░` | 9/16 |
-| P3 Program structure | `░░░░░░░░░░░░░░░░░░░░` | 0/7 |
+| P3 Program structure | `███████████░░░░░░░░░` | 4/7 |
 | P4 Game logic | `░░░░░░░░░░░░░░░░░░░░` | 0/8 |
 | P5 UI & content | `░░░░░░░░░░░░░░░░░░░░` | 0/4 |
 | P6 Networking & side programs | `░░░░░░░░░░░░░░░░░░░░` | 0/3 |
@@ -66,10 +66,10 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ⬜ `P3.1` Entry, InitInstance, startup sequence
 - ⬜ `P3.2` Main loop and timing (fixed step? frame-based?)
 - ⬜ `P3.3` Game state machine (menu, setup, play, end)
-- ⬜ `P3.4` Rendering path (GDI/DirectDraw), resolutions 640/800/1024
-- ⬜ `P3.5` Input handling (mouse, keyboard)
-- ⬜ `P3.6` Audio/video playback path
-- ⬜ `P3.7` The 32 MB .data buffer: what lives there
+- ✅ `P3.4` Rendering path (GDI/DirectDraw), resolutions 640/800/1024
+- ✅ `P3.5` Input handling (mouse, keyboard)
+- ✅ `P3.6` Audio/video playback path
+- ✅ `P3.7` The 32 MB .data buffer: what lives there
 
 </details>
 
