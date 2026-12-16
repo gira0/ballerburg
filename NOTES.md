@@ -164,7 +164,6 @@ Next: P1.2 (imports) will check which of these DLLs are real IAT imports and whi
 - `extracted/directx/` holds only setup files (`dxsetup.exe`, `dsetup.dll`, `setupapi.dll`, ...). They are an installer, not a runtime.
 - Minor: the `Spawn.exe` string list matches `Ballerburg.exe` (same DLL names). Its import table is not compared here (P1.7).
 
-<<<<<<< HEAD
 ## Scripting DLL and Autorun/level data (P2.7; P2.5 partial; tools: `tools_src/scripting_dll_probe.py`, `tools_src/autodata_levels.py`, both `--selfcheck`, no REA needed for the check)
 - **ascaron.scripting.dll is a Lua 4.0.1 runtime (P2.7, done).** 52,736-byte PE32 packed with UPX (sections UPX0/UPX1/UPX2, `UPX!` marker at file offset 0x3E0). Unpacked with `upx -d` (UPX 4.2.2 from `upx-ucl`, copy in `extracted_out/scripting/`, 106,496 bytes) it shows `Lua 4.0.1 Copyright (C) 1994-2000 TeCGraf, PUC-Rio` and the PDB path `d:\Engine\AppFramework\Scripting\Release\Scripting.pdb`.
 - Export directory name `Ascaron.Scripting.dll`, **66 exports, all `lua_*`** (`lua_dostring`, `lua_dofile`, `lua_dobuffer`, `lua_open`, `lua_close`, `lua_pushcclosure`, ... `lua_unref`). The packed copy imports only KERNEL32 (`LoadLibraryA`, `GetProcAddress`). The unpacked copy has 64 KERNEL32 imports and nothing else. The export table is identical in both copies.
@@ -177,7 +176,6 @@ Next: P1.2 (imports) will check which of these DLLs are real IAT imports and whi
 - **Loader evidence (REA, Ghidra 12.2, not reproduced by the tool):** the format string `Data/Kampagne/Lv%d_%d_%d.odn` is at VA 0x518FA4, with 3 references at 0x40DAAA, 0x40DAD5 and 0x40DB5C, all inside `FUN_0040D413` (the containing procedure from `resolve_containing_procedure`). The format string `Data/Plateaus/Plateau.%d` is at VA 0x518F88. Next step for P2.5: decompile the level reader from the `FUN_0040D413` call sites and match the 324-byte record fields to it.
 - Reproduce: `python3 -I tools_src/scripting_dll_probe.py --selfcheck` and `python3 -I tools_src/autodata_levels.py --selfcheck` (about 0.3 s, both read the local media only). The unpacked checks in the first tool need `upx -d -o extracted_out/scripting/unpacked.dll extracted/ascaron.scripting.dll`.
 - Also in Main.cpr: 6 `Data\Plateaus\` records are reached by the directory walk (`plateau.-1`, `.0`, `.1`, `.10`, `.100`, `.101`). The other plateau names come from the second name table (P2.2h), still open.
-=======
 ## MFC classes and message maps (P1.4 + P1.5; tool: `tools_src/mfc_signatures.py`, `--selfcheck` passes on the local exe, pure stdlib, no REA needed for the numbers)
 - Command: `python3 -I tools_src/mfc_signatures.py --selfcheck` (writes `extracted_out/mfc-selfcheck/mfc_classes.json`, gitignored). Full run: `python3 -I tools_src/mfc_signatures.py extracted/exe/Ballerburg.exe --out extracted_out/mfc`.
 - Method (no MSVC lib available, so no byte-level FLIRT match): (1) MSVC RTTI type names `.?AV…@@` (98 in the image; 3 `std@`, `exception`, `type_info` dropped → 93); (2) Complete Object Locator (COL, sig 0 or 1) pointing at each TypeDescriptor, and the vtable that follows the COL pointer; (3) `CRuntimeClass` records (name ptr, objsize, create fn, base, validated by base chain); (4) `AFX_MSGMAP` tables `{pBase, lpEntries}` with 24-byte entries ending at nSig 0; (5) accessor stubs `B8 imm32 C3` returning a message map or a CRuntimeClass.
@@ -323,7 +321,6 @@ Media note: the ISO (fetched by REST, see project memory) holds no `d3d_dll.dll`
 - **Spawn.exe:** its `.rsrc` is byte-identical to Ballerburg.exe's (16,384 bytes, 0 differing), and the parser gives the same counts. The two files differ only outside the resource section (903,361 differing bytes in total, which is code and data). So resources do not separate the two binaries.
 - Open (not done here): the dialog-to-code mapping (which `DoModal` or `CreateDialog` call uses 103 and 30721), and the string-table IDs as referenced from code. Both need REA xrefs.
 
->>>>>>> origin/main
 ## Capture protocol (P7.0; doc: `docs/capture-protocol.md`)
 - Status: done as a protocol only. Nothing has been run on the original yet; P7.1 needs one desktop session of the user (see the doc, section 6).
 - Covers: setup and hash check of the user's own `Ballerburg.exe` (and `Spawn.exe`), fixed settings (windowed, sound off, comment level "Alle"), four free-play scenarios S01 to S04, three repeats per scenario, per-shot screenshots (before, impact, result), and one CSV record sheet per run. Captures stay outside the repo; only the CSV and exe hashes are handed back.
