@@ -1,8 +1,17 @@
 #!/usr/bin/env python3
-"""Render tracker.json into a self-contained tracker.html. Usage: python3 tracker/build.py"""
-import html, json, pathlib
+"""Render the tracker (tracker/phases.json + tracker/tasks/*.json) into tracker/tracker.html.
+Usage: python3 tracker/build.py            validate + write tracker/tracker.html (gitignored, local view)
+       python3 tracker/build.py --readme   also rewrite the README progress section
+--readme is for main only (the tracker-readme workflow runs it after each merge). Workers never
+commit README.md or tracker.html: both are generated, and committing them made parallel PRs conflict."""
+import html, pathlib, sys
 d = pathlib.Path(__file__).parent
-data = json.loads((d / "tracker.json").read_text())
+sys.path.insert(0, str(d))
+import tasks as tracker_tasks
+data = tracker_tasks.load()
+_bad = tracker_tasks.validate(data)
+if _bad:
+    raise SystemExit("tracker invalid:\n" + "\n".join(_bad))
 COL = {"todo": "#d0d5dd", "doing": "#f5b942", "done": "#3dae6b", "blocked": "#d9534f"}
 if set(COL) != set(data["status_values"]):
     raise SystemExit(f"COL keys {sorted(COL)} differ from status_values {data['status_values']}")
@@ -60,7 +69,10 @@ for p in data["phases"]:
     md.append(f"<details><summary><b>{p['id']} {p['name']}</b></summary>\n")
     md += [f"- {ICON[t['s']]} `{t['id']}` {t['t']}" for t in p["tasks"]]
     md.append("\n</details>\n")
-md.append("⬜ todo · 🟨 doing · ✅ done · 🟥 blocked. Source: [`tracker/tracker.json`](tracker/tracker.json), rendered by `tracker/build.py`.")
+md.append("⬜ todo · 🟨 doing · ✅ done · 🟥 blocked. Source: [`tracker/tasks/`](tracker/tasks) (one file per task), "
+          "rendered on main by `tracker/build.py --readme` (workflow `tracker-readme`); do not edit this section in a PR.")
+if "--readme" not in sys.argv[1:]:
+    raise SystemExit(0)
 rd = d.parent / "README.md"
 s = rd.read_text()
 a, b = "<!-- TRACKER:START -->", "<!-- TRACKER:END -->"

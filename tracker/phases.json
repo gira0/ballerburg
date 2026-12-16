@@ -1,0 +1,15 @@
+{
+  "title": "Ballerburg REA tracker",
+  "status_values": ["todo", "doing", "done", "blocked"],
+  "phases": [
+    {"id": "P0", "name": "Setup & triage"},
+    {"id": "P1", "name": "Static inventory"},
+    {"id": "P2", "name": "Data formats (extracted/Data, Sound, Videos)"},
+    {"id": "P3", "name": "Program structure"},
+    {"id": "P4", "name": "Game logic"},
+    {"id": "P5", "name": "UI & content"},
+    {"id": "P6", "name": "Networking & side programs"},
+    {"id": "P7", "name": "Dynamic verification"},
+    {"id": "P8", "name": "Port"}
+  ]
+}

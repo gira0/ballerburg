@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Generate the progress visuals (chart, tables, history) into site/ from tracker/tracker.json, locally, for PR images (not published).
+"""Generate the progress visuals (chart, tables, history) into site/ from the tracker, locally, for PR images (not published).
 Outputs: progress.html, progress.svg, progress.json, history.html, history.svg, index.html.
-History is rebuilt from the git log of tracker.json (needs full clone: fetch-depth 0).
+History is rebuilt from the git log of tracker/ (needs full clone: fetch-depth 0).
 Usage: python3 tracker/progress.py [outdir] [--base REF]
-The chart shows the change against a baseline: REF (default origin/main, else main) read from git.
+The chart shows THIS BRANCH'S OWN change: the baseline is the fork point, git merge-base HEAD origin/main
+(fallback main). It does not depend on what else was merged to main meanwhile, so the image never has to be
+re-rendered after merging main. --base REF compares with REF itself instead.
 Baseline marker = dark tick at the baseline "done" position; text shows "was a/b, +n done, +m tasks".
 If the baseline equals the current tracker, the chart says "no change vs <ref>"."""
 import datetime, html, json, pathlib, subprocess, sys
@@ -15,7 +17,9 @@ if "--base" in _args:
     i = _args.index("--base"); BASE_REF = _args[i + 1]; del _args[i:i + 2]
 OUT = pathlib.Path(_args[0]) if _args else ROOT / "site"
 COL = {"done": "#3dae6b", "doing": "#f5b942", "blocked": "#d9534f", "todo": "#d0d5dd"}
-data = json.loads((ROOT / "tracker/tracker.json").read_text())
+sys.path.insert(0, str(ROOT / "tracker"))
+import tasks as tracker_tasks
+data = tracker_tasks.load()
 for p in data["phases"]:
     for t in p["tasks"]:
         if t["s"] not in COL:
@@ -39,11 +43,16 @@ def git(*a):
 
 # ---- baseline (for change display) ----
 def load_base():
-    for ref in ([BASE_REF] if BASE_REF else ["origin/main", "main"]):
-        out = git("show", f"{ref}:tracker/tracker.json")
-        if out.strip():
-            try: return ref, json.loads(out)
-            except Exception: pass
+    if BASE_REF:
+        cands = [(BASE_REF, BASE_REF)]
+    else:
+        cands = []
+        for ref in ("origin/main", "main"):
+            mb = git("merge-base", "HEAD", ref).strip()
+            if mb: cands.append((f"fork point {mb[:7]} ({ref})", mb))
+    for label, ref in cands:
+        try: return label, tracker_tasks.load_ref(ref)
+        except Exception: pass
     return None, None
 base_ref, base_data = load_base()
 base_rows = {}
@@ -58,10 +67,10 @@ def delta_text(cur_done, cur_n, b):
     parts = [f'{dd:+d} done'] + ([f'{dn:+d} tasks'] if dn else [])
     return f'was {b["done"]}/{b["total"]}, ' + ", ".join(parts)
 hist = {}
-for line in git("log", "--format=%H %cs", "--reverse", "--", "tracker/tracker.json").splitlines():
+for line in git("log", "--format=%H %cs", "--reverse", "--", "tracker/tracker.json", "tracker/phases.json", "tracker/tasks").splitlines():
     sha, day = line.split()
     try:
-        d = json.loads(git("show", f"{sha}:tracker/tracker.json"))
+        d = tracker_tasks.load_ref(sha)
         ts = [t for p in d["phases"] for t in p["tasks"]]
         hist[day] = (sum(t["s"] == "done" for t in ts), len(ts))
     except Exception:
@@ -134,7 +143,7 @@ body = (f'<h1>Progress</h1><p>Reverse engineering of Ballerburg (2001), generate
         f'<h2>Phases</h2><table><tr><th>ID</th><th>Phase</th><th class="n">Done</th><th class="n">Doing</th><th class="n">Total</th><th class="n">%</th></tr>{rows}'
         f'<tr><th></th><th>All</th><th class="n">{tot["done"]}</th><th class="n">{tot["doing"]}</th><th class="n">{N}</th><th class="n">{pct(tot["done"], N):.2f}%</th></tr></table>'
         f'<h2>Tasks</h2>{tasks}<p><a href="history.html">History</a> (one point per day a task status changed)</p>'
-        f'<h2>Method</h2><p>A task counts as done only when its findings are in NOTES.md with evidence. Total grows when new work is discovered, so the percentage can drop. Plan: <code>tracker/tracker.json</code>.</p>')
+        f'<h2>Method</h2><p>A task counts as done only when its findings are in notes/ with evidence. Total grows when new work is discovered, so the percentage can drop. Plan: <code>tracker/tasks/</code>.</p>')
 OUT.mkdir(parents=True, exist_ok=True)
 (OUT / "progress.html").write_text(page("Ballerburg progress", body))
 (OUT / "index.html").write_text('<!DOCTYPE html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=progress.html"><a href="progress.html">progress</a>')

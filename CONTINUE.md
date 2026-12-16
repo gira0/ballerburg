@@ -7,7 +7,8 @@ each finished task as a **pull request with a progress image**. All REA workers 
 same loop: environment check (1) → pick task (2) → analyse (3) → finish and open PR (4, 4b).
 Workers never push to `main` and never merge their own PR.
 
-Goal and rules are in CLAUDE.md; findings in NOTES.md; the plan is `tracker/tracker.json`.
+Goal and rules are in CLAUDE.md (read "Parallel workers" there); findings in `notes/` (one file per task,
+`NOTES.md` is the overview); the plan is `tracker/tasks/` (one file per task, CLI `tracker/tasks.py`).
 Work autonomously through the plan. Ask the user only when blocked on a real decision
 (see "When to ask").
 
@@ -42,10 +43,11 @@ git status --short | head
 - `gh` fails or the ISO is unavailable: stop and tell the user. Do not look for the game elsewhere.
 
 ## 2. Pick the next task
-1. Read `tracker/tracker.json`; resume any task with `"s": "doing"`, else take the first `todo`
-   in phase order (P0 → P8). Respect the gates: do not start P8 game-logic porting before
+1. `python3 tracker/tasks.py next` (or `list`); resume any task with `"s": "doing"`, else take the first
+   `todo` in phase order (P0 → P8). Other workers may be on the next `todo` already: check the open PRs
+   (`gh api 'repos/gira0/ballerburg/pulls?state=open' --jq '.[].title'`) and skip tasks they cover. Respect the gates: do not start P8 game-logic porting before
    P7 golden vectors exist; P2 (data extractor) unblocks P5 and P8 assets.
-2. Set that task to `doing` before starting.
+2. Set that task to `doing` before starting: `python3 tracker/tasks.py set <id> doing`.
 3. Work on the tracker's tasks, not side projects. Do not pick tooling or cleanup (for example
    hardening `tracker/build.py`) unless it blocks the next task. Every PR must move at least one
    task's status (`todo` to `doing` to `done`), so its progress chart shows a real change.
@@ -61,25 +63,28 @@ git status --short | head
 - Keep tool output small (see OPTIMIZE.md): limit lists, use `ctx_execute` for big data.
 - For data formats: write small Python extractors in `tools_src/` (committed), run them with
   `python3 -I`, output into `extracted_out/` (gitignored, never committed).
-- Record evidence, not guesses: in NOTES.md give address, function name and how you
+- Record evidence, not guesses: in your `notes/<task-id>-<slug>.md` give address, function name and how you
   verified it. Mark unverified claims as such.
-- **Done needs evidence.** A task becomes `done` only with a NOTES.md section that names the task id,
+- **Done needs evidence.** A task becomes `done` only with a `notes/<task-id>-<slug>.md` file that names the task id,
   gives the address or file offset, and a command that reproduces the result. Every tool you add or
   change in `tools_src/` needs a `--selfcheck` mode that asserts the numbers you report in the PR
   (counts, sizes, monotonic offsets). It must run on the local media and embed no game bytes.
 - **Completeness.** An extractor or decoder is done when it covers every entry, not a sample: print a
   manifest (entries found vs. directory count, bytes decoded vs. declared) and assert equality.
 - **Stale `doing`.** A task left `doing` with no PR after your session ends must be set to `blocked`
-  with the reason in NOTES.md, or finished. At the start of a session, resume or re-classify it.
+  with the reason in its notes file, or finished. At the start of a session, resume or re-classify it.
 
 ## 4. Finishing a task (every time)
-1. Update NOTES.md with findings (concise, addresses in hex, grouped by topic).
-2. Set the task's `"s"` to `done` (or `blocked` plus a reason in NOTES.md), add follow-up
-   tasks to `tracker/tracker.json` if you discovered new work.
-3. `python3 tracker/build.py` (regenerates `tracker/tracker.html` and the README section).
-   The progress chart is rendered last, after the final tracker edit and after any rebase onto
-   `main` (see 4b): `git fetch origin && python3 tracker/progress.py site`. It writes into `site/`
-   (gitignored, local only, nothing is published) and exists to produce the PR image.
+1. Write the findings into a new file `notes/<task-id>-<slug>.md` (concise, addresses in hex,
+   grouped by topic; first line `# <Title> (<task ids>; tool: ..., how verified)`). Do not edit
+   NOTES.md, README.md or another task's notes file (see CLAUDE.md, "Parallel workers").
+2. `python3 tracker/tasks.py set <id> done` (or `blocked` plus a reason in the notes file); add
+   follow-up tasks with `python3 tracker/tasks.py add <id> "title"` if you discovered new work.
+3. `python3 tracker/build.py` validates the tracker (it writes `tracker/tracker.html`, gitignored;
+   the README section is regenerated on main, never in a PR).
+   Then render the progress chart: `git fetch origin && python3 tracker/progress.py site`. It writes
+   into `site/` (gitignored, local only) and compares with the branch's fork point, so it stays
+   correct when main moves: render it once, never re-render after merging main.
 4. Work on a branch `rea/<task-id>` (for example `rea/P0.3`), never on `main`. If the session
    is pinned to its own branch (e.g. `claude/...`), use that branch instead and never touch `main`. Commit with the
    repo's default GitHub identity (gira0). Commits are GPG-signed and need the user's PIN at
@@ -88,7 +93,9 @@ git status --short | head
    After opening the PR run `scripts/check-pr.sh --pr <number>` to check the description too.
    Push the branch and open a PR for the task (see 4b). In Claude cloud sessions GraphQL is
    refused, so `gh pr create` fails: use
-   `gh api repos/gira0/ballerburg/pulls -f title=... -f head=<branch> -f base=main -f body=...`. Pushing the `rea/*` branch and opening
+   `gh api repos/gira0/ballerburg/pulls -f title=... -f head=<branch> -f base=main -f body=...`.
+   You do not need to merge `main` into your branch: check-pr only fails if the branch would conflict.
+   If it does, merge `main` once and resolve (generated files: take main's version). Pushing the `rea/*` branch and opening
    the PR is the standing delivery for REA workers; pushing to `main` and merging are not.
    Never open a PR for tracker-only edits.
 6. Continue with the next task on a new branch (based on `main`, or on the previous branch if
@@ -101,17 +108,19 @@ git status --short | head
 Every REA worker PR **must** contain the progress chart image; a PR without it is not
 finished. Add a second image of the findings when it helps. Include at least one image in the description that shows what the PR adds,
 so a reviewer sees it without checking out the branch. Pick what fits the change:
-- Always (mandatory): the progress chart, which **shows the change against `main` by itself**:
+- Always (mandatory): the progress chart, which **shows this branch's own change by itself**:
   `git fetch origin && python3 tracker/progress.py site` compares the working tree's tracker with
-  `origin/main` (override: `--base <ref>`). Each row shows `was a/b, +n done, +m tasks`, a dark tick marks
+  the fork point `git merge-base HEAD origin/main` (override: `--base <ref>`). Each row shows `was a/b, +n done, +m tasks`, a dark tick marks
   the baseline done count, and the title line shows the overall delta. Convert
-  `site/progress.svg` to PNG (`magick -density 96 site/progress.svg docs/pr/<name>.png`) and put it
-  in the PR. Do not hand-build before/after charts.
+  `site/progress.svg` to a NEW PNG named after your task (`magick -density 96 site/progress.svg
+  docs/pr/<task-id>-progress.png`; ImageMagick 6 has `convert` instead of `magick`) and put it in the
+  PR. Never overwrite another PR's image. Do not hand-build before/after charts.
   Before committing the PNG, look at it (or read `site/progress.json`) and check: the rows of the
   phases you touched show a non-zero change that matches your task moves. "no change" on a touched phase
-  means the chart was rendered from the wrong tree, a stale `origin/main`, or before the tracker edit:
-  fix that and re-render. Re-render after every rebase/merge of `main`, since the baseline moves.
-  State the numbers in the PR text: `main: X/Y done -> this PR: X'/Y' done` plus the P-phase line.
+  means the chart was rendered from the wrong tree or before the tracker edit: fix that and re-render.
+  Merging `main` later does not change the fork-point numbers, so do not re-render then.
+  State the numbers in the PR text: `base: X/Y done -> this PR: X'/Y' done` (check-pr prints them)
+  plus the P-phase line.
 - Analysis results: a diagram we generate ourselves (call graph, state machine, file-format
   layout, memory map) from the notes, e.g. SVG/PNG made with Python or Mermaid.
 - Own tools/port code: output of our own code (test plot, trajectory chart, UI mockup).
@@ -128,7 +137,7 @@ Rules for these images (follow strictly):
 - Add a one-line caption under each image saying what it shows.
 - If no image is possible without original content, say so in the PR and use text only.
 - PR title: `<task-id>: <what was found/built>`. The description lists the task ids moved, a
-  short findings summary pointing to NOTES.md, and the image(s). End it with the
+  short findings summary linking its `notes/<task-id>-<slug>.md`, and the image(s). End it with the
   attribution line from the session's system reminder.
 
 ## 5. Hard rules
@@ -137,7 +146,7 @@ Rules for these images (follow strictly):
   of the original. Check `git status` and `git diff --cached --stat` before every commit,
   and add new output directories to `.gitignore` first.
 - Only the tracker, notes, our own tools and our own code go in git. Port code is MIT (`LICENSE`);
-  assets are loaded from the user's own game copy (see NOTES.md, "Clean-room boundary").
+  assets are loaded from the user's own game copy (see `notes/P8.0-clean-room-licence.md`).
 - No secrets in files or output (see global instructions).
 - Do not export or run Godot exports (blocked in auto mode) unless the user asks.
 
@@ -146,9 +155,9 @@ Rules for these images (follow strictly):
 - Running the original game (P7: Wine/VM) or anything needing their desktop. Do P7.0 first: write
   the capture protocol so one desktop session of the user is enough, then ask once.
 - Pushing to `main`, merging, publishing or releases (pushing `rea/*` branches and opening PRs is allowed).
-- Otherwise decide, note the reasoning in NOTES.md, and continue.
+- Otherwise decide, note the reasoning in your task's notes file, and continue.
 
 ## 7. Known facts to skip re-deriving
-See NOTES.md ("Findings"). Key: PE32 x86, image base 0x400000, MFC static, 3989 procedures
+See NOTES.md (overview) and `notes/`. Key: PE32 x86, image base 0x400000, MFC static, 3989 procedures
 in Ghidra, Spawn.exe is a near-twin, extra files of interest: `Archiver.dll`,
 `ascaron.scripting.dll`, `Data/Main.cpr`, `AutoData.cpr`, `CBS.exe`, `WS2/`, `Handbuch/`.

@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""Tracker storage: one file per task, so parallel PRs never edit the same lines.
+
+Layout
+  tracker/phases.json        title, status_values, phases [{id, name}]   (rarely edited)
+  tracker/tasks/<id>.json    {"t": "<title>", "s": "<status>"}            (one task per file)
+
+A task belongs to the phase whose id is its prefix (P2.2b -> P2). Tasks are ordered by a
+natural sort of their ids (P2.2 < P2.2b < P2.3 < P2.10).
+
+Library use (build.py, progress.py, check-pr.sh):
+  load()            -> {"title", "status_values", "phases": [{"id","name","tasks":[{"id","t","s"}]}]}
+  load_ref(ref)     -> the same, read from a git ref (also reads the old single tracker.json)
+  validate(data)    -> list of error strings
+
+CLI (python3 tracker/tasks.py ...):
+  list [PHASE]                 show tasks (optionally of one phase)
+  next                         the task to work on: a "doing" task, else the first "todo"
+  set ID STATUS                change a task's status (todo/doing/done/blocked)
+  add ID "TITLE" [STATUS]      add a follow-up task (default status todo)
+  check                        validate; exit 1 on errors
+"""
+import json, pathlib, re, subprocess, sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+PHASES = "tracker/phases.json"
+TASKDIR = "tracker/tasks"
+LEGACY = "tracker/tracker.json"
+ID_RE = re.compile(r"^P\d+\.[0-9A-Za-z.]+$")
+
+
+def natkey(s):
+    return [int(x) if x.isdigit() else x for x in re.findall(r"\d+|[A-Za-z]+", s)]
+
+
+def _assemble(meta, tasks):
+    """meta: phases.json dict; tasks: {id: {"t","s"}} -> legacy-shaped dict."""
+    phases = [{"id": p["id"], "name": p["name"], "tasks": []} for p in meta["phases"]]
+    by_len = sorted(phases, key=lambda p: -len(p["id"]))
+    orphans = []
+    for tid in sorted(tasks, key=natkey):
+        ph = next((p for p in by_len if tid.startswith(p["id"] + ".")), None)
+        (ph["tasks"] if ph else orphans).append({"id": tid, **tasks[tid]})
+    out = {"title": meta["title"], "status_values": meta["status_values"], "phases": phases}
+    if orphans:
+        out["orphans"] = orphans
+    return out
+
+
+def load(root=ROOT):
+    root = pathlib.Path(root)
+    meta = json.loads((root / PHASES).read_text())
+    tasks = {}
+    for f in sorted((root / TASKDIR).glob("*.json")):
+        tasks[f.stem] = json.loads(f.read_text())
+    return _assemble(meta, tasks)
+
+
+def _git(*a, root=ROOT, input=None):
+    return subprocess.run(["git", "-C", str(root), *a], capture_output=True, text=True, input=input)
+
+
+def load_ref(ref, root=ROOT):
+    """Tracker data at a git ref; handles the new layout and the old single tracker.json."""
+    meta = _git("show", f"{ref}:{PHASES}", root=root)
+    if meta.returncode != 0:
+        old = _git("show", f"{ref}:{LEGACY}", root=root)
+        if old.returncode != 0:
+            raise LookupError(f"no tracker at {ref}")
+        return json.loads(old.stdout)
+    ls = _git("ls-tree", "--name-only", f"{ref}:{TASKDIR}", root=root).stdout.split()
+    names = [n for n in ls if n.endswith(".json")]
+    tasks = {}
+    if names:
+        # one cat-file call for all task blobs
+        q = "".join(f"{ref}:{TASKDIR}/{n}\n" for n in names)
+        out = subprocess.run(["git", "-C", str(root), "cat-file", "--batch"], input=q.encode(),
+                             capture_output=True).stdout
+        i = 0
+        for n in names:
+            hdr_end = out.index(b"\n", i)
+            size = int(out[i:hdr_end].split()[2])
+            body = out[hdr_end + 1:hdr_end + 1 + size]
+            tasks[n[:-5]] = json.loads(body)
+            i = hdr_end + 1 + size + 1
+    return _assemble(json.loads(meta.stdout), tasks)
+
+
+def flat(data):
+    return {t["id"]: t for p in data["phases"] for t in p["tasks"]}
+
+
+def validate(data, root=ROOT):
+    bad = []
+    sv = data["status_values"]
+    for t in data.get("orphans", []):
+        bad.append(f"{t['id']}: no phase in phases.json matches its prefix")
+    doing = []
+    for p in data["phases"]:
+        for t in p["tasks"]:
+            if not ID_RE.match(t["id"]):
+                bad.append(f"{t['id']}: id must look like P<phase>.<n>[suffix]")
+            if set(t) != {"id", "t", "s"}:
+                bad.append(f"{t['id']}: keys must be exactly t and s, got {sorted(set(t) - {'id'})}")
+            if t.get("s") not in sv:
+                bad.append(f"{t['id']}: status {t.get('s')!r} not in {sv}")
+            if not str(t.get("t", "")).strip():
+                bad.append(f"{t['id']}: empty title")
+            if t.get("s") == "doing":
+                doing.append(t["id"])
+    if len(doing) > 1:
+        bad.append(f"more than one task doing: {doing}")
+    return bad
+
+
+def _write_task(tid, t, s, root=ROOT):
+    p = pathlib.Path(root) / TASKDIR / f"{tid}.json"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps({"t": t, "s": s}, ensure_ascii=False) + "\n")
+    return p
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__); return 0
+    cmd, args = argv[0], argv[1:]
+    data = load()
+    tasks = flat(data)
+    if cmd == "list":
+        for p in data["phases"]:
+            if args and p["id"] != args[0]:
+                continue
+            print(f"{p['id']} {p['name']}")
+            for t in p["tasks"]:
+                print(f"  {t['id']:<8} {t['s']:<8} {t['t']}")
+        return 0
+    if cmd == "next":
+        allt = [t for p in data["phases"] for t in p["tasks"]]
+        t = next((t for t in allt if t["s"] == "doing"), None) or next((t for t in allt if t["s"] == "todo"), None)
+        print(f"{t['id']}\t{t['s']}\t{t['t']}" if t else "nothing to do")
+        return 0
+    if cmd == "set":
+        tid, s = args
+        if tid not in tasks: sys.exit(f"unknown task {tid} (add it with: add {tid} \"TITLE\")")
+        if s not in data["status_values"]: sys.exit(f"status must be one of {data['status_values']}")
+        print("wrote", _write_task(tid, tasks[tid]["t"], s).relative_to(ROOT)); return 0
+    if cmd == "add":
+        if len(args) not in (2, 3): sys.exit('usage: add ID "TITLE" [STATUS]')
+        tid, title = args[0], args[1]; s = args[2] if len(args) == 3 else "todo"
+        if tid in tasks: sys.exit(f"{tid} exists; use set")
+        if not ID_RE.match(tid): sys.exit("id must look like P<phase>.<n>[suffix], e.g. P2.3c")
+        if s not in data["status_values"]: sys.exit(f"status must be one of {data['status_values']}")
+        p = _write_task(tid, title, s)
+        bad = validate(load())
+        if bad:
+            p.unlink(); sys.exit("\n".join(bad))
+        print("wrote", p.relative_to(ROOT)); return 0
+    if cmd == "check":
+        bad = validate(data)
+        if bad:
+            print("\n".join(bad)); return 1
+        print(f"ok: {len(tasks)} tasks in {len(data['phases'])} phases"); return 0
+    sys.exit(f"unknown command {cmd!r}; see --help")
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

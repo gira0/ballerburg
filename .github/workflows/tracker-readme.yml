@@ -1,0 +1,37 @@
+name: tracker-readme
+
+# Regenerates the README progress section on main after a merge. Worker PRs never commit it
+# (generated files made parallel PRs conflict). Pushes made with GITHUB_TOKEN do not re-trigger workflows.
+on:
+  push:
+    branches: [main]
+    paths: ["tracker/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tracker-readme
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Render README progress section
+        run: python3 tracker/build.py --readme
+      - name: Commit if changed
+        run: |
+          git diff --quiet README.md && { echo "README up to date"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Regenerate README progress section" README.md
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep $((i * 5))
+          done
+          exit 1
