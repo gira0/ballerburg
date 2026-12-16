@@ -11,7 +11,7 @@ starts P7.1 once the user has agreed to one session (see "Hand-off").
 
 - **Game content stays on your machine.** Screenshots, traces and any file the original
   writes are game output. Keep them in a folder outside the repository, for example
-  `~/ballerburg-captures/<run_id>/`. Never copy them into `docs/`, `tracker/`, `NOTES.md`
+  `~/ballerburg-captures/<run_id>/`. Never copy them into `docs/`, `tracker/`, `notes/`, `NOTES.md`
   or a pull request. Only numbers that you type into the record sheet (section 5) leave
   the machine, and only after the hand-off in section 6.
 - **Use your own copy.** Run the game from your own installation of the media that you
@@ -25,7 +25,7 @@ starts P7.1 once the user has agreed to one session (see "Hand-off").
 Pick one of the two environments and write the choice in the record sheet:
 
 - **A. Windows (native or a VM).** Preferred. The game was written for Windows and uses
-  DirectX 8 through a separate renderer DLL (`d3d_dll.dll`, see NOTES.md, P1.2).
+  DirectX 8 through a separate renderer DLL (`d3d_dll.dll`, see notes/P1.2-imports.md).
 - **B. Wine.** Acceptable if A is not possible. Write the Wine version (`wine --version`)
   in the record sheet. Wine's DirectX and sound layers differ from Windows, so every
   Wine capture is marked `env=wine` and is compared with the same run on A later, if A exists.
@@ -52,7 +52,7 @@ Set these once and do not change them between runs. Record each value in the set
 - Resolution and colour depth: the same for all runs (record the values).
 - Window mode: windowed, if the game offers it. Otherwise full screen at the same mode.
 - Sound: off if the option exists. The game clock is `timeGetTime` (startup function
-  `FUN_0040d060`, NOTES.md P1.2), so timing can change the outcome of a shot. Keep the
+  `FUN_0040d060`, notes/P1.2-imports.md), so timing can change the outcome of a shot. Keep the
   machine idle while capturing: close other programs, disable notifications.
 - Game speed and any "fast" or "animation" option: default value, recorded.
 - Comment verbosity: "Alle" (all), so every in-game message appears in the screenshot.
@@ -91,14 +91,14 @@ For every shot, in this order:
   Record the angle and powder shown in the game (numbers from the on-screen values).
 - **F. Fire.** Press the fire key (Space) once. Do not press anything else until the
   shot has landed.
-- **I. Impact.** Press the impact-view key (`Ende` or `1`, NOTES.md P0.4). Screenshot.
+- **I. Impact.** Press the impact-view key (`Ende` or `1`, notes/P0.4-manual-readme.md). Screenshot.
   Record the outcome text if the game shows one, and the damage numbers if visible.
 - **R. Result.** Screenshot after the turn has changed (the next player is active).
   Record whose turn it is and the remaining structure values, if shown.
 
 Screenshots: PNG if the game can write it (Print Screen to an image editor, or a
 screenshot tool), otherwise BMP. The original already has a screenshot folder name
-(`Screenshots/Picture_%.3d.bmp`, NOTES.md); do not rely on it, name your own files.
+(`Screenshots/Picture_%.3d.bmp`, notes/P1.1-strings.md); do not rely on it, name your own files.
 
 File names, one folder per run: `runs/<run_id>/<scenario_id>_r<rep>_s<shot>_<B|I|R>.png`,
 for example `runs/2026-12-20_01/S02_r1_s03_I.png`.
