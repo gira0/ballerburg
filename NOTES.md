@@ -178,3 +178,8 @@ Next: P1.2 (imports) will check which of these DLLs are real IAT imports and whi
   - `python3 -I tools_src/av_inventory.py --selfcheck extracted`: asserts 661 files, 646 mp3, 15 bik, 336,717,566 bytes, probes every file (mp3 streams `mp3`, bik streams `binkvideo`), and converts the smallest mp3 and the smallest bik for 3 s each, then checks the container codecs (`vorbis`; `vp8` + `vorbis`) and the duration. About 30 s.
   - `python3 -I tools_src/av_inventory.py extracted extracted_out/av --convert`: full run, about 4 min.
 - **Not done here:** no bitrate or quality target for the web build yet (the `-q:a 4` and `-b:v 1M` values are a starting point). Loops, cue points and the `.bik` frame count are not in this task.
+## Capture protocol (P7.0; doc: `docs/capture-protocol.md`)
+- Status: done as a protocol only. Nothing has been run on the original yet; P7.1 needs one desktop session of the user (see the doc, section 6).
+- Covers: setup and hash check of the user's own `Ballerburg.exe` (and `Spawn.exe`), fixed settings (windowed, sound off, comment level "Alle"), four free-play scenarios S01 to S04, three repeats per scenario, per-shot screenshots (before, impact, result), and one CSV record sheet per run. Captures stay outside the repo; only the CSV and exe hashes are handed back.
+- Unverified: whether the terrain seed is shown in the game, whether Wine matches native Windows for these scenarios, and whether timing (`timeGetTime`, `FUN_0040d060`) changes shot results. The three repeats test the last one only.
+- Frida tracing (P7.2) is not part of the protocol yet; it needs its own hook script.
