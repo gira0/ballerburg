@@ -1,1 +1,1 @@
-{"t": "Castle record fields (per-side 0x51 records, castle position and state)", "s": "todo"}
+{"t": "Castle record layout (4 x 0x48 table, fields, state block)", "s": "done"}
