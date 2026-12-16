@@ -19,8 +19,12 @@
 #   placeholder  its bytes are FF FF FF FF (written as the 4 raw bytes, not decoded)
 #   inside       its offset falls inside a located entry but is not that entry's start
 #   unlocated    neither; its bytes are written as a raw slice (data[off:off+size]), not decoded
-#   unparsed     the record's off/size straddle a name page's end; no offset is trusted (3 records)
-# Every record with a usable offset therefore leaves a file. The unparsed three are reported.
+#   entry        (3 records, P2.3c) the name ends its page and the off/size fields do not fit in it:
+#                the page's used count ends right after the NUL, and the record's entry starts at the
+#                page end (p + 0x1000, a located 16-aligned entry). Its size is the entry extent, see
+#                size_rule. Shown as status entry with spill true.
+#   unparsed     (only if a spilled name has no located entry at its page end; 0 records today)
+# Every record with a usable offset therefore leaves a file.
 #
 # Output (--out DIR, default extracted_out/cpr/<archive>): entries/<off>_<name>.bin (one file per
 # located entry), raw/<off>_<name>.bin (unlocated record slices), manifest.json (entries, records,
@@ -123,9 +127,10 @@ def decode_entries(data):
 def parse_name_page(data, p):
     """Records of one name page at offset p. Raises ValueError if the page does not parse.
 
-    A record whose off/size fields would lie past the page end is returned with status
-    'unparsed' and no offset. Three pages end with one (0x497d20, 0x3ac7e60, 0x3ea3480): its
-    off/size sit at the page boundary (p + 0x1000), see NOTES P2.3."""
+    A last record whose off/size would lie past the page end is returned with status 'unparsed'
+    and boundary p + PAGE. Three pages end this way (0x497d20, 0x3ac7e60, 0x3ea3480). For them the
+    page's used count ends right after the name NUL, so the off/size fields are not in the page;
+    the entry that starts at p + PAGE is the record's entry (resolve(); notes P2.3c)."""
     cap, used, cnt = struct.unpack_from('<III', data, p)
     if cap != PAGE or cnt == 0:
         raise ValueError(f'page {p:#x}: capacity {cap:#x}, count {cnt}')
@@ -139,11 +144,10 @@ def parse_name_page(data, p):
         if e + 9 > p + PAGE:
             if i != cnt - 1:
                 raise ValueError(f'page {p:#x}: record {i} runs past the page end')
-            # the 8 bytes at the page end look like off/size, but the offsets are not 16-aligned
-            # entry starts, so they are kept as a candidate only (NOTES P2.3)
-            cand_off, cand_size = struct.unpack_from('<II', data, p + PAGE)
+            if used != e + 1 - p:
+                raise ValueError(f'page {p:#x}: used {used:#x} != name end {e + 1 - p:#x}')
             out.append({'src': f'page@{p:#x}', 'name': name, 'off': None, 'size': None,
-                        'status': 'unparsed', 'candidate': [cand_off, cand_size]})
+                        'status': 'unparsed', 'boundary': p + PAGE})
             return out
         off, size = struct.unpack_from('<II', data, e + 1)
         out.append({'src': f'page@{p:#x}', 'name': name, 'off': off, 'size': size})
@@ -165,13 +169,23 @@ def safe_name(name):
     return re.sub(r'[^A-Za-z0-9._-]', '_', base)[:80]
 
 
+def size_rule(e):
+    """Record size of an entry: its extent, plus 4 for chains. Holds for all 1913 normal entry
+    records (selfcheck): lz 1017 and 1 with declared size, jpeg, wav, chain 770 with extent + 4."""
+    return e['end'] - e['off'] + (4 if e['kind'] == 'chain' else 0)
+
+
 def resolve(data, entries, recs):
     """Attach each record to its entry (or classify it). Fills entry['names']."""
     starts = {e['off']: e for e in entries}
     for r in recs:
         if r.get('status') == 'unparsed':
-            r['status'] = 'unparsed'
-            continue
+            # spilled name (P2.3c): its entry starts at the page end; size from the entry
+            if r['boundary'] not in starts:
+                continue
+            r['off'] = r['boundary']
+            r['size'] = size_rule(starts[r['boundary']])
+            r['spill'] = True
         o, s = r['off'], r['size']
         if o in starts:
             r['status'] = 'entry'
@@ -241,6 +255,7 @@ def summarize(data, entries, recs, stats, errors):
         'record_size_matches_entry': size_match,
         'distinct_names_on_entries': len(names),
         'names_with_conflicting_offsets': conflicts,
+        'spilled_records': sum(1 for r in recs if r.get('spill')),
         'raw_files': sum(1 for r in recs if is_raw(r)),
         'raw_slice_bytes': sum(r['size'] for r in recs if is_raw(r)),
         'locate_stats': stats,
@@ -279,7 +294,8 @@ def extract_main(path, outdir):
     summary = summarize(data, entries, recs, stats, errors)
     man = {'archive': os.path.basename(path), 'summary': summary,
            'entries': manifest_entries(entries),
-           'records': [{k: r[k] for k in ('src', 'name', 'off', 'size', 'status', 'file', 'candidate')
+           'records': [{k: r[k] for k in ('src', 'name', 'off', 'size', 'status', 'file', 'spill',
+                                          'boundary')
                         if k in r}
                        for r in recs]}
     with open(os.path.join(outdir, 'manifest.json'), 'w') as f:
@@ -309,8 +325,9 @@ def extract_autodata(path, outdir):
 EXPECT = {
     'entries_by_kind': {'lz': 1054, 'chain': 897, 'jpeg': 231, 'wav': 13},
     'records': 113 + 2004,
-    'records_by_status': {'entry': 1913, 'empty': 19, 'placeholder': 112, 'inside': 1,
-                          'unlocated': 69, 'unparsed': 3},
+    'records_by_status': {'entry': 1916, 'empty': 19, 'placeholder': 112, 'inside': 1,
+                          'unlocated': 69},
+    'spilled_records': 3,
     'raw_files': 182,
     'records_by_source': {'header@0x3c': 113, 'page_total': 2004},
 }
@@ -344,6 +361,17 @@ def selfcheck(main_path, auto_path):
     assert st == EXPECT['records_by_status'], st
     assert s['raw_files'] == EXPECT['raw_files'], s['raw_files']
     assert st.get('entry', 0) >= 1900, st
+    # P2.3c: the three spilled names resolve to the entries at their page ends (p + 0x1000),
+    # and every entry record's size follows size_rule (chain: extent + 4, others: extent)
+    by_off = {e['off']: e for e in entries}
+    spilled = sorted((r['name'], r['off']) for r in recs if r.get('spill'))
+    assert sorted(o for _, o in spilled) == [0x498d20, 0x3ac8e60, 0x3ea4480], spilled
+    assert all(by_off[o]['kind'] in ('chain', 'lz') for _, o in spilled)
+    assert s['spilled_records'] == EXPECT['spilled_records'], s['spilled_records']
+    bad = [r for r in recs if r['status'] == 'entry' and r['size'] != size_rule(by_off[r['off']])]
+    assert not bad, [(r['name'], r['size']) for r in bad[:3]]
+    chain_recs = sum(1 for r in recs if r['status'] == 'entry' and by_off[r['off']]['kind'] == 'chain')
+    assert chain_recs == 770 + 2, chain_recs  # 770 normal chain records + 2 spilled chains
     # every located entry is named by at least one record, or is unnamed (reported)
     unnamed = sum(1 for e in entries if not e['names'])
     print('unnamed entries:', unnamed)
