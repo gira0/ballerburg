@@ -98,28 +98,34 @@ sys.exit(1 if bad else 0)
 PY
 fi
 
-tracker_changed=0; printf '%s\n' "$changed" | grep -qE '^tracker/(tasks/|phases\.json)' && tracker_changed=1
+# A task PR is one that moves or adds a task (semantic diff against the fork point, not file paths)
+moved="$(python3 -I - "$FORK" <<'PY' || echo "?"
+import sys; sys.path.insert(0, "tracker"); import tasks as T
+b, c = T.flat(T.load_ref(sys.argv[1])), T.flat(T.load())
+print(" ".join(i for i in c if b.get(i, {}).get("s") != c[i]["s"]))
+PY
+)"
+tracker_changed=0; [ -n "$moved" ] && tracker_changed=1
+if [ "$moved" = "?" ]; then fail "cannot compare the tracker with the fork point $FORK"; tracker_changed=0; fi
 if [ "$tracker_changed" = 1 ]; then
+  ok "task PR: tasks moved/added: $moved"
   shared="$(printf '%s\n' "$changed" | grep -xE 'NOTES\.md|CLAUDE\.md|CONTINUE\.md|README\.md|tracker/phases\.json|tracker/(build|progress|tasks)\.py|scripts/check-pr\.sh' || true)"
   [ -z "$shared" ] && ok "no shared files touched" \
     || fail "task PR edits shared files (put findings in notes/<task-id>-<slug>.md; tooling goes in its own PR):"$'\n'"$shared"
   newpngs="$({ git diff --name-only --diff-filter=A "$BASE"...HEAD; git diff --name-only --diff-filter=A HEAD; git ls-files --others --exclude-standard; } | sort -u | grep -E '^docs/pr/.*\.(png|svg)$' || true)"
   [ -n "$newpngs" ] && ok "new progress image: $(echo "$newpngs" | tr '\n' ' ')" \
-    || fail "tracker changed but no NEW docs/pr/<task-id>-progress.png (render: python3 tracker/progress.py site, then convert; never overwrite another PR's image)"
-  modpngs="$(git diff --name-only --diff-filter=M "$BASE"...HEAD | grep -E '^docs/pr/' || true)"
-  [ -z "$modpngs" ] || fail "modifies existing images of other PRs: $modpngs"
-  # chart must show the change: delta against the fork point, the way progress.py computes it
-  python3 -I - "$FORK" <<'PY' || fail "tracker delta vs fork point is zero or unreadable; the progress chart cannot show a change"
+    || fail "task PR without a NEW docs/pr/<task-id>-progress.png (render: python3 tracker/progress.py site, then convert; never overwrite another PR's image)"
+  python3 -I - "$FORK" <<'PY'
 import sys; sys.path.insert(0, "tracker"); import tasks as T
 b, c = T.flat(T.load_ref(sys.argv[1])), T.flat(T.load())
-moved = [i for i in c if b.get(i, {}).get("s") != c[i]["s"]]
 done = lambda d: sum(t["s"] == "done" for t in d.values())
-print(f"ok:   base: {done(b)}/{len(b)} done -> this PR: {done(c)}/{len(c)} done; tasks moved/added: {', '.join(moved) or 'none'}")
-sys.exit(0 if moved else 1)
+print(f"ok:   PR body line: base: {done(b)}/{len(b)} done -> this PR: {done(c)}/{len(c)} done")
 PY
 else
-  warn "tracker unchanged: every task PR must move a task (tooling PRs are exempt)"
+  warn "no task moved: every task PR must move a task (tooling/process PRs are exempt)"
 fi
+modpngs="$(git diff --name-only --diff-filter=M "$BASE"...HEAD | grep -E '^docs/pr/' || true)"
+[ -z "$modpngs" ] || fail "modifies existing images of other PRs: $modpngs"
 
 # 5. Evidence: every task newly done or blocked needs a notes/ file of this branch naming it
 python3 -I - "$FORK" "$changed" <<'PY' || fail "task(s) newly done/blocked without evidence in a notes/*.md file changed by this branch"
