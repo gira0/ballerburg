@@ -5,14 +5,14 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**18 / 61 tasks done (29%)** `█████████░░░░░░░░░░░░░░░░░░░░░`
+**31 / 64 tasks done (48%)** `███████████████░░░░░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
-| P1 Static inventory | `███░░░░░░░░░░░░░░░░░` | 1/7 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `██████████████░░░░░░` | 11/16 |
-| P3 Program structure | `░░░░░░░░░░░░░░░░░░░░` | 0/7 |
+| P1 Static inventory | `███████████████░░░░░` | 6/8 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `███████████████░░░░░` | 12/16 |
+| P3 Program structure | `████████████████░░░░` | 7/9 |
 | P4 Game logic | `░░░░░░░░░░░░░░░░░░░░` | 0/8 |
 | P5 UI & content | `░░░░░░░░░░░░░░░░░░░░` | 0/4 |
 | P6 Networking & side programs | `░░░░░░░░░░░░░░░░░░░░` | 0/3 |
@@ -30,13 +30,14 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 
 <details><summary><b>P1 Static inventory</b></summary>
 
-- ⬜ `P1.1` Strings: paths, UI text, file names, format hints
+- ✅ `P1.1` Strings: paths, UI text, file names, format hints
 - ✅ `P1.2` Imports: DirectX/Winsock/audio/video APIs to replace
-- ⬜ `P1.3` PE resources: dialogs, menus, icons, string tables
-- ⬜ `P1.4` Separate MFC library code from game code (signature matching)
-- ⬜ `P1.5` Name MFC classes: CWinApp, CWnd subclasses, message maps
-- ⬜ `P1.6` Identify the 50-byte overlay
-- ⬜ `P1.7` Diff Ballerburg.exe vs Spawn.exe (what differs)
+- ✅ `P1.3` PE resources: dialogs, menus, icons, string tables
+- 🟥 `P1.4` Separate MFC library code from game code (signature matching)
+- ⬜ `P1.4b` Create Ghidra functions at the 625 MFC seed addresses, then split MFC vs game code by owner
+- ✅ `P1.5` Name MFC classes: CWinApp, CWnd subclasses, message maps
+- ✅ `P1.6` Identify the 50-byte overlay
+- ✅ `P1.7` Diff Ballerburg.exe vs Spawn.exe (what differs)
 
 </details>
 
@@ -54,22 +55,24 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - 🟥 `P2.3` Extractor tool (Python) for .cpr archives. Done = every directory entry extracted, manifest of counts/sizes checked against the directory, --selfcheck asserts it
 - ✅ `P2.3b` Locate the 142 MB of Main.cpr outside every LZ/chain entry (0x40F6608, 0x10B05A4, ...) and the 4 directory records that match no entry (Shading27.dat, Lv7_1_2.odn, plateau.-1, plateau.101)
 - ⬜ `P2.4` Image formats (sprites, terrain, UI) to PNG
-- ⬜ `P2.5` Level / map / scenario files
+- 🟨 `P2.5` Level / map / scenario files
 - ⬜ `P2.6` Audio (Sound) to OGG/WAV; Videos to WebM
-- ⬜ `P2.7` ascaron.scripting.dll: is there a script language/data?
+- ✅ `P2.7` ascaron.scripting.dll: is there a script language/data? (Lua 4.0.1, UPX-packed)
 - ✅ `P2.8` cbs.ini, cdrombench.dat, config files
 
 </details>
 
 <details><summary><b>P3 Program structure</b></summary>
 
-- ⬜ `P3.1` Entry, InitInstance, startup sequence
-- ⬜ `P3.2` Main loop and timing (fixed step? frame-based?)
-- ⬜ `P3.3` Game state machine (menu, setup, play, end)
-- ⬜ `P3.4` Rendering path (GDI/DirectDraw), resolutions 640/800/1024
-- ⬜ `P3.5` Input handling (mouse, keyboard)
-- ⬜ `P3.6` Audio/video playback path
-- ⬜ `P3.7` The 32 MB .data buffer: what lives there
+- ✅ `P3.1` Entry, InitInstance, startup sequence
+- ✅ `P3.2` Main loop and timing (fixed step? frame-based?)
+- ✅ `P3.3` Game state machine (menu, setup, play, end)
+- ✅ `P3.4` Rendering path (GDI/DirectDraw), resolutions 640/800/1024
+- ✅ `P3.5` Input handling (mouse, keyboard)
+- ✅ `P3.6` Audio/video playback path
+- ✅ `P3.7` The 32 MB .data buffer: what lives there
+- ⬜ `P3.8` Menu screens: UI handlers that set DAT_0221d364, DAT_02378c75, DAT_0053c374 (outside game_main_loop)
+- ⬜ `P3.9` Writers of DAT_00518de0 (tick ms) and DAT_0052f080 (timeout); FUN_0040e970 (not decompiled, REA budget)
 
 </details>
 
