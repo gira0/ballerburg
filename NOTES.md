@@ -172,3 +172,9 @@ Next: P1.2 (imports) will check which of these DLLs are real IAT imports and whi
 - **Dialogs:** 103 has 4 controls (button 1000, edit 1001, static 1002 and 1003), font 8 pt, caption and popup styles. 30721 has 5 controls (static 65535, listbox 100, buttons 1, 2 and 57670), font 8 pt. Dialog captions and control texts are in `extracted_out/resources/Ballerburg/manifest.json`, not copied here.
 - **Spawn.exe:** its `.rsrc` is byte-identical to Ballerburg.exe's (16,384 bytes, 0 differing), and the parser gives the same counts. The two files differ only outside the resource section (903,361 differing bytes in total, which is code and data). So resources do not separate the two binaries.
 - Open (not done here): the dialog-to-code mapping (which `DoModal` or `CreateDialog` call uses 103 and 30721), and the string-table IDs as referenced from code. Both need REA xrefs.
+
+## Capture protocol (P7.0; doc: `docs/capture-protocol.md`)
+- Status: done as a protocol only. Nothing has been run on the original yet; P7.1 needs one desktop session of the user (see the doc, section 6).
+- Covers: setup and hash check of the user's own `Ballerburg.exe` (and `Spawn.exe`), fixed settings (windowed, sound off, comment level "Alle"), four free-play scenarios S01 to S04, three repeats per scenario, per-shot screenshots (before, impact, result), and one CSV record sheet per run. Captures stay outside the repo; only the CSV and exe hashes are handed back.
+- Unverified: whether the terrain seed is shown in the game, whether Wine matches native Windows for these scenarios, and whether timing (`timeGetTime`, `FUN_0040d060`) changes shot results. The three repeats test the last one only.
+- Frida tracing (P7.2) is not part of the protocol yet; it needs its own hook script.

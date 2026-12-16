@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**17 / 61 tasks done (27%)** `████████░░░░░░░░░░░░░░░░░░░░░░`
+**18 / 61 tasks done (29%)** `█████████░░░░░░░░░░░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -16,7 +16,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P4 Game logic | `░░░░░░░░░░░░░░░░░░░░` | 0/8 |
 | P5 UI & content | `░░░░░░░░░░░░░░░░░░░░` | 0/4 |
 | P6 Networking & side programs | `░░░░░░░░░░░░░░░░░░░░` | 0/3 |
-| P7 Dynamic verification | `░░░░░░░░░░░░░░░░░░░░` | 0/4 |
+| P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
 | P8 Port | `██░░░░░░░░░░░░░░░░░░` | 1/8 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
@@ -105,7 +105,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 
 <details><summary><b>P7 Dynamic verification</b></summary>
 
-- ⬜ `P7.0` Write a capture protocol for the user: exact steps and what to record, so one desktop session of the user is enough (Wine/VM, screenshots, traces)
+- ✅ `P7.0` Write a capture protocol for the user: exact steps and what to record, so one desktop session of the user is enough (Wine/VM, screenshots, traces)
 - ⬜ `P7.1` Run original under Wine/VM following the P7.0 protocol (needs the user); capture reference screenshots
 - ⬜ `P7.2` Frida/trace: record physics inputs and outputs
 - ⬜ `P7.3` Golden test vectors (terrain per seed, shot trajectories, AI moves)
