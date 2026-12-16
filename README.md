@@ -5,14 +5,14 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**37 / 67 tasks done (55%)** `█████████████████░░░░░░░░░░░░░`
+**38 / 68 tasks done (55%)** `█████████████████░░░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
 | P1 Static inventory | `██████████████████░░` | 8/9 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `████████████████░░░░` | 14/17 |
-| P3 Program structure | `██████████████████░░` | 9/10 |
+| P3 Program structure | `██████████████████░░` | 10/11 |
 | P4 Game logic | `░░░░░░░░░░░░░░░░░░░░` | 0/8 |
 | P5 UI & content | `░░░░░░░░░░░░░░░░░░░░` | 0/4 |
 | P6 Networking & side programs | `░░░░░░░░░░░░░░░░░░░░` | 0/3 |
@@ -75,14 +75,15 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P3.7` The 32 MB .data buffer: what lives there
 - ✅ `P3.8` Menu screens: UI handlers that set DAT_0221d364, DAT_02378c75, DAT_0053c374 (outside game_main_loop)
 - ✅ `P3.9` Writers of DAT_00518de0 (tick ms) and DAT_0052f080 (timeout); FUN_0040e970 (not decompiled, REA budget)
-- ⬜ `P3.10` Classify writers of DAT_02378C75 (chapter, ~150 xrefs) and map each to its menu screen
+- ✅ `P3.10` Classify writers of DAT_02378C75 (chapter, ~150 xrefs) and map each to its menu screen
+- ⬜ `P3.10b` Name the menu handler or flow that reaches each chapter writer (P3.10 open sites)
 
 </details>
 
 <details><summary><b>P4 Game logic</b></summary>
 
-- ⬜ `P4.1` Core data structures (players, castles, cannons, terrain)
-- ⬜ `P4.2` Terrain generation + RNG (seed, algorithm)
+- 🟥 `P4.1` Core data structures (players, castles, cannons, terrain)
+- 🟥 `P4.2` Terrain generation + RNG (seed, algorithm)
 - ⬜ `P4.3` Projectile physics (gravity, wind, drag, collision)
 - ⬜ `P4.4` Damage, destruction, terrain deformation
 - ⬜ `P4.5` Turn order, win/lose conditions
