@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**41 / 71 tasks done (57%)** `█████████████████░░░░░░░░░░░░░`
+**41 / 72 tasks done (56%)** `█████████████████░░░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -13,7 +13,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P1 Static inventory | `██████████████████░░` | 8/9 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 15/17 |
 | P3 Program structure | `██████████████████░░` | 11/12 |
-| P4 Game logic | `██░░░░░░░░░░░░░░░░░░` | 1/10 |
+| P4 Game logic | `██░░░░░░░░░░░░░░░░░░` | 1/11 |
 | P5 UI & content | `░░░░░░░░░░░░░░░░░░░░` | 0/4 |
 | P6 Networking & side programs | `░░░░░░░░░░░░░░░░░░░░` | 0/3 |
 | P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
@@ -84,6 +84,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <details><summary><b>P4 Game logic</b></summary>
 
 - 🟥 `P4.1` Core data structures (players, castles, cannons, terrain)
+- ⬜ `P4.1b` Per-side player, castle and cannon record fields (0x160c stride, 0x583 counters, Lv side records)
 - ✅ `P4.2` Terrain generation + RNG (seed, algorithm)
 - ⬜ `P4.2b` Terrain height lookup (FUN_00401540) and object store (FUN_0044d0c0): reproduce and trace the renderer
 - ⬜ `P4.2c` RNG state before level load: which draws precede FUN_00436330's scatter call
