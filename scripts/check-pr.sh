@@ -168,7 +168,7 @@ if [ -n "$PR" ]; then
       && ok "PR body has the 'base: X/Y done -> this PR: X'/Y' done' line" || fail "PR body lacks the 'base: X/Y done -> this PR: X'/Y' done' line"
     echo "$body" | grep -qE 'notes/P[0-9]' && ok "PR body points to its notes/ file" || warn "PR body does not link its notes/<task-id>-*.md file"
   fi
-  echo "$body" | grep -q 'raw\.githubusercontent\.com' \
+  echo "$body" | grep -qE 'https?://raw\.githubusercontent\.com' \
     && fail "PR body links raw.githubusercontent.com (404 on this private repo); use https://github.com/gira0/ballerburg/blob/<branch>/docs/pr/<file>.png?raw=true" \
     || ok "no raw.githubusercontent.com image links"
   echo "$body" | grep -q 'claude-projects-attribution\|Requested by' && ok "requester attribution" || warn "PR body lacks the requester attribution lines (project threads)"
