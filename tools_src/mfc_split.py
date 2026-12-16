@@ -1,0 +1,206 @@
+# P1.4b: create Ghidra functions at the MFC seed addresses, then split the code into
+# MFC library, shared (MFC helpers also used by game code), game, and other.
+# Steps: (1) mfc_signatures.py writes the seed list; (2) Ghidra headless runs
+# tools_src/ghidra/CreateMfcFunctions.java (creates the missing functions, exports the function
+# list and the direct call graph); (3) this file classifies the functions by call-graph evidence.
+# Output goes to extracted_out/ (gitignored). Needs the Ghidra install from scripts/rea-mcp.sh.
+# Usage: python3 -I tools_src/mfc_split.py [<Ballerburg.exe>] [--out DIR] [--reuse] [--selfcheck]
+#   --reuse   skip the Ghidra run and classify the TSV already in --out
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+ENTRY = '0x4b9fd8'  # PE entry point (game start-up code, see notes/P1.1-strings.md)
+GAME_ONLY_OWNERS = {'CNewTypeDlg'}  # RTTI game class, see notes/P1.5-mfc-classes.md
+
+
+def arg_value(argv, flag, default):
+    return argv[argv.index(flag) + 1] if flag in argv else default
+
+
+def ghidra_dir():
+    return os.path.join(ROOT, 'tools', 'ghidra')
+
+
+def run_ghidra(exe, out_dir, seeds_txt, tsv):
+    headless = os.path.join(ghidra_dir(), 'support', 'analyzeHeadless')
+    proj = os.path.join(out_dir, 'ghidra-proj')
+    shutil.rmtree(proj, ignore_errors=True)
+    os.makedirs(proj)
+    cmd = [headless, proj, 'split', '-import', exe,
+           '-scriptPath', os.path.join(HERE, 'ghidra'),
+           '-postScript', 'CreateMfcFunctions.java', seeds_txt, tsv,
+           '-deleteProject', '-overwrite']
+    log = os.path.join(out_dir, 'ghidra.log')
+    env = dict(os.environ)
+    jdk = os.path.join(ROOT, 'tools', 'jdk')  # JDK 25 installed by scripts/rea-mcp.sh
+    if os.path.isdir(jdk):
+        env['JAVA_HOME'] = jdk
+    with open(log, 'w') as fh:
+        rc = subprocess.call(cmd, stdout=fh, stderr=subprocess.STDOUT, env=env)
+    if rc != 0 or not os.path.exists(tsv):
+        sys.exit('ghidra headless failed (rc=%s), see %s' % (rc, log))
+
+
+def key(a):
+    """Ghidra prints addresses as 00401000; the JSON uses 0x401000. One form for both."""
+    try:
+        return '0x%x' % int(a.replace('0x', ''), 16) if a else ''
+    except ValueError:  # EXTERNAL:xxxx (import thunk target), kept as is
+        return a
+
+
+def load_tsv(path):
+    seeds, fns, calls = {}, {}, []
+    with open(path, encoding='utf-8') as fh:
+        for line in fh:
+            p = line.rstrip('\n').split('\t')
+            if p[0] == 'seed':
+                seeds[key(p[1])] = (p[2], key(p[3]))  # va -> (status, entry or '')
+            elif p[0] == 'fn':
+                fns[key(p[1])] = (p[2], p[3] == '1')
+            elif p[0] == 'call':
+                calls.append((key(p[1]), key(p[2])))
+    return seeds, fns, calls
+
+
+def closure(start, succ):
+    seen = set(start)
+    stack = list(start)
+    while stack:
+        n = stack.pop()
+        for m in succ.get(n, ()):
+            if m not in seen:
+                seen.add(m)
+                stack.append(m)
+    return seen
+
+
+def classify(seed_info, fns, calls):
+    """seed_info: list of (va, owners). Returns (partition dict, per-seed status list)."""
+    succ, pred = {}, {}
+    for a, b in calls:
+        succ.setdefault(a, set()).add(b)
+        pred.setdefault(b, set()).add(a)
+
+    mfc_seed_entries, game_seed_entries = set(), set()
+    for va, owners in seed_info:
+        if va not in fns:
+            continue
+        if set(owners) <= GAME_ONLY_OWNERS:
+            game_seed_entries.add(va)
+        else:
+            mfc_seed_entries.add(va)
+
+    # fixed point: a function is MFC library if it is an MFC seed, or it has direct callers and
+    # all of them are MFC library (so game code never calls it directly)
+    mfc = set(mfc_seed_entries)
+    changed = True
+    while changed:
+        changed = False
+        for f in fns:
+            if f in mfc or f in game_seed_entries or f not in pred:
+                continue
+            if pred[f] <= mfc:
+                mfc.add(f)
+                changed = True
+
+    in_image = set(fns)  # external import thunks are not counted
+    reach_mfc = closure(mfc, succ) & in_image
+    shared = reach_mfc - mfc
+    game_roots = {ENTRY} | game_seed_entries
+    reach_game = closure([r for r in game_roots if r in fns], succ) & in_image
+    game = reach_game - mfc - shared
+    other = set(fns) - mfc - shared - game
+    part = {
+        'functions': len(fns),
+        'mfc_seed_functions': len(mfc_seed_entries),
+        'game_seed_functions': len(game_seed_entries),
+        'mfc': len(mfc),
+        'shared_mfc_callees': len(shared),
+        'game': len(game),
+        'other': len(other),
+    }
+    assert part['mfc'] + part['shared_mfc_callees'] + part['game'] + part['other'] == part['functions']
+    return part, mfc, shared, game, other
+
+
+def main(argv):
+    if '--selfcheck' in argv:
+        out_dir = os.path.join(ROOT, 'extracted_out', 'mfc-split-selfcheck')
+    else:
+        out_dir = arg_value(argv, '--out', os.path.join(ROOT, 'extracted_out', 'mfc-split'))
+    out_dir = os.path.abspath(out_dir)
+    os.makedirs(out_dir, exist_ok=True)
+    exe = next((a for a in argv[1:] if a.lower().endswith('.exe')),
+               os.path.join(ROOT, 'extracted', 'exe', 'Ballerburg.exe'))
+    exe = os.path.abspath(exe)
+
+    sig_dir = os.path.join(out_dir, 'mfc')
+    subprocess.check_call([sys.executable, '-I', os.path.join(HERE, 'mfc_signatures.py'), exe,
+                           '--out', sig_dir], stdout=subprocess.DEVNULL)
+    with open(os.path.join(sig_dir, 'mfc_classes.json')) as fh:
+        sig = json.load(fh)
+    seed_info = [(s['va'], s['owners']) for s in sig['seeds']]
+    seeds_txt = os.path.join(out_dir, 'seeds.txt')
+    with open(seeds_txt, 'w') as fh:
+        fh.write('\n'.join(va for va, _ in seed_info) + '\n')
+
+    tsv = os.path.join(out_dir, 'functions.tsv')
+    if '--reuse' not in argv:
+        run_ghidra(exe, out_dir, seeds_txt, tsv)
+    seeds, fns, calls = load_tsv(tsv)
+
+    status_count = {}
+    for va, _ in seed_info:
+        st = seeds.get(key(va), ('missing', ''))[0]
+        status_count[st] = status_count.get(st, 0) + 1
+    created = sum(v for k, v in status_count.items() if k in ('created', 'disasm-created'))
+
+    # the seed function must be a function start after Ghidra ran
+    valid = [(va, o) for va, o in seed_info if seeds.get(key(va), ('', ''))[1] == key(va)]
+    part, mfc, shared, game, other = classify(valid, fns, calls)
+
+    summary = {
+        'seeds': len(seed_info),
+        'seed_status': status_count,
+        'seeds_created': created,
+        'seed_function_starts': len(valid),
+        'partition': part,
+    }
+    with open(os.path.join(out_dir, 'split.json'), 'w') as fh:
+        json.dump(summary, fh, indent=2, sort_keys=True)
+        fh.write('\n')
+    print(json.dumps(summary, indent=2, sort_keys=True))
+    return summary, seeds, fns, mfc, shared, game, other
+
+
+def selfcheck():
+    """Asserts the numbers reported in notes/P1.4b-mfc-functions-split.md (local exe, Ghidra 12.2)."""
+    summary, seeds, fns, mfc, shared, game, other = main(
+        [__file__] + [a for a in sys.argv[1:] if a != '--selfcheck'] + ['--selfcheck'])
+    p = summary['partition']
+    assert summary['seeds'] == 625, summary['seeds']
+    assert summary['seed_status'].get('failed', 0) == 0, summary['seed_status']
+    assert summary['seed_status'] == {'created': 335, 'disasm-created': 25, 'existing': 265}, summary['seed_status']
+    assert summary['seed_function_starts'] == 625
+    assert p['mfc_seed_functions'] == 622 and p['game_seed_functions'] == 3, p
+    assert p['functions'] == 3764, p['functions']
+    assert p['mfc'] == 905 and p['shared_mfc_callees'] == 428, p
+    assert p['game'] == 81 and p['other'] == 2350, p
+    assert p['mfc'] + p['shared_mfc_callees'] + p['game'] + p['other'] == p['functions']
+    # three accessor stubs that had no procedure before P1.4b (notes/P1.5-mfc-classes.md)
+    for va in ('0x49ed40', '0x4e28ca', '0x4e3330'):
+        assert va in fns and fns[va][0] != '', va
+    print('selfcheck ok')
+
+
+if __name__ == '__main__':
+    if '--selfcheck' in sys.argv:
+        selfcheck()
+    else:
+        main(sys.argv)
