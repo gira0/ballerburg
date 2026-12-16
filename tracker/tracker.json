@@ -9,12 +9,15 @@
       {"id": "P0.4", "t": "Read Handbuch + Readme.txt: rules, units, features checklist", "s": "done"}
     ]},
     {"id": "P1", "name": "Static inventory", "tasks": [
-      {"id": "P1.1", "t": "Strings: paths, UI text, file names, format hints", "s": "todo"},
+      {"id": "P1.1", "t": "Strings: paths, UI text, file names, format hints", "s": "done"},
       {"id": "P1.2", "t": "Imports: DirectX/Winsock/audio/video APIs to replace", "s": "done"},
       {"id": "P1.3", "t": "PE resources: dialogs, menus, icons, string tables", "s": "todo"},
       {"id": "P1.4", "t": "Separate MFC library code from game code (signature matching)", "s": "blocked"},
       {"id": "P1.4b", "t": "Create Ghidra functions at the 625 MFC seed addresses, then split MFC vs game code by owner", "s": "todo"},
       {"id": "P1.5", "t": "Name MFC classes: CWinApp, CWnd subclasses, message maps", "s": "done"},
+      {"id": "P1.3", "t": "PE resources: dialogs, menus, icons, string tables", "s": "done"},
+      {"id": "P1.4", "t": "Separate MFC library code from game code (signature matching)", "s": "todo"},
+      {"id": "P1.5", "t": "Name MFC classes: CWinApp, CWnd subclasses, message maps", "s": "todo"},
       {"id": "P1.6", "t": "Identify the 50-byte overlay", "s": "todo"},
       {"id": "P1.7", "t": "Diff Ballerburg.exe vs Spawn.exe (what differs)", "s": "todo"}
     ]},
@@ -37,13 +40,15 @@
       {"id": "P2.8", "t": "cbs.ini, cdrombench.dat, config files", "s": "done"}
     ]},
     {"id": "P3", "name": "Program structure", "tasks": [
-      {"id": "P3.1", "t": "Entry, InitInstance, startup sequence", "s": "todo"},
-      {"id": "P3.2", "t": "Main loop and timing (fixed step? frame-based?)", "s": "todo"},
-      {"id": "P3.3", "t": "Game state machine (menu, setup, play, end)", "s": "todo"},
-      {"id": "P3.4", "t": "Rendering path (GDI/DirectDraw), resolutions 640/800/1024", "s": "todo"},
-      {"id": "P3.5", "t": "Input handling (mouse, keyboard)", "s": "todo"},
-      {"id": "P3.6", "t": "Audio/video playback path", "s": "todo"},
-      {"id": "P3.7", "t": "The 32 MB .data buffer: what lives there", "s": "todo"}
+      {"id": "P3.1", "t": "Entry, InitInstance, startup sequence", "s": "done"},
+      {"id": "P3.2", "t": "Main loop and timing (fixed step? frame-based?)", "s": "done"},
+      {"id": "P3.3", "t": "Game state machine (menu, setup, play, end)", "s": "done"},
+      {"id": "P3.4", "t": "Rendering path (GDI/DirectDraw), resolutions 640/800/1024", "s": "done"},
+      {"id": "P3.5", "t": "Input handling (mouse, keyboard)", "s": "done"},
+      {"id": "P3.6", "t": "Audio/video playback path", "s": "done"},
+      {"id": "P3.7", "t": "The 32 MB .data buffer: what lives there", "s": "done"},
+      {"id": "P3.8", "t": "Menu screens: UI handlers that set DAT_0221d364, DAT_02378c75, DAT_0053c374 (outside game_main_loop)", "s": "todo"},
+      {"id": "P3.9", "t": "Writers of DAT_00518de0 (tick ms) and DAT_0052f080 (timeout); FUN_0040e970 (not decompiled, REA budget)", "s": "todo"}
     ]},
     {"id": "P4", "name": "Game logic", "tasks": [
       {"id": "P4.1", "t": "Core data structures (players, castles, cannons, terrain)", "s": "todo"},

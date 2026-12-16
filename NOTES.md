@@ -184,6 +184,131 @@ Next: P1.2 (imports) will check which of these DLLs are real IAT imports and whi
 - Seeds: 625 unique function VAs (vtable entries, CreateObject fns, accessor stubs, message-map handlers). All lie in `.text` (0x401000–0x4ec000). The seed list (`seeds` in the JSON, with owners) is the MFC-side evidence for P1.4. It is not yet a split of the code: seeds are spread over 0x40ce60–0x4ea5e8 mixed with game code.
 - **Ghidra gap (checked with REA `resolve_containing_procedure`).** Of 24 seeds sampled evenly, 4 are Ghidra function starts, 1 lies inside another function, 19 are in no procedure. The accessor stubs 0x49ed40, 0x4e28ca and 0x4e3330 are in no procedure either. These MFC functions are reached only through vtables or the CRuntimeClass, so Ghidra's auto-analysis did not create them. The 3989-procedure inventory is therefore not a complete MFC inventory. Entry point 0x4b9fd8 (`entry`) is a function, as expected.
 - Status: P1.5 done for the MFC classes (names, hierarchy, CWnd subclasses) and for 4 message maps, 2 with a named owner. P1.4 blocked: the seed list exists, but a true separation needs Ghidra functions at the seeds, see follow-up P1.4b.
+## Startup, main loop and state machine (P3.1 to P3.3; REA decompile, no tool added)
+Reproduce (REA through `scripts/rea-call.py`; `--max 0` must come before `call`):
+`python3 scripts/rea-call.py --max 0 call procedure_pseudo_code '{"procedure":"FUN_0040d060"}'`, same for FUN_0040d413, FUN_0049ede0, FUN_0040e900, FUN_0042d9b0, FUN_0040ceb0 and FUN_0049aeb0. Call sites: `procedure_callers` / `procedure_callees`. Names in brackets are set in the Ghidra project (`set_address_name`), not in git. Everything marked "unverified" is a guess from the code shape or the strings.
+Limit: `procedure_pseudo_code` of FUN_0040e970 exceeds REA's 32 KB result budget, so it is not decompiled here.
+
+### P3.1 Entry, InitInstance, startup (verified by decompile and call graph)
+- PE entry `entry` (VA 0x4b9fd8, 253 bytes): MSVC/MFC CRT start. Its callees (0x4ba105 to 0x4cf6b7) are CRT and MFC code, not traced. The exact WinMain/AfxWinMain chain is unverified.
+- `app_init_instance` [FUN_0049ede0, VA 0x49ede0]: MFC-style method (`this` in ECX). Calls FUN_004acf78, FUN_004e3492, FUN_0049ee60, FUN_0040ce40, then `game_startup` (0x40d060), and returns 0. Hypothesis (MFC semantics, not checked in AfxWinMain): the whole game runs inside InitInstance, and the MFC message loop is never used for game frames. Game frames pump messages themselves (P3.2).
+- `game_startup` [FUN_0040d060, VA 0x40d060], in call order:
+  1. `timeBeginPeriod(0)`. MSDN gives 1 ms as the minimum; the effect of 0 is unverified.
+  2. FUN_0040cb10 = `noop_hook` (empty function).
+  3. `load_renderer_dll("d3d_dll.dll")` [FUN_004a18b0, VA 0x4a18b0; string at 0x519040]: LoadLibraryA, then FUN_004a18f0 resolves the 193 `sgl_*` exports (P1.2). On failure it returns 0 and the startup goes to the cleanup path.
+  4. Archive: `arc_CreateContainerEx(&DAT_00519038, 1)` and `arc_AppendArchive(c, "Data/Main.cpr")` (string 0x519028). This is the only archive, and all later `arc_CreateFile` calls read through it.
+  5. `renderer_call_slot_22d0` [FUN_004a22d0] and `renderer_call_slot_21a0` [FUN_004a21a0] are thunks that call through function pointers (`_DAT_0222b368`, `_DAT_0222b3b0`, which the loader fills from the d3d_dll exports). Which `sgl_*` export each one is: unverified.
+  6. FUN_004a3b40, FUN_004a1600 and FUN_00411af0: not traced.
+  7. `load_player_dat` [FUN_0040cfd0, VA 0x40cfd0]: reads `Data/Spieler.dat` (string 0x518f70) into 0x2399d40, 0xE60 bytes (FUN_004b88ac open, FUN_004b866e read, FUN_004b858e close).
+  8. `timeGetTime() & 0xffff` goes to DAT_02378c40, and `FUN_00411ee0` stores it in DAT_0053c3b8. Use (RNG seed or time base): unverified.
+  9. FUN_0047eef0: not traced.
+  10. Text tables, read into a fixed buffer and then rebased in place (pointer = base + offset):
+      - `Data/ml_phrasen.dat` (0x519014): 0x1244F bytes to 0x23854c0. Same size as the 74,831-byte text chain at Main.cpr 0x1020 (P2.2g), so it is probably that entry. The name pairing is not proven here.
+      - `Data/ml_phrasenpointer.dat` (0x518FF8): 0xAB0 bytes to 0x535808, rebased up to 0x5362BC.
+      - `Data/ml_tooltips.dat` (0x518FE0): 0x79EA bytes to 0x239BE00. `Data/ml_tooltipspointer.dat` (0x518FC4): 0x9F0 bytes to 0x239B380.
+  11. Display table: FUN_004a20b0, then FUN_004a2000 fills 12 flags at 0x218FDCC (16-bit depth at stride 2 from 0x218FDCC, 32-bit depth from 0x218FDD0). It reads 0x14-byte records (count at +0x1000, list at +0x1004) and matches them against the tables at 0x51A644 and 0x51A65C. Hypothesis: the renderer's mode list. Unverified.
+  12. Mode setup: `FUN_00411ce0(DAT_0051a640)`, `FUN_00411ce0(800)`, `FUN_0042da40(DAT_0051a634, DAT_0051a638)` (width and height, unverified), then `FUN_004a20d0(hwnd, DAT_00518e28, 0, &mode)`. Then FUN_0047db50, FUN_0047db90 and `FUN_00411ce0(0x280)` (0x280 = 640, probably the width of the first screen).
+  13. `return game_main_loop()` [FUN_0040d413]. game_startup returns that value, and InitInstance ignores it.
+  Failure path: FUN_0049a2a0, FUN_004a8510, FUN_00435730, FUN_004a1990 (renderer shutdown), arc_ReleaseContainer, FUN_004d2b68 on the 0x8000 and 0x1000 buffers from FUN_004d2b3f, then return 0.
+
+### P3.2 Timing and main loop (verified by decompile, constants from the PE file)
+- `frame_pace_and_dt` [FUN_0040e900, VA 0x40e900], clock `timeGetTime`:
+  - Called with 0 (normal frame): sleeps until at least 15 ms have passed since the previous call (DAT_0053c37c). It then sets DAT_0053c378 = elapsed ms and DAT_0053be6c = elapsed seconds (float). So the frame cap is 15 ms minimum, about 66 frames/s, not a vsync rate.
+  - Called with 1 (reset): sets DAT_0053c378 = 0x42 (66 ms), the nominal first step.
+- `pump_messages` [FUN_0042d9b0, VA 0x42d9b0]: PeekMessageA/DispatchMessageA loop. WM_QUIT (0x12) sets DAT_0053c374 = 1 and returns 0. WM_ACTIVATEAPP (0x1C) stores wParam in DAT_0051a62c (app active). When the queue is empty it calls FUN_004b8eaa(0x300, 0x300) and returns 1.
+- `reset_keyboard_state` [FUN_0040ceb0, VA 0x40ceb0]: clears the key tables DAT_0053c408, DAT_0053be70, DAT_0053c270, reads GetKeyboardState, zeroes every key except VK_NUMLOCK (0x90) and VK_SCROLL (0x91), then SetKeyboardState. So held keys do not carry across phases.
+- Fixed step in `game_main_loop` [FUN_0040d413, VA 0x40d413], per outer pass:
+  - DAT_0053c384 += DAT_0053c378 (elapsed ms). Ticks this pass = DAT_0053c384 / DAT_00518DE0, remainder kept in DAT_0053c384.
+  - DAT_00518DE0 is the tick length in ms. Its initial value in the file is 62 (0x3E at VA 0x518DE0). The decompile of game_main_loop only reads it. Three more refs (0x410E4A, 0x410E70, 0x410E96) are in FUN_0040e970, not decompiled, so writers are unverified.
+  - Interpolation factor: DAT_0053be68 = remainder / tick length (float).
+  - Each tick calls the simulation: FUN_004a9010, FUN_004307a0, FUN_00439400, FUN_004079a0, FUN_00414010, FUN_00464490 (names not resolved). When DAT_02378C7C != 0, FUN_0049b7e0 runs too. Every 32 ticks (mask 0x1F) FUN_0049c8f0 (mode 1) or FUN_0049c980 (other). Every 16 ticks (mask 0xF) FUN_0049d8a0 (mode 1) or FUN_0049d7c0 (other).
+  - DAT_02378C54 is the tick counter. When it passes 0x13F (319), DAT_0052F080 changes from 60000 to 20000 (a timeout in ms, meaning unverified).
+- Each pass after the ticks: FUN_004a3dc0, FUN_0044e850, FUN_0040cb10, FUN_00412a10, FUN_00439a70(0xFF), FUN_004115a0, FUN_0040e970 (not decompiled), then `frame_pace_and_dt(0)` and `pump_messages`.
+- Network mode (DAT_02378C7C == 2) limits the tick count against DAT_0221D388. That value is set from DAT_0052F078 = 8 in the file, which looks like a lockstep window. Unverified.
+- Intro, fade and wait loops use `Sleep(10)` and a float accumulator (_DAT_0053c388), for example the 1.0 and 5.0 phases.
+- Exit: after the outer loop ends, FUN_0040e869 runs the cleanup and `Sleep(2000)`, then return 1. Startup failure returns 0.
+
+### P3.3 Game state machine (variables and transitions in game_main_loop)
+Variables. Names in brackets are suggestions:
+- DAT_0053C374 [quit]: 1 ends the outer loop. Set by WM_QUIT in pump_messages and by other writers (not traced).
+- DAT_00534E99 [play flag]: 1 runs the play block (ticks, round setup). It is set to 1 by the round-end code (below).
+- DAT_00534E84 [round phase]: 0 = playing (inner tick loop runs); 1 = round over, restart; 3 = result phase (set after the first 7-second wait, followed by FUN_004283b0 and FUN_004290b0). Value 2 is tested in the outer loop but not written in game_main_loop.
+- DAT_02378C7C [game mode]: 0, 1, 2. Mode 2 = network game, set by FUN_0049aeb0 after Network_Initialize and Network_InitializeCom succeed (0x49aeb0). Mode 0 and mode 1 are both local. Their difference is not resolved: mode 1 uses FUN_0049c890 and FUN_0049e3d0, mode 0 uses FUN_0049e520, which builds a per-player table at 0x2380A10 (stride 0x583).
+- DAT_0221D364 [network request]: 1 = join (FUN_0049ad40; default name "Netzwerkspiel" at 0x52E890), 2 = host (FUN_0049aeb0). Consumed by game_main_loop. On a successful join it is cleared to 0 (LAB_0040d661).
+- DAT_0221D38C [restart request]: 1 runs FUN_0049aff0 (mode 1), or, for mode 2, sets DAT_0051A834 = 300, DAT_0051A838 = 100, DAT_021E7148 = DAT_00535FF4 and calls FUN_00498cc0(0xF) and FUN_0049B060.
+- DAT_02378C75 [chapter, 0 to 8] and DAT_02378C76 [level]: the level file is `Data/Kampagne/Lv%d_%d_%d.odn` (0x144 bytes), named from (chapter, level, 1 or 2). Chapters 1 to 5 use the campaign files. Chapter 6 calls FUN_004658B0. The rest are special-cased (unverified meaning).
+- DAT_02378C77 [side]: 0 or 1. Indexes the per-side structs (stride 0x51 at 0x2399880 and stride 0x144 at 0x23999C4).
+- DAT_0053C3AC and DAT_02399870: per-round buffers (0x8000 and 0x1000 bytes, FUN_004d2b3f).
+
+Transitions, in the order the code takes them:
+1. Start: game_startup sets DAT_02378C7C = 0 and `_DAT_0051a674 = 1`, then runs the outer loop.
+2. Network request (DAT_0221D364 = 2 host or 1 join). Host: FUN_0049aeb0, then FUN_0049b110(0). If that returns 1, the game drops to mode 0 (DAT_02378C7C = 0, DAT_021E7148 = DAT_005362A4, then FUN_00498CC0(0xF)). Otherwise FUN_0042ED20 runs (not traced).
+3. Level load, when DAT_00534E99 == 1 and the mode is not 2: the level file (0x144 bytes) and four Plateau.%d files (0x400 bytes each, names from the table at 0x239992C) are read into the per-side buffers.
+4. Round setup: FUN_0049B710, then FUN_0049C9F0 (mode 1) or FUN_0049CAB0 (mode 2 waits on Sleep(200) until DAT_0221D38C is set).
+5. Play: the inner loop runs while DAT_0053C374 == 0 and DAT_00534E84 == 0.
+6. Result phase: DAT_00534E84 = 3. A 7-second wait (_DAT_0218F07c), then a loop while the countdown _DAT_0052BBCC is above zero. The exit test is `!NAN && (x < 0.0) != (x == 0.0)`, which is true when x <= 0. An extra 10-second phase runs when DAT_02399B08 & 3 != 0.
+7. Round end: when the countdown is <= 0, DAT_00534E99 = 1, DAT_02378C76 = 0, DAT_02378C77 = 0, DAT_00534E84 = 1. The outer loop runs again with the next level state.
+8. Exit: FUN_0049B060 (mode 2) or FUN_0049AFF0 (mode 1), then the shutdown in P3.1 (step 13 path).
+
+Not covered by this section (follow-up P3.8, P3.9): the menu screens. The code that sets DAT_0221D364, DAT_02378C75 and DAT_0053C374 from the UI is outside game_main_loop and was not traced. Also not traced: FUN_0040E970, the writers of DAT_00518DE0 and DAT_0052F080, and the meaning of DAT_0052BBCC.
+
+Renamed in the Ghidra project (names only, no bytes changed): game_startup (0x40d060), game_main_loop (0x40d413), app_init_instance (0x49ede0), frame_pace_and_dt (0x40e900), pump_messages (0x42d9b0), reset_keyboard_state (0x40ceb0), load_renderer_dll (0x4a18b0), renderer_call_slot_22d0 (0x4a22d0), renderer_call_slot_21a0 (0x4a21a0), load_player_dat (0x40cfd0), setup_round_tables (0x411f20; sine and random tables, unverified), noop_hook (0x40cb10).
+## Map rendering, input, media, data buffer (P3.4 to P3.7; tool: `tools_src/data_section_map.py`, `--selfcheck` passes on the local exe, REA xrefs as cross-check)
+Reproduce: `python3 -I tools_src/data_section_map.py extracted/exe/Ballerburg.exe --selfcheck` (about 0.3 s). Add `--iat <name> ...` to list the code sites of an import.
+Media note: the ISO (fetched by REST, see project memory) holds no `d3d_dll.dll`, `VTO.dll`, `mss32.dll`, `SchnellTransfer.dll` or `AIM.dll` (checked with `7z l`). So the call targets of those DLLs are seen only from the exe side (IAT slots and call sites), never from their code.
+
+### Section layout (P3.7)
+- `.text` VA 0x401000 size 0xEBE56; `.rdata` VA 0x4ED000; `.data` VA 0x4FE000, VirtualSize 0x1EC6268 (32,268,904 bytes), file-backed 0x3E000 (253,952 bytes), zero-filled 32,014,952 bytes; `.rsrc` VA 0x23C5000 (0x3B70 bytes).
+- So the "32 MB .data buffer" is the static `.data` section, not one allocated block. Only its first 248 KB come from the file; the other 98% is zeroed at load.
+- Byte scan of `.text` for dwords in the `.data` range: 63,829 hits, 19,338 distinct targets. 11,374 point into the file-backed head (0x4FE000 to 0x53C000), 52,455 into the zero-fill. Hits are per 1 MB bucket: most in +0 MB (13,354) and at the top end +28 to +30 MB (4,284 / 6,307 / 11,146). The scan is not an instruction decode, so small constants can count too (e.g. 0x6A006A, 0xFFE181 are probably not globals).
+- Named globals found in the `.data` range (REA xrefs or pseudo code):
+  - `DAT_0222B570`: LoadLibrary handle for `d3d_dll.dll`. Stored by `FUN_004A18B0`.
+  - `_DAT_0222B414`, `_DAT_0222B3E4`, `_DAT_0222B3B0`: function-pointer slots. The thunks `FUN_004A2000`, `FUN_004A20B0`, `FUN_004A21A0` are only `jmp [slot]`. These slots are the renderer and driver dispatch, filled after `d3d_dll` loads (the 193 `sgl_*` names of P1.2 are resolved into the same region).
+  - `DAT_0051A640`: screen width as set from settings (read by `FUN_00411860`, see Resolution).
+  - `DAT_0239AB9A/9B/9C`: music, effect and speech volumes (written by `FUN_00411860`).
+  - `DAT_02399D40..DAT_02399DD1` and the 10 x 0x20 table at `DAT_02399E40`, initialised to 35999 by `FUN_004A1600`. Unverified meaning (probably per-slot timing or sound state).
+- Not identified: what the big zero-fill ranges (+1 MB to +27 MB) hold. The most referenced addresses (0x2191E74, 0x52DCB4, 0x2378C6C) are not yet named. Open follow-up, not a P3.7 blocker.
+
+### Rendering path (P3.4)
+- The import table has no DirectDraw, Direct3D or DirectInput import (see P1.2). The 3D path is `d3d_dll.dll`, loaded by `FUN_004A18B0` (`LoadLibraryA`, string at VA 0x519040, the xref REA gives is code 0x40D0A9 in the startup `FUN_0040D060`, and the scan finds the operand there).
+- `FUN_004A18B0` returns 0 if `LoadLibraryA` fails or if `FUN_004A18F0` cannot resolve every `sgl_*` export. It then calls `FUN_004A1990` (cleanup). Whether `FUN_0040D060` then picks a GDI path is **not verified** (its pseudo code is too long for REA's output limit, so only callee lists were read).
+- GDI path: 40 IAT-slot references from code, all in GDI32: `BitBlt` (2 sites, at 0x4CE4D4 and 0x4CF850), plus `CreateDIBitmap`, `CreateCompatibleDC`, `PatBlt`, `SetStretchBltMode`, `SelectPalette`, `GetDeviceCaps`. The callers of these sites are not traced. An MFC `CDC` wrapper is a guess, not verified.
+- Output path summary: 3D through `sgl_*` (if `d3d_dll` loads), otherwise GDI through MFC `CDC`. There is no other display API.
+
+### Resolution (P3.4)
+- `FUN_00411860` writes `settings.dat` (format strings `ResolutionX = %d` at VA 0x51919C, `ResolutionY = %d` at 0x519188, plus `ScreenDepth`, `TextureDetail`, `TextureDepth`, `EffectVolume`, `SpeechVolume`, `MusicVolume`; the header is "Diese Datei wird automatisch erstellt"). Its switch maps the width in `DAT_0051A640` to a height:
+  - 640 to 480 (0x280 to 0x1E0), 800 to 600 (0x320 to 0x258), 1024 to 768 (0x400 to 0x300), 1280 to 1024 (0x500 to 0x400), 1600 to 1200 (0x640 to 0x4B0), 2048 to 1536 (0x800 to 0x600). Any other width uses a default pointer (not decoded).
+- Shipped data folders match the three modes in the media: `Data/640x480`, `Data/800x600`, `Data/1024x768`, 21 entries each (the 1280, 1600 and 2048 modes have no data folder).
+- Art is also chosen by resolution prefix: the names `images/Fonts/Font640.tga`, `0640Karte.tga` and `1024Font_14.tga`, `1024Kompass.tga` (`0640` and `1024` are seen; no `0800` name is verified), and by colour depth `%dBit` in the path. The format that builds `640x480` from the width and height is **not** found as a string (no `%dx%d` in the strings), so the folder choice is unverified.
+
+### Input (P3.5)
+- Win32 input only (no DirectInput): `GetKeyState` (8+ code sites, e.g. 0x4B41C9, 0x4D4351, 0x4E2040), `GetKeyboardState`, `SetKeyboardState`, `PeekMessageA`, `GetMessageA`, `GetMessageTime`, `GetMessagePos`, `WindowFromPoint` (USER32 has 85 IAT-slot references in code in total).
+- Mouse and keyboard injection: `SetCapture` (4 sites: 0x42EA38, 0x4CB354, 0x4DE26E, 0x4DE39B), `mouse_event` (0x42E9EF, 0x4CB34E), `keybd_event` (0x42DC07, 0x4CB31E). The cluster 0x42DC00 to 0x42EA40 may be a self-input or demo path. Unverified.
+- `SetWindowsHookExA` (5 sites: 0x4CB414, 0x4CC0AA, 0x4CC60C, 0x4D3ECB, 0x4D8505) is probably MFC's window-creation hook (MFC `AfxHookWindowCreate`). Unverified. The window procedure's message table was not traced (open).
+
+### Audio (P3.6: Miles, mss32)
+- `mss32.dll`: 57 functions, 377 IAT-slot references in code. Startup `_AIL_startup` at 0x4A3B65 and 0x4AC5E0; `_AIL_waveOutOpen` at 0x4A3B86; `_AIL_init_sample` at 0x4A3C97 and 0x4AC5B6. Streams: `_AIL_open_stream` at 0x4A805B, 0x4A81B0, 0x4A8414, 0x4AC6D2. Codec check: `_AIL_file_type` at 0x4A8A33 and `_AIL_decompress_ASI` at 0x4A8A67 (the ASI decoder for mp3, consistent with the media). 
+- Media: `Sound/*.mp3` (music `Menue.mp3`, `Level*.mp3`, `MedaillenFanfare.mp3`), `Sound/Speech/%s%.1d.mp3` (format at VA 0x529C78), `Sound/atmos/*.mp3` (VA 0x533F10 and later). These are streamed by Miles; the decoder is not checked beyond the import names.
+- Timing: `timeGetTime` 11 call sites (first at 0x40D10F, in the startup range), `timeBeginPeriod` once.
+
+### Video (P3.6: SKDN / VTO.dll)
+- `VTO.dll` (6 exports, see P1.2). Call sites: `SKDN_Init` 0x431B1F, `SKDN_InitVideo` 0x465A5C, `SKDN_StartVideo` 0x465A7A, `SKDN_RenderVideoFrame` 0x465B50, `SKDN_CloseVideo` 0x4659DB and 0x465ABC. The cluster 0x4659DB to 0x465B50 is the video player. Calls are made through IAT slots from one block at 0x4AC774 to 0x4AC792, which is the init sequence.
+- Media: `Videos/*.bik` (15 files: Intro, Kampagne1 to 4, the weapon clips, Zeppelin, ...). The format `Videos\%s.bik` (VA 0x528880) is used at 0x435F9B. Frame dump: `VideoStream/Picture_%.4d` (VA 0x519094) at 0x411620, the `.bmp` variant (VA 0x5190B0) is in the same table; `Videos/%.4d/%s_%.4d.sks` (VA 0x529C90) at 0x465A43. Whether `VTO.dll` decodes Bink is **unverified**: the DLL is not on the media.
+
+### Open follow-ups (not tracked as tasks; this PR touches only P3.4 to P3.7)
+- Trace the caller that chooses the GDI or d3d path after `FUN_004A18B0` returns 0 (needs a shorter pseudo-code window around 0x40D0A9).
+- Trace the window procedure message table (WM_KEYDOWN, WM_LBUTTONDOWN) and the `SetCapture` cluster at 0x42DC00 to 0x42EA40.
+- Name the top-referenced `.data` globals (0x2191E74, 0x52DCB4, 0x2378C6C, 0x2378C54) and check whether any region is used as a heap.
+
+## PE resources (P1.3; tool: `tools_src/pe_resources.py`, `--selfcheck` passes on the local exe, no REA needed)
+- Reproduce: `python3 -I tools_src/pe_resources.py --selfcheck extracted/exe/Ballerburg.exe` (summary: drop `--selfcheck`; with an output dir as second argument it writes `manifest.json`, which holds game text and stays in `extracted_out/`).
+- `.rsrc` is at RVA 0x1FC5000 (VA 0x23C5000), directory size 0x3B70, raw size 0x4000. Resource tree: 24 leaves, 13,762 bytes of data, all inside the file and the section. Parser consumes each dialog and string block to its declared end (padding under 4 bytes).
+- **Types present:** DIALOG 2 (ids 103 and 30721), STRING 11 blocks = 72 strings (ids 61440 to 61888, i.e. 0xF000 to 0xF1C0, 16 per block), GROUP_ICON 1 (id 128, two entries 16x16 and 32x32, 8 bpp, icon ids 1 and 2), ICON 2, GROUP_CURSOR 1 (id 30977, two cursors 32x64 and 16x32, 1 bpp), CURSOR 2 (ids 3 and 4), BITMAP 4 (id 26567 at 70x39 4 bpp; ids 30994 to 30996 at 12x10, 39x13 and 33x11 4 bpp), VERSION 1 (file and product version 1.0.0.1).
+- **Types absent:** MENU, ACCELERATOR, RCDATA, MANIFEST, FONT. No menu resource means the menu bar is built in code (inference from the absence; not yet traced to a `CreateMenu` call).
+- **Dialogs:** 103 has 4 controls (button 1000, edit 1001, static 1002 and 1003), font 8 pt, caption and popup styles. 30721 has 5 controls (static 65535, listbox 100, buttons 1, 2 and 57670), font 8 pt. Dialog captions and control texts are in `extracted_out/resources/Ballerburg/manifest.json`, not copied here.
+- **Spawn.exe:** its `.rsrc` is byte-identical to Ballerburg.exe's (16,384 bytes, 0 differing), and the parser gives the same counts. The two files differ only outside the resource section (903,361 differing bytes in total, which is code and data). So resources do not separate the two binaries.
+- Open (not done here): the dialog-to-code mapping (which `DoModal` or `CreateDialog` call uses 103 and 30721), and the string-table IDs as referenced from code. Both need REA xrefs.
+
 ## Capture protocol (P7.0; doc: `docs/capture-protocol.md`)
 - Status: done as a protocol only. Nothing has been run on the original yet; P7.1 needs one desktop session of the user (see the doc, section 6).
 - Covers: setup and hash check of the user's own `Ballerburg.exe` (and `Spawn.exe`), fixed settings (windowed, sound off, comment level "Alle"), four free-play scenarios S01 to S04, three repeats per scenario, per-shot screenshots (before, impact, result), and one CSV record sheet per run. Captures stay outside the repo; only the CSV and exe hashes are handed back.
