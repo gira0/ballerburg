@@ -163,3 +163,9 @@ Next: P1.2 (imports) will check which of these DLLs are real IAT imports and whi
 - `extracted/WS2/` contains `WS2_32.DLL`, `WS2HELP.DLL`, `WS2THK.DLL`. These are Microsoft Winsock 2 binaries shipped with the game (the shipping reason is not verified). They are not imported by `Ballerburg.exe`. `WS2_32.DLL` imports ADVAPI32, KERNEL32, MSVCRT, USER32 and WS2HELP (90 functions in total), so it is a Winsock stub layer, not a DirectX one.
 - `extracted/directx/` holds only setup files (`dxsetup.exe`, `dsetup.dll`, `setupapi.dll`, ...). They are an installer, not a runtime.
 - Minor: the `Spawn.exe` string list matches `Ballerburg.exe` (same DLL names). Its import table is not compared here (P1.7).
+
+## Capture protocol (P7.0; doc: `docs/capture-protocol.md`)
+- Status: done as a protocol only. Nothing has been run on the original yet; P7.1 needs one desktop session of the user (see the doc, section 6).
+- Covers: setup and hash check of the user's own `Ballerburg.exe` (and `Spawn.exe`), fixed settings (windowed, sound off, comment level "Alle"), four free-play scenarios S01 to S04, three repeats per scenario, per-shot screenshots (before, impact, result), and one CSV record sheet per run. Captures stay outside the repo; only the CSV and exe hashes are handed back.
+- Unverified: whether the terrain seed is shown in the game, whether Wine matches native Windows for these scenarios, and whether timing (`timeGetTime`, `FUN_0040d060`) changes shot results. The three repeats test the last one only.
+- Frida tracing (P7.2) is not part of the protocol yet; it needs its own hook script.
