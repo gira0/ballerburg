@@ -79,11 +79,24 @@ def scatter_layer(rng, table, total, count, layer):
     return out
 
 
-def scatter(tre, seed, count=2000):
-    """FUN_004013f0(tre, ., count). tre: 3 * 0x1000 bytes. Saves and restores the RNG state."""
+def level_seed(clock_ms):
+    """The value FUN_0040d413 stores in DAT_0221d390 and passes to FUN_00411ee0 before each level load
+    (line 386-389): timeGetTime() & 0xffff. Used as the RNG state; 16 bits, so only 65536 start states."""
+    return clock_ms & 0xFFFF
+
+
+def scatter(tre, seed, count=2000, pre_draws=0):
+    """FUN_004013f0(tre, ., count). tre: 3 * 0x1000 bytes. Saves and restores the RNG state.
+
+    pre_draws: number of FUN_00411ef0 calls made after the reseed and before the scatter call.
+    In FUN_0040d413 the only such draws are in FUN_00411f20 (line 392), and only when the level
+    record byte 0xF1 is non-zero; its count depends on the table data, so the caller must supply it.
+    """
     if len(tre) < 0x3000:
         raise ValueError('tre needs 0x3000 bytes')
     rng = Rand(seed)
+    for _ in range(pre_draws):
+        rng.rand()
     saved = rng.state
     per_layer = count // 3 if count < 0x1001 else 0x555
     out = []
@@ -119,7 +132,27 @@ def selfcheck():
     # 5. deterministic: same seed and input give the same points
     pts2, _ = scatter(tre, 0x1234, 2000)
     assert pts == pts2
-    print('selfcheck ok: rand seq, state restore, prefix total, 666/layer, determinism')
+    # 6. the level seed is the low 16 bits of the clock (DAT_0221d390 = timeGetTime() & 0xffff)
+    assert level_seed(0x1ABCD) == 0xABCD and level_seed(0x12345678) == 0x5678
+    # 7. pre-scatter draws (FUN_00411f20 path): k draws advance the state exactly as k rand calls.
+    #    With seed 1 the 4th draw is 26500, so 3 pre-draws must hand the scatter a state whose
+    #    next draw is 26500, and scatter(pre_draws=3) must equal scatter from that advanced state.
+    adv = Rand(1)
+    for _ in range(3):
+        adv.rand()
+    assert adv.rand() == 26500
+    adv = Rand(1)
+    for _ in range(3):
+        adv.rand()
+    pts_pre, st_pre = scatter(tre, 1, 2000, pre_draws=3)
+    pts_adv, _ = scatter(tre, adv.state, 2000)
+    assert pts_pre == pts_adv
+    assert st_pre == adv.state  # saved on entry (after the pre-draws), restored on exit
+    # 8. the pre-draws change the placements (so the count matters for a golden vector)
+    pts_0, _ = scatter(tre, 1, 2000, pre_draws=0)
+    assert pts_pre != pts_0
+    print('selfcheck ok: rand seq, state restore, prefix total, 666/layer, determinism, '
+          'level seed mask, pre-draw wiring')
 
 
 def main(argv):
