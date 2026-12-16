@@ -5,14 +5,14 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**42 / 78 tasks done (53%)** `████████████████░░░░░░░░░░░░░░`
+**43 / 79 tasks done (54%)** `████████████████░░░░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
 | P1 Static inventory | `███████████████░░░░░` | 8/11 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 15/17 |
-| P3 Program structure | `██████████████████░░` | 11/12 |
+| P3 Program structure | `██████████████████░░` | 12/13 |
 | P4 Game logic | `███░░░░░░░░░░░░░░░░░` | 2/15 |
 | P5 UI & content | `░░░░░░░░░░░░░░░░░░░░` | 0/4 |
 | P6 Networking & side programs | `░░░░░░░░░░░░░░░░░░░░` | 0/3 |
@@ -79,7 +79,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P3.9` Writers of DAT_00518de0 (tick ms) and DAT_0052f080 (timeout); FUN_0040e970 (not decompiled, REA budget)
 - ✅ `P3.10` Classify writers of DAT_02378C75 (chapter, ~150 xrefs) and map each to its menu screen
 - ✅ `P3.10b` Name the menu handler or flow that reaches each chapter writer (P3.10 open sites)
-- ⬜ `P3.10c` Find the button-callback invoker for screens 8, 20 and the scenario screen (call [reg+0x48] sites)
+- ✅ `P3.10c` Find the button-callback invoker for screens 8, 20 and the scenario screen (call [reg+0x48] sites)
+- ⬜ `P3.10d` Trace key queue 0x53C3D0 and right-button paths (0x49A1F0) to the item dispatcher
 
 </details>
 
