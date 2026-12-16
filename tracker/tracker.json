@@ -12,8 +12,9 @@
       {"id": "P1.1", "t": "Strings: paths, UI text, file names, format hints", "s": "todo"},
       {"id": "P1.2", "t": "Imports: DirectX/Winsock/audio/video APIs to replace", "s": "done"},
       {"id": "P1.3", "t": "PE resources: dialogs, menus, icons, string tables", "s": "todo"},
-      {"id": "P1.4", "t": "Separate MFC library code from game code (signature matching)", "s": "todo"},
-      {"id": "P1.5", "t": "Name MFC classes: CWinApp, CWnd subclasses, message maps", "s": "todo"},
+      {"id": "P1.4", "t": "Separate MFC library code from game code (signature matching)", "s": "blocked"},
+      {"id": "P1.4b", "t": "Create Ghidra functions at the 625 MFC seed addresses, then split MFC vs game code by owner", "s": "todo"},
+      {"id": "P1.5", "t": "Name MFC classes: CWinApp, CWnd subclasses, message maps", "s": "done"},
       {"id": "P1.6", "t": "Identify the 50-byte overlay", "s": "todo"},
       {"id": "P1.7", "t": "Diff Ballerburg.exe vs Spawn.exe (what differs)", "s": "todo"}
     ]},

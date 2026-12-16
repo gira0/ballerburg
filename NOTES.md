@@ -163,3 +163,24 @@ Next: P1.2 (imports) will check which of these DLLs are real IAT imports and whi
 - `extracted/WS2/` contains `WS2_32.DLL`, `WS2HELP.DLL`, `WS2THK.DLL`. These are Microsoft Winsock 2 binaries shipped with the game (the shipping reason is not verified). They are not imported by `Ballerburg.exe`. `WS2_32.DLL` imports ADVAPI32, KERNEL32, MSVCRT, USER32 and WS2HELP (90 functions in total), so it is a Winsock stub layer, not a DirectX one.
 - `extracted/directx/` holds only setup files (`dxsetup.exe`, `dsetup.dll`, `setupapi.dll`, ...). They are an installer, not a runtime.
 - Minor: the `Spawn.exe` string list matches `Ballerburg.exe` (same DLL names). Its import table is not compared here (P1.7).
+
+## MFC classes and message maps (P1.4 + P1.5; tool: `tools_src/mfc_signatures.py`, `--selfcheck` passes on the local exe, pure stdlib, no REA needed for the numbers)
+- Command: `python3 -I tools_src/mfc_signatures.py --selfcheck` (writes `extracted_out/mfc-selfcheck/mfc_classes.json`, gitignored). Full run: `python3 -I tools_src/mfc_signatures.py extracted/exe/Ballerburg.exe --out extracted_out/mfc`.
+- Method (no MSVC lib available, so no byte-level FLIRT match): (1) MSVC RTTI type names `.?AV…@@` (98 in the image; 3 `std@`, `exception`, `type_info` dropped → 93); (2) Complete Object Locator (COL, sig 0 or 1) pointing at each TypeDescriptor, and the vtable that follows the COL pointer; (3) `CRuntimeClass` records (name ptr, objsize, create fn, base, validated by base chain); (4) `AFX_MSGMAP` tables `{pBase, lpEntries}` with 24-byte entries ending at nSig 0; (5) accessor stubs `B8 imm32 C3` returning a message map or a CRuntimeClass.
+- Counts (selfcheck asserts these): RTTI names 98, MFC-like 93, of which 92 are in the MFC allowlist and **1 is game code: `CNewTypeDlg`** (RTTI present, so one game unit was built with RTTI; no other game class has RTTI). 86 of 93 have a COL and a vtable. The 7 without a COL: CObject, CCmdTarget, CException, CSimpleException, CNoTrackObject, CCommonDialog, COleDialog (base classes; gap, not yet explained).
+- CRuntimeClass: 47 records, all MFC. Hierarchy checked by the base pointers: CObject ← CCmdTarget ← CWnd ← {CFrameWnd, CDialog, CStatic, CButton, CEdit, CListBox, CComboBox, CScrollBar}; CCmdTarget ← CWinThread ← CWinApp; CWnd `CRuntimeClass` at VA 0x4ee3d8 (create fn 0x4e2898), CFrameWnd 0x4f02f8 (create 0x4e4b09), CDialog 0x4eefc0, CWinApp 0x4ef780, CWinThread 0x4ef938, CCmdTarget 0x4ee988, CObject 0x4efa10. CFileDialog 0x4f1890 is a CDialog subclass.
+- Accessor stubs: 47 `GetRuntimeClass` (`B8 imm32 C3` returning a CRuntimeClass VA, e.g. CWnd at 0x4e28ca, CWinApp at 0x4e3330, CDialog at 0x4e2d15) and 4 `GetMessageMap` stubs.
+- **Message maps (P1.5): 4 maps, 13 entries** (`message_maps` in the JSON):
+
+| map VA | base map | entries | owner |
+|---|---|---|---|
+| 0x4eefe0 | 0x4ee3f8 | 8 | CDialog (vtable slot GetMessageMap at 0x4d767f returns it) |
+| 0x4f1628 | 0x4eefe0 | 1 | CNewTypeDlg (vtable slot at 0x4dece2 returns it) |
+| 0x4edf78 | 0x4eefe0 | 3 | game dialog, no RTTI; accessor 0x47eb10 is in no MFC vtable |
+| 0x4ee0e0 | 0x4ef7a0 | 1 | game class, no RTTI; accessor 0x49ed40 (base map 0x4ef7a0 is the CWinApp map, not yet verified) |
+
+- Game classes with message maps have no RTTI and no CRuntimeClass, so their names are not in the binary. Name them by role only (for example "CWinApp-derived app class", "CDialog-derived dialog"), never by an invented name.
+- **Shared vtable slots.** Entries that appear in the vtables of several MFC classes are inherited MFC implementations. An entry whose only owner is a game class (`CNewTypeDlg` at 0x4dece8, 0x4dedf6, 0x4df7a4) is a game override.
+- Seeds: 625 unique function VAs (vtable entries, CreateObject fns, accessor stubs, message-map handlers). All lie in `.text` (0x401000–0x4ec000). The seed list (`seeds` in the JSON, with owners) is the MFC-side evidence for P1.4. It is not yet a split of the code: seeds are spread over 0x40ce60–0x4ea5e8 mixed with game code.
+- **Ghidra gap (checked with REA `resolve_containing_procedure`).** Of 24 seeds sampled evenly, 4 are Ghidra function starts, 1 lies inside another function, 19 are in no procedure. The accessor stubs 0x49ed40, 0x4e28ca and 0x4e3330 are in no procedure either. These MFC functions are reached only through vtables or the CRuntimeClass, so Ghidra's auto-analysis did not create them. The 3989-procedure inventory is therefore not a complete MFC inventory. Entry point 0x4b9fd8 (`entry`) is a function, as expected.
+- Status: P1.5 done for the MFC classes (names, hierarchy, CWnd subclasses) and for 4 message maps, 2 with a named owner. P1.4 blocked: the seed list exists, but a true separation needs Ghidra functions at the seeds, see follow-up P1.4b.
