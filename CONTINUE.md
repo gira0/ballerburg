@@ -129,8 +129,11 @@ Rules for these images (follow strictly):
 - **Never show original game content**: no screenshots of the running original, no
   extracted or converted sprites, textures, UI art, videos or sounds, and no port screenshots
   that contain those assets. Use placeholder art, plain shapes or data plots instead.
-- Store images under `docs/pr/` (committed, small, PNG/SVG) so the PR can link them
-  by relative path or raw URL. Do not upload them to third-party hosts.
+- Store images under `docs/pr/` (committed, small, PNG/SVG). Do not upload them to third-party hosts.
+  Link them in the PR body with the blob form of this repo (private, so `raw.githubusercontent.com`
+  returns 404 here):
+  `https://github.com/gira0/ballerburg/blob/<branch>/docs/pr/<file>.png?raw=true`
+  Do not use `raw.githubusercontent.com` links in PR bodies; `scripts/check-pr.sh --pr <n>` fails on them.
 - Strip metadata and re-check before committing (global rule; if `exiftool` is missing: `apt-get install -y libimage-exiftool-perl`):
   `exiftool -s -G1 -a -GPS:all -EXIF:all -XMP:all -Comment <files>`, then
   `exiftool -all= <file>`. Report anything found to the user, especially GPS.
