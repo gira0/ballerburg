@@ -5,12 +5,12 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**27 / 64 tasks done (42%)** `█████████████░░░░░░░░░░░░░░░░░`
+**29 / 64 tasks done (45%)** `██████████████░░░░░░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
-| P1 Static inventory | `██████████░░░░░░░░░░` | 4/8 |
+| P1 Static inventory | `███████████████░░░░░` | 6/8 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `████████████░░░░░░░░` | 10/16 |
 | P3 Program structure | `████████████████░░░░` | 7/9 |
 | P4 Game logic | `░░░░░░░░░░░░░░░░░░░░` | 0/8 |
@@ -36,8 +36,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - 🟥 `P1.4` Separate MFC library code from game code (signature matching)
 - ⬜ `P1.4b` Create Ghidra functions at the 625 MFC seed addresses, then split MFC vs game code by owner
 - ✅ `P1.5` Name MFC classes: CWinApp, CWnd subclasses, message maps
-- ⬜ `P1.6` Identify the 50-byte overlay
-- ⬜ `P1.7` Diff Ballerburg.exe vs Spawn.exe (what differs)
+- ✅ `P1.6` Identify the 50-byte overlay
+- ✅ `P1.7` Diff Ballerburg.exe vs Spawn.exe (what differs)
 
 </details>
 
