@@ -76,7 +76,55 @@ def report(parsed):
     }
 
 
+# Field offsets inside the 0x144-byte record (from the Ghidra decompile of FUN_0040d413,
+# FUN_004a7f30 and FUN_00436330; see notes/P2.5-level-record-fields.md section 3).
+OFF_THEME = 0x00      # byte 0: passed to FUN_004a7f30 (ambience/music band) and FUN_00436330 (level asset set)
+OFF_PLATEAU = 0xAC    # 8 bytes: plateau indices, one per Plateau.%d read (8 reads in the loader)
+N_PLATEAU = 8
+OFF_WAPPEN = 0xC8     # 4 bytes: coat-of-arms/colour index into table DAT_0051a488 (stride 0x14)
+N_WAPPEN = 4
+OFF_FLAG = 0xF5       # 1 byte: compared with 0 and 4 in the loader (counter DAT_02378c58); meaning open
+THEME_MAX = 0x1B      # highest theme value handled by the sound band table (0x1b = alien band)
+SLOT_BLOCKS = 4       # 4 slots x 0x51 = 0x144, the record size (layout hypothesis, see notes)
+
+
+def field_summary(parsed):
+    # k=1 records of 324 bytes: the primary record the loader reads at slot 0
+    recs = [p['payload'] for p in parsed if not p['raw'] and p['k'] == 1 and len(p['payload']) == REC]
+    theme = [r[OFF_THEME] for r in recs]
+    plateau = [b for r in recs for b in r[OFF_PLATEAU:OFF_PLATEAU + N_PLATEAU]]
+    wappen = [b for r in recs for b in r[OFF_WAPPEN:OFF_WAPPEN + N_WAPPEN]]
+    flag = [r[OFF_FLAG] for r in recs]
+    return {
+        'k1_324_records': len(recs),
+        'theme_min_max': (min(theme), max(theme)),
+        'theme_distinct': len(set(theme)),
+        'plateau_min_max': (min(plateau), max(plateau)),
+        'wappen_min_max': (min(wappen), max(wappen)),
+        'flag_values': sorted(set(flag)),
+    }
+
+
+def check_layout():
+    # The loader's constants must agree with each other.
+    assert SLOT_BLOCKS * 0x51 == REC
+    assert OFF_PLATEAU + N_PLATEAU <= REC and OFF_WAPPEN + N_WAPPEN <= REC
+    assert OFF_WAPPEN == 0xC8 and OFF_PLATEAU == 0xAC and OFF_FLAG == 0xF5
+    assert OFF_WAPPEN + N_WAPPEN <= OFF_FLAG  # wappen bytes do not overlap the flag byte
+
+
 def selfcheck(root):
+    check_layout()
+    fs = field_summary(load(root))
+    for key in sorted(fs):
+        print('field %s: %s' % (key, fs[key]))
+    assert fs['k1_324_records'] == 55, fs['k1_324_records']
+    # theme byte stays inside the sound-band table (0..0x1b) on every primary record
+    assert fs['theme_min_max'][0] == 0 and fs['theme_min_max'][1] <= THEME_MAX, fs['theme_min_max']
+    assert fs['theme_distinct'] >= 20
+    assert fs['plateau_min_max'][1] <= 255 and fs['wappen_min_max'][1] <= 127
+    # the flag byte only takes 0..3 locally, so the loader's `== 4` branch never fires here
+    assert fs['flag_values'] and max(fs['flag_values']) <= 3, fs['flag_values']
     rep = report(load(root))
     for key in sorted(rep):
         print('%s: %s' % (key, rep[key]))
