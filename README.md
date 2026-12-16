@@ -5,13 +5,13 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**15 / 61 tasks done (24%)** `███████░░░░░░░░░░░░░░░░░░░░░░░`
+**16 / 61 tasks done (26%)** `████████░░░░░░░░░░░░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
 | P1 Static inventory | `███░░░░░░░░░░░░░░░░░` | 1/7 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `███████████░░░░░░░░░` | 9/16 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `████████████░░░░░░░░` | 10/16 |
 | P3 Program structure | `░░░░░░░░░░░░░░░░░░░░` | 0/7 |
 | P4 Game logic | `░░░░░░░░░░░░░░░░░░░░` | 0/8 |
 | P5 UI & content | `░░░░░░░░░░░░░░░░░░░░` | 0/4 |
@@ -55,7 +55,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ⬜ `P2.3b` Locate the 142 MB of Main.cpr outside every LZ/chain entry (0x40F6608, 0x10B05A4, ...) and the 4 directory records that match no entry (Shading27.dat, Lv7_1_2.odn, plateau.-1, plateau.101)
 - ⬜ `P2.4` Image formats (sprites, terrain, UI) to PNG
 - ⬜ `P2.5` Level / map / scenario files
-- ⬜ `P2.6` Audio (Sound) to OGG/WAV; Videos to WebM
+- ✅ `P2.6` Audio (Sound) to OGG/WAV; Videos to WebM
 - ⬜ `P2.7` ascaron.scripting.dll: is there a script language/data?
 - ✅ `P2.8` cbs.ini, cdrombench.dat, config files
 
