@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**51 / 91 tasks done (56%)** `█████████████████░░░░░░░░░░░░░`
+**52 / 91 tasks done (57%)** `█████████████████░░░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -15,7 +15,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P3 Program structure | `████████████████████` | 14/14 |
 | P4 Game logic | `█████░░░░░░░░░░░░░░░` | 6/24 |
 | P5 UI & content | `░░░░░░░░░░░░░░░░░░░░` | 0/4 |
-| P6 Networking & side programs | `░░░░░░░░░░░░░░░░░░░░` | 0/3 |
+| P6 Networking & side programs | `███████░░░░░░░░░░░░░` | 1/3 |
 | P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
 | P8 Port | `██░░░░░░░░░░░░░░░░░░` | 1/8 |
 
@@ -128,7 +128,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <details><summary><b>P6 Networking & side programs</b></summary>
 
 - ⬜ `P6.1` Multiplayer protocol (Winsock/WS2)
-- ⬜ `P6.2` CBS.exe: purpose and relation to game
+- ✅ `P6.2` CBS.exe: purpose and relation to game
 - ⬜ `P6.3` Setup.exe / installer, copy protection / CD check
 
 </details>
