@@ -1,0 +1,1 @@
+{"t": "Resolve the .tre and .pln size mismatch with the loader (16384 and 12288 vs 0x3000 and 0x8004) and the Level27.tre JPEG payload", "s": "todo"}
