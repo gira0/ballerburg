@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**44 / 80 tasks done (55%)** `████████████████░░░░░░░░░░░░░░`
+**45 / 80 tasks done (56%)** `█████████████████░░░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -13,7 +13,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P1 Static inventory | `███████████████░░░░░` | 8/11 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 15/17 |
 | P3 Program structure | `██████████████████░░` | 12/13 |
-| P4 Game logic | `████░░░░░░░░░░░░░░░░` | 3/16 |
+| P4 Game logic | `█████░░░░░░░░░░░░░░░` | 4/16 |
 | P5 UI & content | `░░░░░░░░░░░░░░░░░░░░` | 0/4 |
 | P6 Networking & side programs | `░░░░░░░░░░░░░░░░░░░░` | 0/3 |
 | P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
@@ -94,7 +94,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ⬜ `P4.1h` Trace the second plateau name table and decode plateau.99 body
 - ✅ `P4.2` Terrain generation + RNG (seed, algorithm)
 - ✅ `P4.2b` Terrain height lookup (FUN_00401540) and object store (FUN_0044d0c0): reproduce and trace the renderer
-- ⬜ `P4.2c` RNG state before level load: which draws precede FUN_00436330's scatter call
+- ✅ `P4.2c` RNG state before level load: which draws precede FUN_00436330's scatter call
 - ✅ `P4.2d` Terrain object store (FUN_0044d0c0): record layout, buckets, capacity
 - ⬜ `P4.3` Projectile physics (gravity, wind, drag, collision)
 - ⬜ `P4.4` Damage, destruction, terrain deformation
