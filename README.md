@@ -105,7 +105,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.2d` Terrain object store (FUN_0044d0c0): record layout, buckets, capacity
 - 🟥 `P4.3` Projectile physics (gravity, wind, drag, collision)
 - 🟥 `P4.4` Damage, destruction, terrain deformation
-- ⬜ `P4.4b` Find the projectile-to-structure damage path (castle, cannon, object hit)
+- 🟥 `P4.4b` Find the projectile-to-structure damage path (castle, cannon, object hit)
 - 🟥 `P4.4c` Decide whether terrain changes at runtime: find stores into the height table or prove there are none
 - 🟥 `P4.5` Turn order, win/lose conditions
 - ⬜ `P4.5b` Find the palace-destroyed trigger (state 0x11) and the turn advance DAT_0221d384
