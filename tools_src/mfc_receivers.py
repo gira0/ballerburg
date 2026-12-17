@@ -127,7 +127,13 @@ def trace(block, channel, start=0):
         if dst.startswith('@') and op not in ('CMP', 'TEST', 'NOP'):
             if base in frame:
                 address = frame[base] + disp
-                stack[address] = read(src) if op == 'MOV' else None
+                # Width is unknown. A partial write anywhere in a pointer
+                # invalidates it. Only a known full register can restore it.
+                for slot in list(stack):
+                    if abs(slot - address) < 4:
+                        del stack[slot]
+                if op == 'MOV' and src in regs:
+                    stack[address] = regs[src]
             elif regs.get(base) != 'obj' or disp < 4:
                 # A possible overwrite of the vptr invalidates all aliases.
                 return
@@ -249,6 +255,8 @@ def check_model():
     _, _, hits = propagate(blocks, tables, {}, sites)
     assert {(h[3], h[5]) for h in hits} == {(0x100, 64), (0x200, 96)}
     block = blocks[32][0]
+    partial = (31, 'MOV', '@ESP:5', '?', [])
+    assert not list(trace([partial] + block, 'arg1'))
     block[2:] = [(34, 'CALL', '@EDX:0', '-', [])]
     assert list(trace(block, 'arg1')) == [(34, 'mem', 0)]
     for kill in [(36, 'XOR', 'EDX', 'EDX', ['EDX']), (36, 'CALL', '@?', '-', []),
@@ -258,7 +266,8 @@ def check_model():
 def analyse(args):
     data = json.loads((OUT / 'mfc_classes.json').read_text())
     rtti = {int(vt, 16): c['rtti'] for c in data['classes'] for vt in c['vtables']}
-    edges, counts, calls, _, raw_tables = indirect.load_edges(OUT / 'edges.tsv')
+    edges, counts, calls, local, raw_tables = indirect.load_edges(OUT / 'edges.tsv')
+    edges.extend((a, b, k) for a, b, k, _ in local)
     tables = {int(vt, 16): [int(f, 16) for f in slots] for vt, slots in raw_tables.items()}
     sites = {int(pc, 16): (int(fn, 16), kind) for pc, fn, kind, _ in calls if kind != 'import'}
     blocks = load_blocks()
