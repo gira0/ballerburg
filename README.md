@@ -94,7 +94,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - 🟥 `P4.1e` Explain plateau.99 (16,364 bytes, no terminator)
 - ⬜ `P4.1f` Locate cannon records (not in the P4.1d grid)
 - ⬜ `P4.1g` Identify castle position and state fields (0x23809f0 / 0xb06 tables)
-- ⬜ `P4.1h` Trace the second plateau name table and decode plateau.99 body
+- 🟥 `P4.1h` Trace the second plateau name table and decode plateau.99 body
 - ✅ `P4.2` Terrain generation + RNG (seed, algorithm)
 - ✅ `P4.2b` Terrain height lookup (FUN_00401540) and object store (FUN_0044d0c0): reproduce and trace the renderer
 - ✅ `P4.2c` RNG state before level load: which draws precede FUN_00436330's scatter call
