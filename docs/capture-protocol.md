@@ -127,7 +127,7 @@ you start a scenario. Fill one row per shot. An empty cell means "not shown", no
   the thread, or put the CSV in a shared folder outside the repository if you prefer.
 - The agent writes the golden vectors (P7.3) from the CSV rows. Whether any derived numeric
   table may be committed to the repository is a decision for the user at that point
-  (see CLAUDE.md, "Hard rules": no game derivatives). The agent will ask before committing.
+  (see CONTINUE.md, "Hard rules": no game derivatives). The agent will ask before committing.
 
 ## 7. Later captures (not part of this session)
 
