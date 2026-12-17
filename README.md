@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**49 / 83 tasks done (59%)** `██████████████████░░░░░░░░░░░░`
+**49 / 84 tasks done (58%)** `██████████████████░░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -13,7 +13,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P1 Static inventory | `████████████████░░░░` | 9/11 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 15/17 |
 | P3 Program structure | `████████████████████` | 14/14 |
-| P4 Game logic | `██████░░░░░░░░░░░░░░` | 5/18 |
+| P4 Game logic | `█████░░░░░░░░░░░░░░░` | 5/19 |
 | P5 UI & content | `░░░░░░░░░░░░░░░░░░░░` | 0/4 |
 | P6 Networking & side programs | `░░░░░░░░░░░░░░░░░░░░` | 0/3 |
 | P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
@@ -92,9 +92,10 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.1c` Castle record layout (4 x 0x48 table, fields, state block)
 - 🟥 `P4.1d` Cannon sub-record fields (12-byte entries at player +0xc2, slot records 0x40)
 - 🟥 `P4.1e` Explain plateau.99 (16,364 bytes, no terminator)
-- ⬜ `P4.1f` Locate cannon records (not in the P4.1d grid)
+- 🟥 `P4.1f` Locate cannon records (not in the P4.1d grid)
 - ⬜ `P4.1g` Identify castle position and state fields (0x23809f0 / 0xb06 tables)
 - 🟥 `P4.1h` Trace the second plateau name table and decode plateau.99 body
+- ⬜ `P4.1j` Find the cannon record consumer of the model globals (P4.1f)
 - ✅ `P4.2` Terrain generation + RNG (seed, algorithm)
 - ✅ `P4.2b` Terrain height lookup (FUN_00401540) and object store (FUN_0044d0c0): reproduce and trace the renderer
 - ✅ `P4.2c` RNG state before level load: which draws precede FUN_00436330's scatter call
