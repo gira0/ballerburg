@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**54 / 91 tasks done (59%)** `██████████████████░░░░░░░░░░░░`
+**55 / 91 tasks done (60%)** `██████████████████░░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -13,7 +13,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P1 Static inventory | `███████████████░░░░░` | 9/12 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 16/18 |
 | P3 Program structure | `████████████████████` | 14/14 |
-| P4 Game logic | `█████░░░░░░░░░░░░░░░` | 6/24 |
+| P4 Game logic | `██████░░░░░░░░░░░░░░` | 7/24 |
 | P5 UI & content | `██████████░░░░░░░░░░` | 2/4 |
 | P6 Networking & side programs | `███████░░░░░░░░░░░░░` | 1/3 |
 | P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
@@ -112,7 +112,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.6` Economy / purchases / upgrades (if present)
 - ⬜ `P4.6b` Map economy cost-table ids to buildings and upgrades (0x534f88)
 - ⬜ `P4.7` Computer opponent AI
-- ⬜ `P4.8` Save/load game format
+- ✅ `P4.8` Save/load game format
 
 </details>
 
