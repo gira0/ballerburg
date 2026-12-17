@@ -99,7 +99,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.2b` Terrain height lookup (FUN_00401540) and object store (FUN_0044d0c0): reproduce and trace the renderer
 - ✅ `P4.2c` RNG state before level load: which draws precede FUN_00436330's scatter call
 - ✅ `P4.2d` Terrain object store (FUN_0044d0c0): record layout, buckets, capacity
-- ⬜ `P4.3` Projectile physics (gravity, wind, drag, collision)
+- 🟥 `P4.3` Projectile physics (gravity, wind, drag, collision)
 - ⬜ `P4.4` Damage, destruction, terrain deformation
 - ⬜ `P4.5` Turn order, win/lose conditions
 - ⬜ `P4.6` Economy / purchases / upgrades (if present)
