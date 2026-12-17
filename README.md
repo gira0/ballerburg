@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**52 / 91 tasks done (57%)** `█████████████████░░░░░░░░░░░░░`
+**53 / 91 tasks done (58%)** `█████████████████░░░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -14,7 +14,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 16/18 |
 | P3 Program structure | `████████████████████` | 14/14 |
 | P4 Game logic | `█████░░░░░░░░░░░░░░░` | 6/24 |
-| P5 UI & content | `░░░░░░░░░░░░░░░░░░░░` | 0/4 |
+| P5 UI & content | `█████░░░░░░░░░░░░░░░` | 1/4 |
 | P6 Networking & side programs | `███████░░░░░░░░░░░░░` | 1/3 |
 | P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
 | P8 Port | `██░░░░░░░░░░░░░░░░░░` | 1/8 |
@@ -121,7 +121,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ⬜ `P5.1` Menus, dialogs, layout per resolution
 - ⬜ `P5.2` Text/localisation tables
 - ⬜ `P5.3` Animations and effects, intro videos
-- ⬜ `P5.4` Options / settings
+- ✅ `P5.4` Options / settings
 
 </details>
 
