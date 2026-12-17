@@ -25,30 +25,37 @@ git status --short | head
   `CLAUDE_CODE_REMOTE`) runs `./setup.sh` for the ISO. So at session start the tools and
   the server should already be there. Check `/tmp/ballerburg-setup.log` if media is MISSING.
 - Media still MISSING: run `./setup.sh` yourself (needs `gh` auth for the private `game-media`
-  release, and 7z: `apt-get install -y p7zip-full`).
+  release, and 7z: `apt-get install -y p7zip-full`). `gh release download` fails in cloud sessions
+  (GraphQL); `setup.sh` falls back to the REST asset endpoint, see CLAUDE.md.
 - **Project threads (claude.ai Projects) never load `.mcp.json` servers or `.claude/settings.json`
   hooks**, so there are usually no `mcp__rea__*` tools there. Do not wait for them and do not
   ask the user to restart. Use the Bash wrapper, which gives the same tools:
   ```bash
   python3 scripts/rea-call.py start          # once per session (first start installs tools, slow)
-  python3 scripts/rea-call.py call open_binary '{"path":"extracted/exe/Ballerburg.exe"}'
+  python3 scripts/rea-call.py call open_binary "{\"path\":\"$PWD/extracted/exe/Ballerburg.exe\"}"  # ABSOLUTE path
   python3 scripts/rea-call.py call list_strings '{"limit":20}'   # tool names: rea-call.py list [substring]
   ```
-  The daemon keeps the opened target between calls; output is cut at 6000 chars (`--max N`).
+  The daemon keeps the opened target between calls; output is cut at 6000 chars. Global flags go
+  BEFORE the subcommand: `rea-call.py --max 0 call procedure_pseudo_code '{"procedure":"FUN_0040d413"}'`
+  (`--max 0` = no cut). Argument names differ per tool (`procedure`, `address`, `pattern`): check
+  `notes/` for working calls, or `rea-call.py list <substring>`.
   If `start` fails, read the log path it prints. In a normal single-repo cloud session the MCP
   tools may exist; prefer them when `mcp__rea__*` is present.
 - Verify REA works: `mcp__rea__list_documents`, or `rea-call.py list`. "No app is open" means the server is fine.
   Then `open_binary` on `extracted/exe/Ballerburg.exe` (first load is slow). Reopen it
   every session; an opened target persists across turns but not across restarts.
-- `gh` fails or the ISO is unavailable: stop and tell the user. Do not look for the game elsewhere.
+- `gh` fails even over REST, or the ISO is unavailable: stop and tell the user. Do not look for the game elsewhere.
 
 ## 2. Pick the next task
 1. `python3 tracker/tasks.py next` (or `list`); resume any task with `"s": "doing"`, else take the first
    `todo` in phase order (P0 → P8). Other workers may be on the next `todo` already: check the open PRs
-   (`gh api 'repos/gira0/ballerburg/pulls?state=open' --jq '.[].title'`) and skip tasks they cover. Respect the gates: do not start P8 game-logic porting before
+   (`gh api 'repos/gira0/ballerburg/pulls?state=open' --jq '.[].title'`) and skip tasks they cover (also `state=closed` for recently merged ones). Respect the gates: do not start P8 game-logic porting before
    P7 golden vectors exist; P2 (data extractor) unblocks P5 and P8 assets.
-2. Set that task to `doing` before starting: `python3 tracker/tasks.py set <id> doing`.
-3. Work on the tracker's tasks, not side projects. Do not pick tooling or cleanup (for example
+2. **New task ids** (`tasks.py add`): parallel workers have picked the same id twice (P1.4e, P4.1f). Right
+   before adding, `git fetch origin` and list `origin/main`'s `tracker/tasks/` plus open/merged PR titles,
+   then take the next free suffix. If your id still collides at merge time, rename yours, not theirs.
+3. Set that task to `doing` before starting: `python3 tracker/tasks.py set <id> doing`.
+4. Work on the tracker's tasks, not side projects. Do not pick tooling or cleanup (for example
    hardening `tracker/build.py`) unless it blocks the next task. Every PR must move at least one
    task's status (`todo` to `doing` to `done`), so its progress chart shows a real change.
    Open a PR for a task as soon as it is `done` (or `blocked`), not for tracker-only edits.
@@ -82,13 +89,17 @@ git status --short | head
    follow-up tasks with `python3 tracker/tasks.py add <id> "title"` if you discovered new work.
 3. `python3 tracker/build.py` validates the tracker (it writes `tracker/tracker.html`, gitignored;
    the README section is regenerated on main, never in a PR).
-   Then render the progress chart: `git fetch origin && python3 tracker/progress.py site`. It writes
+   Then render the progress chart: `git fetch origin && python3 tracker/progress.py site`
+   (run it exactly like this: its first argument is the output directory, so `--help` creates a
+   folder named `--help` in the repo root and check-pr then fails). It writes
    into `site/` (gitignored, local only) and compares with the branch's fork point, so it stays
    correct when main moves: render it once, never re-render after merging main.
 4. Work on a branch `rea/<task-id>` (for example `rea/P0.3`), never on `main`. If the session
    is pinned to its own branch (e.g. `claude/...`), use that branch instead and never touch `main`. Commit with the
-   repo's default GitHub identity (gira0). Commits are GPG-signed and need the user's PIN at
-   the pinentry popup (local sessions): batch work into meaningful commits.
+   git identity your session already has (do not impersonate anyone). **Sign opportunistically:**
+   sign only if a signing key is already configured and works non-interactively; otherwise commit
+   unsigned (`git -c commit.gpgsign=false commit ...`). Never fail, wait for a PIN/pinentry prompt, or
+   stop because of signing. Never `git push -f`; push fast-forward only. Batch work into meaningful commits.
 5. Run `git fetch origin && scripts/check-pr.sh` and fix every FAIL (local, honor system, no CI).
    After opening the PR run `scripts/check-pr.sh --pr <number>` to check the description too.
    Push the branch and open a PR for the task (see 4b). In Claude cloud sessions GraphQL is
@@ -113,13 +124,13 @@ so a reviewer sees it without checking out the branch. Pick what fits the change
   the fork point `git merge-base HEAD origin/main` (override: `--base <ref>`). Each row shows `was a/b, +n done, +m tasks`, a dark tick marks
   the baseline done count, and the title line shows the overall delta. Convert
   `site/progress.svg` to a NEW PNG named after your task (`magick -density 96 site/progress.svg
-  docs/pr/<task-id>-progress.png`; ImageMagick 6 has `convert` instead of `magick`) and put it in the
+  docs/pr/<task-id>-progress.png`; ImageMagick 6 has `convert` instead of `magick`; if it cannot read the SVG use `rsvg-convert -w 1000`) and put it in the
   PR. Never overwrite another PR's image. Do not hand-build before/after charts.
   Before committing the PNG, look at it (or read `site/progress.json`) and check: the rows of the
   phases you touched show a non-zero change that matches your task moves. "no change" on a touched phase
   means the chart was rendered from the wrong tree or before the tracker edit: fix that and re-render.
   Merging `main` later does not change the fork-point numbers, so do not re-render then.
-  State the numbers in the PR text: `base: X/Y done -> this PR: X'/Y' done` (check-pr prints them)
+  State the numbers in the PR text: `base: X/Y done -> this PR: X'/Y' done` (copy the line verbatim from check-pr's output, nothing before it on the line, commentary on a separate line; check-pr prints them)
   plus the P-phase line.
 - Analysis results: a diagram we generate ourselves (call graph, state machine, file-format
   layout, memory map) from the notes, e.g. SVG/PNG made with Python or Mermaid.
@@ -134,6 +145,7 @@ Rules for these images (follow strictly):
   returns 404 here):
   `https://github.com/gira0/ballerburg/blob/<branch>/docs/pr/<file>.png?raw=true`
   Do not use `raw.githubusercontent.com` links in PR bodies; `scripts/check-pr.sh --pr <n>` fails on them.
+- Tools check-pr needs: `apt-get install -y libimage-exiftool-perl librsvg2-bin` (exiftool, rsvg-convert).
 - Strip metadata and re-check before committing (global rule; if `exiftool` is missing: `apt-get install -y libimage-exiftool-perl`):
   `exiftool -s -G1 -a -GPS:all -EXIF:all -XMP:all -Comment <files>`, then
   `exiftool -all= <file>`. Report anything found to the user, especially GPS.

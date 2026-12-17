@@ -28,7 +28,7 @@ file therefore has one owner. A task PR only adds or edits files it owns:
 | `notes/<task-id>-<slug>.md` | the PR of that task | New file per task (or per PR, named after its first task id). Findings, addresses, reproduce command. |
 | `tracker/tasks/<id>.json` | the PR that moves that task | Change with `tracker/tasks.py set`; new follow-up tasks with `tracker/tasks.py add` (new file). |
 | `tools_src/<tool>.py` | the PR that adds it | New tools get new files; editing another tool is fine but say so in the PR. |
-| `docs/pr/<task-id>-progress.png` | the PR | Always a new file. Never overwrite another PR's image. |
+| `docs/pr/<task-id>-progress.png` | the PR | Always a new file. Never overwrite another PR's image. If that name already exists on `origin/main` or in an open PR, use `<task-id>-<slug>-progress.png` (`git ls-tree origin/main docs/pr/`). |
 | `NOTES.md`, `CLAUDE.md`, `CONTINUE.md`, `tracker/phases.json`, `tracker/*.py`, `scripts/` | shared | Only in tooling/process PRs, never in a task PR. |
 | `README.md` progress section | generated on main | Never edit or commit it. The `tracker-readme` workflow rewrites it after each merge. |
 | `tracker/tracker.html`, `site/` | generated locally | Gitignored. `python3 tracker/build.py` and `tracker/progress.py` write them. |
@@ -38,6 +38,7 @@ file therefore has one owner. A task PR only adds or edits files it owns:
 - **Do not merge `main` just to be current.** `scripts/check-pr.sh` only fails when the branch
   would actually conflict (`git merge-tree`). The progress chart compares with the branch's fork
   point, so it stays valid after `main` moves; render it once.
+- **Commit signing is opportunistic:** sign only if a key is configured and works without prompting; otherwise commit unsigned. Never block on it, never `git push -f`.
 - **Correcting an earlier finding:** small fixes to another task's notes file are fine, but prefer
   writing the correction into your own notes file ("corrects notes/P2.3-extractor.md: ...") when an
   open PR might touch the same file.
@@ -50,6 +51,7 @@ file therefore has one owner. A task PR only adds or edits files it owns:
    tracker validity, generated/shared files untouched, new progress image, notes evidence for every
    task newly `done`/`blocked`, `--selfcheck` of changed tools).
 2. Open the PR with `gh api repos/gira0/ballerburg/pulls -f title=... -f head=<branch> -f base=main -f body=...`.
+   Requesting the PR author as reviewer is refused (422); skip it. Use the exact pushed branch name in blob links (`git branch --show-current`).
 3. `scripts/check-pr.sh --pr <number>` checks the description (REST, works in cloud sessions).
 
 PR body requirements (task PRs):
