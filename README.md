@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**49 / 87 tasks done (56%)** `█████████████████░░░░░░░░░░░░░`
+**50 / 88 tasks done (56%)** `█████████████████░░░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -13,7 +13,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P1 Static inventory | `███████████████░░░░░` | 9/12 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 15/17 |
 | P3 Program structure | `████████████████████` | 14/14 |
-| P4 Game logic | `█████░░░░░░░░░░░░░░░` | 5/21 |
+| P4 Game logic | `█████░░░░░░░░░░░░░░░` | 6/22 |
 | P5 UI & content | `░░░░░░░░░░░░░░░░░░░░` | 0/4 |
 | P6 Networking & side programs | `░░░░░░░░░░░░░░░░░░░░` | 0/3 |
 | P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
@@ -106,7 +106,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ⬜ `P4.4b` Find the projectile-to-structure damage path (castle, cannon, object hit)
 - ⬜ `P4.4c` Decide whether terrain changes at runtime: find stores into the height table or prove there are none
 - ⬜ `P4.5` Turn order, win/lose conditions
-- ⬜ `P4.6` Economy / purchases / upgrades (if present)
+- ✅ `P4.6` Economy / purchases / upgrades (if present)
+- ⬜ `P4.6b` Map economy cost-table ids to buildings and upgrades (0x534f88)
 - ⬜ `P4.7` Computer opponent AI
 - ⬜ `P4.8` Save/load game format
 
