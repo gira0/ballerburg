@@ -5,12 +5,12 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**49 / 86 tasks done (56%)** `█████████████████░░░░░░░░░░░░░`
+**49 / 87 tasks done (56%)** `█████████████████░░░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
-| P1 Static inventory | `████████████████░░░░` | 9/11 |
+| P1 Static inventory | `███████████████░░░░░` | 9/12 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 15/17 |
 | P3 Program structure | `████████████████████` | 14/14 |
 | P4 Game logic | `█████░░░░░░░░░░░░░░░` | 5/21 |
@@ -38,6 +38,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - 🟥 `P1.4c` Resolve indirect calls and vtable slots to finish the game vs other split
 - 🟥 `P1.4d` Resolve 1554 register and vtable call sites to shrink the other group
 - ✅ `P1.4e` Type the receiver of vtable and register calls across callers (interprocedural)
+- ⬜ `P1.4f` Track object pointers across blocks and from operator new to type more receivers
 - ✅ `P1.5` Name MFC classes: CWinApp, CWnd subclasses, message maps
 - ✅ `P1.6` Identify the 50-byte overlay
 - ✅ `P1.7` Diff Ballerburg.exe vs Spawn.exe (what differs)
