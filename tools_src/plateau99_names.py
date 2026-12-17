@@ -47,10 +47,14 @@ def profile(body):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('cpr')
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    ap.add_argument('cpr', nargs='?', default=os.path.join(root, 'extracted', 'Data', 'Main.cpr'))
     ap.add_argument('--body')
     ap.add_argument('--selfcheck', action='store_true')
     a = ap.parse_args()
+    if not os.path.exists(a.cpr):
+        print('no game media at', a.cpr)
+        return 1 if a.selfcheck else 0
     data = open(a.cpr, 'rb').read()
     recs = name_records(data)
     print('plateau ids named:', len(recs), 'range', min(recs), max(recs))
@@ -60,7 +64,7 @@ def main():
     r99 = recs[99][0]
     print('plateau.99 record: off=%#x size=%d name_at=%#x' % (r99['off'], r99['size'], r99['name_at']))
     if not a.body:
-        a.body = os.path.join('extracted_out', 'cpr', 'Main', 'entries', '0001f520_plateau.99.bin')
+        a.body = os.path.join(root, 'extracted_out', 'cpr', 'Main', 'entries', '0001f520_plateau.99.bin')
     if not os.path.exists(a.body):
         print('body not found (run cpr_extract.py first):', a.body)
         return 0 if not a.selfcheck else 1
