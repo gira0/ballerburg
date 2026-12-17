@@ -8,7 +8,7 @@
 #
 # Usage (run with -I):
 #   python3 -I tools_src/level_family_survey.py <cpr_out_dir> [--json out.json]
-#   python3 -I tools_src/level_family_survey.py --selfcheck <cpr_out_dir>
+#   python3 -I tools_src/level_family_survey.py --selfcheck [cpr_out_dir]   (default extracted_out/cpr/Main)
 import collections
 import json
 import os
@@ -98,7 +98,30 @@ def survey(out_dir):
     return result
 
 
-def selfcheck(out_dir):
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+DEFAULT_OUT = os.path.join(ROOT, 'extracted_out', 'cpr', 'Main')
+
+
+def ensure_manifest(out_dir):
+    # Run the P2.3 extractor on the local Main.cpr when its manifest is missing (check-pr calls
+    # --selfcheck with no arguments, so this path is the one it takes).
+    if os.path.exists(os.path.join(out_dir, 'manifest.json')):
+        return True
+    cpr = os.path.join(ROOT, 'extracted', 'Data', 'Main.cpr')
+    if not os.path.exists(cpr):
+        return False
+    import subprocess
+    tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cpr_extract.py')
+    subprocess.run([sys.executable, '-I', tool, cpr, '--out', out_dir], check=True,
+                   stdout=subprocess.DEVNULL)
+    return os.path.exists(os.path.join(out_dir, 'manifest.json'))
+
+
+def selfcheck(out_dir=None):
+    out_dir = out_dir or DEFAULT_OUT
+    if not ensure_manifest(out_dir):
+        print('no Main.cpr under extracted/Data: cannot run the selfcheck')
+        return 1
     res = survey(out_dir)
     fam = res['families']
     obj = res['objects']
@@ -136,7 +159,7 @@ def main(argv):
         print(__doc__)
         return 2
     if argv[0] == '--selfcheck':
-        return selfcheck(argv[1])
+        return selfcheck(argv[1] if len(argv) > 1 else None)
     out_dir = argv[0]
     out_json = None
     if '--json' in argv:
