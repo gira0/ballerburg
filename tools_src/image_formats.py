@@ -16,7 +16,7 @@ Formats handled (magic and header checks, not by file name):
 
 Usage:
   python3 -I tools_src/image_formats.py extracted_out/cpr/Main [--out extracted_out/images]
-  python3 -I tools_src/image_formats.py --selfcheck extracted_out/cpr/Main
+  python3 -I tools_src/image_formats.py --selfcheck [extracted_out/cpr/Main]
 
 Only game-derived output is written, into the --out directory. Nothing from the game is
 embedded in this file.
@@ -145,7 +145,7 @@ def _selfcheck(root, out):
 
 def main(argv):
     ap = argparse.ArgumentParser()
-    ap.add_argument("root")
+    ap.add_argument("root", nargs="?", default="extracted_out/cpr/Main")
     ap.add_argument("--out", default="extracted_out/images")
     ap.add_argument("--selfcheck", action="store_true")
     a = ap.parse_args(argv)
