@@ -1,4 +1,4 @@
-# P4.1i: locate the castle anchor (x, y) on each plateau from the op-0x1d word of Data\Plateaus\plateau.N.
+# P4.1l: locate the castle anchor (x, y) on each plateau from the op-0x1d word of Data\Plateaus\plateau.N.
 # Decoder: FUN_00480e50 (Ballerburg.exe) pre-pass at 0x480e50 lines 74-82: for each word with op 0x1d it sets
 # local_8 = (w >> 10) & 0x1f (x) and local_20 = (w >> 4) & 0x1f (y); ops 0x0c and 0x2e test their cells against it.
 # Counts and coordinates only; no game bytes are embedded.
