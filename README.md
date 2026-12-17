@@ -118,7 +118,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 
 <details><summary><b>P5 UI & content</b></summary>
 
-- ⬜ `P5.1` Menus, dialogs, layout per resolution
+- 🟥 `P5.1` Menus, dialogs, layout per resolution
 - ✅ `P5.2` Text/localisation tables
 - ⬜ `P5.3` Animations and effects, intro videos
 - ✅ `P5.4` Options / settings
