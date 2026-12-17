@@ -7,7 +7,7 @@ each finished task as a **pull request with a progress image**. All REA workers 
 same loop: environment check (1) → pick task (2) → analyse (3) → finish and open PR (4, 4b).
 Workers never push to `main` and never merge their own PR.
 
-Goal and rules are in CLAUDE.md (read "Parallel workers" there); findings in `notes/` (one file per task,
+Goal and rules are in AGENTS.md (read "Parallel workers" there); findings in `notes/` (one file per task,
 `NOTES.md` is the overview); the plan is `tracker/tasks/` (one file per task, CLI `tracker/tasks.py`).
 Work autonomously through the plan. Ask the user only when blocked on a real decision
 (see "When to ask").
@@ -26,7 +26,7 @@ git status --short | head
   the server should already be there. Check `/tmp/ballerburg-setup.log` if media is MISSING.
 - Media still MISSING: run `./setup.sh` yourself (needs `gh` auth for the private `game-media`
   release, and 7z: `apt-get install -y p7zip-full`). `gh release download` fails in cloud sessions
-  (GraphQL); `setup.sh` falls back to the REST asset endpoint, see CLAUDE.md.
+  (GraphQL); `setup.sh` falls back to the REST asset endpoint, see AGENTS.md.
 - **Project threads (claude.ai Projects) never load `.mcp.json` servers or `.claude/settings.json`
   hooks**, so there are usually no `mcp__rea__*` tools there. Do not wait for them and do not
   ask the user to restart. Use the Bash wrapper, which gives the same tools:
@@ -84,7 +84,7 @@ git status --short | head
 ## 4. Finishing a task (every time)
 1. Write the findings into a new file `notes/<task-id>-<slug>.md` (concise, addresses in hex,
    grouped by topic; first line `# <Title> (<task ids>; tool: ..., how verified)`). Do not edit
-   NOTES.md, README.md or another task's notes file (see CLAUDE.md, "Parallel workers").
+   NOTES.md, README.md or another task's notes file (see AGENTS.md, "Parallel workers").
 2. `python3 tracker/tasks.py set <id> done` (or `blocked` plus a reason in the notes file); add
    follow-up tasks with `python3 tracker/tasks.py add <id> "title"` if you discovered new work.
 3. `python3 tracker/build.py` validates the tracker (it writes `tracker/tracker.html`, gitignored;

@@ -34,7 +34,7 @@ if git merge-base --is-ancestor "$BASE" HEAD; then ok "branch contains $BASE"
 elif conflicts="$(git merge-tree --write-tree --name-only HEAD "$BASE" 2>/dev/null)"; then
   ok "branch merges cleanly into $BASE (no need to merge $BASE first; do not re-render the chart)"
 else
-  fail "branch conflicts with $BASE in: $(printf '%s\n' "$conflicts" | sed -n '2,/^$/p' | tr '\n' ' ')"$'\n'"      merge $BASE, keep $BASE's version of generated files, see CLAUDE.md 'Parallel workers'"
+  fail "branch conflicts with $BASE in: $(printf '%s\n' "$conflicts" | sed -n '2,/^$/p' | tr '\n' ' ')"$'\n'"      merge $BASE, keep $BASE's version of generated files, see AGENTS.md 'Parallel workers'"
 fi
 
 # 1. Game media and derivatives must not be in the change
