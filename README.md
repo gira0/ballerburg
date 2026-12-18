@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**78 / 124 tasks done (62%)** `███████████████████░░░░░░░░░░░`
+**79 / 126 tasks done (62%)** `███████████████████░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -13,7 +13,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P1 Static inventory | `████████████████░░░░` | 12/15 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `███████████████░░░░░` | 20/26 |
 | P3 Program structure | `████████████████████` | 16/16 |
-| P4 Game logic | `██████████░░░░░░░░░░` | 20/42 |
+| P4 Game logic | `██████████░░░░░░░░░░` | 21/44 |
 | P5 UI & content | `██████████░░░░░░░░░░` | 3/6 |
 | P6 Networking & side programs | `███████░░░░░░░░░░░░░` | 1/3 |
 | P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
@@ -142,7 +142,9 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - 🟥 `P4.6c` Find the id-to-building name table (FUN_00431ae0 loader) for the cost table ids
 - 🟥 `P4.6d` Trace build-menu callbacks to the constant ids passed to the build queue
 - ⬜ `P4.6e` Verify object type to cost id link for build hotspots (placement code, +8 field)
-- 🟥 `P4.7` Computer opponent AI
+- ✅ `P4.7` Computer opponent AI
+- ⬜ `P4.7b` Derive AI shot angle and power from the chosen target cell (flight code, P4.3)
+- 🟥 `P4.7c` Capture AI shot parameters and map CPU level to side byte v at runtime (P7.0)
 - ✅ `P4.8` Save/load game format
 
 </details>
