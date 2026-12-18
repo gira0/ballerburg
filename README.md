@@ -5,17 +5,17 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**91 / 139 tasks done (65%)** `████████████████████░░░░░░░░░░`
+**95 / 144 tasks done (65%)** `████████████████████░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
 | P1 Static inventory | `██████████████████░░` | 14/16 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `████████████████░░░░` | 22/28 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `████████████████░░░░` | 23/29 |
 | P3 Program structure | `████████████████████` | 16/16 |
-| P4 Game logic | `██████████░░░░░░░░░░` | 26/53 |
+| P4 Game logic | `███████████░░░░░░░░░` | 28/53 |
 | P5 UI & content | `██████████████░░░░░░` | 5/7 |
-| P6 Networking & side programs | `█████████████░░░░░░░` | 2/3 |
+| P6 Networking & side programs | `█████████░░░░░░░░░░░` | 3/7 |
 | P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
 | P8 Port | `██░░░░░░░░░░░░░░░░░░` | 1/8 |
 
@@ -61,6 +61,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P2.2g` Find the header of the 74,831-byte ml_phrasen text entry (arc_Read 0x1244F)
 - ✅ `P2.2h` Map the second Main.cpr name table at 0x1415C (plateau.102 to plateau.199, not counted by header 0x28)
 - ✅ `P2.2i` Name the Main.cpr records in the page at 0x8489xxx that the directory walk misses (30 WeaponFX names)
+- ✅ `P2.2j` Name Main.cpr WeaponFX entries via the flat name page at 0x8489620 in the extractor
 - ✅ `P2.3` Extractor tool (Python) for .cpr archives. Done = every directory entry extracted, manifest of counts/sizes checked against the directory, --selfcheck asserts it
 - ✅ `P2.3b` Locate the 142 MB of Main.cpr outside every LZ/chain entry (0x40F6608, 0x10B05A4, ...) and the 4 directory records that match no entry (Shading27.dat, Lv7_1_2.odn, plateau.-1, plateau.101)
 - ✅ `P2.3c` Resolve the 3 name records that straddle a name page end
@@ -109,7 +110,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - 🟥 `P4.1b` Per-side player, castle and cannon record fields (0x160c stride, 0x583 counters, Lv side records)
 - ✅ `P4.1c` Castle record layout (4 x 0x48 table, fields, state block)
 - 🟥 `P4.1d` Cannon sub-record fields (12-byte entries at player +0xc2, slot records 0x40)
-- 🟥 `P4.1e` Explain plateau.99 (16,364 bytes, no terminator)
+- ✅ `P4.1e` Explain plateau.99 (16,364 bytes, no terminator)
 - 🟥 `P4.1f` Locate cannon records (not in the P4.1d grid)
 - ✅ `P4.1g` Identify castle position and state fields (0x23809f0 / 0xb06 tables)
 - ✅ `P4.1h` Trace the second plateau name table and decode plateau.99 body
@@ -143,7 +144,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - 🟥 `P4.5b` Find the palace-destroyed trigger (state 0x11) and the turn advance DAT_0221d384
 - ✅ `P4.5c` Trace the source of action state 0x11 (palace destroyed) to its writer
 - 🟥 `P4.5d` Find the palace-destroyed check (structure 0 of palace), not the 0x11 item
-- 🟥 `P4.5e` Verify cell type 0x1c is the palace (loader Palast_Ruine push)
+- ✅ `P4.5e` Verify cell type 0x1c is the palace (loader Palast_Ruine push)
 - ⬜ `P4.5f` Find the write of object type (+8) when a castle cell is placed
 - ⬜ `P4.5g` Find the caller of FUN_0040a450 and the index formula of table 0x221ef00
 - ✅ `P4.6` Economy / purchases / upgrades (if present)
@@ -177,7 +178,11 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 
 - ✅ `P6.1` Multiplayer protocol (Winsock/WS2)
 - ✅ `P6.2` CBS.exe: purpose and relation to game
-- ⬜ `P6.3` Setup.exe / installer, copy protection / CD check
+- ✅ `P6.3` Setup.exe / installer, copy protection / CD check
+- ⬜ `P6.3b` Decode Setup.exe Inno script: registry, run and shortcut entries
+- ⬜ `P6.3c` Check where Ballerburg.exe and Spawn.exe sit in the installer
+- ⬜ `P6.3d` Decode second GetVolumeInformationA call at 0x4ed1f4
+- ⬜ `P6.3e` Analyse CBS.exe CD-ROM check (GetDriveTypeA)
 
 </details>
 
