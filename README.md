@@ -5,15 +5,15 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**83 / 135 tasks done (61%)** `██████████████████░░░░░░░░░░░░`
+**87 / 137 tasks done (63%)** `███████████████████░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
-| P1 Static inventory | `████████████████░░░░` | 13/16 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `██████████████░░░░░░` | 20/28 |
+| P1 Static inventory | `██████████████████░░` | 14/16 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `███████████████░░░░░` | 21/28 |
 | P3 Program structure | `████████████████████` | 16/16 |
-| P4 Game logic | `█████████░░░░░░░░░░░` | 22/49 |
+| P4 Game logic | `█████████░░░░░░░░░░░` | 24/51 |
 | P5 UI & content | `██████████████░░░░░░` | 5/7 |
 | P6 Networking & side programs | `███████░░░░░░░░░░░░░` | 1/3 |
 | P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
@@ -42,7 +42,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P1.4g` Follow operator new results through register copies and across blocks (no new receivers found; memory-slot tracking open)
 - ✅ `P1.4h` Track allocation receivers through stack and field slots
 - ✅ `P1.4i` Track interior pointers (object+offset) across hand-overs to sub-object constructors
-- ⬜ `P1.4j` Name the sub-object vtables (0x4efbfc and others) by class
+- ✅ `P1.4j` Name the sub-object vtables (0x4efbfc and others) by class
 - ✅ `P1.5` Name MFC classes: CWinApp, CWnd subclasses, message maps
 - ✅ `P1.6` Identify the 50-byte overlay
 - ✅ `P1.7` Diff Ballerburg.exe vs Spawn.exe (what differs)
@@ -64,7 +64,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P2.3` Extractor tool (Python) for .cpr archives. Done = every directory entry extracted, manifest of counts/sizes checked against the directory, --selfcheck asserts it
 - ✅ `P2.3b` Locate the 142 MB of Main.cpr outside every LZ/chain entry (0x40F6608, 0x10B05A4, ...) and the 4 directory records that match no entry (Shading27.dat, Lv7_1_2.odn, plateau.-1, plateau.101)
 - ✅ `P2.3c` Resolve the 3 name records that straddle a name page end
-- ⬜ `P2.3d` Classify Data\Shading27.dat (8192 bytes, u16 values), the last unlocated Main.cpr record
+- ✅ `P2.3d` Classify Data\Shading27.dat (8192 bytes, u16 values), the last unlocated Main.cpr record
 - ✅ `P2.4` Image formats (sprites, terrain, UI) to PNG
 - 🟥 `P2.4b` Decode the 0x01000080 .6do sprite family and the 7DO/ODN object formats to PNG
 - 🟥 `P2.4c` Decode the Level*.hmm grid (u32 count 16384, 128x128 cells) and check it against the P4.2b lookup
@@ -136,7 +136,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.4e` Trace the owner box gate and the 0x2380404 object list after the non-cell hit (0x403f1f..0x403fb0, 0x406220)
 - 🟥 `P4.4f` Exec breakpoint on 0x4063c0 during one full match: confirm the radial height writer never runs (P4.4c follow-up)
 - 🟥 `P4.4g` Tie the 10-byte non-cell table at 0x5356f0 to a cannon or object record (type word, damage byte +7)
-- ⬜ `P4.4h` Trace the source of the non-cell index t (0x5356f0) and the 13-slot writers (0x2380404)
+- ✅ `P4.4h` Trace the source of the non-cell index t (0x5356f0) and the 13-slot writers (0x2380404)
+- ⬜ `P4.4i` Trace writers of the 13-slot table at 0x2380404
 - 🟥 `P4.5` Turn order, win/lose conditions
 - 🟥 `P4.5b` Find the palace-destroyed trigger (state 0x11) and the turn advance DAT_0221d384
 - ✅ `P4.5c` Trace the source of action state 0x11 (palace destroyed) to its writer
@@ -149,7 +150,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - 🟥 `P4.6c` Find the id-to-building name table (FUN_00431ae0 loader) for the cost table ids
 - 🟥 `P4.6d` Trace build-menu callbacks to the constant ids passed to the build queue
 - 🟥 `P4.6e` Verify object type to cost id link for build hotspots (placement code, +8 field)
-- ⬜ `P4.6f` Name each object type from the loader and resolve Schatzkammer cost
+- ✅ `P4.6f` Name each object type from the loader and resolve Schatzkammer cost
+- ⬜ `P4.6g` Name object types 14 and 23 (cost 1200)
 - ✅ `P4.7` Computer opponent AI
 - ⬜ `P4.7b` Derive AI shot angle and power from the chosen target cell (flight code, P4.3)
 - 🟥 `P4.7c` Capture AI shot parameters and map CPU level to side byte v at runtime (P7.0)
@@ -164,7 +166,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P5.3` Animations and effects, intro videos
 - ✅ `P5.3b` Find the writer of the video index DAT_023a3839 (campaign, scene or event that picks the intro or campaign clip)
 - ✅ `P5.3c` Map the weaponfx sound and effect keys (0x534388..0x5349d8) to Sound/ or CPR entries
-- ⬜ `P5.3d` Trace the byte table for script opcode 0x1f (FUN_00481a00) to find who plays video index 30 (Superwaffe)
+- 🟥 `P5.3d` Trace the byte table for script opcode 0x1f (FUN_00481a00) to find who plays video index 30 (Superwaffe)
 - ✅ `P5.4` Options / settings
 
 </details>
