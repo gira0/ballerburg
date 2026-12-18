@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**71 / 114 tasks done (62%)** `███████████████████░░░░░░░░░░░`
+**72 / 116 tasks done (62%)** `███████████████████░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -14,7 +14,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P2 Data formats (extracted/Data, Sound, Videos) | `██████████████░░░░░░` | 17/24 |
 | P3 Program structure | `████████████████████` | 16/16 |
 | P4 Game logic | `█████████░░░░░░░░░░░` | 18/38 |
-| P5 UI & content | `██████████░░░░░░░░░░` | 2/4 |
+| P5 UI & content | `██████████░░░░░░░░░░` | 3/6 |
 | P6 Networking & side programs | `███████░░░░░░░░░░░░░` | 1/3 |
 | P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
 | P8 Port | `██░░░░░░░░░░░░░░░░░░` | 1/8 |
@@ -143,7 +143,9 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 
 - 🟥 `P5.1` Menus, dialogs, layout per resolution
 - ✅ `P5.2` Text/localisation tables
-- ⬜ `P5.3` Animations and effects, intro videos
+- ✅ `P5.3` Animations and effects, intro videos
+- ⬜ `P5.3b` Find the writer of the video index DAT_023a3839 (campaign, scene or event that picks the intro or campaign clip)
+- ⬜ `P5.3c` Map the weaponfx sound and effect keys (0x534388..0x5349d8) to Sound/ or CPR entries
 - ✅ `P5.4` Options / settings
 
 </details>
