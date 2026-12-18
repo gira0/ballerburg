@@ -5,15 +5,15 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**73 / 118 tasks done (61%)** `███████████████████░░░░░░░░░░░`
+**74 / 119 tasks done (62%)** `███████████████████░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
 | P1 Static inventory | `█████████████████░░░` | 11/13 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `███████████████░░░░░` | 18/24 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `██████████████░░░░░░` | 18/25 |
 | P3 Program structure | `████████████████████` | 16/16 |
-| P4 Game logic | `█████████░░░░░░░░░░░` | 18/40 |
+| P4 Game logic | `██████████░░░░░░░░░░` | 19/40 |
 | P5 UI & content | `██████████░░░░░░░░░░` | 3/6 |
 | P6 Networking & side programs | `███████░░░░░░░░░░░░░` | 1/3 |
 | P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
@@ -67,7 +67,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P2.4e` Resolve the .tre and .pln size mismatch with the loader (16384 and 12288 vs 0x3000 and 0x8004) and the Level27.tre JPEG payload
 - ⬜ `P2.4f` Find the on-disk Level_n_2d.pln (loader 4+0x8000 bytes) or a golden vector, and compare it with the .hmm lo plane (P2.4c)
 - ✅ `P2.4g` Locate the Level27 background JPEG and the Level27.jpg record (misassigned name, 65540-byte record at 138 MB)
-- ⬜ `P2.4h` Find the writer of the object loader pointer DAT_0222b3d0 and decode the .6do and .7do mesh runs
+- 🟥 `P2.4h` Find the writer of the object loader pointer DAT_0222b3d0 and decode the .6do and .7do mesh runs
+- ⬜ `P2.4i` Obtain d3d_dll.dll (the sgl renderer that holds sgl_LoadObject and sgl_LoadOdinMesh) and decode the .6do and .7do mesh runs
 - ✅ `P2.5` Level / map / scenario files
 - ✅ `P2.6` Audio (Sound) to OGG/WAV; Videos to WebM
 - ✅ `P2.7` ascaron.scripting.dll: is there a script language/data? (Lua 4.0.1, UPX-packed)
@@ -104,7 +105,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - 🟥 `P4.1d` Cannon sub-record fields (12-byte entries at player +0xc2, slot records 0x40)
 - 🟥 `P4.1e` Explain plateau.99 (16,364 bytes, no terminator)
 - 🟥 `P4.1f` Locate cannon records (not in the P4.1d grid)
-- 🟥 `P4.1g` Identify castle position and state fields (0x23809f0 / 0xb06 tables)
+- ✅ `P4.1g` Identify castle position and state fields (0x23809f0 / 0xb06 tables)
 - ✅ `P4.1h` Trace the second plateau name table and decode plateau.99 body
 - ✅ `P4.1i` Locate castle position (x, y) on the plateau
 - 🟥 `P4.1j` Find the cannon record consumer of the model globals (P4.1f)
