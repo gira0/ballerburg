@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**101 / 150 tasks done (67%)** `████████████████████░░░░░░░░░░`
+**101 / 152 tasks done (66%)** `████████████████████░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -13,7 +13,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P1 Static inventory | `██████████████████░░` | 14/16 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 25/30 |
 | P3 Program structure | `████████████████████` | 16/16 |
-| P4 Game logic | `███████████░░░░░░░░░` | 30/57 |
+| P4 Game logic | `██████████░░░░░░░░░░` | 30/59 |
 | P5 UI & content | `██████████████░░░░░░` | 5/7 |
 | P6 Networking & side programs | `████████████░░░░░░░░` | 5/8 |
 | P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
@@ -150,6 +150,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.5e` Verify cell type 0x1c is the palace (loader Palast_Ruine push)
 - ⬜ `P4.5f` Find the write of object type (+8) when a castle cell is placed
 - 🟥 `P4.5g` Find the caller of FUN_0040a450 and the index formula of table 0x221ef00
+- 🟥 `P4.5h` Writer of palace cell type 29 (plateau op 0x1d) and selector of model 264
+- ⬜ `P4.5i` Find what sets a destroyed palace to ruin model 264 (Palast_Ruine)
 - ✅ `P4.6` Economy / purchases / upgrades (if present)
 - 🟥 `P4.6b` Map economy cost-table ids to buildings and upgrades (0x534f88)
 - 🟥 `P4.6c` Find the id-to-building name table (FUN_00431ae0 loader) for the cost table ids
