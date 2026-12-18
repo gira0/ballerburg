@@ -24,6 +24,9 @@
 #                page end (p + 0x1000, a located 16-aligned entry). Its size is the entry extent, see
 #                size_rule. Shown as status entry with spill true.
 #   unparsed     (only if a spilled name has no located entry at its page end; 0 records today)
+#   raw-text / raw-table  (P2.3d) uncompressed attribute text or u32 plateau tables at their own
+#                offset, not covered by any scan; matched by content (classify_uncovered). 68 of the
+#                69 former `unlocated` records; Shading27.dat stays unlocated.
 # Every record with a usable offset therefore leaves a file.
 #
 # Output (--out DIR, default extracted_out/cpr/<archive>): entries/<off>_<name>.bin (one file per
@@ -33,6 +36,7 @@
 # Usage (run with -I; keep game media out of git):
 #   python3 -I tools_src/cpr_extract.py <archive.cpr> [--out extracted_out/cpr/<name>]
 #   python3 -I tools_src/cpr_extract.py --selfcheck [Main.cpr] [AutoData.cpr]
+import bisect
 import hashlib
 import json
 import os
@@ -198,12 +202,33 @@ def resolve(data, entries, recs):
         elif any(e['off'] < o < e['end'] for e in entries):
             r['status'] = 'inside'
         else:
-            r['status'] = 'unlocated'
+            r['status'] = classify_uncovered(data, r) or 'unlocated'
     return recs
 
 
+# P2.3d: the 69 records that no LZ/chain/jpeg/wav scan covers are uncompressed payloads stored at
+# their own offset (16-aligned, no LZ header, no magic). Two families, both checked by content:
+#   raw-text   ASCII attribute scripts `ATTRIBUTES\n ... \n` (Particles\*.pda, Level\Level07.pln):
+#              the record size is exactly the text length, ending on the final '\n' (51 records).
+#   raw-table  u32 lists of Data\Plateaus\* records, ended by a FF FF FF FF sentinel (17 records).
+# Data\Shading27.dat (8192 bytes, u16 values) matches neither and stays `unlocated` (P2.2h).
+RAW_TEXT_MAGIC = b'ATTRIBUTES\n'
+
+
+def classify_uncovered(data, r):
+    o, s = r['off'], r['size']
+    b = data[o:o + s]
+    if o % 16 == 0 and b.startswith(RAW_TEXT_MAGIC) and b.endswith(b'\n'):
+        return 'raw-text'
+    if (r['name'].startswith('Data\\Plateaus\\') and s >= 8 and s % 4 == 0
+            and b[-4:] == PLACEHOLDER and b[:-4].count(PLACEHOLDER) == 0):
+        return 'raw-table'
+    return None
+
+
 def is_raw(r):
-    return r['status'] in ('unlocated', 'inside', 'placeholder') and r['size'] > 0
+    return r['status'] in ('unlocated', 'inside', 'placeholder', 'raw-text', 'raw-table') \
+        and r['size'] > 0
 
 
 def write_outputs(outdir, data, entries, recs):
@@ -326,7 +351,7 @@ EXPECT = {
     'entries_by_kind': {'lz': 1054, 'chain': 897, 'jpeg': 231, 'wav': 13},
     'records': 113 + 2004,
     'records_by_status': {'entry': 1916, 'empty': 19, 'placeholder': 112, 'inside': 1,
-                          'unlocated': 69},
+                          'raw-text': 51, 'raw-table': 17, 'unlocated': 1},
     'spilled_records': 3,
     'raw_files': 182,
     'records_by_source': {'header@0x3c': 113, 'page_total': 2004},
@@ -372,6 +397,23 @@ def selfcheck(main_path, auto_path):
     assert not bad, [(r['name'], r['size']) for r in bad[:3]]
     chain_recs = sum(1 for r in recs if r['status'] == 'entry' and by_off[r['off']]['kind'] == 'chain')
     assert chain_recs == 770 + 2, chain_recs  # 770 normal chain records + 2 spilled chains
+    # P2.3d: the 68 uncovered records that are not Shading27 match their content family, each one
+    # is raw data at its own offset (no entry start or entry extent inside it), and the content
+    # checks hold: text ends at its size, tables end with the sentinel
+    starts = sorted(by_off)
+    uncovered = [r for r in recs if r['status'] in ('raw-text', 'raw-table', 'unlocated')]
+    assert len(uncovered) == 69, len(uncovered)
+    for r in uncovered:
+        assert r['off'] % 16 == 0 or r['status'] == 'unlocated', r
+        i = bisect.bisect_right(starts, r['off'])
+        assert i == len(starts) or starts[i] >= r['off'] + r['size'], (r['name'], hex(r['off']))
+        b = data[r['off']:r['off'] + r['size']]
+        if r['status'] == 'raw-text':
+            assert b.startswith(RAW_TEXT_MAGIC) and b.endswith(b'\n'), r['name']
+        elif r['status'] == 'raw-table':
+            assert struct.unpack_from('<I', b, len(b) - 4)[0] == 0xFFFFFFFF, r['name']
+    assert sum(1 for r in recs if r['status'] == 'raw-text') == 51
+    assert sum(1 for r in recs if r['status'] == 'raw-table') == 17
     # every located entry is named by at least one record, or is unnamed (reported)
     unnamed = sum(1 for e in entries if not e['names'])
     print('unnamed entries:', unnamed)
