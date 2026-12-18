@@ -5,15 +5,15 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**72 / 117 tasks done (61%)** `██████████████████░░░░░░░░░░░░`
+**73 / 118 tasks done (61%)** `███████████████████░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
 | P1 Static inventory | `█████████████████░░░` | 11/13 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `██████████████░░░░░░` | 17/24 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `███████████████░░░░░` | 18/24 |
 | P3 Program structure | `████████████████████` | 16/16 |
-| P4 Game logic | `█████████░░░░░░░░░░░` | 18/39 |
+| P4 Game logic | `█████████░░░░░░░░░░░` | 18/40 |
 | P5 UI & content | `██████████░░░░░░░░░░` | 3/6 |
 | P6 Networking & side programs | `███████░░░░░░░░░░░░░` | 1/3 |
 | P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
@@ -66,7 +66,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - 🟥 `P2.4d` Decode the .6do and .7do 3D object headers (version, counts, vertex and face runs) to a list of meshes
 - ✅ `P2.4e` Resolve the .tre and .pln size mismatch with the loader (16384 and 12288 vs 0x3000 and 0x8004) and the Level27.tre JPEG payload
 - ⬜ `P2.4f` Find the on-disk Level_n_2d.pln (loader 4+0x8000 bytes) or a golden vector, and compare it with the .hmm lo plane (P2.4c)
-- ⬜ `P2.4g` Locate the Level27 background JPEG and the Level27.jpg record (misassigned name, 65540-byte record at 138 MB)
+- ✅ `P2.4g` Locate the Level27 background JPEG and the Level27.jpg record (misassigned name, 65540-byte record at 138 MB)
 - ⬜ `P2.4h` Find the writer of the object loader pointer DAT_0222b3d0 and decode the .6do and .7do mesh runs
 - ✅ `P2.5` Level / map / scenario files
 - ✅ `P2.6` Audio (Sound) to OGG/WAV; Videos to WebM
@@ -134,7 +134,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.6` Economy / purchases / upgrades (if present)
 - 🟥 `P4.6b` Map economy cost-table ids to buildings and upgrades (0x534f88)
 - 🟥 `P4.6c` Find the id-to-building name table (FUN_00431ae0 loader) for the cost table ids
-- ⬜ `P4.6d` Trace build-menu callbacks to the constant ids passed to the build queue
+- 🟥 `P4.6d` Trace build-menu callbacks to the constant ids passed to the build queue
+- ⬜ `P4.6e` Verify object type to cost id link for build hotspots (placement code, +8 field)
 - 🟥 `P4.7` Computer opponent AI
 - ✅ `P4.8` Save/load game format
 
