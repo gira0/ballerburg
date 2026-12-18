@@ -14,6 +14,7 @@ import math
 import struct
 import sys
 
+DEFAULT_PATH = "extracted/Data/Main.cpr"
 OFFSET = 0xF240
 SIZE = 8192
 N = 4096
@@ -43,10 +44,11 @@ def analyse(path):
 def main(argv):
     selfcheck = "--selfcheck" in argv
     args = [a for a in argv if a != "--selfcheck"]
-    if len(args) != 1:
+    if len(args) > 1:
         print(__doc__)
         return 2
-    s, mism = analyse(args[0])
+    path = args[0] if args else DEFAULT_PATH
+    s, mism = analyse(path)
     print(f"entries {len(s)} (record {SIZE} bytes at 0x{OFFSET:X})")
     print(f"min {min(s)} max {max(s)}; s[0]={s[0]} s[1024]={s[1024]} s[2048]={s[2048]} s[3072]={s[3072]}")
     print(f"mismatches vs round({AMP}*sin(2*pi*i/{N})): {len(mism)}")
