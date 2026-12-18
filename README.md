@@ -5,14 +5,14 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**62 / 101 tasks done (61%)** `██████████████████░░░░░░░░░░░░`
+**63 / 102 tasks done (61%)** `███████████████████░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
 | P1 Static inventory | `█████████████████░░░` | 11/13 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `███████████████░░░░░` | 16/21 |
-| P3 Program structure | `████████████████████` | 14/14 |
+| P3 Program structure | `████████████████████` | 15/15 |
 | P4 Game logic | `████████░░░░░░░░░░░░` | 12/30 |
 | P5 UI & content | `██████████░░░░░░░░░░` | 2/4 |
 | P6 Networking & side programs | `███████░░░░░░░░░░░░░` | 1/3 |
@@ -88,6 +88,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P3.10c` Find the button-callback invoker for screens 8, 20 and the scenario screen (call [reg+0x48] sites)
 - ✅ `P3.10d` Trace key queue 0x53C3D0 and right-button paths (0x49A1F0) to the item dispatcher
 - ✅ `P3.10e` Trace key pump helpers and right-button screen targets (AF4/AF8) for item or menu reach
+- ✅ `P3.11` Decode the state dispatcher 0x486150: states, jump-table handlers and what each state calls
 
 </details>
 
