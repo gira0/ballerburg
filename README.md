@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**96 / 145 tasks done (66%)** `████████████████████░░░░░░░░░░`
+**96 / 147 tasks done (65%)** `████████████████████░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -13,7 +13,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P1 Static inventory | `██████████████████░░` | 14/16 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `████████████████░░░░` | 24/30 |
 | P3 Program structure | `████████████████████` | 16/16 |
-| P4 Game logic | `███████████░░░░░░░░░` | 28/53 |
+| P4 Game logic | `██████████░░░░░░░░░░` | 28/55 |
 | P5 UI & content | `██████████████░░░░░░` | 5/7 |
 | P6 Networking & side programs | `█████████░░░░░░░░░░░` | 3/7 |
 | P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
@@ -141,6 +141,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - 🟥 `P4.4g` Tie the 10-byte non-cell table at 0x5356f0 to a cannon or object record (type word, damage byte +7)
 - ✅ `P4.4h` Trace the source of the non-cell index t (0x5356f0) and the 13-slot writers (0x2380404)
 - ⬜ `P4.4i` Trace writers of the 13-slot table at 0x2380404
+- ⬜ `P4.4j` Name the routine that writes 0x4091de (dl into 0x2380404) and its value source
 - 🟥 `P4.5` Turn order, win/lose conditions
 - 🟥 `P4.5b` Find the palace-destroyed trigger (state 0x11) and the turn advance DAT_0221d384
 - ✅ `P4.5c` Trace the source of action state 0x11 (palace destroyed) to its writer
@@ -155,6 +156,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - 🟥 `P4.6e` Verify object type to cost id link for build hotspots (placement code, +8 field)
 - ✅ `P4.6f` Name each object type from the loader and resolve Schatzkammer cost
 - ⬜ `P4.6g` Name object types 14 and 23 (cost 1200)
+- ⬜ `P4.6h` Find the research purchase path that reads cost ids 14 and 23 (upgrade slots 0x221efc4)
 - ✅ `P4.7` Computer opponent AI
 - ✅ `P4.7b` Derive AI shot angle and power from the chosen target cell (flight code, P4.3)
 - 🟥 `P4.7c` Capture AI shot parameters and map CPU level to side byte v at runtime (P7.0)
