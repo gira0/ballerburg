@@ -5,13 +5,13 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**77 / 123 tasks done (62%)** `███████████████████░░░░░░░░░░░`
+**78 / 124 tasks done (62%)** `███████████████████░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
 | P1 Static inventory | `████████████████░░░░` | 12/15 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `███████████████░░░░░` | 19/25 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `███████████████░░░░░` | 20/26 |
 | P3 Program structure | `████████████████████` | 16/16 |
 | P4 Game logic | `██████████░░░░░░░░░░` | 20/42 |
 | P5 UI & content | `██████████░░░░░░░░░░` | 3/6 |
@@ -59,9 +59,10 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P2.2f` Main.cpr directory: full 113-record walk (chained records, raw records) and name to entry map, tools_src/cpr_dir_map.py
 - ✅ `P2.2g` Find the header of the 74,831-byte ml_phrasen text entry (arc_Read 0x1244F)
 - ✅ `P2.2h` Map the second Main.cpr name table at 0x1415C (plateau.102 to plateau.199, not counted by header 0x28)
-- 🟥 `P2.3` Extractor tool (Python) for .cpr archives. Done = every directory entry extracted, manifest of counts/sizes checked against the directory, --selfcheck asserts it
+- ✅ `P2.3` Extractor tool (Python) for .cpr archives. Done = every directory entry extracted, manifest of counts/sizes checked against the directory, --selfcheck asserts it
 - ✅ `P2.3b` Locate the 142 MB of Main.cpr outside every LZ/chain entry (0x40F6608, 0x10B05A4, ...) and the 4 directory records that match no entry (Shading27.dat, Lv7_1_2.odn, plateau.-1, plateau.101)
 - ✅ `P2.3c` Resolve the 3 name records that straddle a name page end
+- ⬜ `P2.3d` Classify Data\Shading27.dat (8192 bytes, u16 values), the last unlocated Main.cpr record
 - ✅ `P2.4` Image formats (sprites, terrain, UI) to PNG
 - 🟥 `P2.4b` Decode the 0x01000080 .6do sprite family and the 7DO/ODN object formats to PNG
 - 🟥 `P2.4c` Decode the Level*.hmm grid (u32 count 16384, 128x128 cells) and check it against the P4.2b lookup
