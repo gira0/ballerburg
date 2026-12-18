@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**63 / 102 tasks done (61%)** `███████████████████░░░░░░░░░░░`
+**64 / 103 tasks done (62%)** `███████████████████░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -13,7 +13,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P1 Static inventory | `█████████████████░░░` | 11/13 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `███████████████░░░░░` | 16/21 |
 | P3 Program structure | `████████████████████` | 15/15 |
-| P4 Game logic | `████████░░░░░░░░░░░░` | 12/30 |
+| P4 Game logic | `████████░░░░░░░░░░░░` | 13/31 |
 | P5 UI & content | `██████████░░░░░░░░░░` | 2/4 |
 | P6 Networking & side programs | `███████░░░░░░░░░░░░░` | 1/3 |
 | P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
@@ -114,8 +114,9 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - 🟥 `P4.3` Projectile physics (gravity, wind, drag, collision)
 - ✅ `P4.3b` Map callers of the 25.0, 6.0 and frame-dt users; gravity candidate FUN_0044e850
 - 🟥 `P4.4` Damage, destruction, terrain deformation
-- 🟥 `P4.4b` Find the projectile-to-structure damage path (castle, cannon, object hit)
+- ✅ `P4.4b` Find the projectile-to-structure damage path (castle, cannon, object hit)
 - 🟥 `P4.4c` Decide whether terrain changes at runtime: find stores into the height table or prove there are none
+- ⬜ `P4.4d` Trace non-cell hit branch (0x5356f0 table) to cannon or object records
 - 🟥 `P4.5` Turn order, win/lose conditions
 - 🟥 `P4.5b` Find the palace-destroyed trigger (state 0x11) and the turn advance DAT_0221d384
 - ⬜ `P4.5c` Trace the source of action state 0x11 (palace destroyed) to its writer
