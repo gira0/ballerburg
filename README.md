@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**71 / 113 tasks done (62%)** `███████████████████░░░░░░░░░░░`
+**71 / 114 tasks done (62%)** `███████████████████░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -13,7 +13,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P1 Static inventory | `█████████████████░░░` | 11/13 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `██████████████░░░░░░` | 17/24 |
 | P3 Program structure | `████████████████████` | 16/16 |
-| P4 Game logic | `██████████░░░░░░░░░░` | 18/37 |
+| P4 Game logic | `█████████░░░░░░░░░░░` | 18/38 |
 | P5 UI & content | `██████████░░░░░░░░░░` | 2/4 |
 | P6 Networking & side programs | `███████░░░░░░░░░░░░░` | 1/3 |
 | P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
@@ -123,7 +123,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - 🟥 `P4.4` Damage, destruction, terrain deformation
 - ✅ `P4.4b` Find the projectile-to-structure damage path (castle, cannon, object hit)
 - ✅ `P4.4c` Decide whether terrain changes at runtime: find stores into the height table or prove there are none
-- ⬜ `P4.4d` Trace non-cell hit branch (0x5356f0 table) to cannon or object records
+- 🟥 `P4.4d` Trace non-cell hit branch (0x5356f0 table) to cannon or object records
+- ⬜ `P4.4e` Trace the owner box gate and the 0x2380404 object list after the non-cell hit (0x403f1f..0x403fb0, 0x406220)
 - ⬜ `P4.4f` Exec breakpoint on 0x4063c0 during one full match: confirm the radial height writer never runs (P4.4c follow-up)
 - 🟥 `P4.5` Turn order, win/lose conditions
 - 🟥 `P4.5b` Find the palace-destroyed trigger (state 0x11) and the turn advance DAT_0221d384
