@@ -5,17 +5,17 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**87 / 137 tasks done (63%)** `███████████████████░░░░░░░░░░░`
+**91 / 139 tasks done (65%)** `████████████████████░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
 | P1 Static inventory | `██████████████████░░` | 14/16 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `███████████████░░░░░` | 21/28 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `████████████████░░░░` | 22/28 |
 | P3 Program structure | `████████████████████` | 16/16 |
-| P4 Game logic | `█████████░░░░░░░░░░░` | 24/51 |
+| P4 Game logic | `██████████░░░░░░░░░░` | 26/53 |
 | P5 UI & content | `██████████████░░░░░░` | 5/7 |
-| P6 Networking & side programs | `███████░░░░░░░░░░░░░` | 1/3 |
+| P6 Networking & side programs | `█████████████░░░░░░░` | 2/3 |
 | P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
 | P8 Port | `██░░░░░░░░░░░░░░░░░░` | 1/8 |
 
@@ -60,7 +60,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P2.2f` Main.cpr directory: full 113-record walk (chained records, raw records) and name to entry map, tools_src/cpr_dir_map.py
 - ✅ `P2.2g` Find the header of the 74,831-byte ml_phrasen text entry (arc_Read 0x1244F)
 - ✅ `P2.2h` Map the second Main.cpr name table at 0x1415C (plateau.102 to plateau.199, not counted by header 0x28)
-- ⬜ `P2.2i` Name the Main.cpr records in the page at 0x8489xxx that the directory walk misses (30 WeaponFX names)
+- ✅ `P2.2i` Name the Main.cpr records in the page at 0x8489xxx that the directory walk misses (30 WeaponFX names)
 - ✅ `P2.3` Extractor tool (Python) for .cpr archives. Done = every directory entry extracted, manifest of counts/sizes checked against the directory, --selfcheck asserts it
 - ✅ `P2.3b` Locate the 142 MB of Main.cpr outside every LZ/chain entry (0x40F6608, 0x10B05A4, ...) and the 4 directory records that match no entry (Shading27.dat, Lv7_1_2.odn, plateau.-1, plateau.101)
 - ✅ `P2.3c` Resolve the 3 name records that straddle a name page end
@@ -121,7 +121,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.1n` Trace callers of FUN_0044c710 (cannon slots) to the selection routine
 - 🟥 `P4.1o` Find run-time writers of slot index tables 0x0239bda0 and 0x0239bd80 to resolve slots 0x6d and 0x7a
 - ✅ `P4.1p` Find the reader of byte-table offsets holding slots 0x7a and 0x6d
-- ⬜ `P4.1q` Trace FUN_0044cb60 (type 0x10 rank 16, slot 0x6d) to the cannon record
+- ✅ `P4.1q` Trace FUN_0044cb60 (type 0x10 rank 16, slot 0x6d) to the cannon record
+- ⬜ `P4.1r` Name object ids 0x11a-0x11d and the spawn fields of record 0x51ef10
 - ✅ `P4.2` Terrain generation + RNG (seed, algorithm)
 - ✅ `P4.2b` Terrain height lookup (FUN_00401540) and object store (FUN_0044d0c0): reproduce and trace the renderer
 - ✅ `P4.2c` RNG state before level load: which draws precede FUN_00436330's scatter call
@@ -153,8 +154,9 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.6f` Name each object type from the loader and resolve Schatzkammer cost
 - ⬜ `P4.6g` Name object types 14 and 23 (cost 1200)
 - ✅ `P4.7` Computer opponent AI
-- ⬜ `P4.7b` Derive AI shot angle and power from the chosen target cell (flight code, P4.3)
+- ✅ `P4.7b` Derive AI shot angle and power from the chosen target cell (flight code, P4.3)
 - 🟥 `P4.7c` Capture AI shot parameters and map CPU level to side byte v at runtime (P7.0)
+- ⬜ `P4.7d` Find the writer of the AI aim grid DAT_02380104 (cell to weapon record)
 - ✅ `P4.8` Save/load game format
 
 </details>
@@ -173,7 +175,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 
 <details><summary><b>P6 Networking & side programs</b></summary>
 
-- ⬜ `P6.1` Multiplayer protocol (Winsock/WS2)
+- ✅ `P6.1` Multiplayer protocol (Winsock/WS2)
 - ✅ `P6.2` CBS.exe: purpose and relation to game
 - ⬜ `P6.3` Setup.exe / installer, copy protection / CD check
 
