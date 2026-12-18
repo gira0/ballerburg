@@ -159,12 +159,41 @@ def parse_name_page(data, p):
     return out
 
 
+# P2.2i: one name page of Main.cpr at 0x8489620 is missed by name_pages (its word at +0x18 is 1,
+# not 2). Layout, verified on the media (notes/P2.2i-name-page-0x8489620.md): u32 capacity 0x1000,
+# u32 used, u32 record count (85), a leading u32 1 at +0x18 (not a record), then records from +0x1C:
+# name\0 (Latin-1, may hold spaces and umlauts) | u32 off | u32 size | u32 kind.
+FLAT_PAGE = 0x8489620
+FLAT_RECS = 85
+
+
+def parse_flat_page(data, p):
+    """Records of the flat name page at p (P2.2i). Raises ValueError if it does not parse."""
+    cap, used, cnt = struct.unpack_from('<III', data, p)
+    if cap != PAGE or cnt != FLAT_RECS or struct.unpack_from('<I', data, p + 0x18)[0] != 1:
+        raise ValueError(f'flat page {p:#x}: capacity {cap:#x}, count {cnt}')
+    out, q = [], p + 0x1C
+    for _ in range(cnt):
+        e = data.index(b'\x00', q)
+        name = data[q:e].decode('latin1')
+        if not name or e + 13 > p + PAGE:
+            raise ValueError(f'flat page {p:#x}: bad record at {q:#x}')
+        off, size, kind = struct.unpack_from('<III', data, e + 1)
+        out.append({'src': f'page@{p:#x}', 'name': name, 'off': off, 'size': size,
+                    'kind': kind})
+        q = e + 13
+    if q > p + PAGE:
+        raise ValueError(f'flat page {p:#x}: records run past the page end')
+    return out
+
+
 def read_records(data):
-    """All directory records: the header table, then every name page."""
+    """All directory records: the header table, the name pages, and the flat page at FLAT_PAGE."""
     recs = [{'src': 'header@0x3c', 'name': n, 'off': o, 'size': s}
             for n, o, s in read_directory(data)]
     for p in _cpr_locate().name_pages(data):
         recs += parse_name_page(data, p['off'])
+    recs += parse_flat_page(data, FLAT_PAGE)
     return recs
 
 
@@ -349,12 +378,12 @@ def extract_autodata(path, outdir):
 # Measured on the local media (NOTES P2.3). A change here means the extractor or the media changed.
 EXPECT = {
     'entries_by_kind': {'lz': 1054, 'chain': 897, 'jpeg': 231, 'wav': 13},
-    'records': 113 + 2004,
-    'records_by_status': {'entry': 1916, 'empty': 19, 'placeholder': 112, 'inside': 1,
-                          'raw-text': 51, 'raw-table': 17, 'unlocated': 1},
+    'records': 113 + 2089,
+    'records_by_status': {'entry': 1996, 'empty': 20, 'placeholder': 112, 'inside': 1,
+                          'raw-text': 55, 'raw-table': 17, 'unlocated': 1},
     'spilled_records': 3,
-    'raw_files': 182,
-    'records_by_source': {'header@0x3c': 113, 'page_total': 2004},
+    'raw_files': 186,
+    'records_by_source': {'header@0x3c': 113, 'page_total': 2089},
 }
 
 
@@ -380,7 +409,7 @@ def selfcheck(main_path, auto_path):
     assert struct.unpack_from('<I', data, 0x28)[0] == 113
     assert s['records'] == EXPECT['records'], s['records']
     assert s['records_by_source']['header@0x3c'] == 113
-    assert sum(v for k, v in s['records_by_source'].items() if k != 'header@0x3c') == 2004
+    assert sum(v for k, v in s['records_by_source'].items() if k != 'header@0x3c') == 2089
     st = s['records_by_status']
     assert sum(st.values()) == s['records'], st
     assert st == EXPECT['records_by_status'], st
@@ -396,13 +425,25 @@ def selfcheck(main_path, auto_path):
     bad = [r for r in recs if r['status'] == 'entry' and r['size'] != size_rule(by_off[r['off']])]
     assert not bad, [(r['name'], r['size']) for r in bad[:3]]
     chain_recs = sum(1 for r in recs if r['status'] == 'entry' and by_off[r['off']]['kind'] == 'chain')
-    assert chain_recs == 770 + 2, chain_recs  # 770 normal chain records + 2 spilled chains
+    # 770 normal chain records + 2 spilled chains + 71 chains on the flat page (P2.2i)
+    assert chain_recs == 770 + 2 + 71, chain_recs
+    # P2.2i: the flat page names the Sound\WeaponFX\ entries. 29 keys point at entries (28 chain,
+    # 1 wav), katapult_horizontal is the empty slot, aufschlag_fels_gewaltig is the extra record.
+    wfx = {r['name']: r for r in recs if r['src'] == f'page@{FLAT_PAGE:#x}'
+           and r['name'].startswith('Sound\\WeaponFX\\')}
+    assert len(wfx) == 31, len(wfx)
+    assert sum(1 for r in wfx.values() if r['status'] == 'entry') == 30
+    assert wfx['Sound\\WeaponFX\\katapult_horizontal.wav']['status'] == 'empty'
+    assert by_off[wfx['Sound\\WeaponFX\\aufschlag_bombe.wav']['off']]['kind'] == 'chain'
+    assert wfx['Sound\\WeaponFX\\aufschlag_bombe.wav']['off'] == 142900416
+    assert wfx['Sound\\WeaponFX\\aufschlag_bombe.wav']['size'] == 282296
+    assert wfx['Sound\\WeaponFX\\katapult_abschuss_schwer.wav']['status'] == 'entry'
     # P2.3d: the 68 uncovered records that are not Shading27 match their content family, each one
     # is raw data at its own offset (no entry start or entry extent inside it), and the content
     # checks hold: text ends at its size, tables end with the sentinel
     starts = sorted(by_off)
     uncovered = [r for r in recs if r['status'] in ('raw-text', 'raw-table', 'unlocated')]
-    assert len(uncovered) == 69, len(uncovered)
+    assert len(uncovered) == 73, len(uncovered)
     for r in uncovered:
         assert r['off'] % 16 == 0 or r['status'] == 'unlocated', r
         i = bisect.bisect_right(starts, r['off'])
@@ -412,7 +453,7 @@ def selfcheck(main_path, auto_path):
             assert b.startswith(RAW_TEXT_MAGIC) and b.endswith(b'\n'), r['name']
         elif r['status'] == 'raw-table':
             assert struct.unpack_from('<I', b, len(b) - 4)[0] == 0xFFFFFFFF, r['name']
-    assert sum(1 for r in recs if r['status'] == 'raw-text') == 51
+    assert sum(1 for r in recs if r['status'] == 'raw-text') == 55
     assert sum(1 for r in recs if r['status'] == 'raw-table') == 17
     # every located entry is named by at least one record, or is unnamed (reported)
     unnamed = sum(1 for e in entries if not e['names'])
@@ -424,7 +465,7 @@ def selfcheck(main_path, auto_path):
     assert sizes == {'bmp_0x1020': 265080, 'xml_0x41ba0': 1072, 'lua_0x41fe0': 5363}, sizes
     print(f"selfcheck ok: entries {s['entries_by_kind']} ({s['entries']}), "
           f"declared {s['entry_declared_bytes']} bytes; records {s['records']} = "
-          f"header 113 + pages 2004; status {st}; "
+          f"header 113 + pages 2089; status {st}; "
           f"names on entries {s['distinct_names_on_entries']}, "
           f"conflicts {len(s['names_with_conflicting_offsets'])}; "
           f"raw slices {s['raw_slice_bytes']} bytes; AutoData raw 3 (BMP, XML, Lua)")
