@@ -129,7 +129,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.4c` Decide whether terrain changes at runtime: find stores into the height table or prove there are none
 - 🟥 `P4.4d` Trace non-cell hit branch (0x5356f0 table) to cannon or object records
 - ✅ `P4.4e` Trace the owner box gate and the 0x2380404 object list after the non-cell hit (0x403f1f..0x403fb0, 0x406220)
-- ⬜ `P4.4f` Exec breakpoint on 0x4063c0 during one full match: confirm the radial height writer never runs (P4.4c follow-up)
+- 🟥 `P4.4f` Exec breakpoint on 0x4063c0 during one full match: confirm the radial height writer never runs (P4.4c follow-up)
 - ⬜ `P4.4g` Tie the 10-byte non-cell table at 0x5356f0 to a cannon or object record (type word, damage byte +7)
 - 🟥 `P4.5` Turn order, win/lose conditions
 - 🟥 `P4.5b` Find the palace-destroyed trigger (state 0x11) and the turn advance DAT_0221d384
