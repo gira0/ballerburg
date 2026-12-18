@@ -5,13 +5,13 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**95 / 144 tasks done (65%)** `████████████████████░░░░░░░░░░`
+**96 / 145 tasks done (66%)** `████████████████████░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
 | P1 Static inventory | `██████████████████░░` | 14/16 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `████████████████░░░░` | 23/29 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `████████████████░░░░` | 24/30 |
 | P3 Program structure | `████████████████████` | 16/16 |
 | P4 Game logic | `███████████░░░░░░░░░` | 28/53 |
 | P5 UI & content | `██████████████░░░░░░` | 5/7 |
@@ -68,7 +68,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P2.3d` Classify Data\Shading27.dat (8192 bytes, u16 values), the last unlocated Main.cpr record
 - ✅ `P2.4` Image formats (sprites, terrain, UI) to PNG
 - 🟥 `P2.4b` Decode the 0x01000080 .6do sprite family and the 7DO/ODN object formats to PNG
-- 🟥 `P2.4c` Decode the Level*.hmm grid (u32 count 16384, 128x128 cells) and check it against the P4.2b lookup
+- ✅ `P2.4c` Decode the Level*.hmm grid (u32 count 16384, 128x128 cells) and check it against the P4.2b lookup
 - 🟥 `P2.4d` Decode the .6do and .7do 3D object headers (version, counts, vertex and face runs) to a list of meshes
 - ✅ `P2.4e` Resolve the .tre and .pln size mismatch with the loader (16384 and 12288 vs 0x3000 and 0x8004) and the Level27.tre JPEG payload
 - ✅ `P2.4f` Find the on-disk Level_n_2d.pln (loader 4+0x8000 bytes) or a golden vector, and compare it with the .hmm lo plane (P2.4c)
@@ -76,6 +76,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - 🟥 `P2.4h` Find the writer of the object loader pointer DAT_0222b3d0 and decode the .6do and .7do mesh runs
 - ⬜ `P2.4i` Obtain d3d_dll.dll (the sgl renderer that holds sgl_LoadObject and sgl_LoadOdinMesh) and decode the .6do and .7do mesh runs
 - 🟥 `P2.4j` Test whether the 65540-byte tail grid under Level27.jpg belongs to Level07 (smoothness and similarity)
+- ⬜ `P2.4k` Decode table B of Level*.hmm (second 0x8000 int16 table at bytes 32772..65539)
 - ✅ `P2.5` Level / map / scenario files
 - ✅ `P2.6` Audio (Sound) to OGG/WAV; Videos to WebM
 - ✅ `P2.7` ascaron.scripting.dll: is there a script language/data? (Lua 4.0.1, UPX-packed)
@@ -146,7 +147,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - 🟥 `P4.5d` Find the palace-destroyed check (structure 0 of palace), not the 0x11 item
 - ✅ `P4.5e` Verify cell type 0x1c is the palace (loader Palast_Ruine push)
 - ⬜ `P4.5f` Find the write of object type (+8) when a castle cell is placed
-- ⬜ `P4.5g` Find the caller of FUN_0040a450 and the index formula of table 0x221ef00
+- 🟥 `P4.5g` Find the caller of FUN_0040a450 and the index formula of table 0x221ef00
 - ✅ `P4.6` Economy / purchases / upgrades (if present)
 - 🟥 `P4.6b` Map economy cost-table ids to buildings and upgrades (0x534f88)
 - 🟥 `P4.6c` Find the id-to-building name table (FUN_00431ae0 loader) for the cost table ids
