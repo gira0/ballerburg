@@ -5,14 +5,14 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**64 / 103 tasks done (62%)** `███████████████████░░░░░░░░░░░`
+**65 / 104 tasks done (62%)** `███████████████████░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
 | P1 Static inventory | `█████████████████░░░` | 11/13 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `███████████████░░░░░` | 16/21 |
-| P3 Program structure | `████████████████████` | 15/15 |
+| P3 Program structure | `████████████████████` | 16/16 |
 | P4 Game logic | `████████░░░░░░░░░░░░` | 13/31 |
 | P5 UI & content | `██████████░░░░░░░░░░` | 2/4 |
 | P6 Networking & side programs | `███████░░░░░░░░░░░░░` | 1/3 |
@@ -89,6 +89,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P3.10d` Trace key queue 0x53C3D0 and right-button paths (0x49A1F0) to the item dispatcher
 - ✅ `P3.10e` Trace key pump helpers and right-button screen targets (AF4/AF8) for item or menu reach
 - ✅ `P3.11` Decode the state dispatcher 0x486150: states, jump-table handlers and what each state calls
+- ✅ `P3.11b` Split the 37 references to state byte 0x23A383B into writers and readers, and name each state value by its writer
 
 </details>
 
