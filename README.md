@@ -5,16 +5,16 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**80 / 131 tasks done (61%)** `██████████████████░░░░░░░░░░░░`
+**81 / 132 tasks done (61%)** `██████████████████░░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
 | P1 Static inventory | `████████████████░░░░` | 13/16 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `███████████████░░░░░` | 20/27 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `██████████████░░░░░░` | 20/28 |
 | P3 Program structure | `████████████████████` | 16/16 |
 | P4 Game logic | `█████████░░░░░░░░░░░` | 21/47 |
-| P5 UI & content | `██████████░░░░░░░░░░` | 3/6 |
+| P5 UI & content | `█████████████░░░░░░░` | 4/6 |
 | P6 Networking & side programs | `███████░░░░░░░░░░░░░` | 1/3 |
 | P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
 | P8 Port | `██░░░░░░░░░░░░░░░░░░` | 1/8 |
@@ -60,6 +60,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P2.2f` Main.cpr directory: full 113-record walk (chained records, raw records) and name to entry map, tools_src/cpr_dir_map.py
 - ✅ `P2.2g` Find the header of the 74,831-byte ml_phrasen text entry (arc_Read 0x1244F)
 - ✅ `P2.2h` Map the second Main.cpr name table at 0x1415C (plateau.102 to plateau.199, not counted by header 0x28)
+- ⬜ `P2.2i` Name the Main.cpr records in the page at 0x8489xxx that the directory walk misses (30 WeaponFX names)
 - ✅ `P2.3` Extractor tool (Python) for .cpr archives. Done = every directory entry extracted, manifest of counts/sizes checked against the directory, --selfcheck asserts it
 - ✅ `P2.3b` Locate the 142 MB of Main.cpr outside every LZ/chain entry (0x40F6608, 0x10B05A4, ...) and the 4 directory records that match no entry (Shading27.dat, Lv7_1_2.odn, plateau.-1, plateau.101)
 - ✅ `P2.3c` Resolve the 3 name records that straddle a name page end
@@ -160,7 +161,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P5.2` Text/localisation tables
 - ✅ `P5.3` Animations and effects, intro videos
 - ⬜ `P5.3b` Find the writer of the video index DAT_023a3839 (campaign, scene or event that picks the intro or campaign clip)
-- ⬜ `P5.3c` Map the weaponfx sound and effect keys (0x534388..0x5349d8) to Sound/ or CPR entries
+- ✅ `P5.3c` Map the weaponfx sound and effect keys (0x534388..0x5349d8) to Sound/ or CPR entries
 - ✅ `P5.4` Options / settings
 
 </details>
