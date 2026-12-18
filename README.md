@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**68 / 107 tasks done (63%)** `███████████████████░░░░░░░░░░░`
+**68 / 108 tasks done (62%)** `███████████████████░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -13,7 +13,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P1 Static inventory | `█████████████████░░░` | 11/13 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `███████████████░░░░░` | 17/23 |
 | P3 Program structure | `████████████████████` | 16/16 |
-| P4 Game logic | `█████████░░░░░░░░░░░` | 15/32 |
+| P4 Game logic | `█████████░░░░░░░░░░░` | 15/33 |
 | P5 UI & content | `██████████░░░░░░░░░░` | 2/4 |
 | P6 Networking & side programs | `███████░░░░░░░░░░░░░` | 1/3 |
 | P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
@@ -126,7 +126,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ⬜ `P4.5c` Trace the source of action state 0x11 (palace destroyed) to its writer
 - ✅ `P4.6` Economy / purchases / upgrades (if present)
 - 🟥 `P4.6b` Map economy cost-table ids to buildings and upgrades (0x534f88)
-- ⬜ `P4.6c` Find the id-to-building name table (FUN_00431ae0 loader) for the cost table ids
+- 🟥 `P4.6c` Find the id-to-building name table (FUN_00431ae0 loader) for the cost table ids
+- ⬜ `P4.6d` Trace build-menu callbacks to the constant ids passed to the build queue
 - 🟥 `P4.7` Computer opponent AI
 - ✅ `P4.8` Save/load game format
 
