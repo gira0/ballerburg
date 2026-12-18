@@ -5,12 +5,12 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**75 / 120 tasks done (62%)** `███████████████████░░░░░░░░░░░`
+**76 / 122 tasks done (62%)** `███████████████████░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
-| P1 Static inventory | `█████████████████░░░` | 11/13 |
+| P1 Static inventory | `████████████████░░░░` | 12/15 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `██████████████░░░░░░` | 18/25 |
 | P3 Program structure | `████████████████████` | 16/16 |
 | P4 Game logic | `██████████░░░░░░░░░░` | 20/41 |
@@ -40,6 +40,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P1.4e` Type the receiver of vtable and register calls across callers (interprocedural)
 - ✅ `P1.4f` Track object pointers across blocks and from operator new to type more receivers
 - ✅ `P1.4g` Follow operator new results through register copies and across blocks (no new receivers found; memory-slot tracking open)
+- ✅ `P1.4h` Track allocation receivers through stack and field slots
+- ⬜ `P1.4i` Track interior pointers (object+offset) across hand-overs to sub-object constructors
 - ✅ `P1.5` Name MFC classes: CWinApp, CWnd subclasses, message maps
 - ✅ `P1.6` Identify the 50-byte overlay
 - ✅ `P1.7` Diff Ballerburg.exe vs Spawn.exe (what differs)
