@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**59 / 94 tasks done (62%)** `███████████████████░░░░░░░░░░░`
+**60 / 95 tasks done (63%)** `███████████████████░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -13,7 +13,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P1 Static inventory | `█████████████████░░░` | 10/12 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 16/18 |
 | P3 Program structure | `████████████████████` | 14/14 |
-| P4 Game logic | `███████░░░░░░░░░░░░░` | 10/27 |
+| P4 Game logic | `████████░░░░░░░░░░░░` | 11/28 |
 | P5 UI & content | `██████████░░░░░░░░░░` | 2/4 |
 | P6 Networking & side programs | `███████░░░░░░░░░░░░░` | 1/3 |
 | P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
@@ -107,6 +107,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.2c` RNG state before level load: which draws precede FUN_00436330's scatter call
 - ✅ `P4.2d` Terrain object store (FUN_0044d0c0): record layout, buckets, capacity
 - 🟥 `P4.3` Projectile physics (gravity, wind, drag, collision)
+- ✅ `P4.3b` Map callers of the 25.0, 6.0 and frame-dt users; gravity candidate FUN_0044e850
 - 🟥 `P4.4` Damage, destruction, terrain deformation
 - 🟥 `P4.4b` Find the projectile-to-structure damage path (castle, cannon, object hit)
 - 🟥 `P4.4c` Decide whether terrain changes at runtime: find stores into the height table or prove there are none
