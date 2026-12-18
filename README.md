@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**60 / 99 tasks done (60%)** `██████████████████░░░░░░░░░░░░`
+**60 / 100 tasks done (60%)** `██████████████████░░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -13,7 +13,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P1 Static inventory | `█████████████████░░░` | 10/12 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `███████████████░░░░░` | 16/21 |
 | P3 Program structure | `████████████████████` | 14/14 |
-| P4 Game logic | `████████░░░░░░░░░░░░` | 11/29 |
+| P4 Game logic | `███████░░░░░░░░░░░░░` | 11/30 |
 | P5 UI & content | `██████████░░░░░░░░░░` | 2/4 |
 | P6 Networking & side programs | `███████░░░░░░░░░░░░░` | 1/3 |
 | P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
@@ -115,7 +115,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - 🟥 `P4.4b` Find the projectile-to-structure damage path (castle, cannon, object hit)
 - 🟥 `P4.4c` Decide whether terrain changes at runtime: find stores into the height table or prove there are none
 - 🟥 `P4.5` Turn order, win/lose conditions
-- ⬜ `P4.5b` Find the palace-destroyed trigger (state 0x11) and the turn advance DAT_0221d384
+- 🟥 `P4.5b` Find the palace-destroyed trigger (state 0x11) and the turn advance DAT_0221d384
+- ⬜ `P4.5c` Trace the source of action state 0x11 (palace destroyed) to its writer
 - ✅ `P4.6` Economy / purchases / upgrades (if present)
 - 🟥 `P4.6b` Map economy cost-table ids to buildings and upgrades (0x534f88)
 - ⬜ `P4.6c` Find the id-to-building name table (FUN_00431ae0 loader) for the cost table ids
