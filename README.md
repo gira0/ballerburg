@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**82 / 134 tasks done (61%)** `██████████████████░░░░░░░░░░░░`
+**83 / 135 tasks done (61%)** `██████████████████░░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -13,7 +13,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P1 Static inventory | `████████████████░░░░` | 13/16 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `██████████████░░░░░░` | 20/28 |
 | P3 Program structure | `████████████████████` | 16/16 |
-| P4 Game logic | `█████████░░░░░░░░░░░` | 21/48 |
+| P4 Game logic | `█████████░░░░░░░░░░░` | 22/49 |
 | P5 UI & content | `██████████████░░░░░░` | 5/7 |
 | P6 Networking & side programs | `███████░░░░░░░░░░░░░` | 1/3 |
 | P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
@@ -120,7 +120,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.1m` Reconcile plateau cell anchor (op 0x1d) with the start-cell castle centre (PR 79)
 - ✅ `P4.1n` Trace callers of FUN_0044c710 (cannon slots) to the selection routine
 - 🟥 `P4.1o` Find run-time writers of slot index tables 0x0239bda0 and 0x0239bd80 to resolve slots 0x6d and 0x7a
-- ⬜ `P4.1p` Find the reader of byte-table offsets holding slots 0x7a and 0x6d
+- ✅ `P4.1p` Find the reader of byte-table offsets holding slots 0x7a and 0x6d
+- ⬜ `P4.1q` Trace FUN_0044cb60 (type 0x10 rank 16, slot 0x6d) to the cannon record
 - ✅ `P4.2` Terrain generation + RNG (seed, algorithm)
 - ✅ `P4.2b` Terrain height lookup (FUN_00401540) and object store (FUN_0044d0c0): reproduce and trace the renderer
 - ✅ `P4.2c` RNG state before level load: which draws precede FUN_00436330's scatter call
