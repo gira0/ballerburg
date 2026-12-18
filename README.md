@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**58 / 92 tasks done (63%)** `███████████████████░░░░░░░░░░░`
+**59 / 94 tasks done (62%)** `███████████████████░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -13,7 +13,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P1 Static inventory | `█████████████████░░░` | 10/12 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 16/18 |
 | P3 Program structure | `████████████████████` | 14/14 |
-| P4 Game logic | `███████░░░░░░░░░░░░░` | 9/25 |
+| P4 Game logic | `███████░░░░░░░░░░░░░` | 10/27 |
 | P5 UI & content | `██████████░░░░░░░░░░` | 2/4 |
 | P6 Networking & side programs | `███████░░░░░░░░░░░░░` | 1/3 |
 | P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
@@ -100,6 +100,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ⬜ `P4.1i` Locate castle position (x, y) on the plateau
 - 🟥 `P4.1j` Find the cannon record consumer of the model globals (P4.1f)
 - ✅ `P4.1k` Enumerate readers of the cannon model bank 0x0221eb50 (object-tree walker and spawn path)
+- ✅ `P4.1l` Locate plateau cell anchor (op 0x1d) and relate it to castle position
+- ⬜ `P4.1m` Reconcile plateau cell anchor (op 0x1d) with the start-cell castle centre (PR 79)
 - ✅ `P4.2` Terrain generation + RNG (seed, algorithm)
 - ✅ `P4.2b` Terrain height lookup (FUN_00401540) and object store (FUN_0044d0c0): reproduce and trace the renderer
 - ✅ `P4.2c` RNG state before level load: which draws precede FUN_00436330's scatter call
