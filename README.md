@@ -5,13 +5,13 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**100 / 150 tasks done (66%)** `████████████████████░░░░░░░░░░`
+**101 / 150 tasks done (67%)** `████████████████████░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
 | P1 Static inventory | `██████████████████░░` | 14/16 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `████████████████░░░░` | 24/30 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 25/30 |
 | P3 Program structure | `████████████████████` | 16/16 |
 | P4 Game logic | `███████████░░░░░░░░░` | 30/57 |
 | P5 UI & content | `██████████████░░░░░░` | 5/7 |
@@ -76,7 +76,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - 🟥 `P2.4h` Find the writer of the object loader pointer DAT_0222b3d0 and decode the .6do and .7do mesh runs
 - ⬜ `P2.4i` Obtain d3d_dll.dll (the sgl renderer that holds sgl_LoadObject and sgl_LoadOdinMesh) and decode the .6do and .7do mesh runs
 - 🟥 `P2.4j` Test whether the 65540-byte tail grid under Level27.jpg belongs to Level07 (smoothness and similarity)
-- ⬜ `P2.4k` Decode table B of Level*.hmm (second 0x8000 int16 table at bytes 32772..65539)
+- ✅ `P2.4k` Decode table B of Level*.hmm (second 0x8000 int16 table at bytes 32772..65539)
 - ✅ `P2.5` Level / map / scenario files
 - ✅ `P2.6` Audio (Sound) to OGG/WAV; Videos to WebM
 - ✅ `P2.7` ascaron.scripting.dll: is there a script language/data? (Lua 4.0.1, UPX-packed)
