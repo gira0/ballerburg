@@ -5,15 +5,15 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**60 / 95 tasks done (63%)** `███████████████████░░░░░░░░░░░`
+**60 / 99 tasks done (60%)** `██████████████████░░░░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
 | P1 Static inventory | `█████████████████░░░` | 10/12 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 16/18 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `███████████████░░░░░` | 16/21 |
 | P3 Program structure | `████████████████████` | 14/14 |
-| P4 Game logic | `████████░░░░░░░░░░░░` | 11/28 |
+| P4 Game logic | `████████░░░░░░░░░░░░` | 11/29 |
 | P5 UI & content | `██████████░░░░░░░░░░` | 2/4 |
 | P6 Networking & side programs | `███████░░░░░░░░░░░░░` | 1/3 |
 | P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
@@ -60,7 +60,10 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P2.3b` Locate the 142 MB of Main.cpr outside every LZ/chain entry (0x40F6608, 0x10B05A4, ...) and the 4 directory records that match no entry (Shading27.dat, Lv7_1_2.odn, plateau.-1, plateau.101)
 - ✅ `P2.3c` Resolve the 3 name records that straddle a name page end
 - ✅ `P2.4` Image formats (sprites, terrain, UI) to PNG
-- ⬜ `P2.4b` Decode the 0x01000080 .6do sprite family and the 7DO/ODN object formats to PNG
+- 🟥 `P2.4b` Decode the 0x01000080 .6do sprite family and the 7DO/ODN object formats to PNG
+- ⬜ `P2.4c` Decode the Level*.hmm grid (u32 count 16384, 128x128 cells) and check it against the P4.2b lookup
+- ⬜ `P2.4d` Decode the .6do and .7do 3D object headers (version, counts, vertex and face runs) to a list of meshes
+- ⬜ `P2.4e` Resolve the .tre and .pln size mismatch with the loader (16384 and 12288 vs 0x3000 and 0x8004) and the Level27.tre JPEG payload
 - ✅ `P2.5` Level / map / scenario files
 - ✅ `P2.6` Audio (Sound) to OGG/WAV; Videos to WebM
 - ✅ `P2.7` ascaron.scripting.dll: is there a script language/data? (Lua 4.0.1, UPX-packed)
@@ -114,7 +117,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - 🟥 `P4.5` Turn order, win/lose conditions
 - ⬜ `P4.5b` Find the palace-destroyed trigger (state 0x11) and the turn advance DAT_0221d384
 - ✅ `P4.6` Economy / purchases / upgrades (if present)
-- ⬜ `P4.6b` Map economy cost-table ids to buildings and upgrades (0x534f88)
+- 🟥 `P4.6b` Map economy cost-table ids to buildings and upgrades (0x534f88)
+- ⬜ `P4.6c` Find the id-to-building name table (FUN_00431ae0 loader) for the cost table ids
 - 🟥 `P4.7` Computer opponent AI
 - ✅ `P4.8` Save/load game format
 
