@@ -6,3 +6,5 @@ extracted_out/
 site/
 __pycache__/
 tracker/tracker.html
+*.ISO
+*.iso
