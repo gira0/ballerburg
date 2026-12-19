@@ -58,4 +58,7 @@ if [ ! -d extracted/exe ]; then
   7z x -y -oextracted -- "$ISO" >/dev/null
 fi
 
+# 5. DLLs that only exist inside the installer (renderer, network, audio)
+scripts/extract-installer.sh || echo "WARNING: installer payload not unpacked (see above); needed for d3d_Dll.dll and Schnelltransfer.dll" >&2
+
 echo "OK. REA is started from .mcp.json via scripts/rea-mcp.sh."

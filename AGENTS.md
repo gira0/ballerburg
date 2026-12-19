@@ -9,6 +9,7 @@ Goal: reverse-engineer the 2001 Ascaron PC game Ballerburg (32-bit x86 MFC/C++ P
 - Setup is automatic: the committed `.mcp.json` starts the `rea` MCP server via `scripts/rea-mcp.sh` (installs REA, JDK 25, Ghidra 12.2 into ./tools on first start), and `./setup.sh` (idempotent) downloads the ISO from the private release `game-media` and extracts it to ./extracted. Locally approve the project `rea` server, or decline it if a user-level `rea` already exists.
 - Game media (`ballerburg/`, `extracted/`) is copyrighted: never commit or publish it.
 - Main targets: `extracted/exe/Ballerburg.exe` (+ near-twin `Spawn.exe`), `extracted/CBS.exe`. Data files in `extracted/Data` (152 MB).
+- Game DLLs: `extracted/installer/app/` (renderer `d3d_Dll.dll`, network `Schnelltransfer.dll`, plus `Vto.dll`, `aim.dll`, `mss32.dll`, `Geometry.dll`). They are packed inside `Setup.exe`; `scripts/extract-installer.sh` unpacks them (`setup.sh` runs it). Older notes that call them "not on the media" are outdated.
 - Findings: one file per task in `notes/` (`ls notes/` is the index); `NOTES.md` is the short overview.
 - Plan: `tracker/phases.json` + one file per task in `tracker/tasks/`; use `python3 tracker/tasks.py --help`.
 
