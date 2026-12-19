@@ -18,6 +18,7 @@ Run these and fix what is missing:
 [ -x tools/rea/node_modules/.bin/rea ] && echo rea:ok || echo rea:MISSING
 [ -d tools/ghidra/Ghidra ] && echo ghidra:ok || echo ghidra:MISSING
 [ -f extracted/exe/Ballerburg.exe ] && echo media:ok || echo media:MISSING
+[ -f extracted/installer/app/d3d_Dll.dll ] && echo dlls:ok || echo dlls:MISSING   # fix: scripts/extract-installer.sh
 git status --short | head
 ```
 - The committed `.mcp.json` starts the `rea` server through `scripts/rea-mcp.sh`, which installs
@@ -176,3 +177,12 @@ Rules for these images (follow strictly):
 See NOTES.md (overview) and `notes/`. Key: PE32 x86, image base 0x400000, MFC static, 3989 procedures
 in Ghidra, Spawn.exe is a near-twin, extra files of interest: `Archiver.dll`,
 `ascaron.scripting.dll`, `Data/Main.cpr`, `AutoData.cpr`, `CBS.exe`, `WS2/`, `Handbuch/`.
+
+**The "missing" DLLs are available.** `d3d_dll.dll` (the `sgl_*` renderer and `.6do`/`.7do` loader) and
+`SchnellTransfer.dll` (LAN protocol) are in `extracted/installer/app/`, with the spelling `d3d_Dll.dll` and
+`Schnelltransfer.dll`. If a task or note is blocked because a DLL is "not on the media", open the DLL with
+`open_binary` (absolute path) and continue. Check the result against the EXE side: `sgl_*` pointer slots in
+`notes/P2.4h-sgl-loader-pointers.md`, `Network_*` calls in `notes/P6.1-multiplayer-protocol.md`.
+
+**Running Windows programs from the media:** only in a throwaway container without network and with the
+media mounted read-only, never in the user's home or a normal wine prefix.
