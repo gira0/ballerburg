@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**136 / 172 tasks done (79%)** `████████████████████████░░░░░░`
+**138 / 174 tasks done (79%)** `████████████████████████░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -13,7 +13,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P1 Static inventory | `████████████████░░░░` | 15/19 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 31/35 |
 | P3 Program structure | `████████████████████` | 16/16 |
-| P4 Game logic | `████████████████░░░░` | 49/63 |
+| P4 Game logic | `████████████████░░░░` | 51/65 |
 | P5 UI & content | `█████████████████░░░` | 6/7 |
 | P6 Networking & side programs | `████████████████░░░░` | 11/14 |
 | P7 Dynamic verification | `██████████░░░░░░░░░░` | 3/6 |
@@ -165,13 +165,15 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.6` Economy / purchases / upgrades (if present)
 - ✅ `P4.6b` Map economy cost-table ids to buildings and upgrades (0x534f88)
 - ✅ `P4.6c` Find the id-to-building name table (FUN_00431ae0 loader) for the cost table ids
-- 🟥 `P4.6d` Trace build-menu callbacks to the constant ids passed to the build queue
+- ✅ `P4.6d` Trace build-menu callbacks to the constant ids passed to the build queue
 - ✅ `P4.6e` Verify object type to cost id link for build hotspots (placement code, +8 field)
 - ✅ `P4.6f` Name each object type from the loader and resolve Schatzkammer cost
 - 🟥 `P4.6g` Name object types 14 and 23 (cost 1200)
 - 🟥 `P4.6h` Find the research purchase path that reads cost ids 14 and 23 (upgrade slots 0x221efc4)
 - ✅ `P4.6i` Find the consumer of the menu queue record (FUN_004071c0, rec +0x0f/+0x14) and check it reaches the placement id
-- ⬜ `P4.6j` Find which menu entry places a building: buy handler 0x45ea6f, who sets DAT_0239bd72
+- ✅ `P4.6j` Find which menu entry places a building: buy handler 0x45ea6f, who sets DAT_0239bd72
+- ⬜ `P4.6k` Page 0x1f menu path: where DAT_023a3839 goes (cost 23, FUN_004a83b0)
+- ⬜ `P4.6l` Name cost ids 34-53 on build pages 0x0b/0x0c (no model for type 30+)
 - ✅ `P4.7` Computer opponent AI
 - ✅ `P4.7b` Derive AI shot angle and power from the chosen target cell (flight code, P4.3)
 - ✅ `P4.7c` Capture AI shot parameters and map CPU level to side byte v at runtime (P7.0)
