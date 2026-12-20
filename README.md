@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**126 / 162 tasks done (77%)** `███████████████████████░░░░░░░`
+**126 / 163 tasks done (77%)** `███████████████████████░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -13,7 +13,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P1 Static inventory | `██████████████████░░` | 14/16 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 31/34 |
 | P3 Program structure | `████████████████████` | 16/16 |
-| P4 Game logic | `███████████████░░░░░` | 44/60 |
+| P4 Game logic | `██████████████░░░░░░` | 44/61 |
 | P5 UI & content | `█████████████████░░░` | 6/7 |
 | P6 Networking & side programs | `██████████████░░░░░░` | 9/13 |
 | P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
@@ -165,6 +165,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.6f` Name each object type from the loader and resolve Schatzkammer cost
 - 🟥 `P4.6g` Name object types 14 and 23 (cost 1200)
 - 🟥 `P4.6h` Find the research purchase path that reads cost ids 14 and 23 (upgrade slots 0x221efc4)
+- ⬜ `P4.6i` Find the consumer of the menu queue record (FUN_004071c0, rec +0x0f/+0x14) and check it reaches the placement id
 - ✅ `P4.7` Computer opponent AI
 - ✅ `P4.7b` Derive AI shot angle and power from the chosen target cell (flight code, P4.3)
 - 🟥 `P4.7c` Capture AI shot parameters and map CPU level to side byte v at runtime (P7.0)
