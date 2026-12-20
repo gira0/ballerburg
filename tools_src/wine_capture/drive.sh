@@ -26,7 +26,7 @@ if [ "$1" = install ]; then
   echo "installed files=${last%%:*} $(wine --version)"; exit 0
 fi
 
-RUN=$2; export DISPLAY=:$3; LEVEL=$4; SECS=$5; CAP=$6; SEED=$7; FIRE=$8; WATCH=${9:--}; BREAK=${10:--}; INPUT=${11:--}; HITS=${12:-50}
+RUN=$2; export DISPLAY=:$3; LEVEL=$4; SECS=$5; CAP=$6; SEED=$7; FIRE=$8; WATCH=${9:--}; BREAK=${10:--}; INPUT=${11:--}; HITS=${12:-50}; EARLY=${13:-0}
 O=/out/$RUN; mkdir -p "$O"; export WINEPREFIX=/root/run_$RUN
 rm -rf -- "/root/run_${RUN:?}"; cp -a --reflink=auto /root/base "$WINEPREFIX"
 setsid Xvfb $DISPLAY -screen 0 800x600x24 +extension GLX >/dev/null 2>&1 & XP=$!; wait_x
@@ -63,6 +63,15 @@ act() {  # one input, then wait until the screen changed and settled
   done
   [ "${2:-}" = opt ] || fail "no reaction to $1"
 }
+attach() {  # start the gdb tracer on the game process and wait until it is armed
+  PID=$(pid_of ballerburg.exe); [ -n "$PID" ] || fail "no game process"
+  export TRACE_OUT=$O/trace.jsonl TRACE_SECONDS=$SECS TRACE_SEED=$SEED TRACE_WATCH=$WATCH TRACE_BREAK=$BREAK TRACE_HITS=$HITS
+  timeout -s INT -k 10 "$CAP" gdb -q -nx -batch -ex "source /tool/gdb_trace.py" -p "$PID" >"$O/gdb.log" 2>&1 & G=$!
+  # -p is processed before -ex commands, so the tracer sees an attached process
+  for _ in $(seq 300); do grep -q '"ev": "armed"' "$O/trace.jsonl" 2>/dev/null && break; kill -0 $G 2>/dev/null || fail "gdb ended early"; sleep 0.1; done
+}
+# --early: attach in the main menu, before the level is chosen and built, so level-setup code is traced too
+[ "$EARLY" = 1 ] && attach
 act c:400,300; act t:Test; act c:399,363          # new player
 act c:399,281; act c:582,490                      # Szenario -> Freies Spiel
 act c:754,170; act c:694,207                      # plateau "Wald 1"
@@ -73,11 +82,7 @@ k=$(( LEVEL < 6 ? LEVEL : 6 )); for _ in $(seq $k); do act c:312,198 opt; done
 act c:245,$(( 137 + 15*(LEVEL-k) )) opt
 import -window root "$O/setup.png"
 
-PID=$(pid_of ballerburg.exe); [ -n "$PID" ] || fail "no game process"
-export TRACE_OUT=$O/trace.jsonl TRACE_SECONDS=$SECS TRACE_SEED=$SEED TRACE_WATCH=$WATCH TRACE_BREAK=$BREAK TRACE_HITS=$HITS
-timeout -s INT -k 10 "$CAP" gdb -q -nx -batch -ex "source /tool/gdb_trace.py" -p "$PID" >"$O/gdb.log" 2>&1 & G=$!
-# -p is processed before -ex commands, so the tracer sees an attached process
-for _ in $(seq 300); do grep -q '"ev": "armed"' "$O/trace.jsonl" 2>/dev/null && break; kill -0 $G 2>/dev/null || fail "gdb ended early"; sleep 0.1; done
+[ "$EARLY" = 1 ] || attach
 xdotool mousemove 712 537; sleep 0.15; xdotool mousedown 1; sleep 0.1; xdotool mouseup 1
 # optional input script (/out/<name>.sh, written outside the repo): xdotool lines run once the match started,
 # in parallel with the trace; it sees DISPLAY and O. Its own screenshots stay under /out.

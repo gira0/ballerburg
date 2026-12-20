@@ -3,7 +3,7 @@
 
   python3 -I tools_src/wine_capture.py up                      build the image, start the container, install the game
   python3 -I tools_src/wine_capture.py run ID [options]        one traced match -> ~/ballerburg-captures/runs/ID/
-      --watch 0x221efc4:4:a  --break 0x4063c0  --input ID.sh  --hits 50   (watch/break events, see gdb_trace.py)
+      --watch 0x221efc4:4:a  --break 0x4063c0  --input ID.sh  --hits 50  --early   (watch/break events, see gdb_trace.py)
   python3 -I tools_src/wine_capture.py probes ID               watch/break hits grouped by eip (numbers only)
   python3 -I tools_src/wine_capture.py matrix                  S02, S03, S04 (CPU level 1, 5, 10), three repeats each
   python3 -I tools_src/wine_capture.py summary ID...           numbers only, safe to copy into notes
@@ -39,12 +39,12 @@ def up():
     podman("exec", NAME, "timeout", "400", "bash", "/tool/drive.sh", "install")
 
 
-def command(run_id, display, level, seconds, seed, fire, watch="-", brk="-", script="-", hits=50):
+def command(run_id, display, level, seconds, seed, fire, watch="-", brk="-", script="-", hits=50, early=False):
     if not run_id.replace("_", "").isalnum():
         sys.exit("run id: letters, digits and _ only")
     return ["podman", "exec", NAME, "timeout", str(int(seconds * 1.5) + 180), "bash", "/tool/drive.sh", "run", run_id,
             str(display), str(level), str(seconds), str(int(seconds * 1.4) + 30), str(seed), str(int(fire)),
-            watch or "-", brk or "-", script or "-", str(hits)]
+            watch or "-", brk or "-", script or "-", str(hits), str(int(early))]
 
 
 def matrix(seconds, seed):
@@ -106,9 +106,9 @@ def probes(run_id):
 def selfcheck():
     assert SCENARIOS == {"S02": 1, "S03": 5, "S04": 10}
     c = command("x_1", 111, 5, 240, 7, True)
-    assert c[c.index("run"):] == ["run", "x_1", "111", "5", "240", "366", "7", "1", "-", "-", "-", "50"], c
+    assert c[c.index("run"):] == ["run", "x_1", "111", "5", "240", "366", "7", "1", "-", "-", "-", "50", "0"], c
     c = command("x_2", 112, 1, 60, "-", False, "0x221efc4:4:a", "0x4063c0", "x_2.sh", 10)
-    assert c[-4:] == ["0x221efc4:4:a", "0x4063c0", "x_2.sh", "10"], c
+    assert c[-5:] == ["0x221efc4:4:a", "0x4063c0", "x_2.sh", "10", "0"], c
     driver = open(os.path.join(TOOL, "drive.sh")).read()
     assert "--network=none" in open(__file__).read() and "/media/exe/Ballerburg.exe" in driver
     subprocess.run(["bash", "-n", os.path.join(TOOL, "drive.sh")], check=True)
@@ -136,6 +136,7 @@ def main():
     r.add_argument("--break", dest="brk", default="-", help="extra breakpoints addr,... (event 'break')")
     r.add_argument("--input", default="-", help="xdotool script name under ~/ballerburg-captures/runs/, run after match start")
     r.add_argument("--hits", type=int, default=50, help="logged hits per watch/break")
+    r.add_argument("--early", action="store_true", help="attach gdb in the main menu, before level setup")
     s = sub.add_parser("summary")
     s.add_argument("ids", nargs="+")
     pr = sub.add_parser("probes")
@@ -147,7 +148,7 @@ def main():
         podman("rm", "-f", "-t", "2", NAME)
     elif a.cmd == "run":
         return subprocess.run(command(a.id, a.display, a.level, a.seconds, a.seed, a.fire,
-                                      a.watch, a.brk, a.input, a.hits)).returncode
+                                      a.watch, a.brk, a.input, a.hits, a.early)).returncode
     elif a.cmd == "matrix":
         return matrix(a.seconds, a.seed)
     elif a.cmd == "probes":
