@@ -5,13 +5,13 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**124 / 160 tasks done (77%)** `███████████████████████░░░░░░░`
+**124 / 161 tasks done (77%)** `███████████████████████░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
 | P1 Static inventory | `██████████████████░░` | 14/16 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `███████████████████░` | 31/33 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 31/34 |
 | P3 Program structure | `████████████████████` | 16/16 |
 | P4 Game logic | `██████████████░░░░░░` | 42/60 |
 | P5 UI & content | `█████████████████░░░` | 6/7 |
@@ -80,6 +80,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P2.4l` Find the missing DLLs (d3d_dll.dll, SchnellTransfer.dll) and check them against the EXE imports
 - ✅ `P2.4m` Decode the vertex and face runs in the .6do chunks 0x80000002/3 and the .7do id-8 mesh body (sgl_DrawOdinMesh in d3d_Dll.dll)
 - 🟥 `P2.4n` Decode the .6do chunk blocks 0x80000002/3 and their draw path
+- ⬜ `P2.4o` Find the code that parses 0x80000002 block bytes (not the sgl_DrawOdinMesh stream)
 - ✅ `P2.5` Level / map / scenario files
 - ✅ `P2.6` Audio (Sound) to OGG/WAV; Videos to WebM
 - ✅ `P2.7` ascaron.scripting.dll: is there a script language/data? (Lua 4.0.1, UPX-packed)
