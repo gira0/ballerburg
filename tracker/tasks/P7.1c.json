@@ -1,1 +1,1 @@
-{"t": "Capture load-time writers: attach gdb before level setup so the bda0/bd80 builds are seen", "s": "todo"}
+{"t": "Capture load-time writers: attach gdb before level setup so the bda0/bd80 builds are seen", "s": "done"}
