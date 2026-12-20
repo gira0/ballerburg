@@ -5,13 +5,13 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**108 / 157 tasks done (68%)** `█████████████████████░░░░░░░░░`
+**109 / 158 tasks done (68%)** `█████████████████████░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
 | P1 Static inventory | `██████████████████░░` | 14/16 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 26/31 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 27/32 |
 | P3 Program structure | `████████████████████` | 16/16 |
 | P4 Game logic | `███████████░░░░░░░░░` | 33/60 |
 | P5 UI & content | `██████████████░░░░░░` | 5/7 |
@@ -74,10 +74,11 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P2.4f` Find the on-disk Level_n_2d.pln (loader 4+0x8000 bytes) or a golden vector, and compare it with the .hmm lo plane (P2.4c)
 - ✅ `P2.4g` Locate the Level27 background JPEG and the Level27.jpg record (misassigned name, 65540-byte record at 138 MB)
 - 🟥 `P2.4h` Find the writer of the object loader pointer DAT_0222b3d0 and decode the .6do and .7do mesh runs
-- ⬜ `P2.4i` Obtain d3d_dll.dll (the sgl renderer that holds sgl_LoadObject and sgl_LoadOdinMesh) and decode the .6do and .7do mesh runs
+- ✅ `P2.4i` Obtain d3d_dll.dll (the sgl renderer that holds sgl_LoadObject and sgl_LoadOdinMesh) and decode the .6do and .7do mesh runs
 - 🟥 `P2.4j` Test whether the 65540-byte tail grid under Level27.jpg belongs to Level07 (smoothness and similarity)
 - ✅ `P2.4k` Decode table B of Level*.hmm (second 0x8000 int16 table at bytes 32772..65539)
 - ✅ `P2.4l` Find the missing DLLs (d3d_dll.dll, SchnellTransfer.dll) and check them against the EXE imports
+- ⬜ `P2.4m` Decode the vertex and face runs in the .6do chunks 0x80000002/3 and the .7do id-8 mesh body (sgl_DrawOdinMesh in d3d_Dll.dll)
 - ✅ `P2.5` Level / map / scenario files
 - ✅ `P2.6` Audio (Sound) to OGG/WAV; Videos to WebM
 - ✅ `P2.7` ascaron.scripting.dll: is there a script language/data? (Lua 4.0.1, UPX-packed)
