@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**128 / 164 tasks done (78%)** `███████████████████████░░░░░░░`
+**132 / 166 tasks done (79%)** `████████████████████████░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -13,10 +13,10 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P1 Static inventory | `██████████████████░░` | 15/17 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 31/34 |
 | P3 Program structure | `████████████████████` | 16/16 |
-| P4 Game logic | `███████████████░░░░░` | 45/61 |
+| P4 Game logic | `███████████████░░░░░` | 47/61 |
 | P5 UI & content | `█████████████████░░░` | 6/7 |
 | P6 Networking & side programs | `██████████████░░░░░░` | 9/13 |
-| P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
+| P7 Dynamic verification | `██████████░░░░░░░░░░` | 3/6 |
 | P8 Port | `██░░░░░░░░░░░░░░░░░░` | 1/8 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
@@ -144,7 +144,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.4c` Decide whether terrain changes at runtime: find stores into the height table or prove there are none
 - ✅ `P4.4d` Trace non-cell hit branch (0x5356f0 table) to cannon or object records
 - ✅ `P4.4e` Trace the owner box gate and the 0x2380404 object list after the non-cell hit (0x403f1f..0x403fb0, 0x406220)
-- 🟥 `P4.4f` Exec breakpoint on 0x4063c0 during one full match: confirm the radial height writer never runs (P4.4c follow-up)
+- ✅ `P4.4f` Exec breakpoint on 0x4063c0 during one full match: confirm the radial height writer never runs (P4.4c follow-up)
 - ✅ `P4.4g` Tie the 10-byte non-cell table at 0x5356f0 to a cannon or object record (type word, damage byte +7)
 - ✅ `P4.4h` Trace the source of the non-cell index t (0x5356f0) and the 13-slot writers (0x2380404)
 - ✅ `P4.4i` Trace writers of the 13-slot table at 0x2380404
@@ -169,7 +169,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ⬜ `P4.6i` Find the consumer of the menu queue record (FUN_004071c0, rec +0x0f/+0x14) and check it reaches the placement id
 - ✅ `P4.7` Computer opponent AI
 - ✅ `P4.7b` Derive AI shot angle and power from the chosen target cell (flight code, P4.3)
-- 🟥 `P4.7c` Capture AI shot parameters and map CPU level to side byte v at runtime (P7.0)
+- ✅ `P4.7c` Capture AI shot parameters and map CPU level to side byte v at runtime (P7.0)
 - ✅ `P4.7d` Find the writer of the AI aim grid DAT_02380104 (cell to weapon record)
 - ✅ `P4.7e` Find what clears the AI cell-weapon grid at 0x2380704, its overlap, and the player byte 0x237f498
 - ✅ `P4.8` Save/load game format
@@ -209,9 +209,11 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <details><summary><b>P7 Dynamic verification</b></summary>
 
 - ✅ `P7.0` Write a capture protocol for the user: exact steps and what to record, so one desktop session of the user is enough (Wine/VM, screenshots, traces)
-- ⬜ `P7.1` Run original under Wine/VM following the P7.0 protocol (needs the user); capture reference screenshots
-- ⬜ `P7.2` Frida/trace: record physics inputs and outputs
+- ✅ `P7.1` Run original under Wine/VM following the P7.0 protocol (needs the user); capture reference screenshots
+- ⬜ `P7.1b` Capture what the first Wine session missed: two-human match (S01), in-match wind, other modes and weapons
+- ✅ `P7.2` Frida/trace: record physics inputs and outputs
 - ⬜ `P7.3` Golden test vectors (terrain per seed, shot trajectories, AI moves)
+- ⬜ `P7.3b` Golden vectors for terrain per seed and statistical AI checks (shot vectors exist in tools_src/golden)
 
 </details>
 
