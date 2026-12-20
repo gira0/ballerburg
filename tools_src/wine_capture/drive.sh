@@ -26,7 +26,7 @@ if [ "$1" = install ]; then
   echo "installed files=${last%%:*} $(wine --version)"; exit 0
 fi
 
-RUN=$2; export DISPLAY=:$3; LEVEL=$4; SECS=$5; CAP=$6; SEED=$7; FIRE=$8
+RUN=$2; export DISPLAY=:$3; LEVEL=$4; SECS=$5; CAP=$6; SEED=$7; FIRE=$8; WATCH=${9:--}; BREAK=${10:--}; INPUT=${11:--}; HITS=${12:-50}
 O=/out/$RUN; mkdir -p "$O"; export WINEPREFIX=/root/run_$RUN
 rm -rf -- "/root/run_${RUN:?}"; cp -a --reflink=auto /root/base "$WINEPREFIX"
 setsid Xvfb $DISPLAY -screen 0 800x600x24 +extension GLX >/dev/null 2>&1 & XP=$!; wait_x
@@ -74,11 +74,18 @@ act c:245,$(( 137 + 15*(LEVEL-k) )) opt
 import -window root "$O/setup.png"
 
 PID=$(pid_of ballerburg.exe); [ -n "$PID" ] || fail "no game process"
-export TRACE_OUT=$O/trace.jsonl TRACE_SECONDS=$SECS TRACE_SEED=$SEED
+export TRACE_OUT=$O/trace.jsonl TRACE_SECONDS=$SECS TRACE_SEED=$SEED TRACE_WATCH=$WATCH TRACE_BREAK=$BREAK TRACE_HITS=$HITS
 timeout -s INT -k 10 "$CAP" gdb -q -nx -batch -ex "source /tool/gdb_trace.py" -p "$PID" >"$O/gdb.log" 2>&1 & G=$!
 # -p is processed before -ex commands, so the tracer sees an attached process
 for _ in $(seq 300); do grep -q '"ev": "armed"' "$O/trace.jsonl" 2>/dev/null && break; kill -0 $G 2>/dev/null || fail "gdb ended early"; sleep 0.1; done
 xdotool mousemove 712 537; sleep 0.15; xdotool mousedown 1; sleep 0.1; xdotool mouseup 1
+# optional input script (/out/<name>.sh, written outside the repo): xdotool lines run once the match started,
+# in parallel with the trace; it sees DISPLAY and O. Its own screenshots stay under /out.
+if [ "$INPUT" != - ]; then
+  case $INPUT in */*|*..*) fail "input script: plain file name under /out only";; esac
+  [ -f "/out/$INPUT" ] || fail "input script /out/$INPUT missing"
+  bash "/out/$INPUT" >"$O/input.log" 2>&1 &
+fi
 n=0
 while kill -0 $G 2>/dev/null; do
   sleep 1; n=$((n+1))
