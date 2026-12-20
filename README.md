@@ -5,16 +5,16 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**118 / 160 tasks done (73%)** `██████████████████████░░░░░░░░`
+**120 / 160 tasks done (75%)** `██████████████████████░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
 | P1 Static inventory | `██████████████████░░` | 14/16 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 29/33 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 30/33 |
 | P3 Program structure | `████████████████████` | 16/16 |
 | P4 Game logic | `█████████████░░░░░░░` | 39/60 |
-| P5 UI & content | `██████████████░░░░░░` | 5/7 |
+| P5 UI & content | `█████████████████░░░` | 6/7 |
 | P6 Networking & side programs | `███████████████░░░░░` | 9/12 |
 | P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
 | P8 Port | `██░░░░░░░░░░░░░░░░░░` | 1/8 |
@@ -69,7 +69,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P2.4` Image formats (sprites, terrain, UI) to PNG
 - 🟥 `P2.4b` Decode the 0x01000080 .6do sprite family and the 7DO/ODN object formats to PNG
 - ✅ `P2.4c` Decode the Level*.hmm grid (u32 count 16384, 128x128 cells) and check it against the P4.2b lookup
-- 🟥 `P2.4d` Decode the .6do and .7do 3D object headers (version, counts, vertex and face runs) to a list of meshes
+- ✅ `P2.4d` Decode the .6do and .7do 3D object headers (version, counts, vertex and face runs) to a list of meshes
 - ✅ `P2.4e` Resolve the .tre and .pln size mismatch with the loader (16384 and 12288 vs 0x3000 and 0x8004) and the Level27.tre JPEG payload
 - ✅ `P2.4f` Find the on-disk Level_n_2d.pln (loader 4+0x8000 bytes) or a golden vector, and compare it with the .hmm lo plane (P2.4c)
 - ✅ `P2.4g` Locate the Level27 background JPEG and the Level27.jpg record (misassigned name, 65540-byte record at 138 MB)
@@ -180,7 +180,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P5.3` Animations and effects, intro videos
 - ✅ `P5.3b` Find the writer of the video index DAT_023a3839 (campaign, scene or event that picks the intro or campaign clip)
 - ✅ `P5.3c` Map the weaponfx sound and effect keys (0x534388..0x5349d8) to Sound/ or CPR entries
-- 🟥 `P5.3d` Trace the byte table for script opcode 0x1f (FUN_00481a00) to find who plays video index 30 (Superwaffe)
+- ✅ `P5.3d` Trace the byte table for script opcode 0x1f (FUN_00481a00) to find who plays video index 30 (Superwaffe)
 - ✅ `P5.4` Options / settings
 
 </details>
