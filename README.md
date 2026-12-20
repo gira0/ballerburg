@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**124 / 161 tasks done (77%)** `███████████████████████░░░░░░░`
+**126 / 162 tasks done (77%)** `███████████████████████░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -13,9 +13,9 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P1 Static inventory | `██████████████████░░` | 14/16 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 31/34 |
 | P3 Program structure | `████████████████████` | 16/16 |
-| P4 Game logic | `██████████████░░░░░░` | 42/60 |
+| P4 Game logic | `███████████████░░░░░` | 44/60 |
 | P5 UI & content | `█████████████████░░░` | 6/7 |
-| P6 Networking & side programs | `███████████████░░░░░` | 9/12 |
+| P6 Networking & side programs | `██████████████░░░░░░` | 9/13 |
 | P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
 | P8 Port | `██░░░░░░░░░░░░░░░░░░` | 1/8 |
 
@@ -141,10 +141,10 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - 🟥 `P4.4` Damage, destruction, terrain deformation
 - ✅ `P4.4b` Find the projectile-to-structure damage path (castle, cannon, object hit)
 - ✅ `P4.4c` Decide whether terrain changes at runtime: find stores into the height table or prove there are none
-- 🟥 `P4.4d` Trace non-cell hit branch (0x5356f0 table) to cannon or object records
+- ✅ `P4.4d` Trace non-cell hit branch (0x5356f0 table) to cannon or object records
 - ✅ `P4.4e` Trace the owner box gate and the 0x2380404 object list after the non-cell hit (0x403f1f..0x403fb0, 0x406220)
 - 🟥 `P4.4f` Exec breakpoint on 0x4063c0 during one full match: confirm the radial height writer never runs (P4.4c follow-up)
-- 🟥 `P4.4g` Tie the 10-byte non-cell table at 0x5356f0 to a cannon or object record (type word, damage byte +7)
+- ✅ `P4.4g` Tie the 10-byte non-cell table at 0x5356f0 to a cannon or object record (type word, damage byte +7)
 - ✅ `P4.4h` Trace the source of the non-cell index t (0x5356f0) and the 13-slot writers (0x2380404)
 - ✅ `P4.4i` Trace writers of the 13-slot table at 0x2380404
 - ✅ `P4.4j` Name the routine that writes 0x4091de (dl into 0x2380404) and its value source
@@ -200,6 +200,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P6.3g` Run Setup.exe in a sandbox and record the registry value names it writes
 - ✅ `P6.3h` Trace the path sources of the six callers of the volume helper (FUN_004d2816)
 - 🟥 `P6.3i` Trace upstream callers of the path-taking open helpers (FUN_004d2031, FUN_004dcd42) to game file names
+- ⬜ `P6.3j` Record Start Menu shortcuts and Run keys from the Setup.exe sandbox run
 
 </details>
 
