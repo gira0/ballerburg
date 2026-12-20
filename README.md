@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**132 / 166 tasks done (79%)** `████████████████████████░░░░░░`
+**132 / 167 tasks done (79%)** `████████████████████████░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -13,7 +13,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P1 Static inventory | `██████████████████░░` | 15/17 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 31/34 |
 | P3 Program structure | `████████████████████` | 16/16 |
-| P4 Game logic | `███████████████░░░░░` | 47/61 |
+| P4 Game logic | `███████████████░░░░░` | 47/62 |
 | P5 UI & content | `█████████████████░░░` | 6/7 |
 | P6 Networking & side programs | `██████████████░░░░░░` | 9/13 |
 | P7 Dynamic verification | `██████████░░░░░░░░░░` | 3/6 |
@@ -158,6 +158,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.5g` Find the caller of FUN_0040a450 and the index formula of table 0x221ef00
 - ✅ `P4.5h` Writer of palace cell type 29 (plateau op 0x1d) and selector of model 264
 - ✅ `P4.5i` Find what sets a destroyed palace to ruin model 264 (Palast_Ruine)
+- ⬜ `P4.5j` Decode plateau op order per player (palace queued first?) and trace cell index writer
 - ✅ `P4.6` Economy / purchases / upgrades (if present)
 - ✅ `P4.6b` Map economy cost-table ids to buildings and upgrades (0x534f88)
 - ✅ `P4.6c` Find the id-to-building name table (FUN_00431ae0 loader) for the cost table ids
