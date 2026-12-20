@@ -26,7 +26,7 @@ if [ "$1" = install ]; then
   echo "installed files=${last%%:*} $(wine --version)"; exit 0
 fi
 
-RUN=$2; export DISPLAY=:$3; LEVEL=$4; SECS=$5; CAP=$6; SEED=$7; FIRE=$8; WATCH=${9:--}; BREAK=${10:--}; INPUT=${11:--}; HITS=${12:-50}; EARLY=${13:-0}
+RUN=$2; export DISPLAY=:$3; LEVEL=$4; SECS=$5; CAP=$6; SEED=$7; FIRE=$8; WATCH=${9:--}; BREAK=${10:--}; INPUT=${11:--}; HITS=${12:-50}; EARLY=${13:-0}; MODE=${14:-action}
 O=/out/$RUN; mkdir -p "$O"; export WINEPREFIX=/root/run_$RUN
 rm -rf -- "/root/run_${RUN:?}"; cp -a --reflink=auto /root/base "$WINEPREFIX"
 setsid Xvfb $DISPLAY -screen 0 800x600x24 +extension GLX >/dev/null 2>&1 & XP=$!; wait_x
@@ -80,6 +80,10 @@ act c:617,115; act c:572,152                      # queen of player 2: "Wald"
 act c:312,115                                     # CPU level list: frei, 1..10; five rows visible
 k=$(( LEVEL < 6 ? LEVEL : 6 )); for _ in $(seq $k); do act c:312,198 opt; done
 act c:245,$(( 137 + 15*(LEVEL-k) )) opt
+case $MODE in                                     # game mode tab row (y 208); Action is preselected
+  action) ;; schnell) act c:250,208;; taktik) act c:399,208;; strategie) act c:548,208;; frei) act c:697,208;;
+  *) fail "unknown mode $MODE";;
+esac
 import -window root "$O/setup.png"
 
 [ "$EARLY" = 1 ] || attach
