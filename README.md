@@ -5,17 +5,17 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**109 / 158 tasks done (68%)** `█████████████████████░░░░░░░░░`
+**112 / 159 tasks done (70%)** `█████████████████████░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
 | P1 Static inventory | `██████████████████░░` | 14/16 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 27/32 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 28/32 |
 | P3 Program structure | `████████████████████` | 16/16 |
-| P4 Game logic | `███████████░░░░░░░░░` | 33/60 |
+| P4 Game logic | `███████████░░░░░░░░░` | 34/60 |
 | P5 UI & content | `██████████████░░░░░░` | 5/7 |
-| P6 Networking & side programs | `███████████████░░░░░` | 8/11 |
+| P6 Networking & side programs | `███████████████░░░░░` | 9/12 |
 | P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
 | P8 Port | `██░░░░░░░░░░░░░░░░░░` | 1/8 |
 
@@ -73,7 +73,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P2.4e` Resolve the .tre and .pln size mismatch with the loader (16384 and 12288 vs 0x3000 and 0x8004) and the Level27.tre JPEG payload
 - ✅ `P2.4f` Find the on-disk Level_n_2d.pln (loader 4+0x8000 bytes) or a golden vector, and compare it with the .hmm lo plane (P2.4c)
 - ✅ `P2.4g` Locate the Level27 background JPEG and the Level27.jpg record (misassigned name, 65540-byte record at 138 MB)
-- 🟥 `P2.4h` Find the writer of the object loader pointer DAT_0222b3d0 and decode the .6do and .7do mesh runs
+- ✅ `P2.4h` Find the writer of the object loader pointer DAT_0222b3d0 and decode the .6do and .7do mesh runs
 - ✅ `P2.4i` Obtain d3d_dll.dll (the sgl renderer that holds sgl_LoadObject and sgl_LoadOdinMesh) and decode the .6do and .7do mesh runs
 - 🟥 `P2.4j` Test whether the 65540-byte tail grid under Level27.jpg belongs to Level07 (smoothness and similarity)
 - ✅ `P2.4k` Decode table B of Level*.hmm (second 0x8000 int16 table at bytes 32772..65539)
@@ -128,7 +128,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.1q` Trace FUN_0044cb60 (type 0x10 rank 16, slot 0x6d) to the cannon record
 - ⬜ `P4.1r` Name object ids 0x11a-0x11d and the spawn fields of record 0x51ef10
 - 🟥 `P4.1s` Decode spawn fields f0-f3 (+0xc0, +0xc4, +0xc8, +0x20) of upgrade spawns
-- 🟥 `P4.1t` Find the renderer reader of spawn field f3 (+0x20) of upgrade nodes
+- ✅ `P4.1t` Find the renderer reader of spawn field f3 (+0x20) of upgrade nodes
 - ✅ `P4.2` Terrain generation + RNG (seed, algorithm)
 - ✅ `P4.2b` Terrain height lookup (FUN_00401540) and object store (FUN_0044d0c0): reproduce and trace the renderer
 - ✅ `P4.2c` RNG state before level load: which draws precede FUN_00436330's scatter call
@@ -196,7 +196,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P6.3e` Analyse CBS.exe CD-ROM check (GetDriveTypeA)
 - 🟥 `P6.3f` Decode Inno Setup 5 header (LZMA) to read [Registry] and [Run]
 - ✅ `P6.3g` Run Setup.exe in a sandbox and record the registry value names it writes
-- ⬜ `P6.3h` Trace the path sources of the six callers of the volume helper (FUN_004d2816)
+- ✅ `P6.3h` Trace the path sources of the six callers of the volume helper (FUN_004d2816)
+- ⬜ `P6.3i` Trace upstream callers of the path-taking open helpers (FUN_004d2031, FUN_004dcd42) to game file names
 
 </details>
 
