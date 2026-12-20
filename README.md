@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**126 / 163 tasks done (77%)** `███████████████████████░░░░░░░`
+**127 / 163 tasks done (77%)** `███████████████████████░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -13,7 +13,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P1 Static inventory | `██████████████████░░` | 14/16 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 31/34 |
 | P3 Program structure | `████████████████████` | 16/16 |
-| P4 Game logic | `██████████████░░░░░░` | 44/61 |
+| P4 Game logic | `███████████████░░░░░` | 45/61 |
 | P5 UI & content | `█████████████████░░░` | 6/7 |
 | P6 Networking & side programs | `██████████████░░░░░░` | 9/13 |
 | P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
@@ -135,7 +135,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.2b` Terrain height lookup (FUN_00401540) and object store (FUN_0044d0c0): reproduce and trace the renderer
 - ✅ `P4.2c` RNG state before level load: which draws precede FUN_00436330's scatter call
 - ✅ `P4.2d` Terrain object store (FUN_0044d0c0): record layout, buckets, capacity
-- 🟥 `P4.3` Projectile physics (gravity, wind, drag, collision)
+- ✅ `P4.3` Projectile physics (gravity, wind, drag, collision)
 - ✅ `P4.3b` Map callers of the 25.0, 6.0 and frame-dt users; gravity candidate FUN_0044e850
 - ✅ `P4.3c` Horizontal motion: track-endpoint interpolation, no dt integrator, wind and drag absent from per-frame flight
 - 🟥 `P4.4` Damage, destruction, terrain deformation
