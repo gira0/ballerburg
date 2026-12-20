@@ -79,7 +79,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P2.4k` Decode table B of Level*.hmm (second 0x8000 int16 table at bytes 32772..65539)
 - ✅ `P2.4l` Find the missing DLLs (d3d_dll.dll, SchnellTransfer.dll) and check them against the EXE imports
 - ✅ `P2.4m` Decode the vertex and face runs in the .6do chunks 0x80000002/3 and the .7do id-8 mesh body (sgl_DrawOdinMesh in d3d_Dll.dll)
-- ⬜ `P2.4n` Decode the .6do chunk blocks 0x80000002/3 and their draw path
+- 🟥 `P2.4n` Decode the .6do chunk blocks 0x80000002/3 and their draw path
 - ✅ `P2.5` Level / map / scenario files
 - ✅ `P2.6` Audio (Sound) to OGG/WAV; Videos to WebM
 - ✅ `P2.7` ascaron.scripting.dll: is there a script language/data? (Lua 4.0.1, UPX-packed)
@@ -198,7 +198,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - 🟥 `P6.3f` Decode Inno Setup 5 header (LZMA) to read [Registry] and [Run]
 - ✅ `P6.3g` Run Setup.exe in a sandbox and record the registry value names it writes
 - ✅ `P6.3h` Trace the path sources of the six callers of the volume helper (FUN_004d2816)
-- ⬜ `P6.3i` Trace upstream callers of the path-taking open helpers (FUN_004d2031, FUN_004dcd42) to game file names
+- 🟥 `P6.3i` Trace upstream callers of the path-taking open helpers (FUN_004d2031, FUN_004dcd42) to game file names
 
 </details>
 
