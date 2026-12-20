@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**133 / 171 tasks done (77%)** `███████████████████████░░░░░░░`
+**135 / 172 tasks done (78%)** `████████████████████████░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -15,7 +15,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P3 Program structure | `████████████████████` | 16/16 |
 | P4 Game logic | `███████████████░░░░░` | 48/63 |
 | P5 UI & content | `█████████████████░░░` | 6/7 |
-| P6 Networking & side programs | `██████████████░░░░░░` | 9/13 |
+| P6 Networking & side programs | `████████████████░░░░` | 11/14 |
 | P7 Dynamic verification | `██████████░░░░░░░░░░` | 3/6 |
 | P8 Port | `██░░░░░░░░░░░░░░░░░░` | 1/8 |
 
@@ -199,7 +199,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P6.1b` Decode the LAN wire format and handshake in Schnelltransfer.dll
 - ✅ `P6.2` CBS.exe: purpose and relation to game
 - ✅ `P6.3` Setup.exe / installer, copy protection / CD check
-- 🟥 `P6.3b` Decode Setup.exe Inno script: registry, run and shortcut entries
+- ✅ `P6.3b` Decode Setup.exe Inno script: registry, run and shortcut entries
 - ✅ `P6.3c` Check where Ballerburg.exe and Spawn.exe sit in the installer
 - ✅ `P6.3d` Decode second GetVolumeInformationA call at 0x4ed1f4
 - ✅ `P6.3e` Analyse CBS.exe CD-ROM check (GetDriveTypeA)
@@ -207,7 +207,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P6.3g` Run Setup.exe in a sandbox and record the registry value names it writes
 - ✅ `P6.3h` Trace the path sources of the six callers of the volume helper (FUN_004d2816)
 - 🟥 `P6.3i` Trace upstream callers of the path-taking open helpers (FUN_004d2031, FUN_004dcd42) to game file names
-- ⬜ `P6.3j` Record Start Menu shortcuts and Run keys from the Setup.exe sandbox run
+- ✅ `P6.3j` Record Start Menu shortcuts and Run keys from the Setup.exe sandbox run
+- ⬜ `P6.3k` Observe [Run] entries that need a non-silent install (skipifsilent)
 
 </details>
 
