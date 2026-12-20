@@ -5,15 +5,15 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**120 / 160 tasks done (75%)** `██████████████████████░░░░░░░░`
+**124 / 160 tasks done (77%)** `███████████████████████░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
 | P1 Static inventory | `██████████████████░░` | 14/16 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 30/33 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `███████████████████░` | 31/33 |
 | P3 Program structure | `████████████████████` | 16/16 |
-| P4 Game logic | `█████████████░░░░░░░` | 39/60 |
+| P4 Game logic | `██████████████░░░░░░` | 42/60 |
 | P5 UI & content | `█████████████████░░░` | 6/7 |
 | P6 Networking & side programs | `███████████████░░░░░` | 9/12 |
 | P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
@@ -75,7 +75,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P2.4g` Locate the Level27 background JPEG and the Level27.jpg record (misassigned name, 65540-byte record at 138 MB)
 - ✅ `P2.4h` Find the writer of the object loader pointer DAT_0222b3d0 and decode the .6do and .7do mesh runs
 - ✅ `P2.4i` Obtain d3d_dll.dll (the sgl renderer that holds sgl_LoadObject and sgl_LoadOdinMesh) and decode the .6do and .7do mesh runs
-- 🟥 `P2.4j` Test whether the 65540-byte tail grid under Level27.jpg belongs to Level07 (smoothness and similarity)
+- ✅ `P2.4j` Test whether the 65540-byte tail grid under Level27.jpg belongs to Level07 (smoothness and similarity)
 - ✅ `P2.4k` Decode table B of Level*.hmm (second 0x8000 int16 table at bytes 32772..65539)
 - ✅ `P2.4l` Find the missing DLLs (d3d_dll.dll, SchnellTransfer.dll) and check them against the EXE imports
 - ✅ `P2.4m` Decode the vertex and face runs in the .6do chunks 0x80000002/3 and the .7do id-8 mesh body (sgl_DrawOdinMesh in d3d_Dll.dll)
@@ -157,10 +157,10 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.5h` Writer of palace cell type 29 (plateau op 0x1d) and selector of model 264
 - ✅ `P4.5i` Find what sets a destroyed palace to ruin model 264 (Palast_Ruine)
 - ✅ `P4.6` Economy / purchases / upgrades (if present)
-- 🟥 `P4.6b` Map economy cost-table ids to buildings and upgrades (0x534f88)
-- 🟥 `P4.6c` Find the id-to-building name table (FUN_00431ae0 loader) for the cost table ids
+- ✅ `P4.6b` Map economy cost-table ids to buildings and upgrades (0x534f88)
+- ✅ `P4.6c` Find the id-to-building name table (FUN_00431ae0 loader) for the cost table ids
 - 🟥 `P4.6d` Trace build-menu callbacks to the constant ids passed to the build queue
-- 🟥 `P4.6e` Verify object type to cost id link for build hotspots (placement code, +8 field)
+- ✅ `P4.6e` Verify object type to cost id link for build hotspots (placement code, +8 field)
 - ✅ `P4.6f` Name each object type from the loader and resolve Schatzkammer cost
 - 🟥 `P4.6g` Name object types 14 and 23 (cost 1200)
 - 🟥 `P4.6h` Find the research purchase path that reads cost ids 14 and 23 (upgrade slots 0x221efc4)
