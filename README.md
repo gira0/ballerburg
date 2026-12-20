@@ -212,7 +212,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P6.3h` Trace the path sources of the six callers of the volume helper (FUN_004d2816)
 - 🟥 `P6.3i` Trace upstream callers of the path-taking open helpers (FUN_004d2031, FUN_004dcd42) to game file names
 - ✅ `P6.3j` Record Start Menu shortcuts and Run keys from the Setup.exe sandbox run
-- ⬜ `P6.3k` Observe [Run] entries that need a non-silent install (skipifsilent)
+- 🟥 `P6.3k` Observe [Run] entries that need a non-silent install (skipifsilent)
 
 </details>
 
