@@ -26,10 +26,10 @@ RECORD_HEADER = ("run_id,date,env,exe_sha256,resolution,scenario_id,rep,shot,pla
 
 # Each entry: id of the blocked task, kind, VA, what to log, the tool to use.
 PLAN = [
-    {"task": "P4.4f", "kind": "exec-bp", "va": 0x4063C0, "tool": "WinDbg or Frida",
+    {"task": "P4.4f", "kind": "exec-bp", "va": 0x4063C0, "tool": "gdb (wine_capture)",
      "log": "hit count and timestamp per full match; dump 3 args and return address on hit",
      "done_when": "0 hits in one full match (writer never runs) or the callers are listed"},
-    {"task": "P4.7c", "kind": "hook", "va": 0x4202D0, "tool": "Frida",
+    {"task": "P4.7c", "kind": "hook", "va": 0x4202D0, "tool": "gdb (wine_capture)",
      "log": "endpoint pair written by FUN_004202d0 with the scenario row (S02-S04) and CPU level",
      "done_when": "for one known AI position: cell, endpoints, shown angle and powder"},
     {"task": "P4.1f", "kind": "hw-watch", "va": 0x221EC80, "va_end": 0x221ED3C, "tool": "WinDbg ba r4",

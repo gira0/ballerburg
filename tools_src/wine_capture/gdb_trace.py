@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""gdb tracer for a running Ballerburg.exe (P7.1). Sourced by gdb inside the capture container.
+
+Writes one JSON object per event to $TRACE_OUT: numbers and code addresses only, no game data blocks.
+Optional: TRACE_SEED=<n> replaces the argument of the level-load srand call (marked in the log).
+`--selfcheck` (plain Python, no gdb) asserts that the trace points are the expected instructions.
+"""
+import json
+import os
+import struct
+import sys
+
+P_STRIDE, T_STRIDE = 0x160C, 0x24
+# va: (name, first bytes of the instruction there)
+POINTS = {
+    0x411EE0: ("srand", "558bec8b4508"),
+    0x437D22: ("scatter_done", None),          # return address of the scatter call at 0x437d1d
+    0x4063C0: ("height_writer", "83ec1853"),   # P4.4f
+    0x406730: ("order", "83ec0853"),           # P4.7: (p, weapon, x, y, mode)
+    0x4204D5: ("endpoint", "c3"),              # P4.7c: ret of FUN_004202d0(p, axis, slot, cell)
+    0x44E360: ("shot_start", "83ec088b4c240c"),
+    0x44E850: ("frame", "51d9056cbe5300"),
+    0x406E60: ("shot_in", "8b4424048b4c241c"),  # P4.3: (type, power, x, y, z, heading, elevation)
+    0x4070B1: ("shot_out", "c3"),              # its ret: the predicted flight up to the first hit
+    0x40A4C3: ("flight", "0fbf06"),            # after the live per-tick step FUN_004a0090(esi, tick)
+}
+LEVEL_SRAND_RET = 0x40DE99                     # return address of the srand call at 0x40de94
+
+
+def selfcheck():
+    exe = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "extracted", "exe", "Ballerburg.exe")
+    d = open(exe, "rb").read()
+    for va, (name, want) in POINTS.items():
+        if want:
+            got = d[va - 0x400000:][: len(want) // 2].hex()
+            assert got == want, (hex(va), name, got)
+    for at, target in ((0x437D1D, 0x4013F0), (0x40DE94, 0x411EE0)):
+        o = at - 0x400000
+        assert d[o] == 0xE8 and at + 5 + struct.unpack_from("<i", d, o + 1)[0] == target, hex(at)
+    print("gdb_trace selfcheck: ok (%d trace points)" % len(POINTS))
+
+
+def trace():
+    import time
+    import gdb
+    out = open(os.environ["TRACE_OUT"], "w", buffering=1)
+    limit = float(os.environ["TRACE_SECONDS"])
+    seed = os.environ.get("TRACE_SEED", "-")
+    inf = gdb.selected_inferior()
+    st = {"frames": 0, "game_s": 0.0, "t0": time.time(), "loaded": False}
+
+    def mem(a, f):
+        v = struct.unpack("<" + f, bytes(inf.read_memory(a, struct.calcsize("<" + f))))
+        return v[0] if len(v) == 1 else list(v)
+
+    def log(ev, **kw):
+        kw.update(ev=ev, frame=st["frames"], game_s=round(st["game_s"], 3), wall_s=round(time.time() - st["t0"], 3))
+        out.write(json.dumps(kw) + "\n")
+
+    def levels():
+        return [mem(0x2219B97 + 0x48 * i, "b") for i in range(4)]
+
+    class Point(gdb.Breakpoint):
+        def __init__(self, va, name):
+            super().__init__("*%#x" % va)
+            self.silent, self.name_ = True, name
+
+        def stop(self):
+            esp = int(gdb.parse_and_eval("(unsigned int)$esp"))
+            n = self.name_
+            if n == "frame":
+                if st["loaded"]:
+                    st["frames"] += 1
+                    st["game_s"] += mem(0x53BE6C, "f")
+                    return st["game_s"] >= limit
+                return False
+            if n == "flight":
+                r = int(gdb.parse_and_eval("(unsigned int)$esi"))
+                log(n, rec=r - 0x23A4314, tick=mem(0x2378C54, "i"), w=mem(r, "15h"))
+                return False
+            ret, a = mem(esp, "I"), mem(esp + 4, "7i")
+            if n == "srand":
+                kw = {"ret": hex(ret), "seed": a[0] & 0xFFFFFFFF}
+                if ret == LEVEL_SRAND_RET and seed != "-":
+                    inf.write_memory(esp + 4, struct.pack("<I", int(seed) & 0xFFFFFFFF))
+                    kw["forced"] = int(seed)
+                log(n, **kw)
+            elif n == "scatter_done":
+                st["loaded"] = True
+                log(n, rand_state=mem(0x53C3B8, "I"))
+            elif n == "order":
+                log(n, ret=hex(ret), p=a[0], weapon=a[1], x=a[2], y=a[3], mode=a[4])
+            elif n == "shot_in":
+                pl = mem(0x2378C77, "b")
+                log(n, ret=hex(ret), type=a[0], power=a[1], x=a[2], y=a[3], z=a[4], head=a[5], elev=a[6],
+                    tick=mem(0x2378C54, "i"), player=pl, base_wind=mem(0x2399868, "2i"),
+                    gravity=mem(0x239996C + pl * 0x144, "h"))
+                w = mem(0x2384C60, "512i")
+                if w != st.get("wind"):
+                    st["wind"] = w
+                    log("wind_table", w=w)
+                if "sine" not in st:
+                    st["sine"] = 1
+                    log("sine_table", w=mem(mem(0x2385498, "I"), "4096h"))
+            elif n == "shot_out":
+                log(n, steps=mem(0x23B4324, "i"), rec=mem(0x23B4334, "18h"))
+            elif n == "endpoint":
+                p, _axis, slot, cell = a[:4]
+                r = 0x237FF00 + p * P_STRIDE + slot * T_STRIDE
+                log(n, ret=hex(ret), p=p, axis=a[1], slot=slot, cell=cell, op=mem(r + 2, "H") >> 10,
+                    track=mem(r, "18H"), x=mem(r + 0x18, "h"), z=mem(r + 0x1A, "h"),
+                    entry=mem(0x23800D4 + p * P_STRIDE + cell * 4, "I"))
+            elif n == "shot_start":
+                q = 0x237F478 + a[0] * P_STRIDE
+                log(n, ret=hex(ret), p=a[0], slot=a[1], arg=a[2], aim=mem(q, "3b"),
+                    record=mem(0x237F4EE + a[0] * P_STRIDE + a[1] * 12, "6H"), wind=mem(0x53649B, "b"))
+            else:
+                log(n, ret=hex(ret), args=a[:5])
+            return False
+
+    for c in ("set pagination off", "set confirm off", "set print thread-events off",
+              "handle all nostop noprint pass", "handle SIGINT stop print nopass"):
+        gdb.execute(c, to_string=True)
+    for va, (name, want) in POINTS.items():
+        if want:
+            got = bytes(inf.read_memory(va, len(want) // 2)).hex()
+            if got != want:
+                raise gdb.GdbError("unexpected code at %#x: %s" % (va, got))
+        Point(va, name)
+    log("armed", level_bytes=levels(), seed_option=seed)
+    gdb.execute("continue", to_string=True)
+    try:
+        # P4.7c: byte v = [0x2399882 + side*0x144] with its neighbours, for side 0..3, and the current player index
+        log("end", side_bytes=[mem(0x2399880 + 0x144 * i, "12B") for i in range(4)], player=mem(0x2378C77, "b"),
+            level_bytes=levels(), reason="limit" if st["game_s"] >= limit else "interrupted or exited")
+    except gdb.error:
+        log("end", reason="process gone")
+    for b in gdb.breakpoints() or ():
+        b.delete()
+    try:
+        gdb.execute("detach", to_string=True)
+    except gdb.error:
+        pass
+
+
+if "--selfcheck" in sys.argv:
+    selfcheck()
+elif "TRACE_OUT" in os.environ:
+    trace()
+else:
+    sys.exit(__doc__)
