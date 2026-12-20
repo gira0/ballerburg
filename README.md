@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**113 / 160 tasks done (70%)** `█████████████████████░░░░░░░░░`
+**116 / 160 tasks done (72%)** `██████████████████████░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -13,7 +13,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P1 Static inventory | `██████████████████░░` | 14/16 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 29/33 |
 | P3 Program structure | `████████████████████` | 16/16 |
-| P4 Game logic | `███████████░░░░░░░░░` | 34/60 |
+| P4 Game logic | `████████████░░░░░░░░` | 37/60 |
 | P5 UI & content | `██████████████░░░░░░` | 5/7 |
 | P6 Networking & side programs | `███████████████░░░░░` | 9/12 |
 | P7 Dynamic verification | `█████░░░░░░░░░░░░░░░` | 1/4 |
@@ -127,7 +127,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - 🟥 `P4.1o` Find run-time writers of slot index tables 0x0239bda0 and 0x0239bd80 to resolve slots 0x6d and 0x7a
 - ✅ `P4.1p` Find the reader of byte-table offsets holding slots 0x7a and 0x6d
 - ✅ `P4.1q` Trace FUN_0044cb60 (type 0x10 rank 16, slot 0x6d) to the cannon record
-- ⬜ `P4.1r` Name object ids 0x11a-0x11d and the spawn fields of record 0x51ef10
+- ✅ `P4.1r` Name object ids 0x11a-0x11d and the spawn fields of record 0x51ef10
 - 🟥 `P4.1s` Decode spawn fields f0-f3 (+0xc0, +0xc4, +0xc8, +0x20) of upgrade spawns
 - ✅ `P4.1t` Find the renderer reader of spawn field f3 (+0x20) of upgrade nodes
 - ✅ `P4.2` Terrain generation + RNG (seed, algorithm)
@@ -145,7 +145,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - 🟥 `P4.4f` Exec breakpoint on 0x4063c0 during one full match: confirm the radial height writer never runs (P4.4c follow-up)
 - 🟥 `P4.4g` Tie the 10-byte non-cell table at 0x5356f0 to a cannon or object record (type word, damage byte +7)
 - ✅ `P4.4h` Trace the source of the non-cell index t (0x5356f0) and the 13-slot writers (0x2380404)
-- ⬜ `P4.4i` Trace writers of the 13-slot table at 0x2380404
+- ✅ `P4.4i` Trace writers of the 13-slot table at 0x2380404
 - ✅ `P4.4j` Name the routine that writes 0x4091de (dl into 0x2380404) and its value source
 - 🟥 `P4.5` Turn order, win/lose conditions
 - 🟥 `P4.5b` Find the palace-destroyed trigger (state 0x11) and the turn advance DAT_0221d384
@@ -162,12 +162,12 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - 🟥 `P4.6d` Trace build-menu callbacks to the constant ids passed to the build queue
 - 🟥 `P4.6e` Verify object type to cost id link for build hotspots (placement code, +8 field)
 - ✅ `P4.6f` Name each object type from the loader and resolve Schatzkammer cost
-- ⬜ `P4.6g` Name object types 14 and 23 (cost 1200)
+- 🟥 `P4.6g` Name object types 14 and 23 (cost 1200)
 - 🟥 `P4.6h` Find the research purchase path that reads cost ids 14 and 23 (upgrade slots 0x221efc4)
 - ✅ `P4.7` Computer opponent AI
 - ✅ `P4.7b` Derive AI shot angle and power from the chosen target cell (flight code, P4.3)
 - 🟥 `P4.7c` Capture AI shot parameters and map CPU level to side byte v at runtime (P7.0)
-- ⬜ `P4.7d` Find the writer of the AI aim grid DAT_02380104 (cell to weapon record)
+- ✅ `P4.7d` Find the writer of the AI aim grid DAT_02380104 (cell to weapon record)
 - ✅ `P4.7e` Find what clears the AI cell-weapon grid at 0x2380704, its overlap, and the player byte 0x237f498
 - ✅ `P4.8` Save/load game format
 
