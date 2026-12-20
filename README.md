@@ -5,12 +5,12 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**138 / 175 tasks done (78%)** `████████████████████████░░░░░░`
+**139 / 176 tasks done (78%)** `████████████████████████░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
-| P1 Static inventory | `████████████████░░░░` | 15/19 |
+| P1 Static inventory | `████████████████░░░░` | 16/20 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 31/36 |
 | P3 Program structure | `████████████████████` | 16/16 |
 | P4 Game logic | `████████████████░░░░` | 51/65 |
@@ -44,8 +44,9 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P1.4i` Track interior pointers (object+offset) across hand-overs to sub-object constructors
 - ✅ `P1.4j` Name the sub-object vtables (0x4efbfc and others) by class
 - ✅ `P1.4k` Feed receiver classes into the call resolver and re-split (P1.4c, P1.4d)
-- ⬜ `P1.4l` Track receivers loaded from object fields (mov reg,[obj+off]) with field-sensitive points-to
-- ⬜ `P1.4m` Track receivers live into a block from an earlier block (cross-block CFG dataflow)
+- 🟥 `P1.4l` Track receivers loaded from object fields (mov reg,[obj+off]) with field-sensitive points-to
+- ✅ `P1.4m` Track receivers live into a block from an earlier block (cross-block CFG dataflow)
+- ⬜ `P1.4n` Pass object values across calls (arguments, new and factory returns) to type field loads for P1.4l
 - ✅ `P1.5` Name MFC classes: CWinApp, CWnd subclasses, message maps
 - ✅ `P1.6` Identify the 50-byte overlay
 - ✅ `P1.7` Diff Ballerburg.exe vs Spawn.exe (what differs)
