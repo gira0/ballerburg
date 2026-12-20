@@ -9,7 +9,7 @@ mkdir -p "$OUT"
 ENGINE="$(command -v podman || command -v docker)"
 "$ENGINE" build -q -t localhost/ballerburg-wine - >/dev/null <<'C'
 FROM docker.io/library/debian:trixie
-RUN dpkg --add-architecture i386 && apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends wine wine32:i386 wine64 xvfb xauth innoextract >/dev/null
+RUN dpkg --add-architecture i386 && apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends wine wine32:i386 wine64 xvfb xauth innoextract binutils >/dev/null
 C
 "$ENGINE" run --rm -i --network=none --security-opt label=disable \
   -v "$PWD/extracted:/media:ro" -v "$PWD/$OUT:/out" localhost/ballerburg-wine bash -s <<'W'
@@ -39,8 +39,21 @@ echo "setup: $state"
 for p in /proc/[0-9]*; do tr '\0' ' ' < "$p/cmdline" 2>/dev/null; echo; done | grep -iE '\.(exe|tmp)' | grep -viE 'services|winedevice|explorer|plugplay|svchost|rpcss' | tee /out/processes.txt
 wineserver -k; wineserver -w 2>/dev/null
 cp "$WINEPREFIX/system.reg" "$WINEPREFIX/user.reg" /out/
+# Shortcuts (Start Menu, desktop, startup) live outside C:\Ballerburg: copy every .lnk in the prefix with its path
+# and list the UTF-16 strings of each (target, arguments, working dir).
+mkdir -p /out/lnk
+: > /out/lnk.txt
+find "$WINEPREFIX/drive_c" -iname '*.lnk' -print0 | sort -z | while IFS= read -r -d '' f; do
+  rel=${f#$WINEPREFIX/drive_c/}
+  mkdir -p "/out/lnk/$(dirname "$rel")"; cp "$f" "/out/lnk/$rel"
+  echo "== C:/$rel" >> /out/lnk.txt
+  strings -el "$f" | grep -v '^\s*$' >> /out/lnk.txt
+done
+echo "lnk files: $(grep -c '^== ' /out/lnk.txt)"
 (cd "$D" && find . -type f -print0 | sort -z | xargs -0 sha256sum) > /out/installed.sha256
 echo "installed files: $(wc -l < /out/installed.sha256)"
 W
 echo "== registry"
 grep -a -i -A4 'ascaron' "$OUT/system.reg" "$OUT/user.reg" | sed "s#$OUT/##"
+echo "== Run keys"
+grep -a -i -A6 'CurrentVersion\\\\Run' "$OUT/system.reg" "$OUT/user.reg" | sed "s#$OUT/##" || true
