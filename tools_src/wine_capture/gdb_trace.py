@@ -3,8 +3,12 @@
 
 Writes one JSON object per event to $TRACE_OUT: numbers and code addresses only, no game data blocks.
 Optional: TRACE_SEED=<n> replaces the argument of the level-load srand call (marked in the log).
+Optional: TRACE_WATCH=addr:len:r|w|a,...  hardware watchpoints (x86: at most 4 in all), event "watch".
+Optional: TRACE_BREAK=addr,...           extra breakpoints, event "break" (registers + 8 stack dwords).
+TRACE_HITS=<n> (default 50) caps the logged hits per watch/break; later hits are only counted.
 `--selfcheck` (plain Python, no gdb) asserts that the trace points are the expected instructions.
 """
+import collections
 import json
 import os
 import struct
@@ -27,6 +31,25 @@ POINTS = {
 LEVEL_SRAND_RET = 0x40DE99                     # return address of the srand call at 0x40de94
 
 
+def parse_spec(watch, brk):
+    """'0x221ec80:4:r,...' and '0x401000,...' -> ([(va, size, mode)], [va]); '-' or '' means none."""
+    ws, bs = [], []
+    for item in (watch or "-").split(","):
+        if item.strip() in ("", "-"):
+            continue
+        va, size, mode = item.split(":")
+        va, size = int(va, 16), int(size)
+        if size not in (1, 2, 4) or mode not in ("r", "w", "a") or va % size:
+            raise ValueError("bad watch %r (len 1/2/4, aligned, mode r/w/a)" % item)
+        ws.append((va, size, mode))
+    for item in (brk or "-").split(","):
+        if item.strip() not in ("", "-"):
+            bs.append(int(item, 16))
+    if len(ws) > 4:
+        raise ValueError("x86 has 4 debug registers: at most 4 watches")
+    return ws, bs
+
+
 def selfcheck():
     exe = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "extracted", "exe", "Ballerburg.exe")
     d = open(exe, "rb").read()
@@ -37,7 +60,15 @@ def selfcheck():
     for at, target in ((0x437D1D, 0x4013F0), (0x40DE94, 0x411EE0)):
         o = at - 0x400000
         assert d[o] == 0xE8 and at + 5 + struct.unpack_from("<i", d, o + 1)[0] == target, hex(at)
-    print("gdb_trace selfcheck: ok (%d trace points)" % len(POINTS))
+    assert parse_spec("0x221ec80:4:r,0x221efc4:2:a", "0x4063c0") == ([(0x221EC80, 4, "r"), (0x221EFC4, 2, "a")], [0x4063C0])
+    assert parse_spec("-", "") == ([], [])
+    for bad in ("0x221ec81:4:r", "0x10:3:r", "0x10:4:x", ",".join(["0x10:4:r"] * 5)):
+        try:
+            parse_spec(bad, "-")
+        except ValueError:
+            continue
+        raise AssertionError(bad)
+    print("gdb_trace selfcheck: ok (%d trace points, watch/break spec parser)" % len(POINTS))
 
 
 def trace():
@@ -47,6 +78,7 @@ def trace():
     limit = float(os.environ["TRACE_SECONDS"])
     seed = os.environ.get("TRACE_SEED", "-")
     inf = gdb.selected_inferior()
+    cap = int(os.environ.get("TRACE_HITS", "50"))
     st = {"frames": 0, "game_s": 0.0, "t0": time.time(), "loaded": False}
 
     def mem(a, f):
@@ -59,6 +91,45 @@ def trace():
 
     def levels():
         return [mem(0x2219B97 + 0x48 * i, "b") for i in range(4)]
+
+    hits = collections.Counter()
+
+    def regs():
+        return {r: int(gdb.parse_and_eval("(unsigned int)$" + r)) for r in
+                ("eip", "eax", "ebx", "ecx", "edx", "esi", "edi", "ebp", "esp")}
+
+    def probe(kind, name, **kw):
+        hits[name] += 1
+        if hits[name] > cap:
+            return
+        r = regs()
+        try:
+            stack = mem(r["esp"], "8I")
+        except gdb.error:
+            stack = None
+        log(kind, at=name, n=hits[name], regs={k: hex(v) for k, v in r.items()},
+            stack=[hex(x) for x in stack] if stack else None, **kw)
+
+    class Watch(gdb.Breakpoint):
+        def __init__(self, va, size, mode):
+            kinds = {"r": gdb.WP_READ, "w": gdb.WP_WRITE, "a": gdb.WP_ACCESS}
+            ty = {1: "char", 2: "short", 4: "int"}[size]
+            super().__init__("*(unsigned %s *)%#x" % (ty, va), gdb.BP_WATCHPOINT, kinds[mode], internal=True)
+            self.silent, self.va, self.size, self.f = True, va, size, {1: "B", 2: "H", 4: "I"}[size]
+
+        def stop(self):
+            # eip is the instruction after the access (x86 data breakpoints trap after it)
+            probe("watch", hex(self.va), value=mem(self.va, self.f))
+            return False
+
+    class Extra(gdb.Breakpoint):
+        def __init__(self, va):
+            super().__init__("*%#x" % va, internal=True)
+            self.silent, self.va = True, va
+
+        def stop(self):
+            probe("break", hex(self.va))
+            return False
 
     class Point(gdb.Breakpoint):
         def __init__(self, va, name):
@@ -127,10 +198,17 @@ def trace():
             if got != want:
                 raise gdb.GdbError("unexpected code at %#x: %s" % (va, got))
         Point(va, name)
-    log("armed", level_bytes=levels(), seed_option=seed)
+    watches, breaks = parse_spec(os.environ.get("TRACE_WATCH", "-"), os.environ.get("TRACE_BREAK", "-"))
+    for va, size, mode in watches:
+        Watch(va, size, mode)
+    for va in breaks:
+        Extra(va)
+    log("armed", level_bytes=levels(), seed_option=seed, watch=[[hex(v), z, m] for v, z, m in watches],
+        extra=[hex(v) for v in breaks])
     gdb.execute("continue", to_string=True)
     try:
         # P4.7c: byte v = [0x2399882 + side*0x144] with its neighbours, for side 0..3, and the current player index
+        log("probe_counts", hits=dict(hits))
         log("end", side_bytes=[mem(0x2399880 + 0x144 * i, "12B") for i in range(4)], player=mem(0x2378C77, "b"),
             level_bytes=levels(), reason="limit" if st["game_s"] >= limit else "interrupted or exited")
     except gdb.error:
