@@ -22,6 +22,8 @@ POINTS = {
     0x4063C0: ("height_writer", "83ec1853"),   # P4.4f
     0x406730: ("order", "83ec0853"),           # P4.7: (p, weapon, x, y, mode)
     0x4204D5: ("endpoint", "c3"),              # P4.7c: ret of FUN_004202d0(p, axis, slot, cell)
+    0x4013F0: ("scatter_enter", None),         # P4.2: FUN_004013f0(tre, work, count), entry (P7.3b)
+    0x44D0C0: ("obj_store", None),             # P4.2d: FUN_0044d0c0(x, height, y, layer), one per scatter point (P7.3b)
     0x44E360: ("shot_start", "83ec088b4c240c"),
     0x44E850: ("frame", "51d9056cbe5300"),
     0x406E60: ("shot_in", "8b4424048b4c241c"),  # P4.3: (type, power, x, y, z, heading, elevation)
@@ -161,6 +163,10 @@ def trace():
                 log(n, rand_state=mem(0x53C3B8, "I"))
             elif n == "order":
                 log(n, ret=hex(ret), p=a[0], weapon=a[1], x=a[2], y=a[3], mode=a[4])
+            elif n == "scatter_enter":
+                log(n, ret=hex(ret), count=a[2], rand_state=mem(0x53C3B8, "I"))
+            elif n == "obj_store":
+                log(n, ret=hex(ret), x=a[0], height=a[1], y=a[2], layer=a[3])
             elif n == "shot_in":
                 pl = mem(0x2378C77, "b")
                 log(n, ret=hex(ret), type=a[0], power=a[1], x=a[2], y=a[3], z=a[4], head=a[5], elev=a[6],
