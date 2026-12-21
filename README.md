@@ -5,15 +5,15 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**142 / 181 tasks done (78%)** `████████████████████████░░░░░░`
+**146 / 183 tasks done (79%)** `████████████████████████░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
-| P1 Static inventory | `████████████████░░░░` | 16/20 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 33/37 |
+| P1 Static inventory | `████████████████░░░░` | 17/21 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 34/37 |
 | P3 Program structure | `████████████████████` | 16/16 |
-| P4 Game logic | `███████████████░░░░░` | 51/68 |
+| P4 Game logic | `███████████████░░░░░` | 53/69 |
 | P5 UI & content | `█████████████████░░░` | 6/7 |
 | P6 Networking & side programs | `████████████████░░░░` | 11/14 |
 | P7 Dynamic verification | `███████████░░░░░░░░░` | 4/7 |
@@ -46,7 +46,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P1.4k` Feed receiver classes into the call resolver and re-split (P1.4c, P1.4d)
 - 🟥 `P1.4l` Track receivers loaded from object fields (mov reg,[obj+off]) with field-sensitive points-to
 - ✅ `P1.4m` Track receivers live into a block from an earlier block (cross-block CFG dataflow)
-- ⬜ `P1.4n` Pass object values across calls (arguments, new and factory returns) to type field loads for P1.4l
+- ✅ `P1.4n` Pass object values across calls (arguments, new and factory returns) to type field loads for P1.4l
+- ⬜ `P1.4o` Keep the stack frame across import and indirect calls to type object values for P1.4l
 - ✅ `P1.5` Name MFC classes: CWinApp, CWnd subclasses, message maps
 - ✅ `P1.6` Identify the 50-byte overlay
 - ✅ `P1.7` Diff Ballerburg.exe vs Spawn.exe (what differs)
@@ -86,7 +87,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - 🟥 `P2.4n` Decode the .6do chunk blocks 0x80000002/3 and their draw path
 - ✅ `P2.4o` Find the code that parses 0x80000002 block bytes (not the sgl_DrawOdinMesh stream)
 - 🟥 `P2.4p` Find the reader of the 0x80000002 float positions (stride 12)
-- ⬜ `P2.4q` Find indirect consumer of 0x80000002 float blocks
+- ✅ `P2.4q` Find indirect consumer of 0x80000002 float blocks
 - ✅ `P2.4r` Find the record reader that loops over the 0x80000002 float block (stride 12) at 0x50339d0 cursor 0x506d4d8
 - ✅ `P2.5` Level / map / scenario files
 - ✅ `P2.6` Audio (Sound) to OGG/WAV; Videos to WebM
@@ -178,8 +179,9 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - 🟥 `P4.6h` Find the research purchase path that reads cost ids 14 and 23 (upgrade slots 0x221efc4)
 - ✅ `P4.6i` Find the consumer of the menu queue record (FUN_004071c0, rec +0x0f/+0x14) and check it reaches the placement id
 - ✅ `P4.6j` Find which menu entry places a building: buy handler 0x45ea6f, who sets DAT_0239bd72
-- ⬜ `P4.6k` Page 0x1f menu path: where DAT_023a3839 goes (cost 23, FUN_004a83b0)
-- ⬜ `P4.6l` Name cost ids 34-53 on build pages 0x0b/0x0c (no model for type 30+)
+- ✅ `P4.6k` Page 0x1f menu path: where DAT_023a3839 goes (cost 23, FUN_004a83b0)
+- ✅ `P4.6l` Name cost ids 34-53 on build pages 0x0b/0x0c (no model for type 30+)
+- ⬜ `P4.6m` Trace the 0x1f screen buy path: state 2 needs a fresh DAT_0239bd72 (P4.6k follow-up)
 - ✅ `P4.7` Computer opponent AI
 - ✅ `P4.7b` Derive AI shot angle and power from the chosen target cell (flight code, P4.3)
 - ✅ `P4.7c` Capture AI shot parameters and map CPU level to side byte v at runtime (P7.0)
