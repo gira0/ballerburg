@@ -5,6 +5,8 @@ Writes one JSON object per event to $TRACE_OUT: numbers and code addresses only,
 Optional: TRACE_SEED=<n> replaces the argument of the level-load srand call (marked in the log).
 Optional: TRACE_WATCH=addr:len:r|w|a,...  hardware watchpoints (x86: at most 4 in all), event "watch".
 Optional: TRACE_BREAK=addr,...           extra breakpoints, event "break" (registers + 8 stack dwords).
+          addr@k:off:n[:p] (k = stack slot or register name, e.g. edi) adds a memory dump to that break (P2.4p): n bytes at stack[k]+off, or at the dword
+          stored at stack[k]+off when p is given; event "dump" with the bytes in hex (local trace only, not committed).
 TRACE_HITS=<n> (default 50) caps the logged hits per watch/break; later hits are only counted.
 `--selfcheck` (plain Python, no gdb) asserts that the trace points are the expected instructions.
 """
@@ -46,10 +48,30 @@ def parse_spec(watch, brk):
         ws.append((va, size, mode))
     for item in (brk or "-").split(","):
         if item.strip() not in ("", "-"):
-            bs.append(int(item, 16))
+            bs.append(int(item.split("@")[0], 16))
     if len(ws) > 4:
         raise ValueError("x86 has 4 debug registers: at most 4 watches")
     return ws, bs
+
+
+REG_NAMES = ("eax", "ebx", "ecx", "edx", "esi", "edi", "ebp")
+
+
+def parse_dumps(brk):
+    """'0x5031e76@1:0:320,0x5031e76@1:0x12c:192:p,0x50339ea@edi:0xc:192:p' -> {va: [(k, off, n, p)]}.
+    k is a stack slot (int) or a register name (base = register value)."""
+    out = {}
+    for item in (brk or "-").split(","):
+        if "@" not in item:
+            continue
+        va, spec = item.split("@")
+        f = spec.split(":")
+        k = f[0] if f[0] in REG_NAMES else int(f[0])
+        off, n = int(f[1], 0), int(f[2], 0)
+        if (not isinstance(k, str) and not 0 <= k < 8) or n <= 0 or n > 4096:
+            raise ValueError("bad dump %r" % item)
+        out.setdefault(int(va, 16), []).append((k, off, n, len(f) > 3 and f[3] == "p"))
+    return out
 
 
 def selfcheck():
@@ -64,6 +86,9 @@ def selfcheck():
         assert d[o] == 0xE8 and at + 5 + struct.unpack_from("<i", d, o + 1)[0] == target, hex(at)
     assert parse_spec("0x221ec80:4:r,0x221efc4:2:a", "0x4063c0") == ([(0x221EC80, 4, "r"), (0x221EFC4, 2, "a")], [0x4063C0])
     assert parse_spec("-", "") == ([], [])
+    assert parse_spec("-", "0x5031e76@1:0:320,0x5031e76") == ([], [0x5031E76, 0x5031E76])
+    assert parse_dumps("0x5031e76@1:0x12c:192:p,0x501b940") == {0x5031E76: [(1, 0x12c, 192, True)]}
+    assert parse_dumps("0x50339ea@edi:0xc:192:p") == {0x50339EA: [("edi", 0xC, 192, True)]}
     for bad in ("0x221ec81:4:r", "0x10:3:r", "0x10:4:x", ",".join(["0x10:4:r"] * 5)):
         try:
             parse_spec(bad, "-")
@@ -131,6 +156,9 @@ def trace():
 
         def stop(self):
             probe("break", hex(self.va))
+            if hits[hex(self.va)] <= cap:
+                for k, off, n, ptr in dumps.get(self.va, ()):
+                    dump(self.va, k, off, n, ptr)
             return False
 
     class Point(gdb.Breakpoint):
@@ -204,7 +232,18 @@ def trace():
             if got != want:
                 raise gdb.GdbError("unexpected code at %#x: %s" % (va, got))
         Point(va, name)
+    def dump(va, k, off, n, ptr):
+        try:
+            r = regs()
+            base = (r[k] if isinstance(k, str) else mem(r["esp"] + 4 * k, "I")) + off
+            addr = mem(base, "I") if ptr else base
+            data = bytes(inf.read_memory(addr, n)).hex()
+            log("dump", at=hex(va), k=k, off=hex(off), ptr=ptr, addr=hex(addr), n=n, hex=data)
+        except gdb.error as e:
+            log("dump", at=hex(va), k=k, off=hex(off), ptr=ptr, error=str(e)[:120])
+
     watches, breaks = parse_spec(os.environ.get("TRACE_WATCH", "-"), os.environ.get("TRACE_BREAK", "-"))
+    dumps = parse_dumps(os.environ.get("TRACE_BREAK", "-"))
     for va, size, mode in watches:
         Watch(va, size, mode)
     for va in breaks:
