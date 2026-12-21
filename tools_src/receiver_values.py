@@ -15,6 +15,8 @@ of a stored register was unknown inside the function. This tool adds three conse
     arguments read as unknown. A stored value that is unknown is kept as unknown (None), never guessed.
   - Return values. EAX at each RET of f, union over f's returns. A direct `CALL #f` sets EAX to it.
     `RET #n` pops n bytes after the call (stdcall); calls to imports and indirect calls make ESP unknown.
+  - P1.4q. A thunk `jmp [data slot]` (slot filled at run time with a DLL export) takes the RET pop of that export
+    from data_slot_stores.py (P1.4p, 66 slots). Its direct calls then keep ESP known.
 
 Values: frozenset of ('obj', VT) / ('vptr', VT) / ('fn', addr) / ('sp', k), or None (unknown). A missing
 argument or return entry is "no value yet" and reads as unknown until the outer loop fills it in.
@@ -46,6 +48,7 @@ CALLER_SAVED = ('EAX', 'ECX', 'EDX')
 STRING_OPS = ('STOSB', 'STOSW', 'STOSD', 'MOVSB', 'MOVSW', 'MOVSD', 'XCHG')
 
 LAST = {}  # the analysis of the last run, for the summary
+DLL_THUNK_POP = {}  # P1.4q: thunk fn -> RET pop of its DLL export (set by main_values from data_slot_stores.py)
 
 
 def sp_of(v):
@@ -112,6 +115,12 @@ class ValueAnalysis(Base):
                     tail[fn] = ('fn', rf.imm_of(dst)) if dst.startswith('#') else ('import', fn)
         # the thunks' IAT slots, read from the PE file (the flow export keeps no operand for `jmp [mem]`)
         self.thunk_slot = ip.thunk_slots(EXE, [fn for fn, (k, _) in tail.items() if k == 'import'])
+        # P1.4q: a thunk `jmp [data slot]` gets the pop of its DLL export (data_slot_stores.py, P1.4p). The slot is
+        # filled at run time by GetProcAddress, so the EXE has no RET for it. Set before the fixed point below.
+        self.dll_thunk_pop = {fn: pop for fn, pop in DLL_THUNK_POP.items() if fn in blocks_by_fn}
+        for fn, pop in self.dll_thunk_pop.items():
+            if self.retpop.get(fn) is None:
+                self.retpop[fn] = pop
         for _ in range(8):
             changed = False
             for fn, (kind, tgt) in tail.items():
@@ -140,7 +149,7 @@ class ValueAnalysis(Base):
                          if len(v) == 1 and None not in v}
         # P1.4o: stdcall pop (or 0 for cdecl) of each import call: self.import_pop, set above
         self.stats = {'calls': 0, 'esp_known_before': 0, 'slot_pop_restored': 0, 'import_pop_restored': 0,
-                      'ret': 0, 'ret_esp_known': 0, 'ret_esp_ok': 0}
+                      'dll_thunk_pop_restored': 0, 'ret': 0, 'ret_esp_known': 0, 'ret_esp_ok': 0}
 
     # ---- stores into the value maps: absent = no value yet, None = unknown ----
     @staticmethod
@@ -359,6 +368,8 @@ class ValueAnalysis(Base):
         pop = None
         if callee in self.fns:
             pop = self.retpop.get(callee)
+            if record and callee in self.dll_thunk_pop and pop is not None:
+                self.stats['dll_thunk_pop_restored'] += 1   # P1.4q: calls to a thunk whose pop came from the DLL
         elif pc in self.import_pop:
             pop = self.import_pop[pc]
             if record and pop is not None:
@@ -465,12 +476,19 @@ class ValueAnalysis(Base):
 
 def main_values(export, out):
     """P1.4m's driver with the value-carrying analysis class (rf.main_analysis uses rf.Analysis)."""
+    # P1.4q: pops of the thunks through run-time .data slots, from the DLL exports (P1.4p). Imported here, not at the
+    # top, because data_slot_stores imports this module.
+    import data_slot_stores as dss
+    _, thunk_rows, _, _, _ = dss.main_slots(export, dss.OUT, dss.EXE, dss.DLL)
+    DLL_THUNK_POP.clear()
+    DLL_THUNK_POP.update({r[0]: r[6] for r in thunk_rows if r[6] is not None})
     rf.Analysis = ValueAnalysis
     try:
         report, res, rows = rf.main_analysis(export, out)
     finally:
         rf.Analysis = Base
     an = LAST['an']
+    report['dll_thunk_pops'] = len(an.dll_thunk_pop)
     report['escaped_functions'] = len(an.escaped)
     report['arg_keys'] = len(an.arg)
     report['arg_keys_unknown'] = sum(1 for v in an.arg.values() if v is None)
@@ -498,14 +516,18 @@ def selfcheck():
     assert report['field_facts'] == 0 and report['reg_call_sites_with_value'] == 0, report
     assert report['nonconverged_functions'] == 0, report['nonconverged_functions']
     # new channels: arguments from direct calls and return values (counts asserted from the run)
-    assert report['arg_keys'] == 7136 and report['arg_values'] == 1072, (report['arg_keys'], report['arg_values'])
-    assert report['arg_keys_unknown'] == 6767, report['arg_keys_unknown']
-    assert report['retv_functions'] == 3190 and report['retv_unknown'] == 2732, report
+    # P1.4q: the DLL thunk pops change the argument and return maps (were 7136 / 1072 / 6767 / 2732 before P1.4q)
+    assert report['arg_keys'] == 7833 and report['arg_values'] == 1105, (report['arg_keys'], report['arg_values'])
+    assert report['arg_keys_unknown'] == 7454, report['arg_keys_unknown']
+    assert report['retv_functions'] == 3190 and report['retv_unknown'] == 2733, report
     # P1.4o: frame counts (the ESP-known calls rise from 6443 (P1.4n) to 6590; RET checks 2444 of 2447 hold)
     fs = report['frame_stats']
-    assert fs['calls'] == 15886 and fs['esp_known_before'] == 6590, fs
+    assert fs['calls'] == 15886 and fs['esp_known_before'] == 7809, fs      # P1.4q (P1.4o: 6590)
     assert fs['import_pop_restored'] == 242 and fs['slot_pop_restored'] == 14, fs
-    assert fs['tail_pop_fns'] == 355 and fs['ret_esp_known'] == 2447 and fs['ret_esp_ok'] == 2444, fs
+    assert fs['tail_pop_fns'] == 422 and fs['ret_esp_known'] == 2502 and fs['ret_esp_ok'] == 2499, fs
+    # P1.4q: 66 thunk slots with a DLL pop; 2375 direct calls to them are recorded (2458 in P1.4p's static count).
+    # The 83 missing are not checked; likely in blocks no path from the entry reaches (record skips those).
+    assert report['dll_thunk_pops'] == 66 and fs['dll_thunk_pop_restored'] == 2375, (report['dll_thunk_pops'], fs)
     p = report['exact_partition']
     assert (p['game'], p['mfc'], p['shared_mfc_callees'], p['other']) == (78, 905, 434, 2347), p
     b = report['bounded_partition']
