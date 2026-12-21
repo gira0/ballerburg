@@ -29,7 +29,9 @@ POINTS = {
     0x406E60: ("shot_in", "8b4424048b4c241c"),  # P4.3: (type, power, x, y, z, heading, elevation)
     0x4070B1: ("shot_out", "c3"),              # its ret: the predicted flight up to the first hit
     0x40A4C3: ("flight", "0fbf06"),            # after the live per-tick step FUN_004a0090(esi, tick)
+    0x405C20: ("removal", "83ec18a0"),         # P4.5l: FUN_00405c20(owner, cell, mode); logs the cell word (type = word >> 10)
 }
+REMOVAL_WORD = 0x237F4EE                       # cell word of FUN_00405c20: [0x237f4ee + owner*0x160c + cell*12] (verified, P4.5l)
 LEVEL_SRAND_RET = 0x40DE99                     # return address of the srand call at 0x40de94
 
 
@@ -63,6 +65,9 @@ def selfcheck():
         o = at - 0x400000
         assert d[o] == 0xE8 and at + 5 + struct.unpack_from("<i", d, o + 1)[0] == target, hex(at)
     assert parse_spec("0x221ec80:4:r,0x221efc4:2:a", "0x4063c0") == ([(0x221EC80, 4, "r"), (0x221EFC4, 2, "a")], [0x4063C0])
+    # the cell-word displacement inside FUN_00405c20 (mov di, [eax+0x237f4ee]; the second word is +2)
+    assert d[0x405C61 - 0x400000:][:7].hex() == "668bb8eef43702", "FUN_00405c20 cell word"
+    assert d[0x405C68 - 0x400000:][:7].hex() == "668b80f0f43702", "FUN_00405c20 cell word 2"
     assert parse_spec("-", "") == ([], [])
     for bad in ("0x221ec81:4:r", "0x10:3:r", "0x10:4:x", ",".join(["0x10:4:r"] * 5)):
         try:
@@ -187,6 +192,16 @@ def trace():
                 log(n, ret=hex(ret), p=p, axis=a[1], slot=slot, cell=cell, op=mem(r + 2, "H") >> 10,
                     track=mem(r, "18H"), x=mem(r + 0x18, "h"), z=mem(r + 0x1A, "h"),
                     entry=mem(0x23800D4 + p * P_STRIDE + cell * 4, "I"))
+            elif n == "removal":
+                owner, cell = a[0], a[1]
+                va = REMOVAL_WORD + owner * P_STRIDE + cell * 12
+                w = mem(va, "2H")
+                st["removals"] = st.get("removals", 0) + 1
+                if st["removals"] > cap:
+                    return False
+                log(n, ret=hex(ret), owner=owner, cell=cell, mode=a[2], cell_va=hex(va), word=[hex(x) for x in w],
+                    type=w[0] >> 10, flags=hex(w[1] & 0xC000), tick=mem(0x2378C54, "i"), player=mem(0x2378C77, "b"),
+                    chapter=mem(0x2378C75, "b"), level=mem(0x2378C76, "b"))
             elif n == "shot_start":
                 q = 0x237F478 + a[0] * P_STRIDE
                 log(n, ret=hex(ret), p=a[0], slot=a[1], arg=a[2], aim=mem(q, "3b"),
