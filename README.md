@@ -5,18 +5,18 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**139 / 176 tasks done (78%)** `████████████████████████░░░░░░`
+**142 / 178 tasks done (79%)** `████████████████████████░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
 | P1 Static inventory | `████████████████░░░░` | 16/20 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 31/36 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 33/37 |
 | P3 Program structure | `████████████████████` | 16/16 |
 | P4 Game logic | `████████████████░░░░` | 51/65 |
 | P5 UI & content | `█████████████████░░░` | 6/7 |
 | P6 Networking & side programs | `████████████████░░░░` | 11/14 |
-| P7 Dynamic verification | `██████████░░░░░░░░░░` | 3/6 |
+| P7 Dynamic verification | `███████████░░░░░░░░░` | 4/7 |
 | P8 Port | `██░░░░░░░░░░░░░░░░░░` | 1/8 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
@@ -84,9 +84,10 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P2.4l` Find the missing DLLs (d3d_dll.dll, SchnellTransfer.dll) and check them against the EXE imports
 - ✅ `P2.4m` Decode the vertex and face runs in the .6do chunks 0x80000002/3 and the .7do id-8 mesh body (sgl_DrawOdinMesh in d3d_Dll.dll)
 - 🟥 `P2.4n` Decode the .6do chunk blocks 0x80000002/3 and their draw path
-- 🟥 `P2.4o` Find the code that parses 0x80000002 block bytes (not the sgl_DrawOdinMesh stream)
+- ✅ `P2.4o` Find the code that parses 0x80000002 block bytes (not the sgl_DrawOdinMesh stream)
 - 🟥 `P2.4p` Find the reader of the 0x80000002 float positions (stride 12)
 - ⬜ `P2.4q` Find indirect consumer of 0x80000002 float blocks
+- ✅ `P2.4r` Find the record reader that loops over the 0x80000002 float block (stride 12) at 0x50339d0 cursor 0x506d4d8
 - ✅ `P2.5` Level / map / scenario files
 - ✅ `P2.6` Audio (Sound) to OGG/WAV; Videos to WebM
 - ✅ `P2.7` ascaron.scripting.dll: is there a script language/data? (Lua 4.0.1, UPX-packed)
@@ -221,6 +222,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P7.0` Write a capture protocol for the user: exact steps and what to record, so one desktop session of the user is enough (Wine/VM, screenshots, traces)
 - ✅ `P7.1` Run original under Wine/VM following the P7.0 protocol (needs the user); capture reference screenshots
 - ⬜ `P7.1b` Capture what the first Wine session missed: two-human match (S01), in-match wind, other modes and weapons
+- ✅ `P7.1c` Capture load-time writers: attach gdb before level setup so the bda0/bd80 builds are seen
 - ✅ `P7.2` Frida/trace: record physics inputs and outputs
 - ⬜ `P7.3` Golden test vectors (terrain per seed, shot trajectories, AI moves)
 - ⬜ `P7.3b` Golden vectors for terrain per seed and statistical AI checks (shot vectors exist in tools_src/golden)
