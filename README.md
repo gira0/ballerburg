@@ -5,17 +5,17 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**162 / 189 tasks done (85%)** `██████████████████████████░░░░`
+**163 / 224 tasks done (72%)** `██████████████████████░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
-| P1 Static inventory | `█████████████████░░░` | 20/23 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 35/38 |
-| P3 Program structure | `████████████████████` | 16/16 |
-| P4 Game logic | `█████████████████░░░` | 61/71 |
-| P5 UI & content | `█████████████████░░░` | 6/7 |
-| P6 Networking & side programs | `████████████████░░░░` | 11/14 |
+| P1 Static inventory | `████████████████░░░░` | 21/26 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 35/42 |
+| P3 Program structure | `███████████████░░░░░` | 16/22 |
+| P4 Game logic | `██████████████░░░░░░` | 61/85 |
+| P5 UI & content | `██████████░░░░░░░░░░` | 6/12 |
+| P6 Networking & side programs | `█████████████░░░░░░░` | 11/17 |
 | P7 Dynamic verification | `██████████████████░░` | 7/8 |
 | P8 Port | `█████░░░░░░░░░░░░░░░` | 2/8 |
 
@@ -53,6 +53,9 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P1.5` Name MFC classes: CWinApp, CWnd subclasses, message maps
 - ✅ `P1.6` Identify the 50-byte overlay
 - ✅ `P1.7` Diff Ballerburg.exe vs Spawn.exe (what differs)
+- ✅ `P1.8` Coverage audit: map understood vs unexplained game code and add tasks for the gaps
+- ⬜ `P1.9` Cluster 0x4cbe70 (40 unexplained functions): explain or classify the region the receiver tracker cannot type
+- ⬜ `P1.10` Triage the 51 clusters of 3-9 and the 480 singleton unexplained game functions: library or game, role by callers
 
 </details>
 
@@ -96,6 +99,10 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P2.6` Audio (Sound) to OGG/WAV; Videos to WebM
 - ✅ `P2.7` ascaron.scripting.dll: is there a script language/data? (Lua 4.0.1, UPX-packed)
 - ✅ `P2.8` cbs.ini, cdrombench.dat, config files
+- ⬜ `P2.9` Campaign: briefings, mission goals and unlock rule for the four campaigns (8 levels each)
+- ⬜ `P2.10` ascaron.scripting.dll and menu_*.lua: which menus and game events call the Lua layer
+- ⬜ `P2.11` Archiver.dll: which game calls use it and which files it reads or writes
+- ⬜ `P2.12` Vto.dll, aim.dll and Geometry.dll: exports used by the EXE and their role in the game
 
 </details>
 
@@ -117,6 +124,12 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P3.10e` Trace key pump helpers and right-button screen targets (AF4/AF8) for item or menu reach
 - ✅ `P3.11` Decode the state dispatcher 0x486150: states, jump-table handlers and what each state calls
 - ✅ `P3.11b` Split the 37 references to state byte 0x23A383B into writers and readers, and name each state value by its writer
+- ⬜ `P3.12` Cluster 0x4b5efe (105 unexplained functions) next to the startup loop and options: name roles
+- ⬜ `P3.13` Cluster 0x4b5b93 (36 unexplained functions, no notes neighbour): library or game, name roles
+- ⬜ `P3.14` Cluster 0x4b8196 (32 unexplained functions, no notes neighbour): library or game, name roles
+- ⬜ `P3.15` Cluster 0x487490 (23 unexplained functions) in the menu and state dispatch path: name roles
+- ⬜ `P3.16` Tutorial: the three tutorial screens, what each step teaches and which level files they load
+- ⬜ `P3.17` Menu and screen inventory: every screen id, its handler and its buttons (only some traced)
 
 </details>
 
@@ -193,6 +206,20 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.7d` Find the writer of the AI aim grid DAT_02380104 (cell to weapon record)
 - ✅ `P4.7e` Find what clears the AI cell-weapon grid at 0x2380704, its overlap, and the player byte 0x237f498
 - ✅ `P4.8` Save/load game format
+- ⬜ `P4.9` Cluster 0x402970 (290 unexplained functions): unit and weapon slot handlers, e.g. FUN_00409310 (Kugelschlepper)
+- ⬜ `P4.10` Cluster 0x40ce20 (55 unexplained functions) next to damage and terrain deformation: name roles
+- ⬜ `P4.11` Cluster 0x49f4d0 (47 unexplained functions) next to projectile flight and damage: name roles
+- ⬜ `P4.12` Four 13-function unexplained clusters (0x4a30d0, 0x4acbf5, 0x4bb6be, 0x4d3916): name roles
+- ⬜ `P4.13` Freie Spiel modes Action, Schnellspiel, Taktik, Strategie, Frei: weapon sets, build and magic rules, win conditions
+- ⬜ `P4.14` Research effects: what each Universalgenie research (weapon, Mauerausbau, Zielgenauigkeit, Splitterschutz, Feuerschutz) changes
+- ⬜ `P4.15` Weapon types 0x30 and 0x33 (outside the P7.2 model) and per-weapon special behaviour (split, anti-zeppelin Ballista, Superwaffe)
+- ⬜ `P4.16` Units and workers: the top-bar 30 (30) counter and what it counts
+- ⬜ `P4.17` Magic: Magierturm spells (9 normal, 9 queen), their effect code, cost and targets
+- ⬜ `P4.18` Unterstützen: find the action behind the label and what it does
+- ⬜ `P4.19` Götterstatue (cell type 0x1c): effect on its owner and on the round end
+- ⬜ `P4.20` Computer opponent decision logic beyond statistics: planner, target and weapon choice, purchases
+- ⬜ `P4.21` Spielerverwaltung: create, select and delete player profiles and which record fields they set
+- ⬜ `P4.22` Manual rules still open: damage numbers, wind, object cap 149, gold cap 2000, tax 40 percent
 
 </details>
 
@@ -205,6 +232,11 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P5.3c` Map the weaponfx sound and effect keys (0x534388..0x5349d8) to Sound/ or CPR entries
 - ✅ `P5.3d` Trace the byte table for script opcode 0x1f (FUN_00481a00) to find who plays video index 30 (Superwaffe)
 - ✅ `P5.4` Options / settings
+- ⬜ `P5.5` Cluster 0x4018f0 (61 unexplained functions) next to options, save and render code: name roles
+- ⬜ `P5.6` Sound and music triggers: which game events call which sound or music routine (mss32)
+- ⬜ `P5.7` Options screen: every setting, its storage in settings.dat and its effect in code
+- ⬜ `P5.8` Videos: which game events play which video index (intro, campaign, Superwaffe clips)
+- ⬜ `P5.9` Extras menu: high scores, medals, records and best times: storage and screens
 
 </details>
 
@@ -224,6 +256,9 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - 🟥 `P6.3i` Trace upstream callers of the path-taking open helpers (FUN_004d2031, FUN_004dcd42) to game file names
 - ✅ `P6.3j` Record Start Menu shortcuts and Run keys from the Setup.exe sandbox run
 - 🟥 `P6.3k` Observe [Run] entries that need a non-silent install (skipifsilent)
+- ⬜ `P6.4` Cluster 0x4b4463 (24 unexplained functions) with the file open helpers: name roles
+- ⬜ `P6.5` LAN game messages: meaning of each message type, ghost mode and turn sync
+- ⬜ `P6.6` Schnelltransfer.dll: functions beyond the handshake (send, receive, session)
 
 </details>
 
