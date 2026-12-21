@@ -186,7 +186,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.6l` Name cost ids 34-53 on build pages 0x0b/0x0c (no model for type 30+)
 - ✅ `P4.6m` Trace the 0x1f screen buy path: state 2 needs a fresh DAT_0239bd72 (P4.6k follow-up)
 - 🟥 `P4.6n` Trace whether page 0x1f can reach the buy state (DAT_023a383b=2) with the stale cost id
-- ⬜ `P4.6o` Runtime check: click page 0x1f buy and read DAT_023a383b, DAT_0239bd72, DAT_0239b377
+- 🟥 `P4.6o` Runtime check: click page 0x1f buy and read DAT_023a383b, DAT_0239bd72, DAT_0239b377
 - ✅ `P4.7` Computer opponent AI
 - ✅ `P4.7b` Derive AI shot angle and power from the chosen target cell (flight code, P4.3)
 - ✅ `P4.7c` Capture AI shot parameters and map CPU level to side byte v at runtime (P7.0)
