@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**150 / 187 tasks done (80%)** `████████████████████████░░░░░░`
+**151 / 187 tasks done (80%)** `████████████████████████░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -17,7 +17,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P5 UI & content | `█████████████████░░░` | 6/7 |
 | P6 Networking & side programs | `████████████████░░░░` | 11/14 |
 | P7 Dynamic verification | `███████████░░░░░░░░░` | 4/7 |
-| P8 Port | `██░░░░░░░░░░░░░░░░░░` | 1/8 |
+| P8 Port | `█████░░░░░░░░░░░░░░░` | 2/8 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -241,7 +241,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <details><summary><b>P8 Port</b></summary>
 
 - ✅ `P8.0` Clean-room boundary and licence: port code is MIT, assets load from the user's own copy, no ported text/art/sound committed
-- ⬜ `P8.1` Choose stack (TypeScript + Canvas/WebGL, or Godot web export)
+- ✅ `P8.1` Choose stack (TypeScript + Canvas/WebGL, or Godot web export)
 - ⬜ `P8.2` Asset pipeline: converted assets from own extractor (never committed)
 - ⬜ `P8.3` Game logic port; accept only when golden vectors pass (terrain per seed, shot trajectories, AI moves on N seeds) via a headless test script
 - ⬜ `P8.4` Rendering, UI, audio
