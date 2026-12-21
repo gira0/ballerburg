@@ -21,6 +21,7 @@ sys.path.insert(0, HERE)
 import mfc_split  # noqa: E402  (same directory; reuses the TSV loader and the MFC/game classifier)
 
 NOTES_DIR = os.path.join(ROOT, 'notes')
+SELF_NOTES = 'P1.8-coverage-audit.md'
 # CRT names (MSVC static library names Ghidra gets from signatures, e.g. _malloc, __ftol, _memcpy)
 # Names Ghidra took from FLIRT/MSVC library signatures: CRT (_malloc, __ftol), MFC/exception helpers
 # (Unwind@, Catch@, FID_conflict:~CHotKeyCtrl, DDX_Text, scalar_deleting_destructor)
@@ -40,7 +41,8 @@ def notes_index(fn_names):
     name_to_addr = {v: k for k, v in fn_names.items()}
     cited = {}
     for fname in sorted(os.listdir(NOTES_DIR)):
-        if not fname.endswith('.md'):
+        # this audit's own notes list cluster addresses as work to do; they are not explanations
+        if not fname.endswith('.md') or fname == SELF_NOTES:
             continue
         with open(os.path.join(NOTES_DIR, fname), encoding='utf-8') as fh:
             for line in fh:
@@ -222,10 +224,28 @@ def selfcheck(out_dir):
     return 0
 
 
+def ensure_export(out_dir):
+    """If the mfc_split.py export is missing, run it (Ghidra headless, about 5 minutes) on the local exe."""
+    if os.path.exists(os.path.join(out_dir, 'functions.tsv')) and os.path.exists(
+            os.path.join(out_dir, 'mfc', 'mfc_classes.json')):
+        return
+    exe = os.path.join(ROOT, 'extracted', 'exe', 'Ballerburg.exe')
+    if not os.path.exists(exe):
+        sys.exit('no export in %s and no media at %s' % (out_dir, exe))
+    import subprocess
+    subprocess.check_call([sys.executable, '-I', os.path.join(HERE, 'mfc_split.py'), exe, '--out', out_dir],
+                          stdout=subprocess.DEVNULL)
+
+
 def main(argv):
-    out_dir = os.path.abspath(arg_value(argv, '--out', os.path.join(ROOT, 'extracted_out', 'mfc-split')))
     if '--selfcheck' in argv:
+        default = os.path.join(ROOT, 'extracted_out', 'mfc-split-selfcheck')
+        if '/.' in ROOT:  # Ghidra refuses project paths with a dot directory (git worktrees under .claude/)
+            default = '/var/tmp/ballerburg-coverage-selfcheck'
+        out_dir = os.path.abspath(arg_value(argv, '--out', default))
+        ensure_export(out_dir)
         return selfcheck(out_dir)
+    out_dir = os.path.abspath(arg_value(argv, '--out', os.path.join(ROOT, 'extracted_out', 'mfc-split')))
     summary, buckets, cluster, sizes, calls, names, cited, fns = build(out_dir)
     cdir = write_outputs(out_dir, summary, buckets, cluster, sizes, calls, names, cited)
     print(json.dumps({k: v for k, v in summary.items() if k != 'mfc_partition'}, indent=2, sort_keys=True))
