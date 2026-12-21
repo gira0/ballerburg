@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**153 / 187 tasks done (81%)** `█████████████████████████░░░░░`
+**156 / 188 tasks done (82%)** `█████████████████████████░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -13,10 +13,10 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P1 Static inventory | `█████████████████░░░` | 20/23 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 34/37 |
 | P3 Program structure | `████████████████████` | 16/16 |
-| P4 Game logic | `███████████████░░░░░` | 54/71 |
+| P4 Game logic | `████████████████░░░░` | 56/71 |
 | P5 UI & content | `█████████████████░░░` | 6/7 |
 | P6 Networking & side programs | `████████████████░░░░` | 11/14 |
-| P7 Dynamic verification | `█████████████████░░░` | 6/7 |
+| P7 Dynamic verification | `██████████████████░░` | 7/8 |
 | P8 Port | `█████░░░░░░░░░░░░░░░` | 2/8 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
@@ -169,7 +169,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.5h` Writer of palace cell type 29 (plateau op 0x1d) and selector of model 264
 - ✅ `P4.5i` Find what sets a destroyed palace to ruin model 264 (Palast_Ruine)
 - ✅ `P4.5j` Decode plateau op order per player (palace queued first?) and trace cell index writer
-- 🟥 `P4.5k` Find the solo-match turn advance: per-turn writer of the player index (DAT_02378c6c source), with a runtime break
+- ✅ `P4.5k` Find the solo-match turn advance: per-turn writer of the player index (DAT_02378c6c source), with a runtime break
 - 🟥 `P4.5l` Capture a match that ends with a palace destroyed and break on the type 0x1d removal path (P4.5d)
 - ✅ `P4.6` Economy / purchases / upgrades (if present)
 - ✅ `P4.6b` Map economy cost-table ids to buildings and upgrades (0x534f88)
@@ -178,7 +178,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.6e` Verify object type to cost id link for build hotspots (placement code, +8 field)
 - ✅ `P4.6f` Name each object type from the loader and resolve Schatzkammer cost
 - 🟥 `P4.6g` Name object types 14 and 23 (cost 1200)
-- 🟥 `P4.6h` Find the research purchase path that reads cost ids 14 and 23 (upgrade slots 0x221efc4)
+- ✅ `P4.6h` Find the research purchase path that reads cost ids 14 and 23 (upgrade slots 0x221efc4)
 - ✅ `P4.6i` Find the consumer of the menu queue record (FUN_004071c0, rec +0x0f/+0x14) and check it reaches the placement id
 - ✅ `P4.6j` Find which menu entry places a building: buy handler 0x45ea6f, who sets DAT_0239bd72
 - ✅ `P4.6k` Page 0x1f menu path: where DAT_023a3839 goes (cost 23, FUN_004a83b0)
@@ -230,8 +230,9 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 
 - ✅ `P7.0` Write a capture protocol for the user: exact steps and what to record, so one desktop session of the user is enough (Wine/VM, screenshots, traces)
 - ✅ `P7.1` Run original under Wine/VM following the P7.0 protocol (needs the user); capture reference screenshots
-- ⬜ `P7.1b` Capture what the first Wine session missed: two-human match (S01), in-match wind, other modes and weapons
+- ✅ `P7.1b` Capture what the first Wine session missed: two-human match (S01), in-match wind, other modes and weapons
 - ✅ `P7.1c` Capture load-time writers: attach gdb before level setup so the bda0/bd80 builds are seen
+- ⬜ `P7.1d` In-match wind: find whether the menu Windstaerke/Windaenderung settings change the flight (base wind logged 0 so far)
 - ✅ `P7.2` Frida/trace: record physics inputs and outputs
 - ✅ `P7.3` Golden test vectors (terrain per seed, shot trajectories, AI moves)
 - ✅ `P7.3b` Golden vectors for terrain per seed and statistical AI checks (shot vectors exist in tools_src/golden)
