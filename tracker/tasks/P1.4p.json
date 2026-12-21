@@ -1,1 +1,1 @@
-{"t": "Find data function-pointer slots written with known functions (thunk pops)", "s": "todo"}
+{"t": "Pops of thunks through run-time data slots (sgl exports of d3d_Dll.dll, for P1.4o)", "s": "done"}
