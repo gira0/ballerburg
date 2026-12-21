@@ -21,8 +21,10 @@ import sys
 
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 TOOL = os.path.join(REPO, "tools_src", "wine_capture")
+MEDIA = os.path.realpath(os.path.join(REPO, "extracted"))   # a symlink in a worktree: mount the real path
 OUT = os.path.expanduser("~/ballerburg-captures/runs")
-NAME, IMAGE = "ballerburg-capture", "localhost/ballerburg-capture"
+NAME = os.environ.get("BALLERBURG_CAPTURE_NAME", "ballerburg-capture")   # other workers: own container name
+IMAGE = "localhost/ballerburg-capture"
 SCENARIOS = {"S02": 1, "S03": 5, "S04": 10}
 
 
@@ -34,17 +36,27 @@ def up():
     os.makedirs(OUT, exist_ok=True)
     podman("build", "-q", "-t", IMAGE, TOOL)
     podman("run", "-d", "--init", "--name", NAME, "--network=none", "--cpus=16", "--memory=6g", "--pids-limit=2048",
-           "--security-opt", "label=disable", "-v", REPO + "/extracted:/media:ro", "-v", TOOL + ":/tool:ro",
+           "--security-opt", "label=disable", "-v", MEDIA + ":/media:ro", "-v", TOOL + ":/tool:ro",
            "-v", OUT + ":/out", IMAGE, "sleep", "8h")
     podman("exec", NAME, "timeout", "400", "bash", "/tool/drive.sh", "install")
 
 
-def command(run_id, display, level, seconds, seed, fire, watch="-", brk="-", script="-", hits=50, early=False, mode="action"):
+def command(run_id, display, level, seconds, seed, fire, watch="-", brk="-", script="-", hits=50, early=False, mode="action",
+            nav="-"):
     if not run_id.replace("_", "").isalnum():
         sys.exit("run id: letters, digits and _ only")
     return ["podman", "exec", NAME, "timeout", str(int(seconds * 1.5) + 180), "bash", "/tool/drive.sh", "run", run_id,
             str(display), str(level), str(seconds), str(int(seconds * 1.4) + 30), str(seed), str(int(fire)),
-            watch or "-", brk or "-", script or "-", str(hits), str(int(early)), mode]
+            watch or "-", brk or "-", script or "-", str(hits), str(int(early)), mode, nav or "-"]
+
+
+def lan_command(run_id, host_display, client_display, seconds, fire, wind, wind_change):
+    """Two human players on loopback (S01, P7.1b): drive_lan.sh, host traced."""
+    if not run_id.replace("_", "").isalnum():
+        sys.exit("run id: letters, digits and _ only")
+    return ["podman", "exec", NAME, "timeout", str(int(seconds * 1.5) + 300), "bash", "/tool/drive_lan.sh", run_id,
+            str(host_display), str(client_display), str(seconds), str(int(seconds * 1.4) + 120), str(int(fire)),
+            str(wind), str(wind_change)]
 
 
 def matrix(seconds, seed):
@@ -106,12 +118,19 @@ def probes(run_id):
 def selfcheck():
     assert SCENARIOS == {"S02": 1, "S03": 5, "S04": 10}
     c = command("x_1", 111, 5, 240, 7, True)
-    assert c[c.index("run"):] == ["run", "x_1", "111", "5", "240", "366", "7", "1", "-", "-", "-", "50", "0", "action"], c
+    assert c[c.index("run"):] == ["run", "x_1", "111", "5", "240", "366", "7", "1", "-", "-", "-", "50", "0", "action", "-"], c
     c = command("x_2", 112, 1, 60, "-", False, "0x221efc4:4:a", "0x4063c0", "x_2.sh", 10)
-    assert c[-6:] == ["0x221efc4:4:a", "0x4063c0", "x_2.sh", "10", "0", "action"], c
+    assert c[-7:] == ["0x221efc4:4:a", "0x4063c0", "x_2.sh", "10", "0", "action", "-"], c
+    c = command("x_3", 113, 1, 60, "-", False, nav="camp.sh")
+    assert c[-1] == "camp.sh" and c[c.index("run") + 1] == "x_3", c
+    assert NAME == os.environ.get("BALLERBURG_CAPTURE_NAME", "ballerburg-capture"), NAME
+    assert MEDIA == os.path.realpath(MEDIA), MEDIA   # the podman mount source is the real path
     driver = open(os.path.join(TOOL, "drive.sh")).read()
     assert "--network=none" in open(__file__).read() and "/media/exe/Ballerburg.exe" in driver
     subprocess.run(["bash", "-n", os.path.join(TOOL, "drive.sh")], check=True)
+    subprocess.run(["bash", "-n", os.path.join(TOOL, "drive_lan.sh")], check=True)
+    c = lan_command("x_3", 140, 141, 240, True, 2, 1)
+    assert c[-9:] == ["/tool/drive_lan.sh", "x_3", "140", "141", "240", "456", "1", "2", "1"], c
     subprocess.run([sys.executable, "-I", os.path.join(TOOL, "gdb_trace.py"), "--selfcheck"], check=True)
     print("wine_capture selfcheck: ok")
 
@@ -137,8 +156,16 @@ def main():
     r.add_argument("--input", default="-", help="xdotool script name under ~/ballerburg-captures/runs/, run after match start")
     r.add_argument("--hits", type=int, default=50, help="logged hits per watch/break")
     r.add_argument("--early", action="store_true", help="attach gdb in the main menu, before level setup")
+    r.add_argument("--nav", default="-", help="menu script under ~/ballerburg-captures/runs/ that replaces the Freies Spiel menu steps; it must call start_match")
     r.add_argument("--mode", default="action", choices=("action", "schnell", "taktik", "strategie", "frei"),
                    help="game mode tab (Action has no building or research)")
+    lp = sub.add_parser("lan")
+    lp.add_argument("id")
+    lp.add_argument("--seconds", type=int, default=240, help="game time to trace")
+    lp.add_argument("--display", type=int, default=140, help="host display (client: +1)")
+    lp.add_argument("--fire", action="store_true", help="both players fire every 5 s")
+    lp.add_argument("--wind", type=int, default=0, help="clicks on the Windstaerke arrow before Start")
+    lp.add_argument("--wind-change", type=int, default=0, help="clicks on the Windaenderung arrow before Start")
     s = sub.add_parser("summary")
     s.add_argument("ids", nargs="+")
     pr = sub.add_parser("probes")
@@ -150,7 +177,10 @@ def main():
         podman("rm", "-f", "-t", "2", NAME)
     elif a.cmd == "run":
         return subprocess.run(command(a.id, a.display, a.level, a.seconds, a.seed, a.fire,
-                                      a.watch, a.brk, a.input, a.hits, a.early, a.mode)).returncode
+                                      a.watch, a.brk, a.input, a.hits, a.early, a.mode, a.nav)).returncode
+    elif a.cmd == "lan":
+        return subprocess.run(lan_command(a.id, a.display, a.display + 1, a.seconds, a.fire, a.wind,
+                                          a.wind_change)).returncode
     elif a.cmd == "matrix":
         return matrix(a.seconds, a.seed)
     elif a.cmd == "probes":
