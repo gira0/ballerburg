@@ -21,10 +21,10 @@ import sys
 
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 TOOL = os.path.join(REPO, "tools_src", "wine_capture")
-MEDIA = os.path.realpath(os.path.join(REPO, "extracted"))   # a symlink in a worktree: mount the real path
 OUT = os.path.expanduser("~/ballerburg-captures/runs")
-NAME = os.environ.get("BALLERBURG_CAPTURE_NAME", "ballerburg-capture")   # other workers: own container name
-IMAGE = "localhost/ballerburg-capture"
+NAME = os.environ.get("BALLERBURG_CAPTURE_NAME", "ballerburg-capture")      # override: a worktree's own container
+IMAGE = os.environ.get("BALLERBURG_CAPTURE_IMAGE", "localhost/ballerburg-capture")
+MEDIA = os.path.realpath(os.environ.get("BALLERBURG_MEDIA", os.path.join(REPO, "extracted")))  # read-only game copy
 SCENARIOS = {"S02": 1, "S03": 5, "S04": 10}
 
 

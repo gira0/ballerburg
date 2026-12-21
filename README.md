@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**151 / 187 tasks done (80%)** `████████████████████████░░░░░░`
+**153 / 187 tasks done (81%)** `█████████████████████████░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -16,7 +16,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P4 Game logic | `███████████████░░░░░` | 54/71 |
 | P5 UI & content | `█████████████████░░░` | 6/7 |
 | P6 Networking & side programs | `████████████████░░░░` | 11/14 |
-| P7 Dynamic verification | `███████████░░░░░░░░░` | 4/7 |
+| P7 Dynamic verification | `█████████████████░░░` | 6/7 |
 | P8 Port | `█████░░░░░░░░░░░░░░░` | 2/8 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
@@ -233,8 +233,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ⬜ `P7.1b` Capture what the first Wine session missed: two-human match (S01), in-match wind, other modes and weapons
 - ✅ `P7.1c` Capture load-time writers: attach gdb before level setup so the bda0/bd80 builds are seen
 - ✅ `P7.2` Frida/trace: record physics inputs and outputs
-- ⬜ `P7.3` Golden test vectors (terrain per seed, shot trajectories, AI moves)
-- ⬜ `P7.3b` Golden vectors for terrain per seed and statistical AI checks (shot vectors exist in tools_src/golden)
+- ✅ `P7.3` Golden test vectors (terrain per seed, shot trajectories, AI moves)
+- ✅ `P7.3b` Golden vectors for terrain per seed and statistical AI checks (shot vectors exist in tools_src/golden)
 
 </details>
 
