@@ -7,6 +7,8 @@ Optional: TRACE_WATCH=addr:len:r|w|a,...  hardware watchpoints (x86: at most 4 i
 Optional: TRACE_BREAK=addr,...           extra breakpoints, event "break" (registers + 8 stack dwords).
           addr@k:off:n[:p] (k = stack slot or register name, e.g. edi) adds a memory dump to that break (P2.4p): n bytes at stack[k]+off, or at the dword
           stored at stack[k]+off when p is given; event "dump" with the bytes in hex (local trace only, not committed).
+          addr?reg:off:mask:v1|v2|... (P4.1w) logs and dumps a hit only when (dword at reg+off) & mask is one of the values,
+          e.g. 0x431616?edi:8:0x7ff:46|47|109|122|123|76 (object walker, model index in [rec+8]).
 TRACE_HITS=<n> (default 50) caps the logged hits per watch/break; later hits are only counted.
 TRACE_BUCKET_S=<s> (default 0 = off) also counts every hit per (watch/break, eip, game-time bucket of s seconds);
 the counts are logged once at the end as event "buckets" (rows: name, eip, bucket start s, hits).
@@ -52,7 +54,7 @@ def parse_spec(watch, brk):
         ws.append((va, size, mode))
     for item in (brk or "-").split(","):
         if item.strip() not in ("", "-"):
-            bs.append(int(item.split("@")[0], 16))
+            bs.append(int(item.split("@")[0].split("?")[0], 16))
     if len(ws) > 4:
         raise ValueError("x86 has 4 debug registers: at most 4 watches")
     return ws, bs
@@ -78,6 +80,20 @@ def parse_dumps(brk):
     return out
 
 
+def parse_filters(brk):
+    """'0x431616?edi:8:0x7ff:46|47' -> {va: (reg, off, mask, {values})} (P4.1w record filter for a break point)."""
+    out = {}
+    for item in (brk or "-").split(","):
+        if "?" not in item:
+            continue
+        va, flt = item.split("?", 1)
+        reg, off, mask, vals = flt.split(":")
+        if reg not in REG_NAMES:
+            raise ValueError("bad filter register %r" % item)
+        out[int(va, 16)] = (reg, int(off, 0), int(mask, 0), {int(v, 0) for v in vals.split("|")})
+    return out
+
+
 def selfcheck():
     exe = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "extracted", "exe", "Ballerburg.exe")
     d = open(exe, "rb").read()
@@ -96,6 +112,12 @@ def selfcheck():
     assert parse_spec("-", "0x5031e76@1:0:320,0x5031e76") == ([], [0x5031E76, 0x5031E76])
     assert parse_dumps("0x5031e76@1:0x12c:192:p,0x501b940") == {0x5031E76: [(1, 0x12c, 192, True)]}
     assert parse_dumps("0x50339ea@edi:0xc:192:p") == {0x50339EA: [("edi", 0xC, 192, True)]}
+    assert parse_filters("0x431616?edi:8:0x7ff:46|47|0x6d|122|123|76,0x431616@edi:0:256") == {
+        0x431616: ("edi", 8, 0x7FF, {46, 47, 0x6D, 122, 123, 76})}
+    assert parse_spec("-", "0x431616?edi:8:0x7ff:46") == ([], [0x431616])
+    # P4.1w: the object walker of FUN_00431610 starts with "mov edi,[esp+0xc]" (431612); edi is valid after it (431616: xor esi,esi)
+    assert d[0x431616 - 0x400000:][:2].hex() == "33f6", "object walker filter point"
+    assert d[0x431612 - 0x400000:][:4].hex() == "8b7c240c", "object walker argument load"
     for bad in ("0x221ec81:4:r", "0x10:3:r", "0x10:4:x", ",".join(["0x10:4:r"] * 5)):
         try:
             parse_spec(bad, "-")
@@ -167,6 +189,22 @@ def trace():
             self.silent, self.va = True, va
 
         def stop(self):
+            if self.va in flt:
+                reg, off, mask, vals = flt[self.va]
+                try:
+                    v = mem(regs()[reg] + off, "I")
+                except gdb.error:
+                    return False
+                if (v & mask) not in vals:
+                    return False
+            if self.va in flt:
+                # P4.1w: a filtered break logs each record pointer once (first sight, with dumps) and keeps first/last game time
+                key = (self.va, regs()["edi"])
+                if key in seen_rec:
+                    seen_rec[key][1] = round(st["game_s"], 3)
+                    seen_rec[key][2] += 1
+                    return False
+                seen_rec[key] = [round(st["game_s"], 3), round(st["game_s"], 3), 1]
             probe("break", hex(self.va))
             if hits[hex(self.va)] <= cap:
                 for k, off, n, ptr in dumps.get(self.va, ()):
@@ -266,6 +304,8 @@ def trace():
 
     watches, breaks = parse_spec(os.environ.get("TRACE_WATCH", "-"), os.environ.get("TRACE_BREAK", "-"))
     dumps = parse_dumps(os.environ.get("TRACE_BREAK", "-"))
+    flt = parse_filters(os.environ.get("TRACE_BREAK", "-"))
+    seen_rec = {}
     for va, size, mode in watches:
         Watch(va, size, mode)
     for va in breaks:
@@ -276,6 +316,7 @@ def trace():
     try:
         # P4.7c: byte v = [0x2399882 + side*0x144] with its neighbours, for side 0..3, and the current player index
         log("probe_counts", hits=dict(hits))
+        log("records", rows=[[hex(va), hex(ptr), a, b, n] for (va, ptr), (a, b, n) in sorted(seen_rec.items(), key=lambda kv: kv[1][0])])
         if bucket_s:
             log("buckets", bucket_s=bucket_s, rows=[[n, e, b, c] for (n, e, b), c in sorted(buckets.items())])
         log("end", side_bytes=[mem(0x2399880 + 0x144 * i, "12B") for i in range(4)], player=mem(0x2378C77, "b"),
