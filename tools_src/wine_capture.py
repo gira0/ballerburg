@@ -3,6 +3,8 @@
 
   python3 -I tools_src/wine_capture.py up                      build the image, start the container, install the game
   python3 -I tools_src/wine_capture.py run ID [options]        one traced match -> ~/ballerburg-captures/runs/ID/
+      --watch 0x221efc4:4:a  --break 0x4063c0  --input ID.sh  --hits 50  --early  --mode strategie   (watch/break events, see gdb_trace.py)
+  python3 -I tools_src/wine_capture.py probes ID               watch/break hits grouped by eip (numbers only)
   python3 -I tools_src/wine_capture.py matrix                  S02, S03, S04 (CPU level 1, 5, 10), three repeats each
   python3 -I tools_src/wine_capture.py summary ID...           numbers only, safe to copy into notes
   python3 -I tools_src/wine_capture.py down                    remove the container
@@ -20,7 +22,9 @@ import sys
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 TOOL = os.path.join(REPO, "tools_src", "wine_capture")
 OUT = os.path.expanduser("~/ballerburg-captures/runs")
-NAME, IMAGE = "ballerburg-capture", "localhost/ballerburg-capture"
+NAME = os.environ.get("BALLERBURG_CAPTURE_NAME", "ballerburg-capture")      # override: a worktree's own container
+IMAGE = os.environ.get("BALLERBURG_CAPTURE_IMAGE", "localhost/ballerburg-capture")
+MEDIA = os.path.realpath(os.environ.get("BALLERBURG_MEDIA", os.path.join(REPO, "extracted")))  # read-only game copy
 SCENARIOS = {"S02": 1, "S03": 5, "S04": 10}
 
 
@@ -32,16 +36,17 @@ def up():
     os.makedirs(OUT, exist_ok=True)
     podman("build", "-q", "-t", IMAGE, TOOL)
     podman("run", "-d", "--init", "--name", NAME, "--network=none", "--cpus=16", "--memory=6g", "--pids-limit=2048",
-           "--security-opt", "label=disable", "-v", REPO + "/extracted:/media:ro", "-v", TOOL + ":/tool:ro",
+           "--security-opt", "label=disable", "-v", MEDIA + ":/media:ro", "-v", TOOL + ":/tool:ro",
            "-v", OUT + ":/out", IMAGE, "sleep", "8h")
     podman("exec", NAME, "timeout", "400", "bash", "/tool/drive.sh", "install")
 
 
-def command(run_id, display, level, seconds, seed, fire):
+def command(run_id, display, level, seconds, seed, fire, watch="-", brk="-", script="-", hits=50, early=False, mode="action"):
     if not run_id.replace("_", "").isalnum():
         sys.exit("run id: letters, digits and _ only")
     return ["podman", "exec", NAME, "timeout", str(int(seconds * 1.5) + 180), "bash", "/tool/drive.sh", "run", run_id,
-            str(display), str(level), str(seconds), str(int(seconds * 1.4) + 30), str(seed), str(int(fire))]
+            str(display), str(level), str(seconds), str(int(seconds * 1.4) + 30), str(seed), str(int(fire)),
+            watch or "-", brk or "-", script or "-", str(hits), str(int(early)), mode]
 
 
 def matrix(seconds, seed):
@@ -84,10 +89,28 @@ def summary(run_id):
     }
 
 
+def probes(run_id):
+    """watch/break hits grouped by (point, eip): count, first value, first stack top (return-address candidates)"""
+    ev = [e for e in load(os.path.join(OUT, run_id, "trace.jsonl")) if e["ev"] in ("watch", "break", "probe_counts")]
+    groups = collections.OrderedDict()
+    total = {}
+    for e in ev:
+        if e["ev"] == "probe_counts":
+            total = e["hits"]
+            continue
+        k = (e["ev"], e["at"], e["regs"]["eip"])
+        g = groups.setdefault(k, {"ev": e["ev"], "at": e["at"], "eip": e["regs"]["eip"], "logged": 0,
+                                  "first_game_s": e["game_s"], "value": e.get("value"), "stack": e["stack"]})
+        g["logged"] += 1
+    return {"run": run_id, "total_hits": total, "groups": list(groups.values())}
+
+
 def selfcheck():
     assert SCENARIOS == {"S02": 1, "S03": 5, "S04": 10}
     c = command("x_1", 111, 5, 240, 7, True)
-    assert c[c.index("run"):] == ["run", "x_1", "111", "5", "240", "366", "7", "1"], c
+    assert c[c.index("run"):] == ["run", "x_1", "111", "5", "240", "366", "7", "1", "-", "-", "-", "50", "0", "action"], c
+    c = command("x_2", 112, 1, 60, "-", False, "0x221efc4:4:a", "0x4063c0", "x_2.sh", 10)
+    assert c[-6:] == ["0x221efc4:4:a", "0x4063c0", "x_2.sh", "10", "0", "action"], c
     driver = open(os.path.join(TOOL, "drive.sh")).read()
     assert "--network=none" in open(__file__).read() and "/media/exe/Ballerburg.exe" in driver
     subprocess.run(["bash", "-n", os.path.join(TOOL, "drive.sh")], check=True)
@@ -111,17 +134,29 @@ def main():
     r.add_argument("--level", type=int, default=1, choices=range(1, 11))
     r.add_argument("--display", type=int, default=120)
     r.add_argument("--fire", action="store_true", help="change the aim and fire every 5 s")
+    r.add_argument("--watch", default="-", help="hardware watchpoints addr:len:r|w|a,... (at most 4)")
+    r.add_argument("--break", dest="brk", default="-", help="extra breakpoints addr,... (event 'break')")
+    r.add_argument("--input", default="-", help="xdotool script name under ~/ballerburg-captures/runs/, run after match start")
+    r.add_argument("--hits", type=int, default=50, help="logged hits per watch/break")
+    r.add_argument("--early", action="store_true", help="attach gdb in the main menu, before level setup")
+    r.add_argument("--mode", default="action", choices=("action", "schnell", "taktik", "strategie", "frei"),
+                   help="game mode tab (Action has no building or research)")
     s = sub.add_parser("summary")
     s.add_argument("ids", nargs="+")
+    pr = sub.add_parser("probes")
+    pr.add_argument("id")
     a = ap.parse_args()
     if a.cmd == "up":
         up()
     elif a.cmd == "down":
         podman("rm", "-f", "-t", "2", NAME)
     elif a.cmd == "run":
-        return subprocess.run(command(a.id, a.display, a.level, a.seconds, a.seed, a.fire)).returncode
+        return subprocess.run(command(a.id, a.display, a.level, a.seconds, a.seed, a.fire,
+                                      a.watch, a.brk, a.input, a.hits, a.early, a.mode)).returncode
     elif a.cmd == "matrix":
         return matrix(a.seconds, a.seed)
+    elif a.cmd == "probes":
+        print(json.dumps(probes(a.id), indent=1))
     else:
         for i in a.ids:
             print(json.dumps(summary(i)))
