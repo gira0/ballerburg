@@ -36,6 +36,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 import receiver_flow as rf  # noqa: E402
+import import_pops as ip  # noqa: E402
 
 EXPORT = rf.EXPORT
 OUT = ROOT / 'extracted_out' / 'receiver-values'
@@ -98,6 +99,48 @@ class ValueAnalysis(Base):
                 if op == 'RET':
                     pops.add((rf.imm_of(dst) if dst.startswith('#') else 0) or 0)
             self.retpop[fn] = pops.pop() if len(pops) == 1 else None
+        # P1.4o: a function without RET ends in a jump (thunk or tail call). It pops what its jump target pops:
+        # direct JMP to a function, or an import jump with a known pop. Iterated to a fixed point.
+        self.import_pop = {site: v[3] for site, v in ip.import_pops().items()}
+        self.slot_import_pop = ip.import_slot_pops()
+        tail = {}
+        for fn, blocks in blocks_by_fn.items():
+            if self.retpop.get(fn) is None and not any(b[-1][1] == 'RET' for b in blocks):
+                ends = [b[-1] for b in blocks if b[-1][1] == 'JMP']
+                if len(ends) == 1 and len(blocks) and blocks[-1][-1][1] == 'JMP':
+                    pc, _, dst, _, _ = blocks[-1][-1]
+                    tail[fn] = ('fn', rf.imm_of(dst)) if dst.startswith('#') else ('import', fn)
+        # the thunks' IAT slots, read from the PE file (the flow export keeps no operand for `jmp [mem]`)
+        self.thunk_slot = ip.thunk_slots(EXE, [fn for fn, (k, _) in tail.items() if k == 'import'])
+        for _ in range(8):
+            changed = False
+            for fn, (kind, tgt) in tail.items():
+                if self.retpop.get(fn) is not None:
+                    continue
+                pop = None
+                if kind == 'fn' and tgt in self.retpop:
+                    pop = self.retpop.get(tgt)
+                elif kind == 'import':                 # thunk `jmp [IAT slot]`: pop of that import
+                    slot = self.thunk_slot.get(tgt)
+                    pop = self.slot_import_pop.get(slot) if slot is not None else None
+                if pop is not None:
+                    self.retpop[fn] = pop
+                    changed = True
+            if not changed:
+                break
+        self.tail_pop_fns = sum(1 for fn in tail if self.retpop.get(fn) is not None)
+        # P1.4o: stdcall pop of an indirect call through a vtable slot. A call [reg+4s] goes to slot s of
+        # some vtable; if every vtable's slot s is a known function with the same RET pop, that pop is the
+        # callee's pop for this call. Unknown or disagreeing slots keep ESP unknown.
+        by_slot = {}
+        for vt, slots in tables.items():
+            for s, f in enumerate(slots):
+                by_slot.setdefault(s, set()).add(self.retpop.get(f) if f in fns else None)
+        self.slot_pop = {s: next(iter(v)) for s, v in by_slot.items()
+                         if len(v) == 1 and None not in v}
+        # P1.4o: stdcall pop (or 0 for cdecl) of each import call: self.import_pop, set above
+        self.stats = {'calls': 0, 'esp_known_before': 0, 'slot_pop_restored': 0, 'import_pop_restored': 0,
+                      'ret': 0, 'ret_esp_known': 0, 'ret_esp_ok': 0}
 
     # ---- stores into the value maps: absent = no value yet, None = unknown ----
     @staticmethod
@@ -163,6 +206,13 @@ class ValueAnalysis(Base):
             if op == 'CALL':
                 self.do_call(state, fn, pc, dst, record)
                 continue
+            if op == 'RET' and record:
+                # P1.4o check: at RET the return address is at ESP offset 0 when the frame is known
+                self.stats['ret'] += 1
+                k = sp_of(state.get('ESP'))
+                if k is not None:
+                    self.stats['ret_esp_known'] += 1
+                    self.stats['ret_esp_ok'] += (k == 0)
             if op == 'PUSH':
                 v = self.value(state, dst, fn)
                 if has_sp(v):
@@ -292,8 +342,35 @@ class ValueAnalysis(Base):
         # the callee may write its own argument slots, which are our pushed frame slots
         if esp is not None:
             state['STK'] = {a: (None if a >= esp else v) for a, v in stk.items()}
-        if callee in self.fns and esp is not None and self.retpop.get(callee) is not None:
-            state['ESP'] = frozenset({(SP, esp + self.retpop[callee])})
+        if record:
+            self.stats['calls'] += 1
+            self.stats['esp_known_before'] += esp is not None
+            if esp is None:   # P1.4o: why the frame is lost at this call (the first loss only, see notes)
+                if callee in self.fns:
+                    cause = 'direct_retpop_unknown' if self.retpop.get(callee) is None else 'direct_after_loss'
+                elif pc in self.import_pop:
+                    cause = 'import_pop_unknown' if self.import_pop[pc] is None else 'import_after_loss'
+                elif dst.startswith('@'):
+                    cause = 'mem_slot_unknown' if rf.parse_mem(dst)[1] is None or rf.parse_mem(dst)[1] % 4 else 'mem_other'
+                    cause = cause if (rf.parse_mem(dst)[0] is None) else cause
+                else:
+                    cause = 'reg_indirect'
+                self.stats['loss.' + cause] = self.stats.get('loss.' + cause, 0) + 1
+        pop = None
+        if callee in self.fns:
+            pop = self.retpop.get(callee)
+        elif pc in self.import_pop:
+            pop = self.import_pop[pc]
+            if record and pop is not None:
+                self.stats['import_pop_restored'] += 1
+        elif dst.startswith('@') and esp is not None:
+            base, disp = rf.parse_mem(dst)
+            if base is not None and disp is not None and disp % 4 == 0:
+                pop = self.slot_pop.get(disp // 4)   # P1.4o: indirect call through a vtable slot
+                if record and pop is not None:
+                    self.stats['slot_pop_restored'] += 1
+        if esp is not None and pop is not None:
+            state['ESP'] = frozenset({(SP, esp + pop)})
         else:
             state['ESP'] = None
         for r in CALLER_SAVED:
@@ -401,6 +478,7 @@ def main_values(export, out):
     report['retv_functions'] = len(an.retv)
     report['retv_unknown'] = sum(1 for v in an.retv.values() if v is None)
     report['nonconverged_functions'] = an.nonconv
+    report['frame_stats'] = dict(an.stats, slot_pop_slots=len(an.slot_pop), tail_pop_fns=an.tail_pop_fns)
     (out / 'summary.json').write_text(json.dumps(report, indent=2, sort_keys=True, default=str) + '\n')
     return report, res, rows
 
@@ -420,9 +498,14 @@ def selfcheck():
     assert report['field_facts'] == 0 and report['reg_call_sites_with_value'] == 0, report
     assert report['nonconverged_functions'] == 0, report['nonconverged_functions']
     # new channels: arguments from direct calls and return values (counts asserted from the run)
-    assert report['arg_keys'] == 7043 and report['arg_values'] == 1058, (report['arg_keys'], report['arg_values'])
-    assert report['arg_keys_unknown'] == 6674, report['arg_keys_unknown']
-    assert report['retv_functions'] == 3190 and report['retv_unknown'] == 2733, report
+    assert report['arg_keys'] == 7136 and report['arg_values'] == 1072, (report['arg_keys'], report['arg_values'])
+    assert report['arg_keys_unknown'] == 6767, report['arg_keys_unknown']
+    assert report['retv_functions'] == 3190 and report['retv_unknown'] == 2732, report
+    # P1.4o: frame counts (the ESP-known calls rise from 6443 (P1.4n) to 6590; RET checks 2444 of 2447 hold)
+    fs = report['frame_stats']
+    assert fs['calls'] == 15886 and fs['esp_known_before'] == 6590, fs
+    assert fs['import_pop_restored'] == 242 and fs['slot_pop_restored'] == 14, fs
+    assert fs['tail_pop_fns'] == 355 and fs['ret_esp_known'] == 2447 and fs['ret_esp_ok'] == 2444, fs
     p = report['exact_partition']
     assert (p['game'], p['mfc'], p['shared_mfc_callees'], p['other']) == (78, 905, 434, 2347), p
     b = report['bounded_partition']
