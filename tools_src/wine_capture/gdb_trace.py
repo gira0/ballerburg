@@ -6,6 +6,8 @@ Optional: TRACE_SEED=<n> replaces the argument of the level-load srand call (mar
 Optional: TRACE_WATCH=addr:len:r|w|a,...  hardware watchpoints (x86: at most 4 in all), event "watch".
 Optional: TRACE_BREAK=addr,...           extra breakpoints, event "break" (registers + 8 stack dwords).
 TRACE_HITS=<n> (default 50) caps the logged hits per watch/break; later hits are only counted.
+TRACE_BUCKET_S=<s> (default 0 = off) also counts every hit per (watch/break, eip, game-time bucket of s seconds);
+the counts are logged once at the end as event "buckets" (rows: name, eip, bucket start s, hits).
 `--selfcheck` (plain Python, no gdb) asserts that the trace points are the expected instructions.
 """
 import collections
@@ -100,11 +102,16 @@ def trace():
         return {r: int(gdb.parse_and_eval("(unsigned int)$" + r)) for r in
                 ("eip", "eax", "ebx", "ecx", "edx", "esi", "edi", "ebp", "esp")}
 
+    bucket_s = float(os.environ.get("TRACE_BUCKET_S", "0") or 0)
+    buckets = collections.Counter()
+
     def probe(kind, name, **kw):
         hits[name] += 1
+        r = regs()
+        if bucket_s:
+            buckets[(name, hex(r["eip"]), int(st["game_s"] // bucket_s) * bucket_s)] += 1
         if hits[name] > cap:
             return
-        r = regs()
         try:
             stack = mem(r["esp"], "8I")
         except gdb.error:
@@ -215,6 +222,8 @@ def trace():
     try:
         # P4.7c: byte v = [0x2399882 + side*0x144] with its neighbours, for side 0..3, and the current player index
         log("probe_counts", hits=dict(hits))
+        if bucket_s:
+            log("buckets", bucket_s=bucket_s, rows=[[n, e, b, c] for (n, e, b), c in sorted(buckets.items())])
         log("end", side_bytes=[mem(0x2399880 + 0x144 * i, "12B") for i in range(4)], player=mem(0x2378C77, "b"),
             level_bytes=levels(), reason="limit" if st["game_s"] >= limit else "interrupted or exited")
     except gdb.error:

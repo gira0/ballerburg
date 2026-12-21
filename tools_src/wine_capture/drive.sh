@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs inside the capture container (started by tools_src/wine_capture.py). Output goes to /out, outside the repo.
 #   drive.sh install                     install the game from /media into /root/base
-#   drive.sh run <run_id> <display> <level> <game_seconds> <wall_cap_s> <seed|-> <fire 0|1> [watch] [break] [input] [hits] [early] [mode] [nav]
+#   drive.sh run <run_id> <display> <level> <game_seconds> <wall_cap_s> <seed|-> <fire 0|1> [watch] [break] [input] [hits] [early] [mode] [nav] [bucket_s]
 #   nav: plain file under /out with its own menu steps (replaces the Freies Spiel steps); it calls start_match before its start click
 set -u
 export WINEDLLOVERRIDES='mscoree,mshtml=' LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=2 WINEDEBUG=-all
@@ -27,7 +27,7 @@ if [ "$1" = install ]; then
   echo "installed files=${last%%:*} $(wine --version)"; exit 0
 fi
 
-RUN=$2; export DISPLAY=:$3; LEVEL=$4; SECS=$5; CAP=$6; SEED=$7; FIRE=$8; WATCH=${9:--}; BREAK=${10:--}; INPUT=${11:--}; HITS=${12:-50}; EARLY=${13:-0}; MODE=${14:-action}; NAV=${15:--}
+RUN=$2; export DISPLAY=:$3; LEVEL=$4; SECS=$5; CAP=$6; SEED=$7; FIRE=$8; WATCH=${9:--}; BREAK=${10:--}; INPUT=${11:--}; HITS=${12:-50}; EARLY=${13:-0}; MODE=${14:-action}; NAV=${15:--}; BUCKET=${16:-0}
 O=/out/$RUN; mkdir -p "$O"; export WINEPREFIX=/root/run_$RUN
 rm -rf -- "/root/run_${RUN:?}"; cp -a --reflink=auto /root/base "$WINEPREFIX"
 setsid Xvfb $DISPLAY -screen 0 800x600x24 +extension GLX >/dev/null 2>&1 & XP=$!; wait_x
@@ -66,7 +66,7 @@ act() {  # one input, then wait until the screen changed and settled
 }
 attach() {  # start the gdb tracer on the game process and wait until it is armed
   PID=$(pid_of ballerburg.exe); [ -n "$PID" ] || fail "no game process"
-  export TRACE_OUT=$O/trace.jsonl TRACE_SECONDS=$SECS TRACE_SEED=$SEED TRACE_WATCH=$WATCH TRACE_BREAK=$BREAK TRACE_HITS=$HITS
+  export TRACE_OUT=$O/trace.jsonl TRACE_SECONDS=$SECS TRACE_SEED=$SEED TRACE_WATCH=$WATCH TRACE_BREAK=$BREAK TRACE_HITS=$HITS TRACE_BUCKET_S=$BUCKET
   timeout -s INT -k 10 "$CAP" gdb -q -nx -batch -ex "source /tool/gdb_trace.py" -p "$PID" >"$O/gdb.log" 2>&1 & G=$!
   # -p is processed before -ex commands, so the tracer sees an attached process
   for _ in $(seq 300); do grep -q '"ev": "armed"' "$O/trace.jsonl" 2>/dev/null && break; kill -0 $G 2>/dev/null || fail "gdb ended early"; sleep 0.1; done
