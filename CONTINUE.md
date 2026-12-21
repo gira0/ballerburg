@@ -52,6 +52,10 @@ git status --short | head
    `todo` in phase order (P0 → P8). Other workers may be on the next `todo` already: check the open PRs
    (`gh api 'repos/gira0/ballerburg/pulls?state=open' --jq '.[].title'`) and skip tasks they cover (also `state=closed` for recently merged ones). Respect the gates: do not start P8 game-logic porting before
    P7 golden vectors exist; P2 (data extractor) unblocks P5 and P8 assets.
+   **Local-only tasks:** tasks marked `"where": "local"` (shown as `[local]`) need the owner's PC: the
+   runtime capture (original under Wine in a podman container without network, `tools_src/wine_capture.py`,
+   see notes/P7.1-runtime-capture-runbook.md). Cloud sessions use `tasks.py next --cloud` and
+   `tasks.py list --cloud` and skip them. Mark a new task that needs a capture with `tasks.py where <id> local`.
 2. **New task ids** (`tasks.py add`): parallel workers have picked the same id twice (P1.4e, P4.1f). Right
    before adding, `git fetch origin` and list `origin/main`'s `tracker/tasks/` plus open/merged PR titles,
    then take the next free suffix. If your id still collides at merge time, rename yours, not theirs.
