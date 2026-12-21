@@ -42,12 +42,12 @@ def up():
 
 
 def command(run_id, display, level, seconds, seed, fire, watch="-", brk="-", script="-", hits=50, early=False, mode="action",
-            nav="-"):
+            nav="-", bucket=0):
     if not run_id.replace("_", "").isalnum():
         sys.exit("run id: letters, digits and _ only")
     return ["podman", "exec", NAME, "timeout", str(int(seconds * 1.5) + 180), "bash", "/tool/drive.sh", "run", run_id,
             str(display), str(level), str(seconds), str(int(seconds * 1.4) + 30), str(seed), str(int(fire)),
-            watch or "-", brk or "-", script or "-", str(hits), str(int(early)), mode, nav or "-"]
+            watch or "-", brk or "-", script or "-", str(hits), str(int(early)), mode, nav or "-", str(bucket)]
 
 
 def lan_command(run_id, host_display, client_display, seconds, fire, wind, wind_change):
@@ -101,28 +101,34 @@ def summary(run_id):
 
 def probes(run_id):
     """watch/break hits grouped by (point, eip): count, first value, first stack top (return-address candidates)"""
-    ev = [e for e in load(os.path.join(OUT, run_id, "trace.jsonl")) if e["ev"] in ("watch", "break", "probe_counts")]
+    ev = [e for e in load(os.path.join(OUT, run_id, "trace.jsonl")) if e["ev"] in ("watch", "break", "probe_counts", "buckets")]
     groups = collections.OrderedDict()
-    total = {}
+    total, buckets = {}, None
     for e in ev:
         if e["ev"] == "probe_counts":
             total = e["hits"]
+            continue
+        if e["ev"] == "buckets":   # --bucket runs: all hits per (point, eip, game-time bucket), not only the logged ones
+            buckets = {"bucket_s": e["bucket_s"], "rows": e["rows"]}
             continue
         k = (e["ev"], e["at"], e["regs"]["eip"])
         g = groups.setdefault(k, {"ev": e["ev"], "at": e["at"], "eip": e["regs"]["eip"], "logged": 0,
                                   "first_game_s": e["game_s"], "value": e.get("value"), "stack": e["stack"]})
         g["logged"] += 1
-    return {"run": run_id, "total_hits": total, "groups": list(groups.values())}
+    out = {"run": run_id, "total_hits": total, "groups": list(groups.values())}
+    if buckets:
+        out["buckets"] = buckets
+    return out
 
 
 def selfcheck():
     assert SCENARIOS == {"S02": 1, "S03": 5, "S04": 10}
     c = command("x_1", 111, 5, 240, 7, True)
-    assert c[c.index("run"):] == ["run", "x_1", "111", "5", "240", "366", "7", "1", "-", "-", "-", "50", "0", "action", "-"], c
+    assert c[c.index("run"):] == ["run", "x_1", "111", "5", "240", "366", "7", "1", "-", "-", "-", "50", "0", "action", "-", "0"], c
     c = command("x_2", 112, 1, 60, "-", False, "0x221efc4:4:a", "0x4063c0", "x_2.sh", 10)
-    assert c[-7:] == ["0x221efc4:4:a", "0x4063c0", "x_2.sh", "10", "0", "action", "-"], c
-    c = command("x_3", 113, 1, 60, "-", False, nav="camp.sh")
-    assert c[-1] == "camp.sh" and c[c.index("run") + 1] == "x_3", c
+    assert c[-8:] == ["0x221efc4:4:a", "0x4063c0", "x_2.sh", "10", "0", "action", "-", "0"], c
+    c = command("x_3", 113, 1, 60, "-", False, nav="camp.sh", bucket=10)
+    assert c[-2:] == ["camp.sh", "10"] and c[c.index("run") + 1] == "x_3", c
     assert NAME == os.environ.get("BALLERBURG_CAPTURE_NAME", "ballerburg-capture"), NAME
     assert MEDIA == os.path.realpath(MEDIA), MEDIA   # the podman mount source is the real path
     driver = open(os.path.join(TOOL, "drive.sh")).read()
@@ -157,6 +163,7 @@ def main():
     r.add_argument("--hits", type=int, default=50, help="logged hits per watch/break")
     r.add_argument("--early", action="store_true", help="attach gdb in the main menu, before level setup")
     r.add_argument("--nav", default="-", help="menu script under ~/ballerburg-captures/runs/ that replaces the Freies Spiel menu steps; it must call start_match")
+    r.add_argument("--bucket", type=float, default=0, help="count every watch/break hit per (point, eip, game-time bucket of this many seconds); 0 = off")
     r.add_argument("--mode", default="action", choices=("action", "schnell", "taktik", "strategie", "frei"),
                    help="game mode tab (Action has no building or research)")
     lp = sub.add_parser("lan")
@@ -177,7 +184,7 @@ def main():
         podman("rm", "-f", "-t", "2", NAME)
     elif a.cmd == "run":
         return subprocess.run(command(a.id, a.display, a.level, a.seconds, a.seed, a.fire,
-                                      a.watch, a.brk, a.input, a.hits, a.early, a.mode, a.nav)).returncode
+                                      a.watch, a.brk, a.input, a.hits, a.early, a.mode, a.nav, a.bucket)).returncode
     elif a.cmd == "lan":
         return subprocess.run(lan_command(a.id, a.display, a.display + 1, a.seconds, a.fire, a.wind,
                                           a.wind_change)).returncode
