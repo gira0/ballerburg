@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**161 / 189 tasks done (85%)** `██████████████████████████░░░░`
+**162 / 189 tasks done (85%)** `██████████████████████████░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -13,7 +13,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P1 Static inventory | `█████████████████░░░` | 20/23 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 35/38 |
 | P3 Program structure | `████████████████████` | 16/16 |
-| P4 Game logic | `█████████████████░░░` | 60/71 |
+| P4 Game logic | `█████████████████░░░` | 61/71 |
 | P5 UI & content | `█████████████████░░░` | 6/7 |
 | P6 Networking & side programs | `████████████████░░░░` | 11/14 |
 | P7 Dynamic verification | `██████████████████░░` | 7/8 |
@@ -142,7 +142,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.1r` Name object ids 0x11a-0x11d and the spawn fields of record 0x51ef10
 - ✅ `P4.1s` Decode spawn fields f0-f3 (+0xc0, +0xc4, +0xc8, +0x20) of upgrade spawns
 - ✅ `P4.1t` Find the renderer reader of spawn field f3 (+0x20) of upgrade nodes
-- 🟥 `P4.1u` Capture a cannon in play (build one via input script) and watch the cannon model slots
+- ✅ `P4.1u` Capture a cannon in play (build one via input script) and watch the cannon model slots
 - ✅ `P4.2` Terrain generation + RNG (seed, algorithm)
 - ✅ `P4.2b` Terrain height lookup (FUN_00401540) and object store (FUN_0044d0c0): reproduce and trace the renderer
 - ✅ `P4.2c` RNG state before level load: which draws precede FUN_00436330's scatter call
