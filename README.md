@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**163 / 224 tasks done (72%)** `██████████████████████░░░░░░░░`
+**165 / 225 tasks done (73%)** `██████████████████████░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -13,7 +13,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P1 Static inventory | `████████████████░░░░` | 21/26 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 35/42 |
 | P3 Program structure | `███████████████░░░░░` | 16/22 |
-| P4 Game logic | `██████████████░░░░░░` | 61/85 |
+| P4 Game logic | `███████████████░░░░░` | 63/86 |
 | P5 UI & content | `██████████░░░░░░░░░░` | 6/12 |
 | P6 Networking & side programs | `█████████████░░░░░░░` | 11/17 |
 | P7 Dynamic verification | `██████████████████░░` | 7/8 |
@@ -140,11 +140,11 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.1c` Castle record layout (4 x 0x48 table, fields, state block)
 - 🟥 `P4.1d` Cannon sub-record fields (12-byte entries at player +0xc2, slot records 0x40)
 - ✅ `P4.1e` Explain plateau.99 (16,364 bytes, no terminator)
-- 🟥 `P4.1f` Locate cannon records (not in the P4.1d grid)
+- ✅ `P4.1f` Locate cannon records (not in the P4.1d grid)
 - ✅ `P4.1g` Identify castle position and state fields (0x23809f0 / 0xb06 tables)
 - ✅ `P4.1h` Trace the second plateau name table and decode plateau.99 body
 - ✅ `P4.1i` Locate castle position (x, y) on the plateau
-- 🟥 `P4.1j` Find the cannon record consumer of the model globals (P4.1f)
+- ✅ `P4.1j` Find the cannon record consumer of the model globals (P4.1f)
 - ✅ `P4.1k` Enumerate readers of the cannon model bank 0x0221eb50 (object-tree walker and spawn path)
 - ✅ `P4.1l` Locate plateau cell anchor (op 0x1d) and relate it to castle position
 - ✅ `P4.1m` Reconcile plateau cell anchor (op 0x1d) with the start-cell castle centre (PR 79)
@@ -156,6 +156,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.1s` Decode spawn fields f0-f3 (+0xc0, +0xc4, +0xc8, +0x20) of upgrade spawns
 - ✅ `P4.1t` Find the renderer reader of spawn field f3 (+0x20) of upgrade nodes
 - ✅ `P4.1u` Capture a cannon in play (build one via input script) and watch the cannon model slots
+- ⬜ `P4.1v` Per-cannon game state (owner, aim, power, damage): find the record behind the carriage/barrel scene nodes; candidates node +0xe8/+0xec
 - ✅ `P4.2` Terrain generation + RNG (seed, algorithm)
 - ✅ `P4.2b` Terrain height lookup (FUN_00401540) and object store (FUN_0044d0c0): reproduce and trace the renderer
 - ✅ `P4.2c` RNG state before level load: which draws precede FUN_00436330's scatter call
