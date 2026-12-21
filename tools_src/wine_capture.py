@@ -22,7 +22,9 @@ import sys
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 TOOL = os.path.join(REPO, "tools_src", "wine_capture")
 OUT = os.path.expanduser("~/ballerburg-captures/runs")
-NAME, IMAGE = "ballerburg-capture", "localhost/ballerburg-capture"
+NAME = os.environ.get("BALLERBURG_CAPTURE_NAME", "ballerburg-capture")      # override: a worktree's own container
+IMAGE = os.environ.get("BALLERBURG_CAPTURE_IMAGE", "localhost/ballerburg-capture")
+MEDIA = os.path.realpath(os.environ.get("BALLERBURG_MEDIA", os.path.join(REPO, "extracted")))  # read-only game copy
 SCENARIOS = {"S02": 1, "S03": 5, "S04": 10}
 
 
@@ -34,7 +36,7 @@ def up():
     os.makedirs(OUT, exist_ok=True)
     podman("build", "-q", "-t", IMAGE, TOOL)
     podman("run", "-d", "--init", "--name", NAME, "--network=none", "--cpus=16", "--memory=6g", "--pids-limit=2048",
-           "--security-opt", "label=disable", "-v", REPO + "/extracted:/media:ro", "-v", TOOL + ":/tool:ro",
+           "--security-opt", "label=disable", "-v", MEDIA + ":/media:ro", "-v", TOOL + ":/tool:ro",
            "-v", OUT + ":/out", IMAGE, "sleep", "8h")
     podman("exec", NAME, "timeout", "400", "bash", "/tool/drive.sh", "install")
 

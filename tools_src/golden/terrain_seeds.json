@@ -1,0 +1,1039 @@
+{
+ "lcg": {
+  "increment": "0x269ec3",
+  "modulus": "2^32",
+  "multiplier": "0x343fd",
+  "rand": "(state >> 16) & 0x7fff",
+  "srand_argument": "timeGetTime() & 0xffff at each level load (notes/P4.2c)"
+ },
+ "pairs": [
+  {
+   "clock_seed": 20076,
+   "forced": true,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 60204,
+   "rand_state_at_scatter_enter": null,
+   "run": "L10_match",
+   "seed": 60204
+  },
+  {
+   "clock_seed": 63320,
+   "forced": true,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 60204,
+   "rand_state_at_scatter_enter": null,
+   "run": "S02_r1",
+   "seed": 60204
+  },
+  {
+   "clock_seed": 64446,
+   "forced": true,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 60204,
+   "rand_state_at_scatter_enter": null,
+   "run": "S02_r2",
+   "seed": 60204
+  },
+  {
+   "clock_seed": 58419,
+   "forced": true,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 60204,
+   "rand_state_at_scatter_enter": null,
+   "run": "S02_r3",
+   "seed": 60204
+  },
+  {
+   "clock_seed": 629,
+   "forced": true,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 60204,
+   "rand_state_at_scatter_enter": null,
+   "run": "S03_r1",
+   "seed": 60204
+  },
+  {
+   "clock_seed": 1744,
+   "forced": true,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 60204,
+   "rand_state_at_scatter_enter": null,
+   "run": "S03_r2",
+   "seed": 60204
+  },
+  {
+   "clock_seed": 61258,
+   "forced": true,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 60204,
+   "rand_state_at_scatter_enter": null,
+   "run": "S03_r3",
+   "seed": 60204
+  },
+  {
+   "clock_seed": 1360,
+   "forced": true,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 60204,
+   "rand_state_at_scatter_enter": null,
+   "run": "S04_r1",
+   "seed": 60204
+  },
+  {
+   "clock_seed": 2467,
+   "forced": true,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 60204,
+   "rand_state_at_scatter_enter": null,
+   "run": "S04_r2",
+   "seed": 60204
+  },
+  {
+   "clock_seed": 61964,
+   "forced": true,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 60204,
+   "rand_state_at_scatter_enter": null,
+   "run": "S04_r3",
+   "seed": 60204
+  },
+  {
+   "clock_seed": 65532,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 65532,
+   "rand_state_at_scatter_enter": null,
+   "run": "early_1",
+   "seed": 65532
+  },
+  {
+   "clock_seed": 18570,
+   "forced": true,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 60204,
+   "rand_state_at_scatter_enter": null,
+   "run": "lv1",
+   "seed": 60204
+  },
+  {
+   "clock_seed": 57034,
+   "forced": true,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 60204,
+   "rand_state_at_scatter_enter": null,
+   "run": "lv10",
+   "seed": 60204
+  },
+  {
+   "clock_seed": 19348,
+   "forced": true,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 60204,
+   "rand_state_at_scatter_enter": null,
+   "run": "lv2",
+   "seed": 60204
+  },
+  {
+   "clock_seed": 20031,
+   "forced": true,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 60204,
+   "rand_state_at_scatter_enter": null,
+   "run": "lv3",
+   "seed": 60204
+  },
+  {
+   "clock_seed": 20714,
+   "forced": true,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 60204,
+   "rand_state_at_scatter_enter": null,
+   "run": "lv4",
+   "seed": 60204
+  },
+  {
+   "clock_seed": 21430,
+   "forced": true,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 60204,
+   "rand_state_at_scatter_enter": null,
+   "run": "lv5",
+   "seed": 60204
+  },
+  {
+   "clock_seed": 57055,
+   "forced": true,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 60204,
+   "rand_state_at_scatter_enter": null,
+   "run": "lv6",
+   "seed": 60204
+  },
+  {
+   "clock_seed": 57033,
+   "forced": true,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 60204,
+   "rand_state_at_scatter_enter": null,
+   "run": "lv7",
+   "seed": 60204
+  },
+  {
+   "clock_seed": 57045,
+   "forced": true,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 60204,
+   "rand_state_at_scatter_enter": null,
+   "run": "lv8",
+   "seed": 60204
+  },
+  {
+   "clock_seed": 57037,
+   "forced": true,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 60204,
+   "rand_state_at_scatter_enter": null,
+   "run": "lv9",
+   "seed": 60204
+  },
+  {
+   "clock_seed": 63074,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 63074,
+   "rand_state_at_scatter_enter": null,
+   "run": "mode_1",
+   "seed": 63074
+  },
+  {
+   "clock_seed": 53795,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 53795,
+   "rand_state_at_scatter_enter": null,
+   "run": "p24o_1",
+   "seed": 53795
+  },
+  {
+   "clock_seed": 26703,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 26703,
+   "rand_state_at_scatter_enter": null,
+   "run": "p24o_2",
+   "seed": 26703
+  },
+  {
+   "clock_seed": 48794,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 48794,
+   "rand_state_at_scatter_enter": null,
+   "run": "p24o_3",
+   "seed": 48794
+  },
+  {
+   "clock_seed": 9512,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 9512,
+   "rand_state_at_scatter_enter": null,
+   "run": "p24o_4",
+   "seed": 9512
+  },
+  {
+   "clock_seed": 25135,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 25135,
+   "rand_state_at_scatter_enter": null,
+   "run": "p24r_1",
+   "seed": 25135
+  },
+  {
+   "clock_seed": 18187,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 18187,
+   "rand_state_at_scatter_enter": null,
+   "run": "p24r_2",
+   "seed": 18187
+  },
+  {
+   "clock_seed": 35554,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 35554,
+   "rand_state_at_scatter_enter": null,
+   "run": "p41f_1",
+   "seed": 35554
+  },
+  {
+   "clock_seed": 2442,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 2442,
+   "rand_state_at_scatter_enter": null,
+   "run": "p41f_2",
+   "seed": 2442
+  },
+  {
+   "clock_seed": 28253,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 28253,
+   "rand_state_at_scatter_enter": null,
+   "run": "p41f_3",
+   "seed": 28253
+  },
+  {
+   "clock_seed": 27903,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 27903,
+   "rand_state_at_scatter_enter": null,
+   "run": "p41f_4",
+   "seed": 27903
+  },
+  {
+   "clock_seed": 2744,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 2744,
+   "rand_state_at_scatter_enter": null,
+   "run": "p41f_in1",
+   "seed": 2744
+  },
+  {
+   "clock_seed": 10323,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 10323,
+   "rand_state_at_scatter_enter": null,
+   "run": "p41f_s1",
+   "seed": 10323
+  },
+  {
+   "clock_seed": 6197,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 6197,
+   "rand_state_at_scatter_enter": null,
+   "run": "p41f_s2",
+   "seed": 6197
+  },
+  {
+   "clock_seed": 31785,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 31785,
+   "rand_state_at_scatter_enter": null,
+   "run": "p41o_1",
+   "seed": 31785
+  },
+  {
+   "clock_seed": 12322,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 12322,
+   "rand_state_at_scatter_enter": null,
+   "run": "p41o_2",
+   "seed": 12322
+  },
+  {
+   "clock_seed": 49505,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 49505,
+   "rand_state_at_scatter_enter": null,
+   "run": "p41o_3",
+   "seed": 49505
+  },
+  {
+   "clock_seed": 14223,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 14223,
+   "rand_state_at_scatter_enter": null,
+   "run": "p41o_4",
+   "seed": 14223
+  },
+  {
+   "clock_seed": 22350,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 22350,
+   "rand_state_at_scatter_enter": null,
+   "run": "p41o_5",
+   "seed": 22350
+  },
+  {
+   "clock_seed": 18523,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 18523,
+   "rand_state_at_scatter_enter": null,
+   "run": "p41u_1",
+   "seed": 18523
+  },
+  {
+   "clock_seed": 41134,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 41134,
+   "rand_state_at_scatter_enter": null,
+   "run": "p41u_2",
+   "seed": 41134
+  },
+  {
+   "clock_seed": 1344,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 1344,
+   "rand_state_at_scatter_enter": null,
+   "run": "p41u_3",
+   "seed": 1344
+  },
+  {
+   "clock_seed": 63432,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 63432,
+   "rand_state_at_scatter_enter": null,
+   "run": "p41u_4",
+   "seed": 63432
+  },
+  {
+   "clock_seed": 26070,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 26070,
+   "rand_state_at_scatter_enter": null,
+   "run": "p41u_5",
+   "seed": 26070
+  },
+  {
+   "clock_seed": 34941,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 34941,
+   "rand_state_at_scatter_enter": null,
+   "run": "p41u_6",
+   "seed": 34941
+  },
+  {
+   "clock_seed": 27979,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 27979,
+   "rand_state_at_scatter_enter": null,
+   "run": "p41u_7",
+   "seed": 27979
+  },
+  {
+   "clock_seed": 33355,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 33355,
+   "rand_state_at_scatter_enter": null,
+   "run": "p45b_1",
+   "seed": 33355
+  },
+  {
+   "clock_seed": 7511,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 7511,
+   "rand_state_at_scatter_enter": null,
+   "run": "p45b_2",
+   "seed": 7511
+  },
+  {
+   "clock_seed": 61816,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 61816,
+   "rand_state_at_scatter_enter": null,
+   "run": "p45b_3",
+   "seed": 61816
+  },
+  {
+   "clock_seed": 59205,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 59205,
+   "rand_state_at_scatter_enter": null,
+   "run": "p45b_4",
+   "seed": 59205
+  },
+  {
+   "clock_seed": 712,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 712,
+   "rand_state_at_scatter_enter": null,
+   "run": "p45c_163",
+   "seed": 712
+  },
+  {
+   "clock_seed": 13900,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 13900,
+   "rand_state_at_scatter_enter": null,
+   "run": "p45k_1",
+   "seed": 13900
+  },
+  {
+   "clock_seed": 29382,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 29382,
+   "rand_state_at_scatter_enter": null,
+   "run": "p45k_2",
+   "seed": 29382
+  },
+  {
+   "clock_seed": 41880,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 41880,
+   "rand_state_at_scatter_enter": null,
+   "run": "p45k_3",
+   "seed": 41880
+  },
+  {
+   "clock_seed": 45831,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 45831,
+   "rand_state_at_scatter_enter": null,
+   "run": "p45k_4",
+   "seed": 45831
+  },
+  {
+   "clock_seed": 27532,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 27532,
+   "rand_state_at_scatter_enter": null,
+   "run": "p45k_5",
+   "seed": 27532
+  },
+  {
+   "clock_seed": 53411,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 53411,
+   "rand_state_at_scatter_enter": null,
+   "run": "p45k_6",
+   "seed": 53411
+  },
+  {
+   "clock_seed": 1683,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 1683,
+   "rand_state_at_scatter_enter": null,
+   "run": "p45k_m_schnell",
+   "seed": 1683
+  },
+  {
+   "clock_seed": 12271,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 12271,
+   "rand_state_at_scatter_enter": null,
+   "run": "p45k_m_strategie",
+   "seed": 12271
+  },
+  {
+   "clock_seed": 15059,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 15059,
+   "rand_state_at_scatter_enter": null,
+   "run": "p46h2_1",
+   "seed": 15059
+  },
+  {
+   "clock_seed": 46347,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 46347,
+   "rand_state_at_scatter_enter": null,
+   "run": "p46h2_2",
+   "seed": 46347
+  },
+  {
+   "clock_seed": 57251,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 57251,
+   "rand_state_at_scatter_enter": null,
+   "run": "p46h2_3",
+   "seed": 57251
+  },
+  {
+   "clock_seed": 24820,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 24820,
+   "rand_state_at_scatter_enter": null,
+   "run": "p46h2_4",
+   "seed": 24820
+  },
+  {
+   "clock_seed": 43568,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 43568,
+   "rand_state_at_scatter_enter": null,
+   "run": "p46h2_5",
+   "seed": 43568
+  },
+  {
+   "clock_seed": 11956,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 11956,
+   "rand_state_at_scatter_enter": null,
+   "run": "p46h2_6",
+   "seed": 11956
+  },
+  {
+   "clock_seed": 42471,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 42471,
+   "rand_state_at_scatter_enter": null,
+   "run": "p46h2_7",
+   "seed": 42471
+  },
+  {
+   "clock_seed": 26561,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 26561,
+   "rand_state_at_scatter_enter": null,
+   "run": "p46h2_8",
+   "seed": 26561
+  },
+  {
+   "clock_seed": 48812,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 48812,
+   "rand_state_at_scatter_enter": null,
+   "run": "p46h_early1",
+   "seed": 48812
+  },
+  {
+   "clock_seed": 6466,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 6466,
+   "rand_state_at_scatter_enter": null,
+   "run": "p46h_menu1",
+   "seed": 6466
+  },
+  {
+   "clock_seed": 14734,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 14734,
+   "rand_state_at_scatter_enter": null,
+   "run": "p46h_menu2",
+   "seed": 14734
+  },
+  {
+   "clock_seed": 9411,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 9411,
+   "rand_state_at_scatter_enter": null,
+   "run": "p46h_s1",
+   "seed": 9411
+  },
+  {
+   "clock_seed": 28533,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 28533,
+   "rand_state_at_scatter_enter": null,
+   "run": "p46h_s2",
+   "seed": 28533
+  },
+  {
+   "clock_seed": 52999,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 52999,
+   "rand_state_at_scatter_enter": null,
+   "run": "p46h_s3",
+   "seed": 52999
+  },
+  {
+   "clock_seed": 7375,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 7375,
+   "rand_state_at_scatter_enter": null,
+   "run": "p46h_s4",
+   "seed": 7375
+  },
+  {
+   "clock_seed": 29155,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 29155,
+   "rand_state_at_scatter_enter": null,
+   "run": "p46h_s5",
+   "seed": 29155
+  },
+  {
+   "clock_seed": 50997,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 50997,
+   "rand_state_at_scatter_enter": null,
+   "run": "p46h_s6",
+   "seed": 50997
+  },
+  {
+   "clock_seed": 41552,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 41552,
+   "rand_state_at_scatter_enter": null,
+   "run": "p46h_shot1",
+   "seed": 41552
+  },
+  {
+   "clock_seed": 61214,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 61214,
+   "rand_state_at_scatter_enter": null,
+   "run": "p46h_watch1",
+   "seed": 61214
+  },
+  {
+   "clock_seed": 37453,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 37453,
+   "rand_state_at_scatter_enter": null,
+   "run": "p46o_1",
+   "seed": 37453
+  },
+  {
+   "clock_seed": 44246,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 44246,
+   "rand_state_at_scatter_enter": null,
+   "run": "p46o_2",
+   "seed": 44246
+  },
+  {
+   "clock_seed": 61610,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 61610,
+   "rand_state_at_scatter_enter": null,
+   "run": "p71b_frei5",
+   "seed": 61610
+  },
+  {
+   "clock_seed": 21043,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 21043,
+   "rand_state_at_scatter_enter": null,
+   "run": "p71b_schnell5",
+   "seed": 21043
+  },
+  {
+   "clock_seed": 61619,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 61619,
+   "rand_state_at_scatter_enter": null,
+   "run": "p71b_strategie5",
+   "seed": 61619
+  },
+  {
+   "clock_seed": 21064,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 21064,
+   "rand_state_at_scatter_enter": null,
+   "run": "p71b_taktik5",
+   "seed": 21064
+  },
+  {
+   "clock_seed": 14839,
+   "forced": false,
+   "placement_check": {
+    "equal": true,
+    "points": 1998
+   },
+   "placements_logged": 1998,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 14839,
+   "rand_state_at_scatter_enter": 14839,
+   "run": "p73_c1",
+   "seed": 14839
+  },
+  {
+   "clock_seed": 47173,
+   "forced": false,
+   "placement_check": {
+    "equal": true,
+    "points": 1998
+   },
+   "placements_logged": 1998,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 47173,
+   "rand_state_at_scatter_enter": 47173,
+   "run": "p73_c2",
+   "seed": 47173
+  },
+  {
+   "clock_seed": 41304,
+   "forced": true,
+   "placement_check": {
+    "equal": true,
+    "points": 1998
+   },
+   "placements_logged": 1998,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 1,
+   "rand_state_at_scatter_enter": 1,
+   "run": "p73_s1",
+   "seed": 1
+  },
+  {
+   "clock_seed": 14835,
+   "forced": true,
+   "placement_check": {
+    "equal": true,
+    "points": 1998
+   },
+   "placements_logged": 1998,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 1,
+   "rand_state_at_scatter_enter": 1,
+   "run": "p73_s1b",
+   "seed": 1
+  },
+  {
+   "clock_seed": 41297,
+   "forced": true,
+   "placement_check": {
+    "equal": true,
+    "points": 1998
+   },
+   "placements_logged": 1998,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 12345,
+   "rand_state_at_scatter_enter": 12345,
+   "run": "p73_s2",
+   "seed": 12345
+  },
+  {
+   "clock_seed": 48974,
+   "forced": true,
+   "placement_check": {
+    "equal": true,
+    "points": 1998
+   },
+   "placements_logged": 1998,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 40000,
+   "rand_state_at_scatter_enter": 40000,
+   "run": "p73_s3",
+   "seed": 40000
+  },
+  {
+   "clock_seed": 48967,
+   "forced": true,
+   "placement_check": {
+    "equal": true,
+    "points": 1998
+   },
+   "placements_logged": 1998,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 65535,
+   "rand_state_at_scatter_enter": 65535,
+   "run": "p73_s4",
+   "seed": 65535
+  },
+  {
+   "clock_seed": 47184,
+   "forced": true,
+   "placement_check": {
+    "equal": true,
+    "points": 1998
+   },
+   "placements_logged": 1998,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 30000,
+   "rand_state_at_scatter_enter": 30000,
+   "run": "p73_s5",
+   "seed": 30000
+  },
+  {
+   "clock_seed": 1991,
+   "forced": true,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 60204,
+   "rand_state_at_scatter_enter": null,
+   "run": "shots_A",
+   "seed": 60204
+  },
+  {
+   "clock_seed": 1280,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 1280,
+   "rand_state_at_scatter_enter": null,
+   "run": "shots_B",
+   "seed": 1280
+  },
+  {
+   "clock_seed": 60204,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 60204,
+   "rand_state_at_scatter_enter": null,
+   "run": "trial",
+   "seed": 60204
+  },
+  {
+   "clock_seed": 34519,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 34519,
+   "rand_state_at_scatter_enter": null,
+   "run": "wtest",
+   "seed": 34519
+  },
+  {
+   "clock_seed": 20827,
+   "forced": false,
+   "placements_logged": 0,
+   "pre_draws": 0,
+   "rand_state_after_scatter": 20827,
+   "rand_state_at_scatter_enter": null,
+   "run": "wtest2",
+   "seed": 20827
+  }
+ ],
+ "scatter": {
+  "count": 2000,
+  "layers": 3,
+  "placement_table": "Level00.pln.bin (loader's tre read, notes/P2.4e)",
+  "points_per_layer": 666
+ },
+ "summary": {
+  "clock": 71,
+  "forced": 27,
+  "pairs": 98,
+  "placement_checks": 8,
+  "placement_checks_equal": 8,
+  "pre_draws_histogram": {
+   "0": 98
+  }
+ }
+}
