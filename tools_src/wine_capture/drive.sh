@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs inside the capture container (started by tools_src/wine_capture.py). Output goes to /out, outside the repo.
 #   drive.sh install                     install the game from /media into /root/base
-#   drive.sh run <run_id> <display> <level> <game_seconds> <wall_cap_s> <seed|-> <fire 0|1>
+#   drive.sh run <run_id> <display> <level> <game_seconds> <wall_cap_s> <seed|-> <fire 0|1> [watch] [break] [input] [hits] [early] [mode] [nav]
+#   nav: plain file under /out with its own menu steps (replaces the Freies Spiel steps); it calls start_match before its start click
 set -u
 export WINEDLLOVERRIDES='mscoree,mshtml=' LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=2 WINEDEBUG=-all
 
@@ -26,7 +27,7 @@ if [ "$1" = install ]; then
   echo "installed files=${last%%:*} $(wine --version)"; exit 0
 fi
 
-RUN=$2; export DISPLAY=:$3; LEVEL=$4; SECS=$5; CAP=$6; SEED=$7; FIRE=$8; WATCH=${9:--}; BREAK=${10:--}; INPUT=${11:--}; HITS=${12:-50}; EARLY=${13:-0}; MODE=${14:-action}
+RUN=$2; export DISPLAY=:$3; LEVEL=$4; SECS=$5; CAP=$6; SEED=$7; FIRE=$8; WATCH=${9:--}; BREAK=${10:--}; INPUT=${11:--}; HITS=${12:-50}; EARLY=${13:-0}; MODE=${14:-action}; NAV=${15:--}
 O=/out/$RUN; mkdir -p "$O"; export WINEPREFIX=/root/run_$RUN
 rm -rf -- "/root/run_${RUN:?}"; cp -a --reflink=auto /root/base "$WINEPREFIX"
 setsid Xvfb $DISPLAY -screen 0 800x600x24 +extension GLX >/dev/null 2>&1 & XP=$!; wait_x
@@ -72,7 +73,10 @@ attach() {  # start the gdb tracer on the game process and wait until it is arme
 }
 # --early: attach in the main menu, before the level is chosen and built, so level-setup code is traced too
 [ "$EARLY" = 1 ] && attach
-act c:400,300; act t:Test; act c:399,363          # new player
+act c:400,300; act t:Test; act c:399,363          # new player (both paths)
+# attach the tracer before the match starts; a nav script calls start_match right before its own start click
+start_match() { STARTED=1; [ "$EARLY" = 1 ] || attach; }
+if [ "$NAV" = - ]; then
 act c:399,281; act c:582,490                      # Szenario -> Freies Spiel
 act c:754,170; act c:694,207                      # plateau "Wald 1"
 act c:617,88;  act c:572,125                      # queen of player 1: "Wald"
@@ -86,8 +90,15 @@ case $MODE in                                     # game mode tab row (y 208); A
 esac
 import -window root "$O/setup.png"
 
-[ "$EARLY" = 1 ] || attach
+start_match
 xdotool mousemove 712 537; sleep 0.15; xdotool mousedown 1; sleep 0.1; xdotool mouseup 1
+else
+# NAV: plain file under /out with the menu steps (act, import, start_match); it must end with the match started
+case $NAV in */*|*..*) fail "nav script: plain file name under /out only";; esac
+[ -f "/out/$NAV" ] || fail "nav script /out/$NAV missing"
+STARTED=0; source "/out/$NAV"
+[ "$STARTED" = 1 ] || fail "nav script did not call start_match"
+fi
 # optional input script (/out/<name>.sh, written outside the repo): xdotool lines run once the match started,
 # in parallel with the trace; it sees DISPLAY and O. Its own screenshots stay under /out.
 if [ "$INPUT" != - ]; then
