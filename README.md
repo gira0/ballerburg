@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**142 / 178 tasks done (79%)** `████████████████████████░░░░░░`
+**142 / 181 tasks done (78%)** `████████████████████████░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -13,7 +13,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P1 Static inventory | `████████████████░░░░` | 16/20 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 33/37 |
 | P3 Program structure | `████████████████████` | 16/16 |
-| P4 Game logic | `████████████████░░░░` | 51/65 |
+| P4 Game logic | `███████████████░░░░░` | 51/68 |
 | P5 UI & content | `█████████████████░░░` | 6/7 |
 | P6 Networking & side programs | `████████████████░░░░` | 11/14 |
 | P7 Dynamic verification | `███████████░░░░░░░░░` | 4/7 |
@@ -138,6 +138,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.1r` Name object ids 0x11a-0x11d and the spawn fields of record 0x51ef10
 - ✅ `P4.1s` Decode spawn fields f0-f3 (+0xc0, +0xc4, +0xc8, +0x20) of upgrade spawns
 - ✅ `P4.1t` Find the renderer reader of spawn field f3 (+0x20) of upgrade nodes
+- ⬜ `P4.1u` Capture a cannon in play (build one via input script) and watch the cannon model slots
 - ✅ `P4.2` Terrain generation + RNG (seed, algorithm)
 - ✅ `P4.2b` Terrain height lookup (FUN_00401540) and object store (FUN_0044d0c0): reproduce and trace the renderer
 - ✅ `P4.2c` RNG state before level load: which draws precede FUN_00436330's scatter call
@@ -165,6 +166,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.5h` Writer of palace cell type 29 (plateau op 0x1d) and selector of model 264
 - ✅ `P4.5i` Find what sets a destroyed palace to ruin model 264 (Palast_Ruine)
 - ✅ `P4.5j` Decode plateau op order per player (palace queued first?) and trace cell index writer
+- ⬜ `P4.5k` Find the solo-match turn advance: per-turn writer of the player index (DAT_02378c6c source), with a runtime break
+- ⬜ `P4.5l` Capture a match that ends with a palace destroyed and break on the type 0x1d removal path (P4.5d)
 - ✅ `P4.6` Economy / purchases / upgrades (if present)
 - ✅ `P4.6b` Map economy cost-table ids to buildings and upgrades (0x534f88)
 - ✅ `P4.6c` Find the id-to-building name table (FUN_00431ae0 loader) for the cost table ids
