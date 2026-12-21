@@ -5,12 +5,12 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**149 / 187 tasks done (79%)** `████████████████████████░░░░░░`
+**150 / 187 tasks done (80%)** `████████████████████████░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
-| P1 Static inventory | `█████████████████░░░` | 19/23 |
+| P1 Static inventory | `█████████████████░░░` | 20/23 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 34/37 |
 | P3 Program structure | `████████████████████` | 16/16 |
 | P4 Game logic | `███████████████░░░░░` | 54/71 |
@@ -49,7 +49,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P1.4n` Pass object values across calls (arguments, new and factory returns) to type field loads for P1.4l
 - ✅ `P1.4o` Keep the stack frame across import and indirect calls to type object values for P1.4l
 - ✅ `P1.4p` Pops of thunks through run-time data slots (sgl exports of d3d_Dll.dll, for P1.4o)
-- ⬜ `P1.4q` Feed the data-slot thunk pops into the P1.4o frame analysis (2458 direct calls)
+- ✅ `P1.4q` Feed the data-slot thunk pops into the P1.4o frame analysis (2458 direct calls)
 - ✅ `P1.5` Name MFC classes: CWinApp, CWnd subclasses, message maps
 - ✅ `P1.6` Identify the 50-byte overlay
 - ✅ `P1.7` Diff Ballerburg.exe vs Spawn.exe (what differs)
