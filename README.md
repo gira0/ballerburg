@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**157 / 189 tasks done (83%)** `█████████████████████████░░░░░`
+**161 / 189 tasks done (85%)** `██████████████████████████░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -13,7 +13,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P1 Static inventory | `█████████████████░░░` | 20/23 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 35/38 |
 | P3 Program structure | `████████████████████` | 16/16 |
-| P4 Game logic | `████████████████░░░░` | 56/71 |
+| P4 Game logic | `█████████████████░░░` | 60/71 |
 | P5 UI & content | `█████████████████░░░` | 6/7 |
 | P6 Networking & side programs | `████████████████░░░░` | 11/14 |
 | P7 Dynamic verification | `██████████████████░░` | 7/8 |
@@ -160,10 +160,10 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.4h` Trace the source of the non-cell index t (0x5356f0) and the 13-slot writers (0x2380404)
 - ✅ `P4.4i` Trace writers of the 13-slot table at 0x2380404
 - ✅ `P4.4j` Name the routine that writes 0x4091de (dl into 0x2380404) and its value source
-- 🟥 `P4.5` Turn order, win/lose conditions
-- 🟥 `P4.5b` Find the palace-destroyed trigger (state 0x11) and the turn advance DAT_0221d384
+- ✅ `P4.5` Turn order, win/lose conditions
+- ✅ `P4.5b` Find the palace-destroyed trigger (state 0x11) and the turn advance DAT_0221d384
 - ✅ `P4.5c` Trace the source of action state 0x11 (palace destroyed) to its writer
-- 🟥 `P4.5d` Find the palace-destroyed check (structure 0 of palace), not the 0x11 item
+- ✅ `P4.5d` Find the palace-destroyed check (structure 0 of palace), not the 0x11 item
 - ✅ `P4.5e` Verify cell type 0x1c is the palace (loader Palast_Ruine push)
 - ✅ `P4.5f` Find the write of object type (+8) when a castle cell is placed
 - ✅ `P4.5g` Find the caller of FUN_0040a450 and the index formula of table 0x221ef00
@@ -171,7 +171,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.5i` Find what sets a destroyed palace to ruin model 264 (Palast_Ruine)
 - ✅ `P4.5j` Decode plateau op order per player (palace queued first?) and trace cell index writer
 - ✅ `P4.5k` Find the solo-match turn advance: per-turn writer of the player index (DAT_02378c6c source), with a runtime break
-- 🟥 `P4.5l` Capture a match that ends with a palace destroyed and break on the type 0x1d removal path (P4.5d)
+- ✅ `P4.5l` Capture a match that ends with a palace destroyed and break on the type 0x1d removal path (P4.5d)
 - ✅ `P4.6` Economy / purchases / upgrades (if present)
 - ✅ `P4.6b` Map economy cost-table ids to buildings and upgrades (0x534f88)
 - ✅ `P4.6c` Find the id-to-building name table (FUN_00431ae0 loader) for the cost table ids
