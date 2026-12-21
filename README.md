@@ -5,13 +5,13 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**156 / 188 tasks done (82%)** `█████████████████████████░░░░░`
+**157 / 189 tasks done (83%)** `█████████████████████████░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
 | P1 Static inventory | `█████████████████░░░` | 20/23 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 34/37 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 35/38 |
 | P3 Program structure | `████████████████████` | 16/16 |
 | P4 Game logic | `████████████████░░░░` | 56/71 |
 | P5 UI & content | `█████████████████░░░` | 6/7 |
@@ -88,9 +88,10 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P2.4m` Decode the vertex and face runs in the .6do chunks 0x80000002/3 and the .7do id-8 mesh body (sgl_DrawOdinMesh in d3d_Dll.dll)
 - 🟥 `P2.4n` Decode the .6do chunk blocks 0x80000002/3 and their draw path
 - ✅ `P2.4o` Find the code that parses 0x80000002 block bytes (not the sgl_DrawOdinMesh stream)
-- 🟥 `P2.4p` Find the reader of the 0x80000002 float positions (stride 12)
+- ✅ `P2.4p` Find the reader of the 0x80000002 float positions (stride 12)
 - ✅ `P2.4q` Find indirect consumer of 0x80000002 float blocks
 - ✅ `P2.4r` Find the record reader that loops over the 0x80000002 float block (stride 12) at 0x50339d0 cursor 0x506d4d8
+- ⬜ `P2.4s` Find the face or index data of the 0x80000002 position blocks (0x80000003, 'x' records at obj+0x140) and the EXE caller of sgl_RotatePointBuffer
 - ✅ `P2.5` Level / map / scenario files
 - ✅ `P2.6` Audio (Sound) to OGG/WAV; Videos to WebM
 - ✅ `P2.7` ascaron.scripting.dll: is there a script language/data? (Lua 4.0.1, UPX-packed)
