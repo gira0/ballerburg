@@ -91,7 +91,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P2.4p` Find the reader of the 0x80000002 float positions (stride 12)
 - ✅ `P2.4q` Find indirect consumer of 0x80000002 float blocks
 - ✅ `P2.4r` Find the record reader that loops over the 0x80000002 float block (stride 12) at 0x50339d0 cursor 0x506d4d8
-- ⬜ `P2.4s` Find the face or index data of the 0x80000002 position blocks (0x80000003, 'x' records at obj+0x140) and the EXE caller of sgl_RotatePointBuffer
+- 🟥 `P2.4s` Find the face or index data of the 0x80000002 position blocks (0x80000003, 'x' records at obj+0x140) and the EXE caller of sgl_RotatePointBuffer
 - ✅ `P2.5` Level / map / scenario files
 - ✅ `P2.6` Audio (Sound) to OGG/WAV; Videos to WebM
 - ✅ `P2.7` ascaron.scripting.dll: is there a script language/data? (Lua 4.0.1, UPX-packed)
