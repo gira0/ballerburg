@@ -5,12 +5,12 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**175 / 240 tasks done (72%)** `██████████████████████░░░░░░░░`
+**176 / 242 tasks done (72%)** `██████████████████████░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
-| P1 Static inventory | `███████████████░░░░░` | 26/35 |
+| P1 Static inventory | `███████████████░░░░░` | 27/37 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 35/42 |
 | P3 Program structure | `███████████████░░░░░` | 16/22 |
 | P4 Game logic | `███████████████░░░░░` | 68/92 |
@@ -60,11 +60,13 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P1.10b` Explain singleton functions, slice 2 (rows 101-200)
 - ✅ `P1.10c` Explain unexplained functions 1-100 by address
 - ✅ `P1.10d` Explain unexplained functions, rows 101-200 by address
+- ✅ `P1.10e` Classify unexplained functions 201-300 by address: 67 MFC, 18 CRT, 15 open
 - ✅ `P1.10f` Explain unexplained functions 301-400: library classed, 3 open
 - ⬜ `P1.10g` Teach mfc_split the CRT locale, EH, lowio and Ctl3d clusters
 - ⬜ `P1.10h` Identify the 3 open functions 0x4bc563 0x4bc5f2 0x4bc687
 - ⬜ `P1.10j` Explain the 28 open functions from P1.10c slice 3
 - ⬜ `P1.10k` Name the classes behind the vtables 0x4ee208 to 0x4efb40
+- ⬜ `P1.10l` Identify 15 open functions from P1.10e: 4b770d 4b7864 4b7961 4b83ad 4b8422 4b8576 4b8bfb 4b8e4e 4b8e61 4b8e75 4b8eeb 4b8f7d 4b9006 4bb19d 4bb55a
 
 </details>
 
