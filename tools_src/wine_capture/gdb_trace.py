@@ -65,14 +65,14 @@ REG_NAMES = ("eax", "ebx", "ecx", "edx", "esi", "edi", "ebp")
 
 def parse_dumps(brk):
     """'0x5031e76@1:0:320,0x5031e76@1:0x12c:192:p,0x50339ea@edi:0xc:192:p' -> {va: [(k, off, n, p)]}.
-    k is a stack slot (int) or a register name (base = register value)."""
+    k is a stack slot (int), a register name (base = register value) or abs (P4.1v: off is the address)."""
     out = {}
     for item in (brk or "-").split(","):
         if "@" not in item:
             continue
         va, spec = item.split("@")
         f = spec.split(":")
-        k = f[0] if f[0] in REG_NAMES else int(f[0])
+        k = f[0] if f[0] in REG_NAMES or f[0] in ("abs", "esp") else int(f[0])
         off, n = int(f[1], 0), int(f[2], 0)
         if (not isinstance(k, str) and not 0 <= k < 8) or n <= 0 or n > 4096:
             raise ValueError("bad dump %r" % item)
@@ -111,6 +111,7 @@ def selfcheck():
     assert parse_spec("-", "") == ([], [])
     assert parse_spec("-", "0x5031e76@1:0:320,0x5031e76") == ([], [0x5031E76, 0x5031E76])
     assert parse_dumps("0x5031e76@1:0x12c:192:p,0x501b940") == {0x5031E76: [(1, 0x12c, 192, True)]}
+    assert parse_dumps("0x4241f0@abs:0x237ff00:64") == {0x4241F0: [("abs", 0x237FF00, 64, False)]}
     assert parse_dumps("0x50339ea@edi:0xc:192:p") == {0x50339EA: [("edi", 0xC, 192, True)]}
     assert parse_filters("0x431616?edi:8:0x7ff:46|47|0x6d|122|123|76,0x431616@edi:0:256") == {
         0x431616: ("edi", 8, 0x7FF, {46, 47, 0x6D, 122, 123, 76})}
@@ -295,7 +296,7 @@ def trace():
     def dump(va, k, off, n, ptr):
         try:
             r = regs()
-            base = (r[k] if isinstance(k, str) else mem(r["esp"] + 4 * k, "I")) + off
+            base = (0 if k == "abs" else r[k] if isinstance(k, str) else mem(r["esp"] + 4 * k, "I")) + off
             addr = mem(base, "I") if ptr else base
             data = bytes(inf.read_memory(addr, n)).hex()
             log("dump", at=hex(va), k=k, off=hex(off), ptr=ptr, addr=hex(addr), n=n, hex=data)
