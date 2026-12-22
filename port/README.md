@@ -1,0 +1,19 @@
+# Ballerburg port
+
+TypeScript port (stack: `notes/P8.1-stack-choice.md`, licence boundary: `notes/P8.0-clean-room-licence.md`).
+No game data is committed; assets come from your own copy of the game.
+
+```sh
+cd port
+npm ci
+npm test          # needs no game files: replays tools_src/golden/shots.json
+npm run assets    # needs extracted/ (./setup.sh) and Python with Pillow; writes ../extracted_out/port/
+```
+
+What exists:
+
+- `src/shotPhysics.ts`: the integer flight model of `notes/P7.2-shot-physics.md`. The collision test
+  (0x4019b0) is not ported, so the caller supplies the number of ticks. Types 0x30, 0x33 and the spiral
+  motion are not covered.
+- `src/assetIndex.ts`, `src/assetsCli.ts`: run our Python extractors and write `assets.json`, an index
+  of the decoded images by archive name. Level file names are shifted by one step (`notes/P2.4e-pln-tre-size-mismatch.md`).
