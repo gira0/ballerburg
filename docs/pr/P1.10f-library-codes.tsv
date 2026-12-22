@@ -1,0 +1,102 @@
+# P1.10f: code per function of rows 301-400 (sorted by address). Not scanned by the audit (tsv).
+address	function	code	basis
+0x4bb5ec	FUN_004bb5ec	CRT	per-thread data (TLS alloc/free, critical sections init)
+0x4bb681	FUN_004bb681	CRT	per-thread data (TLS alloc/free, critical sections init)
+0x4bbb90	FUN_004bbb90	CRT	number-to-string, abs, DBCS previous char, mbcs ctype helpers, long double helpers, IsBad* checks, heap walker, charset, mktime day count, local time
+0x4bbbc1	FUN_004bbbc1	CRT	number-to-string, abs, DBCS previous char, mbcs ctype helpers, long double helpers, IsBad* checks, heap walker, charset, mktime day count, local time
+0x4bbc47	FUN_004bbc47	CRT	number-to-string, abs, DBCS previous char, mbcs ctype helpers, long double helpers, IsBad* checks, heap walker, charset, mktime day count, local time
+0x4bc21d	FUN_004bc21d	CRT	number-to-string, abs, DBCS previous char, mbcs ctype helpers, long double helpers, IsBad* checks, heap walker, charset, mktime day count, local time
+0x4bc563	FUN_004bc563	OPEN	no static caller; builds strings from a 19-entry name table; purpose not identified
+0x4bc5f2	FUN_004bc5f2	OPEN	no static caller; builds strings from a 19-entry name table; purpose not identified
+0x4bc687	FUN_004bc687	OPEN	no static caller; builds strings from a 19-entry name table; purpose not identified
+0x4bd16b	FUN_004bd16b	CRT	number-to-string, abs, DBCS previous char, mbcs ctype helpers, long double helpers, IsBad* checks, heap walker, charset, mktime day count, local time
+0x4bd559	FUN_004bd559	CRT	number-to-string, abs, DBCS previous char, mbcs ctype helpers, long double helpers, IsBad* checks, heap walker, charset, mktime day count, local time
+0x4be362	FUN_004be362	CRT	EH/SEH runtime (magic 0x19930520 frames, unwind, CallSettingFrame)
+0x4be3fd	FUN_004be3fd	CRT	EH/SEH runtime (magic 0x19930520 frames, unwind, CallSettingFrame)
+0x4be5b0	FUN_004be5b0	CRT	EH/SEH runtime (magic 0x19930520 frames, unwind, CallSettingFrame)
+0x4be65a	FUN_004be65a	CRT	EH/SEH runtime (magic 0x19930520 frames, unwind, CallSettingFrame)
+0x4be6b7	FUN_004be6b7	CRT	EH/SEH runtime (magic 0x19930520 frames, unwind, CallSettingFrame)
+0x4be76b	FUN_004be76b	CRT	EH/SEH runtime (magic 0x19930520 frames, unwind, CallSettingFrame)
+0x4be7e6	FUN_004be7e6	CRT	EH/SEH runtime (magic 0x19930520 frames, unwind, CallSettingFrame)
+0x4be8b3	FUN_004be8b3	CRT	EH/SEH runtime (magic 0x19930520 frames, unwind, CallSettingFrame)
+0x4be92b	FUN_004be92b	CRT	EH/SEH runtime (magic 0x19930520 frames, unwind, CallSettingFrame)
+0x4beaef	FUN_004beaef	CRT	EH/SEH runtime (magic 0x19930520 frames, unwind, CallSettingFrame)
+0x4beb56	FUN_004beb56	CRT	EH/SEH runtime (magic 0x19930520 frames, unwind, CallSettingFrame)
+0x4bebcc	FUN_004bebcc	CRT	per-thread data (TLS alloc/free, critical sections init)
+0x4becb8	FUN_004becb8	CRT	per-thread data (TLS alloc/free, critical sections init)
+0x4bed64	FUN_004bed64	CRT	EH/SEH runtime (magic 0x19930520 frames, unwind, CallSettingFrame)
+0x4beddd	FUN_004beddd	CRT	EH/SEH runtime (magic 0x19930520 frames, unwind, CallSettingFrame)
+0x4bf093	FUN_004bf093	CRT	lowio file handle table (_ioinit, handle lookup, close, lock)
+0x4bf1bb	FUN_004bf1bb	CRT	lowio file handle table (_ioinit, handle lookup, close, lock)
+0x4bf377	FUN_004bf377	CRT	lowio file handle table (_ioinit, handle lookup, close, lock)
+0x4bf4a3	FUN_004bf4a3	CRT	lowio file handle table (_ioinit, handle lookup, close, lock)
+0x4c089d	FUN_004c089d	CRT	signal/exit/startup and environment (signal table, exit, spawn, environment block, argv)
+0x4c0a81	FUN_004c0a81	CRT	signal/exit/startup and environment (signal table, exit, spawn, environment block, argv)
+0x4c0c03	FUN_004c0c03	CRT	lowio file handle table (_ioinit, handle lookup, close, lock)
+0x4c1bb6	FUN_004c1bb6	CRT	number-to-string, abs, DBCS previous char, mbcs ctype helpers, long double helpers, IsBad* checks, heap walker, charset, mktime day count, local time
+0x4c25d4	FUN_004c25d4	CRT	EH/SEH runtime (magic 0x19930520 frames, unwind, CallSettingFrame)
+0x4c2732	FUN_004c2732	CRT	per-thread data (TLS alloc/free, critical sections init)
+0x4c291d	FUN_004c291d	CRT	EH/SEH runtime (magic 0x19930520 frames, unwind, CallSettingFrame)
+0x4c2a10	FUN_004c2a10	CRT	signal/exit/startup and environment (signal table, exit, spawn, environment block, argv)
+0x4c2b59	FUN_004c2b59	CRT	signal/exit/startup and environment (signal table, exit, spawn, environment block, argv)
+0x4c2d80	FUN_004c2d80	CRT	signal/exit/startup and environment (signal table, exit, spawn, environment block, argv)
+0x4c387c	FUN_004c387c	CRT	EH/SEH runtime (magic 0x19930520 frames, unwind, CallSettingFrame)
+0x4c39ba	FUN_004c39ba	CRT	lowio file handle table (_ioinit, handle lookup, close, lock)
+0x4c3d52	FUN_004c3d52	CRT	signal/exit/startup and environment (signal table, exit, spawn, environment block, argv)
+0x4c43a0	FUN_004c43a0	CRT	EH/SEH runtime (magic 0x19930520 frames, unwind, CallSettingFrame)
+0x4c4410	FUN_004c4410	CRT	number-to-string, abs, DBCS previous char, mbcs ctype helpers, long double helpers, IsBad* checks, heap walker, charset, mktime day count, local time
+0x4c503d	FUN_004c503d	CRT	number-to-string, abs, DBCS previous char, mbcs ctype helpers, long double helpers, IsBad* checks, heap walker, charset, mktime day count, local time
+0x4c5937	FUN_004c5937	CRT	number-to-string, abs, DBCS previous char, mbcs ctype helpers, long double helpers, IsBad* checks, heap walker, charset, mktime day count, local time
+0x4c5b2d	FUN_004c5b2d	CRT	number-to-string, abs, DBCS previous char, mbcs ctype helpers, long double helpers, IsBad* checks, heap walker, charset, mktime day count, local time
+0x4c695c	FUN_004c695c	CRT	number-to-string, abs, DBCS previous char, mbcs ctype helpers, long double helpers, IsBad* checks, heap walker, charset, mktime day count, local time
+0x4c6978	FUN_004c6978	CRT	number-to-string, abs, DBCS previous char, mbcs ctype helpers, long double helpers, IsBad* checks, heap walker, charset, mktime day count, local time
+0x4c6994	FUN_004c6994	CRT	number-to-string, abs, DBCS previous char, mbcs ctype helpers, long double helpers, IsBad* checks, heap walker, charset, mktime day count, local time
+0x4c69ac	FUN_004c69ac	CRT	signal/exit/startup and environment (signal table, exit, spawn, environment block, argv)
+0x4c76b8	FUN_004c76b8	CRT	signal/exit/startup and environment (signal table, exit, spawn, environment block, argv)
+0x4c78a1	FUN_004c78a1	CRT	signal/exit/startup and environment (signal table, exit, spawn, environment block, argv)
+0x4c7c08	FUN_004c7c08	CRT	locale init and lookup (lconv, GetLocaleInfo wrappers, mbcs cp info, locale free)
+0x4c7f56	FUN_004c7f56	CRT	locale init and lookup (lconv, GetLocaleInfo wrappers, mbcs cp info, locale free)
+0x4c82bb	FUN_004c82bb	CRT	locale init and lookup (lconv, GetLocaleInfo wrappers, mbcs cp info, locale free)
+0x4c83bd	FUN_004c83bd	CRT	locale init and lookup (lconv, GetLocaleInfo wrappers, mbcs cp info, locale free)
+0x4c84df	FUN_004c84df	CRT	locale init and lookup (lconv, GetLocaleInfo wrappers, mbcs cp info, locale free)
+0x4c8516	FUN_004c8516	CRT	locale init and lookup (lconv, GetLocaleInfo wrappers, mbcs cp info, locale free)
+0x4c8564	FUN_004c8564	CRT	locale init and lookup (lconv, GetLocaleInfo wrappers, mbcs cp info, locale free)
+0x4c9fe7	FUN_004c9fe7	CRT	locale init and lookup (lconv, GetLocaleInfo wrappers, mbcs cp info, locale free)
+0x4ca125	FUN_004ca125	CRT	locale init and lookup (lconv, GetLocaleInfo wrappers, mbcs cp info, locale free)
+0x4ca861	FUN_004ca861	CRT	locale init and lookup (lconv, GetLocaleInfo wrappers, mbcs cp info, locale free)
+0x4ca974	FUN_004ca974	CRT	locale init and lookup (lconv, GetLocaleInfo wrappers, mbcs cp info, locale free)
+0x4cbe70	FUN_004cbe70	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4cbe90	FUN_004cbe90	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4cbee0	FUN_004cbee0	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4cc080	FUN_004cc080	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4cc0c0	FUN_004cc0c0	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4cc120	FUN_004cc120	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4cc140	FUN_004cc140	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4cc170	FUN_004cc170	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4cc1a0	FUN_004cc1a0	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4cc2e0	FUN_004cc2e0	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4cc390	FUN_004cc390	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4cc440	FUN_004cc440	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4cc4b0	FUN_004cc4b0	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4cc570	FUN_004cc570	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4cc580	FUN_004cc580	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4cc6c0	FUN_004cc6c0	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4cc6f0	FUN_004cc6f0	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4cc7f0	FUN_004cc7f0	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4cc9f0	FUN_004cc9f0	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4ccaa0	FUN_004ccaa0	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4ccba0	FUN_004ccba0	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4ccc80	FUN_004ccc80	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4ccf30	FUN_004ccf30	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4ccfd0	FUN_004ccfd0	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4cd1c0	FUN_004cd1c0	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4cd2a0	FUN_004cd2a0	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4cd430	FUN_004cd430	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4cd760	FUN_004cd760	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4cd7a0	FUN_004cd7a0	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4cd950	FUN_004cd950	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4cd980	FUN_004cd980	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4cd9d0	FUN_004cd9d0	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4cdc70	FUN_004cdc70	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4cdd30	FUN_004cdd30	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
+0x4cdda0	FUN_004cdda0	MFC	Ctl3d support in MFC (_AFX_CTL3D_STATE, CTL3D32.DLL): hook, subclass, props, brushes, colours, frame drawing, WM handlers
