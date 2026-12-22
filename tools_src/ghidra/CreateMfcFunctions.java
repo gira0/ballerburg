@@ -75,7 +75,9 @@ public class CreateMfcFunctions extends GhidraScript {
             ReferenceManager rm = currentProgram.getReferenceManager();
             for (Function f : fm.getFunctions(true)) {
                 String entry = f.getEntryPoint().toString();
-                out.println("fn\t" + entry + "\t" + f.getName() + "\t" + (f.isThunk() ? 1 : 0));
+                // 5th column: body size in bytes (P1.13: function size for the progress visual)
+                out.println("fn\t" + entry + "\t" + f.getName() + "\t" + (f.isThunk() ? 1 : 0) + "\t"
+                        + f.getBody().getNumAddresses());
                 Set<String> callees = new TreeSet<>();
                 AddressIterator it = f.getBody().getAddresses(true);
                 while (it.hasNext()) {
