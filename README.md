@@ -5,19 +5,23 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**201 / 271 tasks done (74%)** `██████████████████████░░░░░░░░`
+**202 / 276 tasks done (73%)** `██████████████████████░░░░░░░░`
+
+**Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
+
+Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 2026-12-22 at 69933bd.
 
 | Phase | Progress | Done |
 |---|---|---|
-| P0 Setup & triage | `████████████████████` | 4/4 |
+| P0 Setup & triage | `████████████████████` | 5/5 |
 | P1 Static inventory | `█████████████░░░░░░░` | 41/61 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 36/43 |
 | P3 Program structure | `███████████████░░░░░` | 17/23 |
 | P4 Game logic | `████████████████░░░░` | 74/94 |
 | P5 UI & content | `███████████░░░░░░░░░` | 7/13 |
 | P6 Networking & side programs | `██████████████░░░░░░` | 12/17 |
-| P7 Dynamic verification | `████████████████████` | 8/8 |
-| P8 Port | `█████░░░░░░░░░░░░░░░` | 2/8 |
+| P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
+| P8 Port | `████░░░░░░░░░░░░░░░░` | 2/9 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -25,6 +29,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P0.2` PE overview of Ballerburg.exe / Spawn.exe
 - ✅ `P0.3` Open Ballerburg.exe in REA and confirm tools work
 - ✅ `P0.4` Read Handbuch + Readme.txt: rules, units, features checklist
+- ✅ `P0.5` Project review follow-ups (issue 221): coverage figure, port start, task priority, system specs, superseded notes, selfcheck runner, CI
 
 </details>
 
@@ -319,6 +324,9 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P7.2` Frida/trace: record physics inputs and outputs
 - ✅ `P7.3` Golden test vectors (terrain per seed, shot trajectories, AI moves)
 - ✅ `P7.3b` Golden vectors for terrain per seed and statistical AI checks (shot vectors exist in tools_src/golden)
+- ⬜ `P7.5` Golden vectors for damage: hit id, cell type and durability before and after at 0x403820 and 0x405670
+- ⬜ `P7.6` Golden vectors for economy: gold, cost id and amounts for purchases and income over a timed match
+- ⬜ `P7.7` Golden vectors for turn order and round end: player index writes at 0x41583a and the loser flags
 
 </details>
 
@@ -327,7 +335,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P8.0` Clean-room boundary and licence: port code is MIT, assets load from the user's own copy, no ported text/art/sound committed
 - ✅ `P8.1` Choose stack (TypeScript + Canvas/WebGL, or Godot web export)
 - ⬜ `P8.2` Asset pipeline: converted assets from own extractor (never committed)
-- ⬜ `P8.3` Game logic port; accept only when golden vectors pass (terrain per seed, shot trajectories, AI moves on N seeds) via a headless test script
+- 🟨 `P8.3` Game logic port; accept only when a headless test script passes: exact match for shot trajectories (tools_src/golden/shots.json) and terrain placement per seed (terrain_seeds.json), computer opponent inside the P7.3b statistical bands (ai_stats.json, no shot-by-shot AI check)
+- ⬜ `P8.3a` Port: reimplement the shot collision test 0x4019b0 so the port can decide where a shot lands (docs/spec/flight.md)
 - ⬜ `P8.4` Rendering, UI, audio
 - ⬜ `P8.5` Single-player playable end to end; accept only with golden vectors green plus a headless smoke test that plays a full match
 - ⬜ `P8.6` Multiplayer (WebSocket/WebRTC) if protocol understood
