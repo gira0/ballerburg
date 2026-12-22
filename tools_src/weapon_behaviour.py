@@ -16,7 +16,7 @@ EXPECT = {
     "p415a_user1": {35: 1, 36: 3, 37: 1, 38: 5, 43: 1, 44: 1, 46: 1, 47: 2, 48: 4},
     "p415a_eis1": {47: 2, 50: 5},
     "p415a_eis3": {49: 1},
-    "p415a_wue1": {45: 4},
+    "p415a_wue1": {43: 1, 45: 4},
 }
 HUMAN_FIRE = "0x424ab5"
 NAMES = {34: "Katapult", 35: "Feuerkatapult", 36: "Langer Fritz", 37: "Heisse Gina", 43: "Ballista",
