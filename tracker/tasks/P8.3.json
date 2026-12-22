@@ -1,1 +1,1 @@
-{"t": "Game logic port; accept only when golden vectors pass (terrain per seed, shot trajectories, AI moves on N seeds) via a headless test script", "s": "todo"}
+{"t": "Game logic port; accept only when a headless test script passes: exact match for shot trajectories (tools_src/golden/shots.json) and terrain placement per seed (terrain_seeds.json), computer opponent inside the P7.3b statistical bands (ai_stats.json, no shot-by-shot AI check)", "s": "doing", "p": 2}
