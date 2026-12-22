@@ -82,7 +82,8 @@ history = [{"date": k, "done": v[0], "total": v[1]} for k, v in sorted(hist.item
 # ---- progress.svg: overall + per-phase stacked bars ----
 def svg_progress():
     W, lab, bw, rh = 1160, 250, 480, 30
-    H = 90 + rh * (len(phases) + 1)
+    cov = tracker_tasks.load_coverage()
+    H = 90 + rh * (len(phases) + 1) + (2 * rh if cov else 0)
     s = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="system-ui,sans-serif" font-size="14">',
          f'<rect width="{W}" height="{H}" fill="#fff"/>',
          f'<text x="20" y="32" font-size="20" font-weight="600" fill="#1d2939">Ballerburg reverse engineering: {tot["done"]}/{N} tasks ({pct(tot["done"], N):.0f}%)</text>']
@@ -105,6 +106,14 @@ def svg_progress():
         if base_data:
             d = delta_text(c["done"], n, b); changed = not d.startswith("no change")
             s.append(f'<text x="{lab+bw+95}" y="{y+14}" font-size="13" fill="{("#b42318" if c["done"] < b["done"] else "#067647") if changed and b else "#98a2b3"}"{" font-weight=\"600\"" if changed else ""}>{html.escape(d)}</text>')
+    if cov:
+        first, second = tracker_tasks.coverage_lines(cov)
+        y = 55 + len(rows) * rh + 20
+        w = bw * cov["explained_strict"] / cov["game_functions"] if cov["game_functions"] else 0
+        s.append(f'<text x="20" y="{y+14}" fill="#1d2939" font-weight="600">Functions explained</text>')
+        s.append(f'<rect x="{lab}" y="{y}" width="{bw}" height="18" fill="{COL["todo"]}"/><rect x="{lab}" y="{y}" width="{w:.1f}" height="18" fill="{COL["done"]}"/>')
+        s.append(f'<text x="{lab+bw+12}" y="{y+14}" fill="#667085">{cov["explained_strict"]}/{cov["game_functions"]} strict rule</text>')
+        s.append(f'<text x="20" y="{y+40}" font-size="13" fill="#667085">{html.escape(second)}</text>')
     ly = H - 14; x = 20
     if base_data:
         s.append(f'<rect x="{W-330}" y="{ly-11}" width="2" height="14" fill="#1d2939"/><text x="{W-322}" y="{ly}" fill="#667085">tick = done count on {html.escape(base_ref)}</text>')
@@ -151,5 +160,6 @@ OUT.mkdir(parents=True, exist_ok=True)
 (OUT / "history.svg").write_text(svg_history())
 (OUT / "history.html").write_text(page("Ballerburg history", f'<h1>History</h1><p><a href="progress.html">Back to progress</a></p><img src="history.svg" alt="history">'
     '<table><tr><th>Date</th><th class="n">Done</th><th class="n">Total</th></tr>' + "".join(f'<tr><td>{h["date"]}</td><td class="n">{h["done"]}</td><td class="n">{h["total"]}</td></tr>' for h in reversed(history)) + "</table>"))
-(OUT / "progress.json").write_text(json.dumps({"generated": now, "totals": {**tot, "total": N, "percent": round(pct(tot["done"], N), 2)}, "phases": phases, "history": history}, indent=1))
+(OUT / "progress.json").write_text(json.dumps({"generated": now, "totals": {**tot, "total": N, "percent": round(pct(tot["done"], N), 2)}, "phases": phases, "history": history,
+                                              "coverage": tracker_tasks.load_coverage()}, indent=1))
 print(f"wrote {OUT} ({tot['done']}/{N} done, {len(history)} history points)")

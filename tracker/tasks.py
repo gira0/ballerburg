@@ -129,6 +129,21 @@ def validate(data, root=ROOT):
     return bad
 
 
+def load_coverage(root=ROOT):
+    """Numbers of tracker/coverage.json (written by tools_src/coverage_audit.py --record), or None."""
+    p = pathlib.Path(root) / "tracker" / "coverage.json"
+    return json.loads(p.read_text()) if p.exists() else None
+
+
+def coverage_lines(c):
+    """The function-coverage figure as two plain sentences, strict rule first."""
+    n = c["game_functions"]
+    one = lambda k: f"{c[k]} of {n} ({100 * c[k] / n if n else 0:.1f}%)"
+    return (f"Game functions with an explained role: {one('explained_strict')}",
+            f"Counting any cited line with 3 or more words: {one('explained')}. "
+            f"Measured {c['date']} at {c['commit']}.")
+
+
 def pick_next(tasks):
     """tasks in phase order -> a "doing" one, else the best-priority "todo" (first in order), else None."""
     doing = next((t for t in tasks if t["s"] == "doing"), None)

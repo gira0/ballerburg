@@ -36,6 +36,8 @@ for p in data["phases"]:
     rows.append(f'<section><h2>{p["id"]} {html.escape(p["name"])}'
                 f'<small>{c["done"]}/{n}</small></h2><div class="bar">{bar}</div><ul>{items}</ul></section>')
 N = sum(tot.values())
+cov = tracker_tasks.load_coverage()
+cov_html = "".join(f"<p>{html.escape(s)}</p>" for s in tracker_tasks.coverage_lines(cov)) if cov else ""
 legend = "".join(f'<span><span class="dot" style="background:{COL[k]}"></span>{k} {tot[k]}</span>' for k in COL)
 out = f"""<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>{html.escape(data["title"])}</title>
 <style>
@@ -48,7 +50,7 @@ h2 small{{color:#667085;font-weight:400;margin-left:.6rem}}
 ul{{list-style:none;padding:0;margin:.5rem 0}} li{{padding:.2rem 0;border-bottom:1px solid #f2f4f7}}
 li em{{float:right;color:#667085;font-style:normal;font-size:.85em}} code{{color:#667085;margin-right:.4em}}
 </style><h1>{html.escape(data["title"])}</h1>
-<p>{tot["done"]} of {N} tasks done ({pct(tot["done"], N)}%)</p>
+<p>{tot["done"]} of {N} tasks done ({pct(tot["done"], N)}%)</p>{cov_html}
 <div class="bar" style="height:16px">{"".join(f'<i style="flex:{tot[k]};background:{COL[k]}"></i>' for k in COL if tot[k])}</div>
 <p class="legend">{legend}</p>{"".join(rows)}</html>"""
 (d / "tracker.html").write_text(out)
@@ -61,6 +63,9 @@ def bar(done, n, w=20):
     return "█" * f + "░" * (w - f)
 md = [f"## Progress\n\n**{tot['done']} / {N} tasks done ({pct(tot['done'], N)}%)** `{bar(tot['done'], N, 30)}`\n",
       "| Phase | Progress | Done |", "|---|---|---|"]
+if cov:
+    first, second = tracker_tasks.coverage_lines(cov)
+    md[0:1] = [md[0], f"**{first}** `{bar(cov['explained_strict'], cov['game_functions'], 30)}`\n\n{second}\n"]
 for p in data["phases"]:
     n = len(p["tasks"]); dn = sum(t["s"] == "done" for t in p["tasks"])
     md.append(f"| {p['id']} {p['name']} | `{bar(dn, n)}` | {dn}/{n} |")
