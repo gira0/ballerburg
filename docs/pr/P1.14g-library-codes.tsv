@@ -1,0 +1,72 @@
+# P1.14g: code per function of the first 97 mentioned-only game functions by address (library rows only).
+address	function	code	basis
+0x4acbdb	FUN_004acbdb	CRT	thin wrapper over _free (FUN_004d2b68)
+0x4b3a0a	FUN_004b3a0a	MFC	COM smart-pointer release (vtable +8)
+0x4b3a17	FUN_004b3a17	MFC	COM smart-pointer release (vtable +8)
+0x4b3a24	FUN_004b3a24	MFC	COM smart-pointer release (vtable +8)
+0x4b3a31	FUN_004b3a31	MFC	COM smart-pointer release (vtable +8)
+0x4b3a6c	FUN_004b3a6c	MFC	OLE thunk Ordinal_9 (VariantClear class)
+0x4b4463	FUN_004b4463	MFC	byte buffer append with grow (FUN_004dc99c)
+0x4b4489	FUN_004b4489	MFC	byte buffer read with refill (FUN_004dca18)
+0x4b44e6	FUN_004b44e6	MFC	COleSafeArray equality (SafeArray Ordinal_17..24)
+0x4b4752	FUN_004b4752	MFC	COleSafeArray create or resize (tag 0x2011)
+0x4b47fe	_AfxCopyBinaryData	MFC	named MFC library function (VS2003 signature)
+0x4b4914	FUN_004b4914	MFC	COleVariant string setter (lstrlenA, MultiByteToWideChar)
+0x4b4a3f	FUN_004b4a3f	MFC	COleVariant clear and copy
+0x4b4a63	FUN_004b4a63	MFC	VARIANT move (16-byte copy, source tag cleared)
+0x4b4bc0	FUN_004b4bc0	MFC	OLE thunk Ordinal_10 with CheckError
+0x4b4bf4	FUN_004b4bf4	MFC	CString to BSTR setter (MultiByteToWideChar)
+0x4b4c62	FUN_004b4c62	MFC	CString to BSTR conversion with return of this
+0x4b4cd4	FUN_004b4cd4	MFC	COleVariant byte setter (VT_UI1 = 0x11)
+0x4b4cf6	FUN_004b4cf6	MFC	COleVariant short or bool setter (VT_I2 = 2, VT_BOOL = 0xb)
+0x4b92c8	FUN_004b92c8	CRT	EH unwind funclet (EBP-relative, calls FUN_004b9360)
+0x4b9e20	FUN_004b9e20	CRT	strchr or strpbrk core (byte and word scan)
+0x4ba95c	FUN_004ba95c	CRT	strstr (uses FUN_004b9e20 for first-char scan)
+0x4bf798	FUN_004bf798	CRT	printf %e/%g front end (FUN_004c6f88 digit conversion)
+0x4bf7f9	FUN_004bf7f9	CRT	printf exponent formatter (e+000 pattern)
+0x4bf8bb	FUN_004bf8bb	CRT	printf %f formatter front end
+0x4bf910	FUN_004bf910	CRT	printf %f digit writer (memset zero padding)
+0x4bf9b7	FUN_004bf9b7	CRT	printf %g formatter (chooses %e or %f)
+0x4bfa9b	FUN_004bfa9b	CRT	memmove helper for printf buffer shifts
+0x4c0c52	FUN_004c0c52	CRT	heap init: reads module MZ header (GetModuleHandleA)
+0x4c0c7f	FUN_004c0c7f	CRT	heap select from __MSVCRT_HEAP_SELECT env var or OS version
+0x4c0dc7	FUN_004c0dc7	CRT	heap init: HeapCreate and heap-type select
+0x4c0eeb	FUN_004c0eeb	CRT	heap config: block size limits per heap type
+0x4c0f9e	FUN_004c0f9e	CRT	small-block heap init (HeapAlloc 0x140 bytes)
+0x4c3727	FUN_004c3727	CRT	float input: parse string to extended float (FUN_004c9155)
+0x4c6a7d	FUN_004c6a7d	CRT	multi-precision bit test (96-bit mantissa)
+0x4c6ac6	FUN_004c6ac6	CRT	multi-precision bit clear with carry
+0x4c6b1c	FUN_004c6b1c	CRT	multi-precision bit round and shift
+0x4c6ba8	FUN_004c6ba8	CRT	12-byte copy for extended float
+0x4c6bc3	FUN_004c6bc3	CRT	zero a 12-byte extended float
+0x4c6bcf	FUN_004c6bcf	CRT	test extended float for zero
+0x4c6bea	FUN_004c6bea	CRT	multi-precision shift right
+0x4c6c77	FUN_004c6c77	CRT	extended float pack for double or float output
+0x4c6de3	FUN_004c6de3	CRT	extended float to 4-byte float wrapper
+0x4c6df9	FUN_004c6df9	CRT	extended float to 8-byte double wrapper
+0x4c6e0f	FUN_004c6e0f	CRT	extended float to double with overflow flag
+0x4c6e89	FUN_004c6e89	CRT	string to 4-byte float wrapper (FUN_004c9155)
+0x4c6eb6	FUN_004c6eb6	CRT	string to extended float wrapper
+0x4c6ee4	FUN_004c6ee4	CRT	string to 8-byte double wrapper
+0x4c6f11	FUN_004c6f11	CRT	digit string rounding for %e/%f output
+0x4c6f88	FUN_004c6f88	CRT	float to decimal string (digits and exponent)
+0x4c6fe4	FUN_004c6fe4	CRT	8-byte double to extended float unpack
+0x4c9155	FUN_004c9155	CRT	decimal string parser (_fltin core, 0x19-digit buffer)
+0x4c9626	FUN_004c9626	CRT	string to extended float with overflow flag
+0x4c9bb3	FUN_004c9bb3	CRT	unsigned add with carry (32-bit)
+0x4c9c32	FUN_004c9c32	CRT	96-bit shift left by 1
+0x4c9c60	FUN_004c9c60	CRT	96-bit shift right by 1
+0x4c9c8d	FUN_004c9c8d	CRT	scale digit array by power of ten (0x404e exponent base)
+0x4c9d54	FUN_004c9d54	CRT	extended float to decimal (_fltout core, 1#INF and 1#QNAN strings)
+0x4ca3f1	FUN_004ca3f1	CRT	extended float add (96-bit mantissa)
+0x4ca611	FUN_004ca611	CRT	extended float scale by power of ten table at 0x53ba00
+0x4cbb6a	FUN_004cbb6a	MFC	exception object ctor (vtable 0x4f3ed4, FUN_004cf74f)
+0x4cbbdb	FUN_004cbbdb	MFC	exception throw (__CxxThrowException_8, type 0x4f9f48)
+0x4cbbf8	FUN_004cbbf8	MFC	exception object dtor (vtable 0x4f3ed4)
+0x4cbc35	FUN_004cbc35	MFC	exception object dtor with delete flag
+0x4cbc51	FUN_004cbc51	MFC	exception object ctor (copies flag byte at +0xc)
+0x4cbcae	FUN_004cbcae	MFC	exception object dtor (vtable 0x4f3ed4)
+0x4cbceb	FUN_004cbceb	MFC	exception throw (__CxxThrowException_8, type 0x4f9ed8)
+0x4cbd24	FUN_004cbd24	MFC	exception object ctor (vtable 0x4f3eb4)
+0x4cbd96	FUN_004cbd96	MFC	exception object dtor (frame restore)
+0x4cbdd3	FUN_004cbdd3	MFC	exception throw (__CxxThrowException_8, type 0x4fa000)
