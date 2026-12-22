@@ -1,0 +1,19 @@
+# Turns, action queue and round end
+
+## Verified
+- Solo matches (Freies Spiel is chapter 8, campaigns are chapters 1 to 4) have no turn advance: all sides play in
+  real time ([P4.5k](../../notes/P4.5k-hotseat-turn-advance.md)).
+- HotSeat (chapter 5, level above 8 by the code's gate) alternates the player every 30 * 16 = 480 ticks, about
+  31 s; writer 0x41583a ([P4.5k](../../notes/P4.5k-hotseat-turn-advance.md)).
+- Actions are 64-byte records at 0x23a4300, run by tick through handler tables; pump 0x4079a0
+  ([P4.6i](../../notes/P4.6i-build-queue-consumer.md), [P4.7d](../../notes/P4.7d-cell-weapon-grid-writer.md)).
+- Removing a player's palace (cell type 0x1d) ends the round with that player as loser; the win/lose check is
+  0x4163f0 (seen in one clean runtime case, [P4.5l](../../notes/P4.5l-palace-removal-capture.md)).
+
+## Unverified or open
+- A time limit and goal counts are further ways to lose by static reading
+  ([P4.5l](../../notes/P4.5l-palace-removal-capture.md), section 6). The time limit is **pending**
+  (branch `rea/P4.5m`, no PR): not confirmed at runtime.
+- LAN turn sync is not analysed ([P6.1](../../notes/P6.1-multiplayer-protocol.md), task P6.5).
+- Three and four sides in HotSeat are not checked at runtime.
+- No golden vectors for turn order (task P7.7).
