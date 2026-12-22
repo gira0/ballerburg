@@ -90,7 +90,8 @@ def main():
         g = lambda lv, s: found[(lv, s)]
         # Level 07: the 65540-byte loader-pln slot is absent; tre-sized and text entries are off.
         assert g(7, "hmm")["size"] == 12288 and g(7, "pln")["size"] == 106
-        assert g(7, "pln")["status"] == "unlocated" and g(7, "tre")["size"] == 16384
+        # "raw-text" since P2.3 classified the uncovered records (notes/P2.3-raw-uncovered-records.md)
+        assert g(7, "pln")["status"] == "raw-text" and g(7, "tre")["size"] == 16384
         assert g(7, "him")["size"] == 4096 and g(7, "alp")["size"] == 6144
         # Level 08: him is empty; hmm, pln, tre and alp follow the shift.
         assert g(8, "him")["status"] == "empty" and g(8, "him")["size"] == 0

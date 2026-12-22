@@ -1,0 +1,23 @@
+// First asset-pipeline step (P8.2): run our own extractors on the user's Main.cpr and write
+// extracted_out/port/ (gitignored): images as PNG plus assets.json. Nothing here is committed.
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { buildAssetIndex } from './assetIndex.js';
+
+const root = fileURLToPath(new URL('../../../', import.meta.url)); // dist/src/ -> repository root
+const archive = `${root}extracted/Data/Main.cpr`;
+const out = `${root}extracted_out/port`;
+if (!existsSync(archive)) {
+  console.error(`no game media at ${archive} (run ./setup.sh)`);
+  process.exit(1);
+}
+const python = (tool: string, ...args: string[]): void => {
+  execFileSync('python3', ['-I', `${root}tools_src/${tool}`, ...args], { stdio: 'inherit' });
+};
+python('cpr_extract.py', archive, '--out', `${out}/cpr`);
+python('image_formats.py', `${out}/cpr`, '--out', `${out}/images`);
+const read = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
+const index = buildAssetIndex(read(`${out}/cpr/manifest.json`).entries, read(`${out}/images/manifest.json`).items);
+writeFileSync(`${out}/assets.json`, JSON.stringify(index, null, 1));
+console.log(`${out}/assets.json: ${index.assets.length} named images, ${index.unnamed.length} without a name`);

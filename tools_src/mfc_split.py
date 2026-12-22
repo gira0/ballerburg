@@ -14,8 +14,11 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+import library_codes  # noqa: E402  (rows named CRT/MFC/OLE in notes/ and docs/pr/*library-codes.tsv)
 ENTRY = '0x4b9fd8'  # PE entry point (game start-up code, see notes/P1.1-strings.md)
 GAME_ONLY_OWNERS = {'CNewTypeDlg'}  # RTTI game class, see notes/P1.5-mfc-classes.md
+LIB_OWNERS = ['library-code']  # P1.12: a row that notes/ names CRT, MFC or OLE (library_codes.py)
 
 
 def arg_value(argv, flag, default):
@@ -44,6 +47,15 @@ def run_ghidra(exe, out_dir, seeds_txt, tsv):
         rc = subprocess.call(cmd, stdout=fh, stderr=subprocess.STDOUT, env=env)
     if rc != 0 or not os.path.exists(tsv):
         sys.exit('ghidra headless failed (rc=%s), see %s' % (rc, log))
+
+
+def seed_list(sig):
+    """(va, owners) for every MFC seed of mfc_signatures.py, plus P1.12 library rows: rows that notes/ or
+    a library-codes TSV name CRT, MFC or OLE (library_codes.py). Used by mfc_split and coverage_audit."""
+    seed_info = [(s['va'], s['owners']) for s in sig['seeds']]
+    have = {v for v, _ in seed_info}
+    lib_rows = sorted(library_codes.library_codes(), key=lambda a: int(a, 16))
+    return seed_info + [(a, LIB_OWNERS) for a in lib_rows if a not in have]
 
 
 def key(a):
@@ -87,11 +99,13 @@ def classify(seed_info, fns, calls):
         succ.setdefault(a, set()).add(b)
         pred.setdefault(b, set()).add(a)
 
-    mfc_seed_entries, game_seed_entries = set(), set()
+    mfc_seed_entries, game_seed_entries, lib_entries = set(), set(), set()
     for va, owners in seed_info:
         if va not in fns:
             continue
-        if set(owners) <= GAME_ONLY_OWNERS:
+        if list(owners) == LIB_OWNERS:
+            lib_entries.add(va)  # named CRT/MFC/OLE by a notes row: library, but not a seed for the closure
+        elif set(owners) <= GAME_ONLY_OWNERS:
             game_seed_entries.add(va)
         else:
             mfc_seed_entries.add(va)
@@ -110,7 +124,9 @@ def classify(seed_info, fns, calls):
                 changed = True
 
     in_image = set(fns)  # external import thunks are not counted
+    # the closure starts from the MFC seeds only, so library rows add their own functions and nothing more
     reach_mfc = closure(mfc, succ) & in_image
+    mfc = mfc | (lib_entries & in_image)
     shared = reach_mfc - mfc
     game_roots = {ENTRY} | game_seed_entries
     reach_game = closure([r for r in game_roots if r in fns], succ) & in_image
@@ -120,6 +136,7 @@ def classify(seed_info, fns, calls):
         'functions': len(fns),
         'mfc_seed_functions': len(mfc_seed_entries),
         'game_seed_functions': len(game_seed_entries),
+        'library_row_functions': len(lib_entries & in_image),
         'mfc': len(mfc),
         'shared_mfc_callees': len(shared),
         'game': len(game),
@@ -145,7 +162,7 @@ def main(argv):
                            '--out', sig_dir], stdout=subprocess.DEVNULL)
     with open(os.path.join(sig_dir, 'mfc_classes.json')) as fh:
         sig = json.load(fh)
-    seed_info = [(s['va'], s['owners']) for s in sig['seeds']]
+    seed_info = seed_list(sig)
     seeds_txt = os.path.join(out_dir, 'seeds.txt')
     with open(seeds_txt, 'w') as fh:
         fh.write('\n'.join(va for va, _ in seed_info) + '\n')
@@ -180,18 +197,21 @@ def main(argv):
 
 
 def selfcheck():
-    """Asserts the numbers reported in notes/P1.4b-mfc-functions-split.md (local exe, Ghidra 12.2)."""
+    """Asserts the numbers in notes/P1.4b-mfc-functions-split.md (MFC seeds) and notes/P1.12-library-codes.md
+    (library rows from notes/ and docs/pr, local exe, Ghidra 12.2)."""
     summary, seeds, fns, mfc, shared, game, other = main(
         [__file__] + [a for a in sys.argv[1:] if a != '--selfcheck'] + ['--selfcheck'])
     p = summary['partition']
-    assert summary['seeds'] == 625, summary['seeds']
+    # The library rows grow with the notes, so their number is read from library_codes, not hard-coded.
+    rows = len(library_codes.library_codes())
+    n = summary['seeds']
+    assert n == 625 + rows, (n, rows)  # 625 MFC seeds + library rows (P1.12)
     assert summary['seed_status'].get('failed', 0) == 0, summary['seed_status']
-    assert summary['seed_status'] == {'created': 335, 'disasm-created': 25, 'existing': 265}, summary['seed_status']
-    assert summary['seed_function_starts'] == 625
+    assert sum(summary['seed_status'].values()) == n, summary['seed_status']
+    assert summary['seed_function_starts'] == n
     assert p['mfc_seed_functions'] == 622 and p['game_seed_functions'] == 3, p
+    assert p['library_row_functions'] == rows, p['library_row_functions']
     assert p['functions'] == 3764, p['functions']
-    assert p['mfc'] == 905 and p['shared_mfc_callees'] == 428, p
-    assert p['game'] == 81 and p['other'] == 2350, p
     assert p['mfc'] + p['shared_mfc_callees'] + p['game'] + p['other'] == p['functions']
     # three accessor stubs that had no procedure before P1.4b (notes/P1.5-mfc-classes.md)
     for va in ('0x49ed40', '0x4e28ca', '0x4e3330'):

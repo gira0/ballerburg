@@ -5,18 +5,18 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**162 / 189 tasks done (85%)** `██████████████████████████░░░░`
+**201 / 271 tasks done (74%)** `██████████████████████░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
-| P1 Static inventory | `█████████████████░░░` | 20/23 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 35/38 |
-| P3 Program structure | `████████████████████` | 16/16 |
-| P4 Game logic | `█████████████████░░░` | 61/71 |
-| P5 UI & content | `█████████████████░░░` | 6/7 |
-| P6 Networking & side programs | `████████████████░░░░` | 11/14 |
-| P7 Dynamic verification | `██████████████████░░` | 7/8 |
+| P1 Static inventory | `█████████████░░░░░░░` | 41/61 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 36/43 |
+| P3 Program structure | `███████████████░░░░░` | 17/23 |
+| P4 Game logic | `████████████████░░░░` | 74/94 |
+| P5 UI & content | `███████████░░░░░░░░░` | 7/13 |
+| P6 Networking & side programs | `██████████████░░░░░░` | 12/17 |
+| P7 Dynamic verification | `████████████████████` | 8/8 |
 | P8 Port | `█████░░░░░░░░░░░░░░░` | 2/8 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
@@ -53,6 +53,44 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P1.5` Name MFC classes: CWinApp, CWnd subclasses, message maps
 - ✅ `P1.6` Identify the 50-byte overlay
 - ✅ `P1.7` Diff Ballerburg.exe vs Spawn.exe (what differs)
+- ✅ `P1.8` Coverage audit: map understood vs unexplained game code and add tasks for the gaps
+- ✅ `P1.9` Cluster 0x4cbe70 (40 unexplained functions): explain or classify the region the receiver tracker cannot type
+- ⬜ `P1.9a` Identify the owning class of the vtable constructor at 0x4cbe0c (PTR_LAB_004f3ee8): MFC or game
+- ⬜ `P1.10` Triage the 51 clusters of 3-9 and the 480 singleton unexplained game functions: library or game, role by callers
+- ✅ `P1.10a` Explain singleton game functions, slice 1 (rows 1-100)
+- ✅ `P1.10b` Explain singleton functions, slice 2 (rows 101-200)
+- ✅ `P1.10c` Explain unexplained functions 1-100 by address
+- ✅ `P1.10d` Explain unexplained functions, rows 101-200 by address
+- ✅ `P1.10e` Classify unexplained functions 201-300 by address: 67 MFC, 18 CRT, 15 open
+- ✅ `P1.10f` Explain unexplained functions 301-400: library classed, 3 open
+- ⬜ `P1.10g` Teach mfc_split the CRT locale, EH, lowio and Ctl3d clusters
+- ⬜ `P1.10h` Identify the 3 open functions 0x4bc563 0x4bc5f2 0x4bc687
+- ⬜ `P1.10j` Explain the 28 open functions from P1.10c slice 3
+- ⬜ `P1.10k` Name the classes behind the vtables 0x4ee208 to 0x4efb40
+- ⬜ `P1.10l` Identify 15 open functions from P1.10e: 4b770d 4b7864 4b7961 4b83ad 4b8422 4b8576 4b8bfb 4b8e4e 4b8e61 4b8e75 4b8eeb 4b8f7d 4b9006 4bb19d 4bb55a
+- ✅ `P1.11a` Explain 105 unexplained game functions (rows 1-105 by address)
+- ✅ `P1.11b` Explain unexplained functions 106-210 by address (role lines or library codes)
+- ✅ `P1.11c` Explain unexplained functions 211-315 by address: 90 MFC, 8 game, 7 open
+- ✅ `P1.11d` Explain unexplained functions 316-417 by address: 91 MFC, 2 CRT, 9 open
+- ⬜ `P1.11da` Identify the 9 open functions from P1.11d: empty bodies and vtable constructors
+- ⬜ `P1.11g` Name the 6 open functions from P1.11b by tracing their callers
+- ⬜ `P1.11h` Identify the 7 open functions 0x4d91fa 0x4d9282 0x4ddaa0 0x4df959 0x4df974 0x4dff89 0x4e009c
+- ⬜ `P1.11i` Teach mfc_split the CDC, DDX/DDV, CDialogTemplate, CArchive and help-mode clusters
+- ⬜ `P1.11j` Explain the 16 open rows from P1.11a (owner unknown)
+- ⬜ `P1.11k` Verify the MSVC EH constants behind the CRT rows of P1.11a
+- ✅ `P1.12` Count library rows named by notes as library in coverage (366 rows, 28 conflicts kept)
+- ✅ `P1.14a` Explain the two largest unexplained game functions 0x44d500 and 0x421380 and their callers
+- ✅ `P1.14b` Explain large functions 0x4048f0 and 0x402f30: LOS test and shot bucket registration
+- ✅ `P1.14c` Explain large unexplained functions (0x4204e0 and next three over 512 B)
+- ✅ `P1.14d` Explain large unexplained functions, part 4 (rows 4-10 by size, over 512 B)
+- ✅ `P1.14e` Explain 31 mid-sized unexplained functions (33-512 B): 20 game, 7 library, 4 open
+- ⬜ `P1.14f` Identify the 4 open functions from P1.14e by tracing their callers
+- ⬜ `P1.14g` Explain 0x427e80 and 0x43f220 (per-cell sibling and object-record update)
+- ✅ `P1.14h` Explain first half of mentioned-only game functions
+- ✅ `P1.15a` Explain the last unexplained game functions
+- ✅ `P1.15b` Explain remaining mentioned-only functions
+- ⬜ `P1.15c` Name the 6 open functions from P1.15a (vtable owners, lock slot, free list)
+- ⬜ `P1.15d` Classify the 24 open mentioned-only wrappers and string helpers
 
 </details>
 
@@ -91,11 +129,16 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P2.4p` Find the reader of the 0x80000002 float positions (stride 12)
 - ✅ `P2.4q` Find indirect consumer of 0x80000002 float blocks
 - ✅ `P2.4r` Find the record reader that loops over the 0x80000002 float block (stride 12) at 0x50339d0 cursor 0x506d4d8
-- ⬜ `P2.4s` Find the face or index data of the 0x80000002 position blocks (0x80000003, 'x' records at obj+0x140) and the EXE caller of sgl_RotatePointBuffer
+- 🟥 `P2.4s` Find the face or index data of the 0x80000002 position blocks (0x80000003, 'x' records at obj+0x140) and the EXE caller of sgl_RotatePointBuffer
 - ✅ `P2.5` Level / map / scenario files
 - ✅ `P2.6` Audio (Sound) to OGG/WAV; Videos to WebM
 - ✅ `P2.7` ascaron.scripting.dll: is there a script language/data? (Lua 4.0.1, UPX-packed)
 - ✅ `P2.8` cbs.ini, cdrombench.dat, config files
+- ✅ `P2.9` Campaign: briefings, mission goals and unlock rule for the four campaigns (8 levels each)
+- ⬜ `P2.9a` Find the campaign win flag and locked-level check (unlock rule address)
+- ⬜ `P2.10` ascaron.scripting.dll and menu_*.lua: which menus and game events call the Lua layer
+- ⬜ `P2.11` Archiver.dll: which game calls use it and which files it reads or writes
+- ⬜ `P2.12` Vto.dll, aim.dll and Geometry.dll: exports used by the EXE and their role in the game
 
 </details>
 
@@ -117,6 +160,13 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P3.10e` Trace key pump helpers and right-button screen targets (AF4/AF8) for item or menu reach
 - ✅ `P3.11` Decode the state dispatcher 0x486150: states, jump-table handlers and what each state calls
 - ✅ `P3.11b` Split the 37 references to state byte 0x23A383B into writers and readers, and name each state value by its writer
+- 🟥 `P3.12` Cluster 0x4b5efe (105 unexplained functions) next to the startup loop and options: name roles
+- ✅ `P3.13` Cluster 0x4b5b93 (36 unexplained functions, no notes neighbour): library or game, name roles
+- ⬜ `P3.13a` Verify oleaut32 ordinals 9, 104, 113, 150 used by COleVariant and COleCurrency helpers
+- ⬜ `P3.14` Cluster 0x4b8196 (32 unexplained functions, no notes neighbour): library or game, name roles
+- ⬜ `P3.15` Cluster 0x487490 (23 unexplained functions) in the menu and state dispatch path: name roles
+- ⬜ `P3.16` Tutorial: the three tutorial screens, what each step teaches and which level files they load
+- ⬜ `P3.17` Menu and screen inventory: every screen id, its handler and its buttons (only some traced)
 
 </details>
 
@@ -127,22 +177,24 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.1c` Castle record layout (4 x 0x48 table, fields, state block)
 - 🟥 `P4.1d` Cannon sub-record fields (12-byte entries at player +0xc2, slot records 0x40)
 - ✅ `P4.1e` Explain plateau.99 (16,364 bytes, no terminator)
-- 🟥 `P4.1f` Locate cannon records (not in the P4.1d grid)
+- ✅ `P4.1f` Locate cannon records (not in the P4.1d grid)
 - ✅ `P4.1g` Identify castle position and state fields (0x23809f0 / 0xb06 tables)
 - ✅ `P4.1h` Trace the second plateau name table and decode plateau.99 body
 - ✅ `P4.1i` Locate castle position (x, y) on the plateau
-- 🟥 `P4.1j` Find the cannon record consumer of the model globals (P4.1f)
+- ✅ `P4.1j` Find the cannon record consumer of the model globals (P4.1f)
 - ✅ `P4.1k` Enumerate readers of the cannon model bank 0x0221eb50 (object-tree walker and spawn path)
 - ✅ `P4.1l` Locate plateau cell anchor (op 0x1d) and relate it to castle position
 - ✅ `P4.1m` Reconcile plateau cell anchor (op 0x1d) with the start-cell castle centre (PR 79)
 - ✅ `P4.1n` Trace callers of FUN_0044c710 (cannon slots) to the selection routine
-- 🟥 `P4.1o` Find run-time writers of slot index tables 0x0239bda0 and 0x0239bd80 to resolve slots 0x6d and 0x7a
+- ✅ `P4.1o` Find run-time writers of slot index tables 0x0239bda0 and 0x0239bd80 to resolve slots 0x6d and 0x7a
 - ✅ `P4.1p` Find the reader of byte-table offsets holding slots 0x7a and 0x6d
 - ✅ `P4.1q` Trace FUN_0044cb60 (type 0x10 rank 16, slot 0x6d) to the cannon record
 - ✅ `P4.1r` Name object ids 0x11a-0x11d and the spawn fields of record 0x51ef10
 - ✅ `P4.1s` Decode spawn fields f0-f3 (+0xc0, +0xc4, +0xc8, +0x20) of upgrade spawns
 - ✅ `P4.1t` Find the renderer reader of spawn field f3 (+0x20) of upgrade nodes
 - ✅ `P4.1u` Capture a cannon in play (build one via input script) and watch the cannon model slots
+- ✅ `P4.1v` Per-cannon game state (owner, aim, power, damage): find the record behind the carriage/barrel scene nodes; candidates node +0xe8/+0xec
+- ⬜ `P4.1w` Weapon slot record: where the reload countdown is loaded, the unread fields, and runtime damage of a hit weapon
 - ✅ `P4.2` Terrain generation + RNG (seed, algorithm)
 - ✅ `P4.2b` Terrain height lookup (FUN_00401540) and object store (FUN_0044d0c0): reproduce and trace the renderer
 - ✅ `P4.2c` RNG state before level load: which draws precede FUN_00436330's scatter call
@@ -185,14 +237,35 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.6k` Page 0x1f menu path: where DAT_023a3839 goes (cost 23, FUN_004a83b0)
 - ✅ `P4.6l` Name cost ids 34-53 on build pages 0x0b/0x0c (no model for type 30+)
 - ✅ `P4.6m` Trace the 0x1f screen buy path: state 2 needs a fresh DAT_0239bd72 (P4.6k follow-up)
-- 🟥 `P4.6n` Trace whether page 0x1f can reach the buy state (DAT_023a383b=2) with the stale cost id
-- 🟥 `P4.6o` Runtime check: click page 0x1f buy and read DAT_023a383b, DAT_0239bd72, DAT_0239b377
+- ✅ `P4.6n` Trace whether page 0x1f can reach the buy state (DAT_023a383b=2) with the stale cost id
+- ✅ `P4.6o` Runtime check: click page 0x1f buy and read DAT_023a383b, DAT_0239bd72, DAT_0239b377
 - ✅ `P4.7` Computer opponent AI
 - ✅ `P4.7b` Derive AI shot angle and power from the chosen target cell (flight code, P4.3)
 - ✅ `P4.7c` Capture AI shot parameters and map CPU level to side byte v at runtime (P7.0)
 - ✅ `P4.7d` Find the writer of the AI aim grid DAT_02380104 (cell to weapon record)
 - ✅ `P4.7e` Find what clears the AI cell-weapon grid at 0x2380704, its overlap, and the player byte 0x237f498
 - ✅ `P4.8` Save/load game format
+- ⬜ `P4.9` Cluster 0x402970 (290 unexplained functions): unit and weapon slot handlers, e.g. FUN_00409310 (Kugelschlepper)
+- ✅ `P4.9a` Explain cluster 0x402970 rows 1-100: unit and page slot handlers
+- ✅ `P4.9b` Explain slot handlers, slice 2 (cluster 0x402970 rows 101-200)
+- ✅ `P4.9c` Explain slot handlers, slice 3 (cluster 9 rows 201-290)
+- 🟥 `P4.10` Cluster 0x40ce20 (55 unexplained functions) next to damage and terrain deformation: name roles
+- ⬜ `P4.10b` Walk CRT init and atexit table to name owners of the P4.10 thunks
+- ✅ `P4.11` Cluster 0x49f4d0 (47 unexplained functions) next to projectile flight and damage: name roles
+- ✅ `P4.12` Four 13-function unexplained clusters (0x4a30d0, 0x4acbf5, 0x4bb6be, 0x4d3916): name roles
+- ✅ `P4.12b` Classify MSVC CRT and MFC library functions in the 13-function clusters (46 functions) as library in mfc_split
+- ⬜ `P4.12c` Name 0x4dfa02 (region building with CombineRgn and PatBlt, 8 KB pseudo-code)
+- ⬜ `P4.13` Freie Spiel modes Action, Schnellspiel, Taktik, Strategie, Frei: weapon sets, build and magic rules, win conditions
+- ⬜ `P4.14` Research effects: what each Universalgenie research (weapon, Mauerausbau, Zielgenauigkeit, Splitterschutz, Feuerschutz) changes
+- ✅ `P4.15` Weapon types 0x30 and 0x33 (outside the P7.2 model) and per-weapon special behaviour (split, anti-zeppelin Ballista, Superwaffe)
+- ⬜ `P4.15a` Runtime: impact effects, Zeppelin damage write, weapon ids 39-42/53 [local]
+- ⬜ `P4.16` Units and workers: the top-bar 30 (30) counter and what it counts
+- ⬜ `P4.17` Magic: Magierturm spells (9 normal, 9 queen), their effect code, cost and targets
+- ⬜ `P4.18` Unterstützen: find the action behind the label and what it does
+- ⬜ `P4.19` Götterstatue (cell type 0x1c): effect on its owner and on the round end
+- ⬜ `P4.20` Computer opponent decision logic beyond statistics: planner, target and weapon choice, purchases
+- ⬜ `P4.21` Spielerverwaltung: create, select and delete player profiles and which record fields they set
+- ⬜ `P4.22` Manual rules still open: damage numbers, wind, object cap 149, gold cap 2000, tax 40 percent
 
 </details>
 
@@ -205,6 +278,12 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P5.3c` Map the weaponfx sound and effect keys (0x534388..0x5349d8) to Sound/ or CPR entries
 - ✅ `P5.3d` Trace the byte table for script opcode 0x1f (FUN_00481a00) to find who plays video index 30 (Superwaffe)
 - ✅ `P5.4` Options / settings
+- 🟥 `P5.5` Cluster 0x4018f0 (61 unexplained functions) next to options, save and render code: name roles
+- ⬜ `P5.6` Sound and music triggers: which game events call which sound or music routine (mss32)
+- ✅ `P5.7` Options screen: every setting, its storage in settings.dat and its effect in code
+- ⬜ `P5.7a` Trace WriteSettings callers and the 0x2399e07 byte meaning
+- ⬜ `P5.8` Videos: which game events play which video index (intro, campaign, Superwaffe clips)
+- ⬜ `P5.9` Extras menu: high scores, medals, records and best times: storage and screens
 
 </details>
 
@@ -223,7 +302,10 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P6.3h` Trace the path sources of the six callers of the volume helper (FUN_004d2816)
 - 🟥 `P6.3i` Trace upstream callers of the path-taking open helpers (FUN_004d2031, FUN_004dcd42) to game file names
 - ✅ `P6.3j` Record Start Menu shortcuts and Run keys from the Setup.exe sandbox run
-- 🟥 `P6.3k` Observe [Run] entries that need a non-silent install (skipifsilent)
+- ✅ `P6.3k` Observe [Run] entries that need a non-silent install (skipifsilent)
+- ⬜ `P6.4` Cluster 0x4b4463 (24 unexplained functions) with the file open helpers: name roles
+- ⬜ `P6.5` LAN game messages: meaning of each message type, ghost mode and turn sync
+- ⬜ `P6.6` Schnelltransfer.dll: functions beyond the handshake (send, receive, session)
 
 </details>
 
@@ -233,7 +315,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P7.1` Run original under Wine/VM following the P7.0 protocol (needs the user); capture reference screenshots
 - ✅ `P7.1b` Capture what the first Wine session missed: two-human match (S01), in-match wind, other modes and weapons
 - ✅ `P7.1c` Capture load-time writers: attach gdb before level setup so the bda0/bd80 builds are seen
-- ⬜ `P7.1d` In-match wind: find whether the menu Windstaerke/Windaenderung settings change the flight (base wind logged 0 so far)
+- ✅ `P7.1d` In-match wind: find whether the menu Windstaerke/Windaenderung settings change the flight (base wind logged 0 so far)
 - ✅ `P7.2` Frida/trace: record physics inputs and outputs
 - ✅ `P7.3` Golden test vectors (terrain per seed, shot trajectories, AI moves)
 - ✅ `P7.3b` Golden vectors for terrain per seed and statistical AI checks (shot vectors exist in tools_src/golden)
