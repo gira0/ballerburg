@@ -5,12 +5,12 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**182 / 253 tasks done (71%)** `██████████████████████░░░░░░░░`
+**183 / 254 tasks done (72%)** `██████████████████████░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
-| P1 Static inventory | `█████████████░░░░░░░` | 32/48 |
+| P1 Static inventory | `█████████████░░░░░░░` | 33/49 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 35/42 |
 | P3 Program structure | `███████████████░░░░░` | 16/22 |
 | P4 Game logic | `███████████████░░░░░` | 69/92 |
@@ -78,6 +78,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ⬜ `P1.11j` Explain the 16 open rows from P1.11a (owner unknown)
 - ⬜ `P1.11k` Verify the MSVC EH constants behind the CRT rows of P1.11a
 - ✅ `P1.12` Count library rows named by notes as library in coverage (366 rows, 28 conflicts kept)
+- ✅ `P1.14d` Explain large unexplained functions, part 4 (rows 4-10 by size, over 512 B)
 
 </details>
 
