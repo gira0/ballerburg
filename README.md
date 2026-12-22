@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**200 / 270 tasks done (74%)** `██████████████████████░░░░░░░░`
+**201 / 271 tasks done (74%)** `██████████████████████░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -13,7 +13,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P1 Static inventory | `█████████████░░░░░░░` | 41/61 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 36/43 |
 | P3 Program structure | `███████████████░░░░░` | 17/23 |
-| P4 Game logic | `████████████████░░░░` | 73/93 |
+| P4 Game logic | `████████████████░░░░` | 74/94 |
 | P5 UI & content | `███████████░░░░░░░░░` | 7/13 |
 | P6 Networking & side programs | `██████████████░░░░░░` | 12/17 |
 | P7 Dynamic verification | `████████████████████` | 8/8 |
@@ -257,7 +257,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ⬜ `P4.12c` Name 0x4dfa02 (region building with CombineRgn and PatBlt, 8 KB pseudo-code)
 - ⬜ `P4.13` Freie Spiel modes Action, Schnellspiel, Taktik, Strategie, Frei: weapon sets, build and magic rules, win conditions
 - ⬜ `P4.14` Research effects: what each Universalgenie research (weapon, Mauerausbau, Zielgenauigkeit, Splitterschutz, Feuerschutz) changes
-- ⬜ `P4.15` Weapon types 0x30 and 0x33 (outside the P7.2 model) and per-weapon special behaviour (split, anti-zeppelin Ballista, Superwaffe)
+- ✅ `P4.15` Weapon types 0x30 and 0x33 (outside the P7.2 model) and per-weapon special behaviour (split, anti-zeppelin Ballista, Superwaffe)
+- ⬜ `P4.15a` Runtime: impact effects, Zeppelin damage write, weapon ids 39-42/53 [local]
 - ⬜ `P4.16` Units and workers: the top-bar 30 (30) counter and what it counts
 - ⬜ `P4.17` Magic: Magierturm spells (9 normal, 9 queen), their effect code, cost and targets
 - ⬜ `P4.18` Unterstützen: find the action behind the label and what it does
