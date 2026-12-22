@@ -42,10 +42,11 @@ def up():
 
 
 def command(run_id, display, level, seconds, seed, fire, watch="-", brk="-", script="-", hits=50, early=False, mode="action",
-            nav="-", bucket=0):
+            nav="-", bucket=0, env=()):
     if not run_id.replace("_", "").isalnum():
         sys.exit("run id: letters, digits and _ only")
-    return ["podman", "exec", NAME, "timeout", str(int(seconds * 1.5) + 180), "bash", "/tool/drive.sh", "run", run_id,
+    envf = [x for kv in env for x in ("-e", kv)]   # TRACE_STATE_S / TRACE_GRID_S for gdb_trace.py (P4.4k, P4.5m)
+    return ["podman", "exec", *envf, NAME, "timeout", str(int(seconds * 1.5) + 180), "bash", "/tool/drive.sh", "run", run_id,
             str(display), str(level), str(seconds), str(int(seconds * 1.4) + 30), str(seed), str(int(fire)),
             watch or "-", brk or "-", script or "-", str(hits), str(int(early)), mode, nav or "-", str(bucket)]
 
@@ -164,6 +165,8 @@ def main():
     r.add_argument("--early", action="store_true", help="attach gdb in the main menu, before level setup")
     r.add_argument("--nav", default="-", help="menu script under ~/ballerburg-captures/runs/ that replaces the Freies Spiel menu steps; it must call start_match")
     r.add_argument("--bucket", type=float, default=0, help="count every watch/break hit per (point, eip, game-time bucket of this many seconds); 0 = off")
+    r.add_argument("--state-s", type=float, default=0, help="log time-limit and loser bytes ('state' event) every N game seconds; 0 = off")
+    r.add_argument("--grid-s", type=float, default=0, help="snapshot the 128x128 height grid to <run>/grid/ every N game seconds and at each shot; 0 = off")
     r.add_argument("--mode", default="action", choices=("action", "schnell", "taktik", "strategie", "frei"),
                    help="game mode tab (Action has no building or research)")
     lp = sub.add_parser("lan")
@@ -183,8 +186,10 @@ def main():
     elif a.cmd == "down":
         podman("rm", "-f", "-t", "2", NAME)
     elif a.cmd == "run":
+        env = ["TRACE_STATE_S=%g" % a.state_s, "TRACE_GRID_S=%g" % a.grid_s]
         return subprocess.run(command(a.id, a.display, a.level, a.seconds, a.seed, a.fire,
-                                      a.watch, a.brk, a.input, a.hits, a.early, a.mode, a.nav, a.bucket)).returncode
+                                      a.watch, a.brk, a.input, a.hits, a.early, a.mode, a.nav, a.bucket,
+                                      env=env)).returncode
     elif a.cmd == "lan":
         return subprocess.run(lan_command(a.id, a.display, a.display + 1, a.seconds, a.fire, a.wind,
                                           a.wind_change)).returncode

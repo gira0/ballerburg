@@ -36,9 +36,14 @@ POINTS = {
     0x4070B1: ("shot_out", "c3"),              # its ret: the predicted flight up to the first hit
     0x40A4C3: ("flight", "0fbf06"),            # after the live per-tick step FUN_004a0090(esi, tick)
     0x405C20: ("removal", "83ec18a0"),         # P4.5l: FUN_00405c20(owner, cell, mode); logs the cell word (type = word >> 10)
+    0x403820: ("hit", "8b54240483ec40"),       # P4.4k: FUN_00403820(id): hit or damage; id = owner<<16 | cell (class 0x100000)
 }
 REMOVAL_WORD = 0x237F4EE                       # cell word of FUN_00405c20: [0x237f4ee + owner*0x160c + cell*12] (verified, P4.5l)
 LEVEL_SRAND_RET = 0x40DE99                     # return address of the srand call at 0x40de94
+HEIGHT_GRID_PTR = 0x2398518                    # P4.2b: dword pointer to the 128x128 height grid (2-byte cells, row stride 0x80)
+GRID_BYTES = 0x8000
+LIMIT_BYTE = 0x239997F                         # P4.5l sec. 6: time limit in minutes per side, byte at + side*0x144
+LOSER_FLAG = 0x2380A1D                         # per side + side*0x160c (P4.5l)
 
 
 def parse_spec(watch, brk):
@@ -113,6 +118,7 @@ def selfcheck():
     assert parse_dumps("0x5031e76@1:0x12c:192:p,0x501b940") == {0x5031E76: [(1, 0x12c, 192, True)]}
     assert parse_dumps("0x4241f0@abs:0x237ff00:64") == {0x4241F0: [("abs", 0x237FF00, 64, False)]}
     assert parse_dumps("0x50339ea@edi:0xc:192:p") == {0x50339EA: [("edi", 0xC, 192, True)]}
+    assert parse_dumps("0x5031e76@abs:0x2398518:4:p") == {0x5031E76: [("abs", 0x2398518, 4, True)]}
     assert parse_filters("0x431616?edi:8:0x7ff:46|47|0x6d|122|123|76,0x431616@edi:0:256") == {
         0x431616: ("edi", 8, 0x7FF, {46, 47, 0x6D, 122, 123, 76})}
     assert parse_spec("-", "0x431616?edi:8:0x7ff:46") == ([], [0x431616])
@@ -149,6 +155,27 @@ def trace():
     def levels():
         return [mem(0x2219B97 + 0x48 * i, "b") for i in range(4)]
 
+    state_s = float(os.environ.get("TRACE_STATE_S", "0") or 0)   # P4.5m: time-limit and loser state every N game s
+    grid_s = float(os.environ.get("TRACE_GRID_S", "0") or 0)     # P4.4k: height-grid snapshots every N game s and per shot
+    grid_dir = os.path.join(os.path.dirname(os.environ["TRACE_OUT"]), "grid")
+    def log_state():
+        log("state", limit_min=[mem(LIMIT_BYTE + 0x144 * s, "B") for s in range(4)],
+            loser=[mem(LOSER_FLAG + 0x160C * s, "B") for s in range(4)],
+            player=mem(0x2378C77, "B"), chapter=mem(0x2378C75, "B"), level=mem(0x2378C76, "B"),
+            side_goal=[mem(0x2399989 + 0x144 * s, "B") for s in range(4)])
+    def snap_grid(tag):
+        if not os.path.isdir(grid_dir):
+            os.makedirs(grid_dir)
+        ptr = mem(HEIGHT_GRID_PTR, "I")
+        try:
+            data = bytes(inf.read_memory(ptr, GRID_BYTES))
+        except gdb.error as e:
+            log("grid", error=str(e)[:120], ptr=hex(ptr))
+            return
+        name = "%s_%06d_%09.3f.bin" % (tag, st["frames"], st["game_s"])
+        with open(os.path.join(grid_dir, name), "wb") as f:
+            f.write(data)
+        log("grid", file=name, ptr=hex(ptr), n=len(data), tag=tag)
     hits = collections.Counter()
 
     def regs():
@@ -224,7 +251,29 @@ def trace():
                 if st["loaded"]:
                     st["frames"] += 1
                     st["game_s"] += mem(0x53BE6C, "f")
+                    if state_s and st["game_s"] >= st.get("next_state", 0):
+                        st["next_state"] = st["game_s"] + state_s
+                        log_state()
+                    if grid_s and st["game_s"] >= st.get("next_grid", 0):
+                        st["next_grid"] = st["game_s"] + grid_s
+                        snap_grid("t")
                     return st["game_s"] >= limit
+                return False
+            if n == "hit":
+                fid = mem(esp + 4, "I")
+                if not fid:
+                    return False
+                owner, cell = (fid >> 16) & 3, fid & 0xFFFF
+                va = REMOVAL_WORD + owner * P_STRIDE + cell * 12
+                rec = mem(0x23C1EA8, "I")                      # hit record (P4.4d): its first word is t
+                try:
+                    t = mem(rec, "h") if 0 <= rec < 0x80000000 else -1
+                except gdb.error:
+                    t = -1
+                dmg = mem(0x5356F7 + 10 * t, "B") if 0 <= t <= 0x21 else None   # damage byte of the cell path (P4.4b)
+                log(n, id=hex(fid), cls=hex(fid & 0xF00000), owner=owner, cell=cell, cell_va=hex(va),
+                    word=[hex(x) for x in mem(va, "2H")], dur=mem(va + 4, "B"), t=t, dmg=dmg,
+                    tick=mem(0x2378C54, "i"), game_s=round(st["game_s"], 3))
                 return False
             if n == "flight":
                 r = int(gdb.parse_and_eval("(unsigned int)$esi"))
@@ -247,6 +296,8 @@ def trace():
             elif n == "obj_store":
                 log(n, ret=hex(ret), x=a[0], height=a[1], y=a[2], layer=a[3])
             elif n == "shot_in":
+                if grid_s:
+                    snap_grid("s")
                 pl = mem(0x2378C77, "b")
                 log(n, ret=hex(ret), type=a[0], power=a[1], x=a[2], y=a[3], z=a[4], head=a[5], elev=a[6],
                     tick=mem(0x2378C54, "i"), player=pl, base_wind=mem(0x2399868, "2i"),
