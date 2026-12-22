@@ -19,6 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import mfc_split  # noqa: E402  (same directory; reuses the TSV loader and the MFC/game classifier)
+import library_codes  # noqa: E402  (P1.12: rows that notes/ or a library-codes TSV name CRT, MFC or OLE)
 
 NOTES_DIR = os.path.join(ROOT, 'notes')
 SELF_NOTES = 'P1.8-coverage-audit.md'
@@ -37,7 +38,9 @@ def arg_value(argv, flag, default):
 
 def notes_index(fn_names):
     """Return {addr: {'files': set, 'role': bool}} for every function address cited in notes/.
-    role=True if at least one citing line has 3+ alphabetic words (a bare table cell is not a role)."""
+    role=True if at least one citing line has 3+ alphabetic words (a bare table cell is not a role).
+    P1.12: a bare citation (no words besides the address) does not count as cited at all; a library row
+    (CRT, MFC, OLE cell) or a status row (open, blocked, unexplained, ? cell) does not count either."""
     name_to_addr = {v: k for k, v in fn_names.items()}
     cited = {}
     for fname in sorted(os.listdir(NOTES_DIR)):
@@ -51,9 +54,11 @@ def notes_index(fn_names):
                     addrs.add('0x%x' % int(m.group(1), 16))
                 for m in FUN_NAME.finditer(line):
                     addrs.add('0x%x' % int(m.group(1), 16))
-                if not addrs:
+                if not addrs or library_codes.is_status(line) or library_codes.ROW.match(line.rstrip('\n')):
                     continue
                 words = len(WORD.findall(HEX6.sub(' ', FUN_NAME.sub(' ', line))))
+                if words == 0:
+                    continue
                 for a in addrs:
                     e = cited.setdefault(a, {'files': set(), 'role': False})
                     e['files'].add(fname)
@@ -65,7 +70,7 @@ def notes_index(fn_names):
 def load_seed_info(out_dir):
     with open(os.path.join(out_dir, 'mfc', 'mfc_classes.json'), encoding='utf-8') as fh:
         sig = json.load(fh)
-    return [(s['va'], s['owners']) for s in sig['seeds']]
+    return mfc_split.seed_list(sig)  # same seeds as mfc_split.main (P1.12 library rows included)
 
 
 def build(out_dir):
@@ -77,6 +82,7 @@ def build(out_dir):
     names = {a: n for a, (n, _) in fns.items()}
     thunk = {a for a, (_, t) in fns.items() if t}
     cited = notes_index(names)
+    lib_codes = library_codes.library_codes()
 
     library = set()
     buckets = {}
@@ -84,6 +90,8 @@ def build(out_dir):
         n = names[a]
         if a in thunk:
             b = 'thunk'
+        elif a in lib_codes:
+            b = 'library_notes'  # P1.12: named CRT/MFC/OLE by a notes row or library-codes TSV
         elif a in mfc or a in shared:
             b = 'library_mfc'
         elif CRT_NAME.match(n):
@@ -131,7 +139,8 @@ def build(out_dir):
         'thunks': counts.get('thunk', 0),
         'library_mfc': counts.get('library_mfc', 0),
         'library_crt': counts.get('library_crt', 0),
-        'library_total': counts.get('library_mfc', 0) + counts.get('library_crt', 0),
+        'library_notes': counts.get('library_notes', 0),
+        'library_total': counts.get('library_mfc', 0) + counts.get('library_crt', 0) + counts.get('library_notes', 0),
         'game_explained': counts.get('game_explained', 0),
         'game_mentioned_only': counts.get('game_mentioned_only', 0),
         'game_unexplained': counts.get('game_unexplained', 0),
