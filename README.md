@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**202 / 276 tasks done (73%)** `██████████████████████░░░░░░░░`
+**203 / 276 tasks done (73%)** `██████████████████████░░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -17,7 +17,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | P1 Static inventory | `█████████████░░░░░░░` | 41/61 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 36/43 |
 | P3 Program structure | `███████████████░░░░░` | 17/23 |
-| P4 Game logic | `████████████████░░░░` | 74/94 |
+| P4 Game logic | `████████████████░░░░` | 75/94 |
 | P5 UI & content | `███████████░░░░░░░░░` | 7/13 |
 | P6 Networking & side programs | `██████████████░░░░░░` | 12/17 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
@@ -207,7 +207,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P4.3` Projectile physics (gravity, wind, drag, collision)
 - ✅ `P4.3b` Map callers of the 25.0, 6.0 and frame-dt users; gravity candidate FUN_0044e850
 - ✅ `P4.3c` Horizontal motion: track-endpoint interpolation, no dt integrator, wind and drag absent from per-frame flight
-- 🟥 `P4.4` Damage, destruction, terrain deformation
+- ✅ `P4.4` Damage, destruction, terrain deformation
 - ✅ `P4.4b` Find the projectile-to-structure damage path (castle, cannon, object hit)
 - ✅ `P4.4c` Decide whether terrain changes at runtime: find stores into the height table or prove there are none
 - ✅ `P4.4d` Trace non-cell hit branch (0x5356f0 table) to cannon or object records
