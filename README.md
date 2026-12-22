@@ -5,12 +5,12 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**178 / 247 tasks done (72%)** `██████████████████████░░░░░░░░`
+**180 / 252 tasks done (71%)** `█████████████████████░░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
-| P1 Static inventory | `██████████████░░░░░░` | 29/42 |
+| P1 Static inventory | `█████████████░░░░░░░` | 31/47 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 35/42 |
 | P3 Program structure | `███████████████░░░░░` | 16/22 |
 | P4 Game logic | `███████████████░░░░░` | 68/92 |
@@ -69,7 +69,12 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ⬜ `P1.10l` Identify 15 open functions from P1.10e: 4b770d 4b7864 4b7961 4b83ad 4b8422 4b8576 4b8bfb 4b8e4e 4b8e61 4b8e75 4b8eeb 4b8f7d 4b9006 4bb19d 4bb55a
 - ✅ `P1.11a` Explain 105 unexplained game functions (rows 1-105 by address)
 - ✅ `P1.11b` Explain unexplained functions 106-210 by address (role lines or library codes)
+- ✅ `P1.11c` Explain unexplained functions 211-315 by address: 90 MFC, 8 game, 7 open
+- ✅ `P1.11d` Explain unexplained functions 316-417 by address: 91 MFC, 2 CRT, 9 open
+- ⬜ `P1.11da` Identify the 9 open functions from P1.11d: empty bodies and vtable constructors
 - ⬜ `P1.11g` Name the 6 open functions from P1.11b by tracing their callers
+- ⬜ `P1.11h` Identify the 7 open functions 0x4d91fa 0x4d9282 0x4ddaa0 0x4df959 0x4df974 0x4dff89 0x4e009c
+- ⬜ `P1.11i` Teach mfc_split the CDC, DDX/DDV, CDialogTemplate, CArchive and help-mode clusters
 - ⬜ `P1.11j` Explain the 16 open rows from P1.11a (owner unknown)
 - ⬜ `P1.11k` Verify the MSVC EH constants behind the CRT rows of P1.11a
 
