@@ -5,15 +5,15 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**168 / 229 tasks done (73%)** `██████████████████████░░░░░░░░`
+**170 / 232 tasks done (73%)** `██████████████████████░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
-| P1 Static inventory | `████████████████░░░░` | 21/26 |
+| P1 Static inventory | `████████████████░░░░` | 22/27 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 35/42 |
 | P3 Program structure | `███████████████░░░░░` | 16/22 |
-| P4 Game logic | `███████████████░░░░░` | 66/90 |
+| P4 Game logic | `███████████████░░░░░` | 67/92 |
 | P5 UI & content | `██████████░░░░░░░░░░` | 6/12 |
 | P6 Networking & side programs | `█████████████░░░░░░░` | 11/17 |
 | P7 Dynamic verification | `██████████████████░░` | 7/8 |
@@ -55,7 +55,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P1.7` Diff Ballerburg.exe vs Spawn.exe (what differs)
 - ✅ `P1.8` Coverage audit: map understood vs unexplained game code and add tasks for the gaps
 - ⬜ `P1.9` Cluster 0x4cbe70 (40 unexplained functions): explain or classify the region the receiver tracker cannot type
-- ⬜ `P1.10` Triage the 51 clusters of 3-9 and the 480 singleton unexplained game functions: library or game, role by callers
+- 🟨 `P1.10` Triage the 51 clusters of 3-9 and the 480 singleton unexplained game functions: library or game, role by callers
+- ✅ `P1.10a` Explain singleton game functions, slice 1 (rows 1-100)
 
 </details>
 
@@ -214,7 +215,9 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - 🟥 `P4.10` Cluster 0x40ce20 (55 unexplained functions) next to damage and terrain deformation: name roles
 - ⬜ `P4.10b` Walk CRT init and atexit table to name owners of the P4.10 thunks
 - ⬜ `P4.11` Cluster 0x49f4d0 (47 unexplained functions) next to projectile flight and damage: name roles
-- ⬜ `P4.12` Four 13-function unexplained clusters (0x4a30d0, 0x4acbf5, 0x4bb6be, 0x4d3916): name roles
+- ✅ `P4.12` Four 13-function unexplained clusters (0x4a30d0, 0x4acbf5, 0x4bb6be, 0x4d3916): name roles
+- ⬜ `P4.12b` Classify MSVC CRT and MFC library functions in the 13-function clusters (46 functions) as library in mfc_split
+- ⬜ `P4.12c` Name 0x4dfa02 (region building with CombineRgn and PatBlt, 8 KB pseudo-code)
 - ⬜ `P4.13` Freie Spiel modes Action, Schnellspiel, Taktik, Strategie, Frei: weapon sets, build and magic rules, win conditions
 - ⬜ `P4.14` Research effects: what each Universalgenie research (weapon, Mauerausbau, Zielgenauigkeit, Splitterschutz, Feuerschutz) changes
 - ⬜ `P4.15` Weapon types 0x30 and 0x33 (outside the P7.2 model) and per-weapon special behaviour (split, anti-zeppelin Ballista, Superwaffe)
