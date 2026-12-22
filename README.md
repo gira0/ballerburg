@@ -5,13 +5,13 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**193 / 268 tasks done (72%)** `██████████████████████░░░░░░░░`
+**194 / 269 tasks done (72%)** `██████████████████████░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
 | P1 Static inventory | `█████████████░░░░░░░` | 41/61 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 35/42 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 36/43 |
 | P3 Program structure | `███████████████░░░░░` | 17/23 |
 | P4 Game logic | `███████████████░░░░░` | 69/92 |
 | P5 UI & content | `███████████░░░░░░░░░` | 7/13 |
@@ -134,7 +134,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P2.6` Audio (Sound) to OGG/WAV; Videos to WebM
 - ✅ `P2.7` ascaron.scripting.dll: is there a script language/data? (Lua 4.0.1, UPX-packed)
 - ✅ `P2.8` cbs.ini, cdrombench.dat, config files
-- ⬜ `P2.9` Campaign: briefings, mission goals and unlock rule for the four campaigns (8 levels each)
+- ✅ `P2.9` Campaign: briefings, mission goals and unlock rule for the four campaigns (8 levels each)
+- ⬜ `P2.9a` Find the campaign win flag and locked-level check (unlock rule address)
 - ⬜ `P2.10` ascaron.scripting.dll and menu_*.lua: which menus and game events call the Lua layer
 - ⬜ `P2.11` Archiver.dll: which game calls use it and which files it reads or writes
 - ⬜ `P2.12` Vto.dll, aim.dll and Geometry.dll: exports used by the EXE and their role in the game
