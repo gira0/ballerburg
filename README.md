@@ -5,12 +5,12 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**189 / 263 tasks done (71%)** `██████████████████████░░░░░░░░`
+**190 / 265 tasks done (71%)** `██████████████████████░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
-| P1 Static inventory | `█████████████░░░░░░░` | 39/58 |
+| P1 Static inventory | `█████████████░░░░░░░` | 40/60 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 35/42 |
 | P3 Program structure | `███████████████░░░░░` | 16/22 |
 | P4 Game logic | `███████████████░░░░░` | 69/92 |
@@ -87,7 +87,9 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ⬜ `P1.14g` Explain 0x427e80 and 0x43f220 (per-cell sibling and object-record update)
 - ✅ `P1.14h` Explain first half of mentioned-only game functions
 - ✅ `P1.15a` Explain the last unexplained game functions
+- ✅ `P1.15b` Explain remaining mentioned-only functions
 - ⬜ `P1.15c` Name the 6 open functions from P1.15a (vtable owners, lock slot, free list)
+- ⬜ `P1.15d` Classify the 24 open mentioned-only wrappers and string helpers
 
 </details>
 
