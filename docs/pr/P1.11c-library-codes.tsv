@@ -1,0 +1,106 @@
+row	address	name	code	basis
+211	0x4d843c	FUN_004d843c	MFC	CWinThread::CreateThread wrapper (priority, resume)
+212	0x4d84e0	FUN_004d84e0	MFC	per-thread WH_MSGFILTER hook install
+213	0x4d853f	FUN_004d853f	MFC	thread exit cleanup
+214	0x4d85cf	FUN_004d85cf	MFC	CreateThread: two events, _beginthreadex
+215	0x4d8ce0	FUN_004d8ce0	MFC	lock around thread-state call
+216	0x4d8fe4	FUN_004d8fe4	game	1900-based date record to FILETIME (SystemTimeToFileTime, LocalFileTimeToFileTime)
+217	0x4d9097	FUN_004d9097	game	sets file attributes and times of a path (CreateFileA, SetFileTime)
+218	0x4d91ee	FUN_004d91ee	game	thiscall setter: argument stored at object +4
+219	0x4d91fa	FUN_004d91fa	?	conditional virtual call slot 4 when count at +4 > 0
+220	0x4d9282	FUN_004d9282	?	pushes object onto a list headed through the thread-state slot
+221	0x4d9298	FUN_004d9298	MFC	GetLastError-preserving thread-state accessor (+0x10)
+222	0x4d9cb6	FUN_004d9cb6	MFC	dialog-unit metrics from font name and size (CreateFontIndirect, alphabet extent)
+223	0x4d9e1e	FUN_004d9e1e	MFC	CDialogTemplate load from HGLOBAL
+224	0x4d9f28	FUN_004d9f28	MFC	CDialogTemplate DS_SETFONT test (0x40 style, extended template)
+225	0x4da0d0	FUN_004da0d0	MFC	CDialogTemplate font read
+226	0x4da2a9	FUN_004da2a9	MFC	CDialogTemplate size read
+227	0x4da2e9	FUN_004da2e9	MFC	CDialogTemplate size in dialog units
+228	0x4daabe	FUN_004daabe	MFC	CWinThread message-loop step (PreTranslate/OnIdle slots)
+229	0x4dacbd	FUN_004dacbd	MFC	CDC::StartDoc (DOCINFO)
+230	0x4dadb7	FUN_004dadb7	MFC	CDC::SelectObject on DC pair (+4 m_hDC, +8 m_hAttribDC)
+231	0x4dae89	FUN_004dae89	MFC	CDC::SelectObject restore on DC pair
+232	0x4daf4d	FUN_004daf4d	MFC	CDC::SetPolyFillMode
+233	0x4daf7b	FUN_004daf7b	MFC	CDC::SetROP2
+234	0x4dafa9	FUN_004dafa9	MFC	CDC::SetStretchBltMode
+235	0x4db170	FUN_004db170	MFC	CDC::SetWindowOrg
+236	0x4db1bc	FUN_004db1bc	MFC	CDC::OffsetWindowOrg
+237	0x4db2fc	FUN_004db2fc	MFC	CDC::ExcludeClipRect
+238	0x4db380	FUN_004db380	MFC	CDC::IntersectClipRect
+239	0x4db404	FUN_004db404	MFC	CDC::OffsetClipRgn (point)
+240	0x4db43a	FUN_004db43a	MFC	CDC::OffsetClipRgn (size)
+241	0x4db470	FUN_004db470	MFC	CDC::MoveTo
+242	0x4db4bc	LineTo	MFC	CDC::LineTo
+243	0x4db4f1	FUN_004db4f1	MFC	CDC::SetTextAlign
+244	0x4db526	FUN_004db526	MFC	CDC::SetTextJustification
+245	0x4db55c	FUN_004db55c	MFC	CDC::SetTextCharacterExtra
+246	0x4db58d	FUN_004db58d	MFC	CDC::SetMapperFlags
+247	0x4db5bc	FUN_004db5bc	MFC	CDC::GetLayout (GDI32 GetProcAddress)
+248	0x4db5f2	FUN_004db5f2	MFC	CDC::SetLayout (GDI32 GetProcAddress)
+249	0x4db638	FUN_004db638	MFC	CWnd client point pair, RTL swap
+250	0x4db6b0	ArcTo	MFC	CDC::ArcTo
+251	0x4db708	FUN_004db708	MFC	CDC::SetArcDirection
+252	0x4db736	PolyDraw	MFC	CDC::PolyDraw
+253	0x4db7c5	FUN_004db7c5	MFC	CDC::SetColorAdjustment
+254	0x4db839	FUN_004db839	MFC	CDC::SelectClipPath
+255	0x4db897	FUN_004db897	MFC	CDC::ExtSelectClipRgn
+256	0x4dbb1f	PlayMetaFile	MFC	CDC::PlayMetaFile
+257	0x4dbfe5	FUN_004dbfe5	MFC	CBrush(COLORREF) constructor
+258	0x4dc114	FUN_004dc114	MFC	AfxThrowUserException (CDataExchange::Fail tail)
+259	0x4dc140	FUN_004dc140	game	parses "size face" font setting, MulDiv to device units (72 per inch)
+260	0x4dc412	FUN_004dc412	MFC	CString serialize, write (length escape 0xff/0xfffe)
+261	0x4dc48b	FUN_004dc48b	MFC	CArchive read count (BYTE escape)
+262	0x4dc57a	FUN_004dc57a	MFC	array-of-CString serialize (IsStoring branch)
+263	0x4dc5c8	FUN_004dc5c8	game	archive name lookup in list at thread-state +0x1c
+264	0x4dc653	FUN_004dc653	game	record write: WORD at +2, then length-prefixed name
+265	0x4dcb08	FUN_004dcb08	MFC	CArchive read count (WORD escape, DWORD)
+266	0x4dcb38	FUN_004dcb38	MFC	CArchive write C string
+267	0x4dcb55	FUN_004dcb55	MFC	CArchive ReadString (line with CR/LF)
+268	0x4dcc07	FUN_004dcc07	MFC	CString line-read loop (GetBuffer/ReleaseBuffer)
+269	0x4dcf2e	FUN_004dcf2e	MFC	CDataExchange::PrepareEditCtrl
+270	0x4dcf45	FUN_004dcf45	MFC	CDataExchange::PrepareCtrl
+271	0x4dcf74	FUN_004dcf74	MFC	CDataExchange::Fail
+272	0x4dcfa9	FUN_004dcfa9	MFC	AfxSimpleScanf
+273	0x4dd04e	FUN_004dd04e	MFC	DDX_Text core
+274	0x4dd0be	FUN_004dd0be	MFC	DDX_Text (BYTE)
+275	0x4dd12f	FUN_004dd12f	MFC	DDX_Text (short/int)
+276	0x4dd278	FUN_004dd278	MFC	DDX_Text (string)
+277	0x4dd2b6	FUN_004dd2b6	MFC	DDX_Check
+278	0x4dd308	FUN_004dd308	MFC	DDX_Radio
+279	0x4dd399	FUN_004dd399	MFC	DDX_LBString
+280	0x4dd419	FUN_004dd419	MFC	DDX_LBStringExact
+281	0x4dd46a	FUN_004dd46a	MFC	DDX_CBString
+282	0x4dd4e9	FUN_004dd4e9	MFC	DDX_CBStringExact
+283	0x4dd546	FUN_004dd546	MFC	DDX_LBIndex
+284	0x4dd649	FUN_004dd649	MFC	DDV range error message (wsprintf, AfxFormatString2)
+285	0x4dd6d9	FUN_004dd6d9	MFC	DDV_MinMaxByte
+286	0x4dd709	FUN_004dd709	MFC	DDV_MinMaxShort
+287	0x4dd73c	FUN_004dd73c	MFC	DDV_MinMaxInt
+288	0x4dd768	FUN_004dd768	MFC	DDV_MinMaxLong
+289	0x4dd794	FUN_004dd794	MFC	DDV_MinMaxDWord
+290	0x4dd7c0	FUN_004dd7c0	MFC	DDV_MinMaxUInt
+291	0x4dd7ec	FUN_004dd7ec	MFC	DDX_Slider (TBM_SETRANGEMIN/MAX)
+292	0x4dd82f	FUN_004dd82f	MFC	DDV_MaxChars (EM_LIMITTEXT)
+293	0x4dd8db	FUN_004dd8db	MFC	DDX_Control
+294	0x4dd927	FUN_004dd927	MFC	DDV_MaxChars message
+295	0x4dd99f	FUN_004dd99f	MFC	DDX_ failure message (resource 0xf115)
+296	0x4ddaa0	FUN_004ddaa0	?	ShowOwnedPopups then FUN_004d6ed6 (0x13), owner unknown
+297	0x4ddb6c	FUN_004ddb6c	game	forwards argument to virtual slot 0x24 of object at +0x80
+298	0x4ddf9b	FUN_004ddf9b	MFC	AfxFormatString2 wrapper
+299	0x4de0db	CanEnterHelpMode	MFC	CFrameWnd::CanEnterHelpMode
+300	0x4de135	FUN_004de135	MFC	CFrameWnd help mode loop
+301	0x4de2dd	FUN_004de2dd	MFC	help mode cursor and hit test
+302	0x4de3f3	FUN_004de3f3	MFC	WM_HELPHITTEST to parent chain
+303	0x4de48c	FUN_004de48c	MFC	help id map (+0x40000, range 0..0x15)
+304	0x4de4a6	FUN_004de4a6	MFC	help mode message filter
+305	0x4de7d0	FUN_004de7d0	MFC	CWinApp::WriteProfileBinary (hex 'A'+nibble, REG_BINARY)
+306	0x4df799	FUN_004df799	game	destructor of CDialog-derived class (vtable reset, CDialog::~CDialog)
+307	0x4df959	FUN_004df959	?	two cleanup calls (0x4dbb58, 0x4df83d), owner unknown
+308	0x4df974	FUN_004df974	?	two cleanup calls (0x4df8cb, 0x4dbbc1), owner unknown
+309	0x4dfd06	FillSolidRect	MFC	CDC::FillSolidRect (rect)
+310	0x4dfd30	FUN_004dfd30	MFC	CDC::FillSolidRect (x, y, cx, cy)
+311	0x4dfda7	FUN_004dfda7	MFC	CDC::Draw3dRect
+312	0x4dff89	FUN_004dff89	?	rect MulDiv scale (4 fields), owner unknown
+313	0x4dffe8	FUN_004dffe8	MFC	CStatic::Create
+314	0x4e0042	FUN_004e0042	MFC	CButton::Create
+315	0x4e009c	FUN_004e009c	?	scan ids from arg1 to arg2 with predicate FUN_004d6ca1, owner unknown
