@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**190 / 265 tasks done (71%)** `██████████████████████░░░░░░░░`
+**191 / 266 tasks done (71%)** `██████████████████████░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -14,7 +14,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 35/42 |
 | P3 Program structure | `███████████████░░░░░` | 16/22 |
 | P4 Game logic | `███████████████░░░░░` | 69/92 |
-| P5 UI & content | `██████████░░░░░░░░░░` | 6/12 |
+| P5 UI & content | `███████████░░░░░░░░░` | 7/13 |
 | P6 Networking & side programs | `█████████████░░░░░░░` | 11/17 |
 | P7 Dynamic verification | `██████████████████░░` | 7/8 |
 | P8 Port | `█████░░░░░░░░░░░░░░░` | 2/8 |
@@ -275,7 +275,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P5.4` Options / settings
 - 🟥 `P5.5` Cluster 0x4018f0 (61 unexplained functions) next to options, save and render code: name roles
 - ⬜ `P5.6` Sound and music triggers: which game events call which sound or music routine (mss32)
-- ⬜ `P5.7` Options screen: every setting, its storage in settings.dat and its effect in code
+- ✅ `P5.7` Options screen: every setting, its storage in settings.dat and its effect in code
+- ⬜ `P5.7a` Trace WriteSettings callers and the 0x2399e07 byte meaning
 - ⬜ `P5.8` Videos: which game events play which video index (intro, campaign, Superwaffe clips)
 - ⬜ `P5.9` Extras menu: high scores, medals, records and best times: storage and screens
 
