@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**203 / 276 tasks done (73%)** `██████████████████████░░░░░░░░`
+**205 / 279 tasks done (73%)** `██████████████████████░░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -14,14 +14,14 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
-| P1 Static inventory | `█████████████░░░░░░░` | 41/61 |
+| P1 Static inventory | `██████████████░░░░░░` | 42/62 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 36/43 |
 | P3 Program structure | `███████████████░░░░░` | 17/23 |
-| P4 Game logic | `████████████████░░░░` | 75/94 |
+| P4 Game logic | `████████████████░░░░` | 76/95 |
 | P5 UI & content | `███████████░░░░░░░░░` | 7/13 |
 | P6 Networking & side programs | `██████████████░░░░░░` | 12/17 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `████░░░░░░░░░░░░░░░░` | 2/9 |
+| P8 Port | `████░░░░░░░░░░░░░░░░` | 2/10 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -90,7 +90,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P1.14d` Explain large unexplained functions, part 4 (rows 4-10 by size, over 512 B)
 - ✅ `P1.14e` Explain 31 mid-sized unexplained functions (33-512 B): 20 game, 7 library, 4 open
 - ⬜ `P1.14f` Identify the 4 open functions from P1.14e by tracing their callers
-- ⬜ `P1.14g` Explain 0x427e80 and 0x43f220 (per-cell sibling and object-record update)
+- ✅ `P1.14g` Explain 0x427e80 and 0x43f220 (per-cell sibling and object-record update)
+- ⬜ `P1.14ga` Name the DAT_02398720 flag readers and the 0x40aaf3 caller of 0x43f220
 - ✅ `P1.14h` Explain first half of mentioned-only game functions
 - ✅ `P1.15a` Explain the last unexplained game functions
 - ✅ `P1.15b` Explain remaining mentioned-only functions
@@ -180,7 +181,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - 🟥 `P4.1` Core data structures (players, castles, cannons, terrain)
 - 🟥 `P4.1b` Per-side player, castle and cannon record fields (0x160c stride, 0x583 counters, Lv side records)
 - ✅ `P4.1c` Castle record layout (4 x 0x48 table, fields, state block)
-- 🟥 `P4.1d` Cannon sub-record fields (12-byte entries at player +0xc2, slot records 0x40)
+- ✅ `P4.1d` Cannon sub-record fields (12-byte entries at player +0xc2, slot records 0x40)
+- ⬜ `P4.1da` Name block classes 0..14 (DAT_00534f18, DAT_0053516c) and the castle cell owner
 - ✅ `P4.1e` Explain plateau.99 (16,364 bytes, no terminator)
 - ✅ `P4.1f` Locate cannon records (not in the P4.1d grid)
 - ✅ `P4.1g` Identify castle position and state fields (0x23809f0 / 0xb06 tables)
@@ -336,7 +338,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.1` Choose stack (TypeScript + Canvas/WebGL, or Godot web export)
 - ⬜ `P8.2` Asset pipeline: converted assets from own extractor (never committed)
 - 🟨 `P8.3` Game logic port; accept only when a headless test script passes: exact match for shot trajectories (tools_src/golden/shots.json) and terrain placement per seed (terrain_seeds.json), computer opponent inside the P7.3b statistical bands (ai_stats.json, no shot-by-shot AI check)
-- ⬜ `P8.3a` Port: reimplement the shot collision test 0x4019b0 so the port can decide where a shot lands (docs/spec/flight.md)
+- 🟥 `P8.3a` Port: reimplement the shot collision test 0x4019b0 so the port can decide where a shot lands (docs/spec/flight.md)
+- ⬜ `P8.3b` Decode the collision walk 0x401a5a-0x402ee0 and capture hit ticks to check it
 - ⬜ `P8.4` Rendering, UI, audio
 - ⬜ `P8.5` Single-player playable end to end; accept only with golden vectors green plus a headless smoke test that plays a full match
 - ⬜ `P8.6` Multiplayer (WebSocket/WebRTC) if protocol understood
