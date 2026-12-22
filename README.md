@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**205 / 279 tasks done (73%)** `██████████████████████░░░░░░░░`
+**208 / 283 tasks done (73%)** `██████████████████████░░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -15,13 +15,13 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
 | P1 Static inventory | `██████████████░░░░░░` | 42/62 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 36/43 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `████████████████░░░░` | 36/44 |
 | P3 Program structure | `███████████████░░░░░` | 17/23 |
-| P4 Game logic | `████████████████░░░░` | 76/95 |
+| P4 Game logic | `████████████████░░░░` | 77/97 |
 | P5 UI & content | `███████████░░░░░░░░░` | 7/13 |
-| P6 Networking & side programs | `██████████████░░░░░░` | 12/17 |
+| P6 Networking & side programs | `██████████████░░░░░░` | 13/18 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `████░░░░░░░░░░░░░░░░` | 2/10 |
+| P8 Port | `██████░░░░░░░░░░░░░░` | 3/10 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -141,7 +141,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P2.7` ascaron.scripting.dll: is there a script language/data? (Lua 4.0.1, UPX-packed)
 - ✅ `P2.8` cbs.ini, cdrombench.dat, config files
 - ✅ `P2.9` Campaign: briefings, mission goals and unlock rule for the four campaigns (8 levels each)
-- ⬜ `P2.9a` Find the campaign win flag and locked-level check (unlock rule address)
+- 🟥 `P2.9a` Find the campaign win flag and locked-level check (unlock rule address)
+- ⬜ `P2.9b` Decode campaign status word DAT_0239995c writers (unlock bits)
 - ⬜ `P2.10` ascaron.scripting.dll and menu_*.lua: which menus and game events call the Lua layer
 - ⬜ `P2.11` Archiver.dll: which game calls use it and which files it reads or writes
 - ⬜ `P2.12` Vto.dll, aim.dll and Geometry.dll: exports used by the EXE and their role in the game
@@ -262,12 +263,14 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P4.12` Four 13-function unexplained clusters (0x4a30d0, 0x4acbf5, 0x4bb6be, 0x4d3916): name roles
 - ✅ `P4.12b` Classify MSVC CRT and MFC library functions in the 13-function clusters (46 functions) as library in mfc_split
 - ⬜ `P4.12c` Name 0x4dfa02 (region building with CombineRgn and PatBlt, 8 KB pseudo-code)
-- ⬜ `P4.13` Freie Spiel modes Action, Schnellspiel, Taktik, Strategie, Frei: weapon sets, build and magic rules, win conditions
+- 🟥 `P4.13` Freie Spiel modes Action, Schnellspiel, Taktik, Strategie, Frei: weapon sets, build and magic rules, win conditions
+- ⬜ `P4.13a` Freie Spiel modes: win conditions per mode, Frei index, allowance meaning
 - ⬜ `P4.14` Research effects: what each Universalgenie research (weapon, Mauerausbau, Zielgenauigkeit, Splitterschutz, Feuerschutz) changes
 - ✅ `P4.15` Weapon types 0x30 and 0x33 (outside the P7.2 model) and per-weapon special behaviour (split, anti-zeppelin Ballista, Superwaffe)
 - ⬜ `P4.15a` Runtime: impact effects, Zeppelin damage write, weapon ids 39-42/53 [local]
 - ⬜ `P4.16` Units and workers: the top-bar 30 (30) counter and what it counts
-- ⬜ `P4.17` Magic: Magierturm spells (9 normal, 9 queen), their effect code, cost and targets
+- ✅ `P4.17` Magic: spell ids 0x6e..0x7d (9 normal, 4 queen, not 18), cost, effect code and targets
+- ⬜ `P4.17a` Spell effects open: Regen 0x70, queen spells 0x7a and 0x7d, sound links
 - ⬜ `P4.18` Unterstützen: find the action behind the label and what it does
 - ⬜ `P4.19` Götterstatue (cell type 0x1c): effect on its owner and on the round end
 - ⬜ `P4.20` Computer opponent decision logic beyond statistics: planner, target and weapon choice, purchases
@@ -311,7 +314,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P6.3j` Record Start Menu shortcuts and Run keys from the Setup.exe sandbox run
 - ✅ `P6.3k` Observe [Run] entries that need a non-silent install (skipifsilent)
 - ⬜ `P6.4` Cluster 0x4b4463 (24 unexplained functions) with the file open helpers: name roles
-- ⬜ `P6.5` LAN game messages: meaning of each message type, ghost mode and turn sync
+- ✅ `P6.5` LAN game messages: meaning of each message type, ghost mode and turn sync
+- ⬜ `P6.5a` Find the writer of the ghost-mode (defeated spectator) flag and its wire type
 - ⬜ `P6.6` Schnelltransfer.dll: functions beyond the handshake (send, receive, session)
 
 </details>
@@ -336,7 +340,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 
 - ✅ `P8.0` Clean-room boundary and licence: port code is MIT, assets load from the user's own copy, no ported text/art/sound committed
 - ✅ `P8.1` Choose stack (TypeScript + Canvas/WebGL, or Godot web export)
-- ⬜ `P8.2` Asset pipeline: converted assets from own extractor (never committed)
+- ✅ `P8.2` Asset pipeline: converted assets from own extractor (never committed)
 - 🟨 `P8.3` Game logic port; accept only when a headless test script passes: exact match for shot trajectories (tools_src/golden/shots.json) and terrain placement per seed (terrain_seeds.json), computer opponent inside the P7.3b statistical bands (ai_stats.json, no shot-by-shot AI check)
 - 🟥 `P8.3a` Port: reimplement the shot collision test 0x4019b0 so the port can decide where a shot lands (docs/spec/flight.md)
 - ⬜ `P8.3b` Decode the collision walk 0x401a5a-0x402ee0 and capture hit ticks to check it
