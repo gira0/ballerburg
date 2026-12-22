@@ -5,12 +5,12 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**184 / 255 tasks done (72%)** `██████████████████████░░░░░░░░`
+**185 / 257 tasks done (71%)** `██████████████████████░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
-| P1 Static inventory | `██████████████░░░░░░` | 34/50 |
+| P1 Static inventory | `█████████████░░░░░░░` | 35/52 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 35/42 |
 | P3 Program structure | `███████████████░░░░░` | 16/22 |
 | P4 Game logic | `███████████████░░░░░` | 69/92 |
@@ -80,6 +80,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P1.12` Count library rows named by notes as library in coverage (366 rows, 28 conflicts kept)
 - ✅ `P1.14b` Explain large functions 0x4048f0 and 0x402f30: LOS test and shot bucket registration
 - ✅ `P1.14d` Explain large unexplained functions, part 4 (rows 4-10 by size, over 512 B)
+- ✅ `P1.14e` Explain 31 mid-sized unexplained functions (33-512 B): 20 game, 7 library, 4 open
+- ⬜ `P1.14f` Identify the 4 open functions from P1.14e by tracing their callers
 
 </details>
 
