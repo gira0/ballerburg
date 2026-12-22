@@ -1,4 +1,4 @@
-# P1.14g: code per function of the first 97 mentioned-only game functions by address (library rows only).
+# P1.14h: code per function of the first 97 mentioned-only game functions by address (library rows only).
 address	function	code	basis
 0x4acbdb	FUN_004acbdb	CRT	thin wrapper over _free (FUN_004d2b68)
 0x4b3a0a	FUN_004b3a0a	MFC	COM smart-pointer release (vtable +8)
