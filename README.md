@@ -5,14 +5,14 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**192 / 267 tasks done (71%)** `██████████████████████░░░░░░░░`
+**193 / 268 tasks done (72%)** `██████████████████████░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
 | P1 Static inventory | `█████████████░░░░░░░` | 41/61 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 35/42 |
-| P3 Program structure | `███████████████░░░░░` | 16/22 |
+| P3 Program structure | `███████████████░░░░░` | 17/23 |
 | P4 Game logic | `███████████████░░░░░` | 69/92 |
 | P5 UI & content | `███████████░░░░░░░░░` | 7/13 |
 | P6 Networking & side programs | `█████████████░░░░░░░` | 11/17 |
@@ -160,7 +160,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P3.11` Decode the state dispatcher 0x486150: states, jump-table handlers and what each state calls
 - ✅ `P3.11b` Split the 37 references to state byte 0x23A383B into writers and readers, and name each state value by its writer
 - 🟥 `P3.12` Cluster 0x4b5efe (105 unexplained functions) next to the startup loop and options: name roles
-- ⬜ `P3.13` Cluster 0x4b5b93 (36 unexplained functions, no notes neighbour): library or game, name roles
+- ✅ `P3.13` Cluster 0x4b5b93 (36 unexplained functions, no notes neighbour): library or game, name roles
+- ⬜ `P3.13a` Verify oleaut32 ordinals 9, 104, 113, 150 used by COleVariant and COleCurrency helpers
 - ⬜ `P3.14` Cluster 0x4b8196 (32 unexplained functions, no notes neighbour): library or game, name roles
 - ⬜ `P3.15` Cluster 0x487490 (23 unexplained functions) in the menu and state dispatch path: name roles
 - ⬜ `P3.16` Tutorial: the three tutorial screens, what each step teaches and which level files they load
