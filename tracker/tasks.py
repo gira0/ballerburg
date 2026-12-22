@@ -3,7 +3,9 @@
 
 Layout
   tracker/phases.json        title, status_values, phases [{id, name}]   (rarely edited)
-  tracker/tasks/<id>.json    {"t": "<title>", "s": "<status>"[, "where": "local"]}   (one task per file)
+  tracker/tasks/<id>.json    {"t": "<title>", "s": "<status>"[, "where": "local"][, "p": 1-5]}   (one task per file)
+
+"p" is the priority: 1 first, 5 parked; a task without "p" counts as 3.
 
 "where": "local" marks a task that needs the owner's PC: the runtime capture (original under Wine in a
 podman container without network, tools_src/wine_capture.py) or another desktop session. Cloud sessions
@@ -19,7 +21,9 @@ Library use (build.py, progress.py, check-pr.sh):
 
 CLI (python3 tracker/tasks.py ...):
   list [PHASE] [--cloud|--local]   show tasks (optionally of one phase; local tasks are marked [local])
-  next [--cloud]               the task to work on: a "doing" task, else the first "todo" (--cloud: skip local)
+  next [--cloud]               the task to work on: a "doing" task, else the "todo" with the best priority,
+                               first in phase order (--cloud: skip local)
+  priority ID 1-5              set a task's priority (3 = default, removes "p")
   where ID local|any           mark a task as needing the local PC (local) or not (any)
   set ID STATUS                change a task's status (todo/doing/done/blocked)
   add ID "TITLE" [STATUS]      add a follow-up task (default status todo)
@@ -32,6 +36,8 @@ PHASES = "tracker/phases.json"
 TASKDIR = "tracker/tasks"
 LEGACY = "tracker/tracker.json"
 WHERE = ("local",)
+PRIORITIES = (1, 2, 3, 4, 5)
+DEFAULT_PRIORITY = 3
 ID_RE = re.compile(r"^P\d+\.[0-9A-Za-z.]+$")
 
 
@@ -106,8 +112,10 @@ def validate(data, root=ROOT):
         for t in p["tasks"]:
             if not ID_RE.match(t["id"]):
                 bad.append(f"{t['id']}: id must look like P<phase>.<n>[suffix]")
-            if not {"id", "t", "s"} <= set(t) <= {"id", "t", "s", "where"}:
-                bad.append(f"{t['id']}: keys must be t and s (optional where), got {sorted(set(t) - {'id'})}")
+            if not {"id", "t", "s"} <= set(t) <= {"id", "t", "s", "where", "p"}:
+                bad.append(f"{t['id']}: keys must be t and s (optional where, p), got {sorted(set(t) - {'id'})}")
+            if "p" in t and (type(t["p"]) is not int or t["p"] not in PRIORITIES):
+                bad.append(f"{t['id']}: p {t['p']!r} not in {list(PRIORITIES)}")
             if "where" in t and t["where"] not in WHERE:
                 bad.append(f"{t['id']}: where {t['where']!r} not in {list(WHERE)}")
             if t.get("s") not in sv:
@@ -121,12 +129,21 @@ def validate(data, root=ROOT):
     return bad
 
 
-def _write_task(tid, t, s, root=ROOT, where=None):
+def pick_next(tasks):
+    """tasks in phase order -> a "doing" one, else the best-priority "todo" (first in order), else None."""
+    doing = next((t for t in tasks if t["s"] == "doing"), None)
+    todo = [t for t in tasks if t["s"] == "todo"]
+    return doing or (min(todo, key=lambda t: t.get("p", DEFAULT_PRIORITY)) if todo else None)
+
+
+def _write_task(tid, t, s, root=ROOT, where=None, prio=None):
     p = pathlib.Path(root) / TASKDIR / f"{tid}.json"
     p.parent.mkdir(parents=True, exist_ok=True)
     d = {"t": t, "s": s}
     if where:
         d["where"] = where
+    if prio is not None and prio != DEFAULT_PRIORITY:
+        d["p"] = prio
     p.write_text(json.dumps(d, ensure_ascii=False) + "\n")
     return p
 
@@ -153,24 +170,34 @@ def main(argv):
             for t in p["tasks"]:
                 if shown(t):
                     mark = " [local]" if t.get("where") == "local" else ""
+                    mark += f" [p{t['p']}]" if "p" in t else ""
                     print(f"  {t['id']:<8} {t['s']:<8} {t['t']}{mark}")
         return 0
     if cmd == "next":
         allt = [t for p in data["phases"] for t in p["tasks"] if shown(t)]
-        t = next((t for t in allt if t["s"] == "doing"), None) or next((t for t in allt if t["s"] == "todo"), None)
+        t = pick_next(allt)
         print(f"{t['id']}\t{t['s']}\t{t['t']}" if t else "nothing to do")
         return 0
     if cmd == "set":
         tid, s = args
         if tid not in tasks: sys.exit(f"unknown task {tid} (add it with: add {tid} \"TITLE\")")
         if s not in data["status_values"]: sys.exit(f"status must be one of {data['status_values']}")
-        print("wrote", _write_task(tid, tasks[tid]["t"], s, where=tasks[tid].get("where")).relative_to(ROOT)); return 0
+        print("wrote", _write_task(tid, tasks[tid]["t"], s, where=tasks[tid].get("where"),
+                                     prio=tasks[tid].get("p")).relative_to(ROOT)); return 0
     if cmd == "where":
         if len(args) != 2 or args[1] not in WHERE + ("any",): sys.exit("usage: where ID local|any")
         tid = args[0]
         if tid not in tasks: sys.exit(f"unknown task {tid}")
         w = None if args[1] == "any" else args[1]
-        print("wrote", _write_task(tid, tasks[tid]["t"], tasks[tid]["s"], where=w).relative_to(ROOT)); return 0
+        print("wrote", _write_task(tid, tasks[tid]["t"], tasks[tid]["s"], where=w,
+                                     prio=tasks[tid].get("p")).relative_to(ROOT)); return 0
+    if cmd == "priority":
+        if len(args) != 2 or args[1] not in [str(n) for n in PRIORITIES]: sys.exit("usage: priority ID 1-5")
+        tid = args[0]
+        if tid not in tasks: sys.exit(f"unknown task {tid}")
+        t = tasks[tid]
+        print("wrote", _write_task(tid, t["t"], t["s"], where=t.get("where"), prio=int(args[1])).relative_to(ROOT))
+        return 0
     if cmd == "add":
         if len(args) not in (2, 3): sys.exit('usage: add ID "TITLE" [STATUS]')
         tid, title = args[0], args[1]; s = args[2] if len(args) == 3 else "todo"
