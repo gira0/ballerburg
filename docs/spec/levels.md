@@ -1,0 +1,24 @@
+# Levels and terrain
+
+## Verified
+- Each level has five data records plus a background JPEG. Archive names are shifted by one step against the
+  content: the loader's `.pln` is the record we name `.hmm` ([P2.4e](../../notes/P2.4e-pln-tre-size-mismatch.md),
+  exceptions for levels 7, 8, 27 in [P2.4g](../../notes/P2.4g-level-exceptions.md)).
+- Height table: 128 x 128 int16, negated on load; lookup 0x401540 with a triangle split
+  ([P4.2b](../../notes/P4.2b-terrain-height-lookup.md)).
+- Second table: texture id (low byte) and orientation (high byte) per cell
+  ([P2.4k](../../notes/P2.4k-hmm-table-b.md)).
+- Scatter objects: routine 0x4013f0 with the game's LCG, seeded per level load; the port can check placements
+  against 98 seed pairs in `tools_src/golden/terrain_seeds.json`
+  ([P4.2](../../notes/P4.2-terrain-rng.md), [P7.3b](../../notes/P7.3b-terrain-seeds-ai-stats.md)).
+- Castle position: centre of a start-cell footprint from the table at 0x5362c1, four per level
+  ([P4.1i](../../notes/P4.1i-castle-position.md), [P4.1m](../../notes/P4.1m-castle-anchor-reconcile.md)).
+- Castle layouts (`Data\Plateaus`): u32 words with a building type and a cell
+  ([P4.1](../../notes/P4.1-plateau-reader.md), [P4.5h](../../notes/P4.5h-palace-cell-writer.md)).
+- Campaign: four campaigns of eight levels, goals listed in [P2.9](../../notes/P2.9-campaign-goals.md).
+
+## Unverified or open
+- The height lookup is not part of the golden vectors ([P7.3b](../../notes/P7.3b-terrain-seeds-ai-stats.md)).
+- Meaning of most fields of the 324-byte level records
+  ([P2.5](../../notes/P2.5-level-record-fields.md)).
+- The campaign unlock rule's address (task P2.9a).

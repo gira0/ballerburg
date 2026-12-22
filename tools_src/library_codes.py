@@ -131,17 +131,18 @@ def selfcheck():
     notes = from_notes()
     tsv = from_tsv()
     merged = library_codes()
-    # counts as of this change (see notes/P1.12-library-codes.md)
-    assert len(notes) == 272, len(notes)
-    assert len(tsv) == 187, len(tsv)
-    assert len(set(notes) & set(tsv)) == 65, len(set(notes) & set(tsv))
-    assert len(conflicts()) == 28, len(conflicts())
-    assert len(merged) == 272 + 187 - 65 - 28 == 366, len(merged)
+    # Task notes keep adding rows, so exact totals would go stale with every PR: assert how the sets
+    # combine, and as floors the counts of 2026-12-22 (they only grow).
+    both = set(notes) & set(tsv)
+    assert len(notes) >= 362 and len(tsv) >= 257, (len(notes), len(tsv))
+    assert set(conflicts()) <= set(notes) | set(tsv)
+    assert len(merged) == len(set(notes) | set(tsv)) - len(conflicts()), len(merged)
+    assert not set(merged) & set(conflicts())
     # the two sources must agree on the code of every address they share
-    for a in set(notes) & set(tsv):
+    for a in both:
         assert notes[a][0] == tsv[a][0], (a, notes[a], tsv[a])
     assert all(code in CODES for code, _ in merged.values())
-    print('selfcheck ok: notes %d, tsv %d, conflicts 28, merged %d' % (len(notes), len(tsv), len(merged)))
+    print('selfcheck ok: notes %d, tsv %d, conflicts %d, merged %d' % (len(notes), len(tsv), len(conflicts()), len(merged)))
     return 0
 
 

@@ -1,0 +1,27 @@
+# Damage and destruction
+
+## Verified (static, from disassembly unless stated)
+- The hit function is 0x403820. The hit id carries owner `(id >> 16) & 3`, a class `id & 0xf00000` and, for class
+  0x100000, a cell index ([P4.4b](../../notes/P4.4b-castle-cell-damage-path.md)).
+- Castle cells are 12-byte records per player (stride 0x160c). Type is the cell word `>> 10`; durability is a byte
+  at +4 ([P4.4b](../../notes/P4.4b-castle-cell-damage-path.md),
+  cell word address confirmed at runtime in [P4.5l](../../notes/P4.5l-palace-removal-capture.md)).
+- Direct hit damage is the byte `[0x5356f7 + 10*t]`, `t` = hit record type. Durability above the damage is
+  reduced; otherwise the cell goes to the removal path, 0x405c20
+  ([P4.4b](../../notes/P4.4b-castle-cell-damage-path.md)).
+- Timed area damage (0x405670) is the byte `[0x535190 + cell type]`, one less with player flag 0x40, and reaches
+  castle cells only ([P4.4b](../../notes/P4.4b-castle-cell-damage-path.md)).
+- Hits of other classes use the 10-byte records at 0x5356f0
+  ([P4.4d](../../notes/P4.4d-non-cell-hit.md), [P4.4e](../../notes/P4.4e-object-list-loop.md),
+  [P4.4h](../../notes/P4.4h-index-t-source.md)).
+- The radial height writer 0x4063c0 never ran in 12 traced matches
+  ([P4.4f](../../notes/P4.4f-height-writer-runtime.md)).
+
+## Unverified or open
+- Terrain deformation: no runtime writer of the height grid is known on `main`.
+  **Pending** (PR 218, branch `rea/P4.4`): the grid did not change in one Action-mode capture.
+- Removing a cell of type 0x1c (Götterstatue) has a special branch
+  ([P4.5d](../../notes/P4.5d-palace-damage-routine.md)); its effect in play is not verified (task P4.19).
+- Palace structure points 200 and fire damage classes come from the manual only
+  ([P0.4](../../notes/P0.4-manual-readme.md)).
+- No golden vectors for damage (task P7.5).
