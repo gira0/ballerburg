@@ -51,6 +51,12 @@ def shots(path):
     return out, [e for e in ev if e["ev"] == "order" and e["ret"] in ("0x45eaee", "0x48619a")]
 
 
+def bomb(path):
+    """Flight samples of the Zeppelin bomb (class bytes 23, 100, 80)."""
+    ev = [json.loads(l) for l in open(os.path.expanduser(path)) if l.strip().endswith("}")]
+    return [e["w"][3:6] for e in ev if e["ev"] == "flight" and e["w"][:3] == [23, 100, 80]]
+
+
 def main():
     args = [a for a in sys.argv[1:] if a != "--selfcheck"]
     for path in args or [RUNS % r for r in ("p415_user2", "p415a_user1", "p415a_eis1", "p415a_eis3", "p415a_wue1")]:
@@ -64,6 +70,9 @@ def main():
             run = os.path.basename(os.path.dirname(os.path.abspath(os.path.expanduser(path))))
             assert dict(count.keys()) == EXPECT[run] and len(count) == len(EXPECT[run]), (run, dict(count))
     if "--selfcheck" in sys.argv:
+        if not args:
+            b = bomb(RUNS % "p415a_wue1")
+            assert len(b) == 13 and len({(x, z) for x, _, z in b}) == 1 and b[0][1] < b[-1][1], b
         print("weapon_behaviour selfcheck: ok")
 
 
