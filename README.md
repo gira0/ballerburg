@@ -233,7 +233,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P5.3c` Map the weaponfx sound and effect keys (0x534388..0x5349d8) to Sound/ or CPR entries
 - ✅ `P5.3d` Trace the byte table for script opcode 0x1f (FUN_00481a00) to find who plays video index 30 (Superwaffe)
 - ✅ `P5.4` Options / settings
-- ⬜ `P5.5` Cluster 0x4018f0 (61 unexplained functions) next to options, save and render code: name roles
+- 🟥 `P5.5` Cluster 0x4018f0 (61 unexplained functions) next to options, save and render code: name roles
 - ⬜ `P5.6` Sound and music triggers: which game events call which sound or music routine (mss32)
 - ⬜ `P5.7` Options screen: every setting, its storage in settings.dat and its effect in code
 - ⬜ `P5.8` Videos: which game events play which video index (intro, campaign, Superwaffe clips)
