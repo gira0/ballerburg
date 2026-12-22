@@ -5,14 +5,24 @@
 #
 # Input: the Ghidra export of tools_src/mfc_split.py (functions.tsv + mfc/mfc_classes.json).
 #   python3 -I tools_src/mfc_split.py extracted/exe/Ballerburg.exe --out extracted_out/mfc-split
-# Usage: python3 -I tools_src/coverage_audit.py [--out DIR] [--selfcheck]
+# Strict rule (issue 221): "explained" in the buckets above only needs a citing line with 3+ words, so a
+# passing mention counts. game_explained_strict additionally needs one line whose SUBJECT is the function:
+# the line starts with the address or FUN_ name (after list, heading or table markup), or it is a table row
+# with a cell that holds only addresses/names; the rest of the line has 3+ words and does not say
+# unknown, unclear, unexplained, not identified or not understood. It is a lower bound too: a role written
+# as "Reader: FUN_x ..." does not count.
+#
+# Usage: python3 -I tools_src/coverage_audit.py [--out DIR] [--record] [--selfcheck]
+#   --record     also write tracker/coverage.json (numbers only; build.py and progress.py show it)
 #   --out DIR    export directory of mfc_split.py (default extracted_out/mfc-split)
 #   --selfcheck  recompute the numbers a second way and assert they agree (exits 1 on mismatch)
 # Output (gitignored): DIR/coverage/summary.json, DIR/coverage/unexplained.tsv (one row per
 # unexplained game function with its cluster id).
+import datetime
 import json
 import os
 import re
+import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -30,6 +40,34 @@ CRT_NAME = re.compile(r'^(__|_[a-z])|Unwind@|Catch@|FID_conflict|deleting_destru
 HEX6 = re.compile(r'(?<![0-9a-zA-Z])(?:0x)?(4[0-9a-fA-F]{5})(?![0-9a-zA-Z])')
 FUN_NAME = re.compile(r'FUN_([0-9a-fA-F]{8})')
 WORD = re.compile(r'[A-Za-z]{3,}')
+RECORD = os.path.join(ROOT, 'tracker', 'coverage.json')
+NAME = r'(?:FUN_[0-9a-fA-F]{8}|(?:0x)?4[0-9a-fA-F]{5}(?![0-9a-zA-Z]))'
+JOINT = r'(?:[\s`*_,/&()+]|\.\.|and\b|to\b|-)*'
+SUBJECT = re.compile(r'^\s*(?:(?:[-*+>#]+|\d+\.)\s+)*[`*_(\[]*(' + NAME + r'(?:' + JOINT + NAME + r')*)')
+ADDR_CELL = re.compile(r'^' + JOINT + NAME + r'(?:' + JOINT + NAME + r')*' + JOINT + r'$')
+HEDGE = re.compile(r'\b(unknown|unclear|unexplained|not identified|not understood)\b', re.I)
+
+
+def cited_addrs(text):
+    return {'0x%x' % int(m.group(1), 16) for rx in (HEX6, FUN_NAME) for m in rx.finditer(text)}
+
+
+def subject_addrs(line):
+    """Addresses that a notes line is about (strict rule above); empty set if none."""
+    line = line.rstrip('\n')
+    if HEDGE.search(line) or library_codes.is_status(line):
+        return set()
+    if line.lstrip().startswith('|'):
+        cells = [c.strip() for c in line.strip().strip('|').split('|')]
+        own = [c for c in cells if ADDR_CELL.match(c)]
+        subject, rest = ' '.join(own), ' '.join(c for c in cells if c not in own)
+    else:
+        m = SUBJECT.match(line)
+        if not m:
+            return set()
+        subject, rest = m.group(1), line[m.end():]
+    words = WORD.findall(HEX6.sub(' ', FUN_NAME.sub(' ', rest)))
+    return cited_addrs(subject) if len(words) >= 3 else set()
 
 
 def arg_value(argv, flag, default):
@@ -60,10 +98,12 @@ def notes_index(fn_names):
                 if words == 0:
                     continue
                 for a in addrs:
-                    e = cited.setdefault(a, {'files': set(), 'role': False})
+                    e = cited.setdefault(a, {'files': set(), 'role': False, 'strict': False})
                     e['files'].add(fname)
                     if words >= 3:
                         e['role'] = True
+                    if a in subject_addrs(line):
+                        e['strict'] = True
     return cited
 
 
@@ -142,6 +182,8 @@ def build(out_dir):
         'library_notes': counts.get('library_notes', 0),
         'library_total': counts.get('library_mfc', 0) + counts.get('library_crt', 0) + counts.get('library_notes', 0),
         'game_explained': counts.get('game_explained', 0),
+        'game_explained_strict': sum(1 for a, b in buckets.items()
+                                     if b == 'game_explained' and cited[a]['strict']),
         'game_mentioned_only': counts.get('game_mentioned_only', 0),
         'game_unexplained': counts.get('game_unexplained', 0),
         'unexplained_clusters': len(sizes),
@@ -195,6 +237,20 @@ def write_outputs(out_dir, summary, buckets, cluster, sizes, calls, names, cited
     return cdir
 
 
+def record(summary):
+    """Write tracker/coverage.json: the numbers shown beside the task count (no game data)."""
+    game = summary['game_explained'] + summary['game_mentioned_only'] + summary['game_unexplained']
+    commit = subprocess.run(['git', '-C', ROOT, 'rev-parse', '--short', 'HEAD'], capture_output=True,
+                            text=True).stdout.strip()
+    data = {'game_functions': game, 'explained': summary['game_explained'],
+            'explained_strict': summary['game_explained_strict'], 'commit': commit,
+            'date': datetime.date.today().isoformat()}
+    with open(RECORD, 'w', encoding='utf-8') as fh:
+        json.dump(data, fh, indent=1)
+        fh.write('\n')
+    print('written', RECORD)
+
+
 def selfcheck(out_dir):
     summary, buckets, cluster, sizes, calls, names, cited, fns = build(out_dir)
     fails = []
@@ -215,6 +271,11 @@ def selfcheck(out_dir):
     check(sum(sizes.values()) == s['game_unexplained'], 'cluster sizes sum to unexplained count')
     check(s['mfc_partition']['mfc'] + s['mfc_partition']['shared_mfc_callees'] + s['mfc_partition']['game']
           + s['mfc_partition']['other'] == s['functions'], 'mfc partition sums to functions')
+    check(0 < s['game_explained_strict'] <= s['game_explained'], 'strict count is a subset of explained')
+    check(subject_addrs('- `FUN_00401540` (0x401540): terrain height lookup') == {'0x401540'}, 'strict: subject')
+    check(subject_addrs('| 0x4241f0 | fire builds the arguments |') == {'0x4241f0'}, 'strict: table row')
+    check(not subject_addrs('- the caller of this is 0x4241f0 in the loop'), 'strict: passing mention')
+    check(not subject_addrs('- 0x4241f0: purpose unknown, called once'), 'strict: hedged line')
     # spot checks against addresses the notes state in prose
     check(buckets.get('0x44e850') in ('game_explained', 'game_mentioned_only'), '0x44e850 (P4.3d gravity) is explained')
     # P4.4c: Ghidra has no function at 0x4063c0 (the radial height writer), so it must not be a function here
@@ -241,7 +302,6 @@ def ensure_export(out_dir):
     exe = os.path.join(ROOT, 'extracted', 'exe', 'Ballerburg.exe')
     if not os.path.exists(exe):
         sys.exit('no export in %s and no media at %s' % (out_dir, exe))
-    import subprocess
     subprocess.check_call([sys.executable, '-I', os.path.join(HERE, 'mfc_split.py'), exe, '--out', out_dir],
                           stdout=subprocess.DEVNULL)
 
@@ -258,6 +318,8 @@ def main(argv):
     summary, buckets, cluster, sizes, calls, names, cited, fns = build(out_dir)
     cdir = write_outputs(out_dir, summary, buckets, cluster, sizes, calls, names, cited)
     print(json.dumps({k: v for k, v in summary.items() if k != 'mfc_partition'}, indent=2, sort_keys=True))
+    if '--record' in argv:
+        record(summary)
     print('written to', cdir)
     return 0
 

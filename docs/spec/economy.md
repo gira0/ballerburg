@@ -1,0 +1,38 @@
+# Economy and building
+
+## Verified
+- Money is gold: a bank balance (signed int32, 0x237f428 per player) plus a cash counter; purchases are charged
+  against them ([P4.6](../../notes/P4.6-economy-gold.md); the cash field width is inferred there).
+- Costs are int16 values at 0x534f88, indexed by id. Building type, queued id and cost index are the same number
+  ([P4.6b](../../notes/P4.6b-cost-id-type-map.md), [P4.6e](../../notes/P4.6e-object-type-cost-link.md)).
+- Building ids and costs ([P4.6f](../../notes/P4.6f-object-type-names.md)):
+
+  | id | building | cost |
+  |---|---|---|
+  | 0-11 | walls | 100 |
+  | 12, 13 | towers | 500 |
+  | 15 | castle gate | 150 |
+  | 17 | Superwaffe | 5000 |
+  | 18, 19 | Bauernhaus, Schänke | 500 |
+  | 20 | Steinmetz | 700 |
+  | 21 | Munitionsfabrik | 600 |
+  | 22 | Waffenschmiede | 700 |
+  | 24, 25 | Schatzkammer, Windmühle | 300 |
+  | 26, 27 | Universalgenie, Magierturm | 900 |
+  | 28 | Götterstatue | 700 |
+  | 29 | Palast | 2000 |
+
+- Ids 14 and 23 (cost 1200) have no building model and are not named
+  ([P4.6g](../../notes/P4.6g-building-types-14-23.md)).
+- The build menu stores the id and the buy handler queues it
+  ([P4.6j](../../notes/P4.6j-menu-to-placement.md)).
+- Research (Waffenausbau) uses cost ids 106 to 108, not 14 and 23
+  ([P4.6h](../../notes/P4.6h-research-cost-ids.md)).
+- Weapon names for ids from 0x22 up: [P4.6l](../../notes/P4.6l-cost-ids-34-53-names.md).
+
+## Unverified or open
+- Income is not traced ([P4.6](../../notes/P4.6-economy-gold.md)).
+- Gold cap 2000 without a Schatzkammer, tax 40 %, up to 10 peasants per farm: manual only
+  ([P0.4](../../notes/P0.4-manual-readme.md), task P4.22).
+- Repair or sale (0x486db0) and the second money pool are inferred ([P4.6](../../notes/P4.6-economy-gold.md)).
+- No golden vectors for the economy (task P7.6).
