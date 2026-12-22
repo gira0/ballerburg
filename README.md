@@ -5,15 +5,15 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**180 / 252 tasks done (71%)** `█████████████████████░░░░░░░░░`
+**182 / 253 tasks done (71%)** `██████████████████████░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
-| P1 Static inventory | `█████████████░░░░░░░` | 31/47 |
+| P1 Static inventory | `█████████████░░░░░░░` | 32/48 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 35/42 |
 | P3 Program structure | `███████████████░░░░░` | 16/22 |
-| P4 Game logic | `███████████████░░░░░` | 68/92 |
+| P4 Game logic | `███████████████░░░░░` | 69/92 |
 | P5 UI & content | `██████████░░░░░░░░░░` | 6/12 |
 | P6 Networking & side programs | `█████████████░░░░░░░` | 11/17 |
 | P7 Dynamic verification | `██████████████████░░` | 7/8 |
@@ -77,6 +77,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ⬜ `P1.11i` Teach mfc_split the CDC, DDX/DDV, CDialogTemplate, CArchive and help-mode clusters
 - ⬜ `P1.11j` Explain the 16 open rows from P1.11a (owner unknown)
 - ⬜ `P1.11k` Verify the MSVC EH constants behind the CRT rows of P1.11a
+- ✅ `P1.12` Count library rows named by notes as library in coverage (366 rows, 28 conflicts kept)
 
 </details>
 
@@ -236,7 +237,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ⬜ `P4.10b` Walk CRT init and atexit table to name owners of the P4.10 thunks
 - ✅ `P4.11` Cluster 0x49f4d0 (47 unexplained functions) next to projectile flight and damage: name roles
 - ✅ `P4.12` Four 13-function unexplained clusters (0x4a30d0, 0x4acbf5, 0x4bb6be, 0x4d3916): name roles
-- ⬜ `P4.12b` Classify MSVC CRT and MFC library functions in the 13-function clusters (46 functions) as library in mfc_split
+- ✅ `P4.12b` Classify MSVC CRT and MFC library functions in the 13-function clusters (46 functions) as library in mfc_split
 - ⬜ `P4.12c` Name 0x4dfa02 (region building with CombineRgn and PatBlt, 8 KB pseudo-code)
 - ⬜ `P4.13` Freie Spiel modes Action, Schnellspiel, Taktik, Strategie, Frei: weapon sets, build and magic rules, win conditions
 - ⬜ `P4.14` Research effects: what each Universalgenie research (weapon, Mauerausbau, Zielgenauigkeit, Splitterschutz, Feuerschutz) changes
