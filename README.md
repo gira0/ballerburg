@@ -341,7 +341,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.0` Clean-room boundary and licence: port code is MIT, assets load from the user's own copy, no ported text/art/sound committed
 - ✅ `P8.1` Choose stack (TypeScript + Canvas/WebGL, or Godot web export)
 - ✅ `P8.2` Asset pipeline: converted assets from own extractor (never committed)
-- 🟨 `P8.3` Game logic port; accept only when a headless test script passes: exact match for shot trajectories (tools_src/golden/shots.json) and terrain placement per seed (terrain_seeds.json), computer opponent inside the P7.3b statistical bands (ai_stats.json, no shot-by-shot AI check)
+- ⬜ `P8.3` Game logic port; accept only when a headless test script passes: exact match for shot trajectories (tools_src/golden/shots.json) and terrain placement per seed (terrain_seeds.json), computer opponent inside the P7.3b statistical bands (ai_stats.json, no shot-by-shot AI check)
 - 🟥 `P8.3a` Port: reimplement the shot collision test 0x4019b0 so the port can decide where a shot lands (docs/spec/flight.md)
 - ⬜ `P8.3b` Decode the collision walk 0x401a5a-0x402ee0 and capture hit ticks to check it
 - ⬜ `P8.4` Rendering, UI, audio
