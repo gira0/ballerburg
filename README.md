@@ -5,12 +5,12 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**172 / 233 tasks done (73%)** `██████████████████████░░░░░░░░`
+**173 / 236 tasks done (73%)** `██████████████████████░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
-| P1 Static inventory | `████████████████░░░░` | 23/28 |
+| P1 Static inventory | `███████████████░░░░░` | 24/31 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 35/42 |
 | P3 Program structure | `███████████████░░░░░` | 16/22 |
 | P4 Game logic | `███████████████░░░░░` | 68/92 |
@@ -58,6 +58,9 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - 🟨 `P1.10` Triage the 51 clusters of 3-9 and the 480 singleton unexplained game functions: library or game, role by callers
 - ✅ `P1.10a` Explain singleton game functions, slice 1 (rows 1-100)
 - ✅ `P1.10b` Explain singleton functions, slice 2 (rows 101-200)
+- ✅ `P1.10f` Explain unexplained functions 301-400: library classed, 3 open
+- ⬜ `P1.10g` Teach mfc_split the CRT locale, EH, lowio and Ctl3d clusters
+- ⬜ `P1.10h` Identify the 3 open functions 0x4bc563 0x4bc5f2 0x4bc687
 
 </details>
 
