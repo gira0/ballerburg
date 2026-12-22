@@ -56,7 +56,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P1.8` Coverage audit: map understood vs unexplained game code and add tasks for the gaps
 - ✅ `P1.9` Cluster 0x4cbe70 (40 unexplained functions): explain or classify the region the receiver tracker cannot type
 - ⬜ `P1.9a` Identify the owning class of the vtable constructor at 0x4cbe0c (PTR_LAB_004f3ee8): MFC or game
-- 🟨 `P1.10` Triage the 51 clusters of 3-9 and the 480 singleton unexplained game functions: library or game, role by callers
+- ⬜ `P1.10` Triage the 51 clusters of 3-9 and the 480 singleton unexplained game functions: library or game, role by callers
 - ✅ `P1.10a` Explain singleton game functions, slice 1 (rows 1-100)
 - ✅ `P1.10b` Explain singleton functions, slice 2 (rows 101-200)
 - ✅ `P1.10c` Explain unexplained functions 1-100 by address
