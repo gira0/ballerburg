@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**167 / 228 tasks done (73%)** `██████████████████████░░░░░░░░`
+**168 / 229 tasks done (73%)** `██████████████████████░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -13,7 +13,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P1 Static inventory | `████████████████░░░░` | 21/26 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 35/42 |
 | P3 Program structure | `███████████████░░░░░` | 16/22 |
-| P4 Game logic | `███████████████░░░░░` | 65/89 |
+| P4 Game logic | `███████████████░░░░░` | 66/90 |
 | P5 UI & content | `██████████░░░░░░░░░░` | 6/12 |
 | P6 Networking & side programs | `█████████████░░░░░░░` | 11/17 |
 | P7 Dynamic verification | `██████████████████░░` | 7/8 |
@@ -124,7 +124,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P3.10e` Trace key pump helpers and right-button screen targets (AF4/AF8) for item or menu reach
 - ✅ `P3.11` Decode the state dispatcher 0x486150: states, jump-table handlers and what each state calls
 - ✅ `P3.11b` Split the 37 references to state byte 0x23A383B into writers and readers, and name each state value by its writer
-- ⬜ `P3.12` Cluster 0x4b5efe (105 unexplained functions) next to the startup loop and options: name roles
+- 🟥 `P3.12` Cluster 0x4b5efe (105 unexplained functions) next to the startup loop and options: name roles
 - ⬜ `P3.13` Cluster 0x4b5b93 (36 unexplained functions, no notes neighbour): library or game, name roles
 - ⬜ `P3.14` Cluster 0x4b8196 (32 unexplained functions, no notes neighbour): library or game, name roles
 - ⬜ `P3.15` Cluster 0x487490 (23 unexplained functions) in the menu and state dispatch path: name roles
@@ -210,6 +210,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ⬜ `P4.9` Cluster 0x402970 (290 unexplained functions): unit and weapon slot handlers, e.g. FUN_00409310 (Kugelschlepper)
 - ✅ `P4.9a` Explain cluster 0x402970 rows 1-100: unit and page slot handlers
 - ✅ `P4.9b` Explain slot handlers, slice 2 (cluster 0x402970 rows 101-200)
+- ✅ `P4.9c` Explain slot handlers, slice 3 (cluster 9 rows 201-290)
 - 🟥 `P4.10` Cluster 0x40ce20 (55 unexplained functions) next to damage and terrain deformation: name roles
 - ⬜ `P4.10b` Walk CRT init and atexit table to name owners of the P4.10 thunks
 - ⬜ `P4.11` Cluster 0x49f4d0 (47 unexplained functions) next to projectile flight and damage: name roles
