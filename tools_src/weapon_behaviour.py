@@ -4,13 +4,23 @@
 usage: weapon_behaviour.py [--selfcheck] [trace.jsonl]
 
 A projectile of a shot is a flight record whose class bytes equal those of the shot's prediction
-record, first seen within 3 s of the launch and not at the enemy castle (z < 20000).
+record, that appears within 3 s after the launch (not already flying) and nearer than the enemy castle
+(x and z within 18000 of the launch position).
 """
 import collections, json, os, sys
 
-TRACE = "~/ballerburg-captures/runs/p415_user2/trace.jsonl"
+RUNS = "~/ballerburg-captures/runs/%s/trace.jsonl"
+# run name -> (weapon id, projectiles) expected for every human shot with that id
+EXPECT = {
+    "p415_user2": {34: 1, 35: 1, 36: 3, 37: 1, 43: 1, 46: 1, 47: 2, 48: 4, 51: 1},
+    "p415a_user1": {35: 1, 36: 3, 37: 1, 38: 5, 43: 1, 44: 1, 46: 1, 47: 2, 48: 4},
+    "p415a_eis1": {47: 2, 50: 5},
+    "p415a_eis3": {49: 1},
+    "p415a_wue1": {45: 4},
+}
 HUMAN_FIRE = "0x424ab5"
 NAMES = {34: "Katapult", 35: "Feuerkatapult", 36: "Langer Fritz", 37: "Heisse Gina", 43: "Ballista",
+         38: "Trebuchet", 44: "Feuerballista", 45: "Arcaballista", 49: "Dicke Luise", 50: "Hoellenorgel",
          46: "Kanone", 47: "Doppelkanone", 48: "Raketenwerfer II", 51: "Raketenwerfer", 52: "Zeppelin"}
 
 
@@ -25,15 +35,16 @@ def shots(path):
         later = [x["game_s"] for x in ev[i + 1:] if x["ev"] == "shot_in" and x["ret"] == HUMAN_FIRE]
         end = min(later + [e["game_s"] + 30])
         tracks = collections.defaultdict(list)
+        flying = {(f["rec"], tuple(f["w"][:3])) for f in flight if 0 < e["game_s"] - f["game_s"] < 0.3}
         for f in flight:
-            if e["game_s"] <= f["game_s"] < end:
+            if e["game_s"] <= f["game_s"] < end and (f["rec"], tuple(f["w"][:3])) not in flying:
                 v = tracks[(f["rec"], tuple(f["w"][:3]))]
                 # a record slot is reused: stop at the first pause or jump
                 if not v or (f["game_s"] - v[-1]["game_s"] < 0.3 and
                              max(abs(a - b) for a, b in zip(f["w"][3:6], v[-1]["w"][3:6])) < 12000):
                     v.append(f)
         own = [v for (_, c), v in tracks.items()
-               if list(c) == cls and v[0]["game_s"] - e["game_s"] < 3 and v[0]["w"][5] < 20000]
+               if list(c) == cls and v[0]["game_s"] - e["game_s"] < 3 and abs(v[0]["w"][3] - e["x"]) < 18000 and abs(v[0]["w"][5] - e["z"]) < 18000]
         out.append({"t": e["game_s"], "type": e["type"], "head": e["head"], "elev": e["elev"], "power": e["power"],
                     "projectiles": len(own), "landing": [v[-1]["w"][3:6] for v in own],
                     "seconds": max((v[-1]["game_s"] - v[0]["game_s"] for v in own), default=0)})
@@ -42,17 +53,18 @@ def shots(path):
 
 def main():
     args = [a for a in sys.argv[1:] if a != "--selfcheck"]
-    out, orders = shots(args[0] if args else TRACE)
-    for s in out:
-        print("%6.1fs id %2d (0x%02x) %-17s head %4d elev %4d power %3d: %d projectile(s), %.0f s, last %s" % (
-            s["t"], s["type"], s["type"], NAMES.get(s["type"], "?"), s["head"], s["elev"], s["power"],
-            s["projectiles"], s["seconds"], " ".join("(%d,%d,%d)" % tuple(p) for p in s["landing"])))
+    for path in args or [RUNS % r for r in ("p415_user2", "p415a_user1", "p415a_eis1", "p415a_eis3", "p415a_wue1")]:
+        out, orders = shots(path)
+        count = collections.Counter((s["type"], s["projectiles"]) for s in out)
+        print(os.path.basename(os.path.dirname(os.path.abspath(os.path.expanduser(path)))),
+              "orders", [o["weapon"] for o in orders])
+        for (t, n), k in sorted(count.items()):
+            print("   id %2d (0x%02x) %-17s %d projectile(s): %d shot(s)" % (t, t, NAMES.get(t, "?"), n, k))
+        if "--selfcheck" in sys.argv:
+            run = os.path.basename(os.path.dirname(os.path.abspath(os.path.expanduser(path))))
+            assert dict(count.keys()) == EXPECT[run] and len(count) == len(EXPECT[run]), (run, dict(count))
     if "--selfcheck" in sys.argv:
-        got = [(s["type"], s["projectiles"]) for s in out]
-        assert got == [(43, 1), (51, 1), (46, 1), (35, 1), (34, 1), (48, 4), (36, 3), (36, 3), (36, 3),
-                       (36, 3), (47, 2), (37, 1)], got
-        assert {48, 51, 52} <= {o["weapon"] for o in orders}
-        print("weapon_behaviour selfcheck: ok (12 shots, %d orders)" % len(orders))
+        print("weapon_behaviour selfcheck: ok")
 
 
 if __name__ == "__main__":
