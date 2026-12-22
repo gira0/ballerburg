@@ -5,12 +5,12 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**187 / 260 tasks done (71%)** `██████████████████████░░░░░░░░`
+**188 / 261 tasks done (72%)** `██████████████████████░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 4/4 |
-| P1 Static inventory | `█████████████░░░░░░░` | 37/55 |
+| P1 Static inventory | `██████████████░░░░░░` | 38/56 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 35/42 |
 | P3 Program structure | `███████████████░░░░░` | 16/22 |
 | P4 Game logic | `███████████████░░░░░` | 69/92 |
@@ -78,6 +78,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ⬜ `P1.11j` Explain the 16 open rows from P1.11a (owner unknown)
 - ⬜ `P1.11k` Verify the MSVC EH constants behind the CRT rows of P1.11a
 - ✅ `P1.12` Count library rows named by notes as library in coverage (366 rows, 28 conflicts kept)
+- ✅ `P1.14a` Explain the two largest unexplained game functions 0x44d500 and 0x421380 and their callers
 - ✅ `P1.14b` Explain large functions 0x4048f0 and 0x402f30: LOS test and shot bucket registration
 - ✅ `P1.14c` Explain large unexplained functions (0x4204e0 and next three over 512 B)
 - ✅ `P1.14d` Explain large unexplained functions, part 4 (rows 4-10 by size, over 512 B)
