@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**166 / 226 tasks done (73%)** `██████████████████████░░░░░░░░`
+**167 / 228 tasks done (73%)** `██████████████████████░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -13,7 +13,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P1 Static inventory | `████████████████░░░░` | 21/26 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 35/42 |
 | P3 Program structure | `███████████████░░░░░` | 16/22 |
-| P4 Game logic | `███████████████░░░░░` | 64/87 |
+| P4 Game logic | `███████████████░░░░░` | 65/89 |
 | P5 UI & content | `██████████░░░░░░░░░░` | 6/12 |
 | P6 Networking & side programs | `█████████████░░░░░░░` | 11/17 |
 | P7 Dynamic verification | `██████████████████░░` | 7/8 |
@@ -208,8 +208,10 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.7e` Find what clears the AI cell-weapon grid at 0x2380704, its overlap, and the player byte 0x237f498
 - ✅ `P4.8` Save/load game format
 - ⬜ `P4.9` Cluster 0x402970 (290 unexplained functions): unit and weapon slot handlers, e.g. FUN_00409310 (Kugelschlepper)
+- ✅ `P4.9a` Explain cluster 0x402970 rows 1-100: unit and page slot handlers
 - ✅ `P4.9b` Explain slot handlers, slice 2 (cluster 0x402970 rows 101-200)
-- ⬜ `P4.10` Cluster 0x40ce20 (55 unexplained functions) next to damage and terrain deformation: name roles
+- 🟥 `P4.10` Cluster 0x40ce20 (55 unexplained functions) next to damage and terrain deformation: name roles
+- ⬜ `P4.10b` Walk CRT init and atexit table to name owners of the P4.10 thunks
 - ⬜ `P4.11` Cluster 0x49f4d0 (47 unexplained functions) next to projectile flight and damage: name roles
 - ⬜ `P4.12` Four 13-function unexplained clusters (0x4a30d0, 0x4acbf5, 0x4bb6be, 0x4d3916): name roles
 - ⬜ `P4.13` Freie Spiel modes Action, Schnellspiel, Taktik, Strategie, Frei: weapon sets, build and magic rules, win conditions
