@@ -1,0 +1,34 @@
+name: checks
+
+# Checks that need no game media. scripts/check-pr.sh stays the full local gate.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tracker is valid
+        run: python3 tracker/tasks.py check && python3 tracker/build.py
+      - name: No game media or generated output in git
+        run: |
+          bad="$(git ls-files | grep -iE '^(ballerburg|extracted|extracted_out|tools|site|port/(node_modules|dist))/|\.(iso|cpr)$' || true)"
+          [ -z "$bad" ] || { echo "forbidden paths:"; echo "$bad"; exit 1; }
+      - name: No tokens or private keys
+        run: |
+          hits="$(git grep -IlE '(gh[p]_|github_pa[t]_|gh[o]_|sk-an[t]-|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KE[Y])' -- . ':!scripts/check-pr.sh' || true)"
+          [ -z "$hits" ] || { echo "possible secrets in:"; echo "$hits"; exit 1; }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: port/package-lock.json
+      - name: Port tests
+        run: npm ci && npm test
+        working-directory: port

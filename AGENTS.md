@@ -12,6 +12,9 @@ Goal: reverse-engineer the 2001 Ascaron PC game Ballerburg (32-bit x86 MFC/C++ P
 - Game DLLs: `extracted/installer/app/` (renderer `d3d_Dll.dll`, network `Schnelltransfer.dll`, plus `Vto.dll`, `aim.dll`, `mss32.dll`, `Geometry.dll`). They are packed inside `Setup.exe`; `scripts/extract-installer.sh` unpacks them (`setup.sh` runs it). Older notes that call them "not on the media" are outdated.
 - Findings: one file per task in `notes/` (`ls notes/` is the index); `NOTES.md` is the short overview.
 - Plan: `tracker/phases.json` + one file per task in `tracker/tasks/`; use `python3 tracker/tasks.py --help`.
+- System specs: `docs/spec/<system>.md` (the current truth, with links to the evidence). Port: `port/`.
+- Progress figure: function coverage (`tracker/coverage.json`, written by
+  `tools_src/coverage_audit.py --record` after a batch of analysis PRs), shown beside the task count.
 
 ## Getting the game media (cloud sessions)
 `gh release download` and `gh release view` use GraphQL, which is refused in cloud agent sessions
@@ -34,7 +37,7 @@ file therefore has one owner. A task PR only adds or edits files it owns:
 | `tracker/tasks/<id>.json` | the PR that moves that task | Change with `tracker/tasks.py set`; new follow-up tasks with `tracker/tasks.py add` (new file). |
 | `tools_src/<tool>.py` | the PR that adds it | New tools get new files; editing another tool is fine but say so in the PR. |
 | `docs/pr/<task-id>-progress.png` | the PR | Always a new file. Never overwrite another PR's image. If that name already exists on `origin/main` or in an open PR, use `<task-id>-<slug>-progress.png` (`git ls-tree origin/main docs/pr/`). |
-| `NOTES.md`, `AGENTS.md`, `CLAUDE.md`, `CONTINUE.md`, `tracker/phases.json`, `tracker/*.py`, `scripts/` | shared | Only in tooling/process PRs, never in a task PR. |
+| `NOTES.md`, `AGENTS.md`, `CLAUDE.md`, `CONTINUE.md`, `tracker/phases.json`, `tracker/coverage.json`, `tracker/*.py`, `scripts/`, `.github/` | shared | Only in tooling/process PRs, never in a task PR. |
 | `README.md` progress section | generated on main | Never edit or commit it. The `tracker-readme` workflow rewrites it after each merge. |
 | `tracker/tracker.html`, `site/` | generated locally | Gitignored. `python3 tracker/build.py` and `tracker/progress.py` write them. |
 
