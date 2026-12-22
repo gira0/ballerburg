@@ -22,7 +22,7 @@ jobs:
           [ -z "$bad" ] || { echo "forbidden paths:"; echo "$bad"; exit 1; }
       - name: No tokens or private keys
         run: |
-          hits="$(git grep -IlE '(ghp_|github_pat_|gho_|sk-ant-|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY)' -- . ':!scripts/check-pr.sh' ':!.github/workflows/checks.yml' || true)"
+          hits="$(git grep -IlE '(gh[p]_|github_pa[t]_|gh[o]_|sk-an[t]-|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KE[Y])' -- . ':!scripts/check-pr.sh' || true)"
           [ -z "$hits" ] || { echo "possible secrets in:"; echo "$hits"; exit 1; }
       - uses: actions/setup-node@v4
         with:
