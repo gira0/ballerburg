@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**194 / 269 tasks done (72%)** `██████████████████████░░░░░░░░`
+**200 / 270 tasks done (74%)** `██████████████████████░░░░░░░░`
 
 | Phase | Progress | Done |
 |---|---|---|
@@ -13,10 +13,10 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 | P1 Static inventory | `█████████████░░░░░░░` | 41/61 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 36/43 |
 | P3 Program structure | `███████████████░░░░░` | 17/23 |
-| P4 Game logic | `███████████████░░░░░` | 69/92 |
+| P4 Game logic | `████████████████░░░░` | 73/93 |
 | P5 UI & content | `███████████░░░░░░░░░` | 7/13 |
-| P6 Networking & side programs | `█████████████░░░░░░░` | 11/17 |
-| P7 Dynamic verification | `██████████████████░░` | 7/8 |
+| P6 Networking & side programs | `██████████████░░░░░░` | 12/17 |
+| P7 Dynamic verification | `████████████████████` | 8/8 |
 | P8 Port | `█████░░░░░░░░░░░░░░░` | 2/8 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
@@ -186,14 +186,15 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.1l` Locate plateau cell anchor (op 0x1d) and relate it to castle position
 - ✅ `P4.1m` Reconcile plateau cell anchor (op 0x1d) with the start-cell castle centre (PR 79)
 - ✅ `P4.1n` Trace callers of FUN_0044c710 (cannon slots) to the selection routine
-- 🟥 `P4.1o` Find run-time writers of slot index tables 0x0239bda0 and 0x0239bd80 to resolve slots 0x6d and 0x7a
+- ✅ `P4.1o` Find run-time writers of slot index tables 0x0239bda0 and 0x0239bd80 to resolve slots 0x6d and 0x7a
 - ✅ `P4.1p` Find the reader of byte-table offsets holding slots 0x7a and 0x6d
 - ✅ `P4.1q` Trace FUN_0044cb60 (type 0x10 rank 16, slot 0x6d) to the cannon record
 - ✅ `P4.1r` Name object ids 0x11a-0x11d and the spawn fields of record 0x51ef10
 - ✅ `P4.1s` Decode spawn fields f0-f3 (+0xc0, +0xc4, +0xc8, +0x20) of upgrade spawns
 - ✅ `P4.1t` Find the renderer reader of spawn field f3 (+0x20) of upgrade nodes
 - ✅ `P4.1u` Capture a cannon in play (build one via input script) and watch the cannon model slots
-- ⬜ `P4.1v` Per-cannon game state (owner, aim, power, damage): find the record behind the carriage/barrel scene nodes; candidates node +0xe8/+0xec
+- ✅ `P4.1v` Per-cannon game state (owner, aim, power, damage): find the record behind the carriage/barrel scene nodes; candidates node +0xe8/+0xec
+- ⬜ `P4.1w` Weapon slot record: where the reload countdown is loaded, the unread fields, and runtime damage of a hit weapon
 - ✅ `P4.2` Terrain generation + RNG (seed, algorithm)
 - ✅ `P4.2b` Terrain height lookup (FUN_00401540) and object store (FUN_0044d0c0): reproduce and trace the renderer
 - ✅ `P4.2c` RNG state before level load: which draws precede FUN_00436330's scatter call
@@ -236,8 +237,8 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P4.6k` Page 0x1f menu path: where DAT_023a3839 goes (cost 23, FUN_004a83b0)
 - ✅ `P4.6l` Name cost ids 34-53 on build pages 0x0b/0x0c (no model for type 30+)
 - ✅ `P4.6m` Trace the 0x1f screen buy path: state 2 needs a fresh DAT_0239bd72 (P4.6k follow-up)
-- 🟥 `P4.6n` Trace whether page 0x1f can reach the buy state (DAT_023a383b=2) with the stale cost id
-- 🟥 `P4.6o` Runtime check: click page 0x1f buy and read DAT_023a383b, DAT_0239bd72, DAT_0239b377
+- ✅ `P4.6n` Trace whether page 0x1f can reach the buy state (DAT_023a383b=2) with the stale cost id
+- ✅ `P4.6o` Runtime check: click page 0x1f buy and read DAT_023a383b, DAT_0239bd72, DAT_0239b377
 - ✅ `P4.7` Computer opponent AI
 - ✅ `P4.7b` Derive AI shot angle and power from the chosen target cell (flight code, P4.3)
 - ✅ `P4.7c` Capture AI shot parameters and map CPU level to side byte v at runtime (P7.0)
@@ -300,7 +301,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P6.3h` Trace the path sources of the six callers of the volume helper (FUN_004d2816)
 - 🟥 `P6.3i` Trace upstream callers of the path-taking open helpers (FUN_004d2031, FUN_004dcd42) to game file names
 - ✅ `P6.3j` Record Start Menu shortcuts and Run keys from the Setup.exe sandbox run
-- 🟥 `P6.3k` Observe [Run] entries that need a non-silent install (skipifsilent)
+- ✅ `P6.3k` Observe [Run] entries that need a non-silent install (skipifsilent)
 - ⬜ `P6.4` Cluster 0x4b4463 (24 unexplained functions) with the file open helpers: name roles
 - ⬜ `P6.5` LAN game messages: meaning of each message type, ghost mode and turn sync
 - ⬜ `P6.6` Schnelltransfer.dll: functions beyond the handshake (send, receive, session)
@@ -313,7 +314,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 - ✅ `P7.1` Run original under Wine/VM following the P7.0 protocol (needs the user); capture reference screenshots
 - ✅ `P7.1b` Capture what the first Wine session missed: two-human match (S01), in-match wind, other modes and weapons
 - ✅ `P7.1c` Capture load-time writers: attach gdb before level setup so the bda0/bd80 builds are seen
-- ⬜ `P7.1d` In-match wind: find whether the menu Windstaerke/Windaenderung settings change the flight (base wind logged 0 so far)
+- ✅ `P7.1d` In-match wind: find whether the menu Windstaerke/Windaenderung settings change the flight (base wind logged 0 so far)
 - ✅ `P7.2` Frida/trace: record physics inputs and outputs
 - ✅ `P7.3` Golden test vectors (terrain per seed, shot trajectories, AI moves)
 - ✅ `P7.3b` Golden vectors for terrain per seed and statistical AI checks (shot vectors exist in tools_src/golden)
