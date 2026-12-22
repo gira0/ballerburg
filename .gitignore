@@ -8,3 +8,7 @@ __pycache__/
 tracker/tracker.html
 *.ISO
 *.iso
+
+# port
+port/node_modules/
+port/dist/
