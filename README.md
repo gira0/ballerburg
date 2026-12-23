@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**335 / 440 tasks done (76%)** `███████████████████████░░░░░░░`
+**341 / 443 tasks done (76%)** `███████████████████████░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -17,11 +17,11 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | P1 Static inventory | `███████████████░░░░░` | 60/81 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 50/60 |
 | P3 Program structure | `████████████████░░░░` | 23/28 |
-| P4 Game logic | `████████████████░░░░` | 104/134 |
+| P4 Game logic | `████████████████░░░░` | 106/134 |
 | P5 UI & content | `███████████████░░░░░` | 19/25 |
-| P6 Networking & side programs | `███████████████░░░░░` | 16/21 |
+| P6 Networking & side programs | `███████████████░░░░░` | 17/22 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `█████████████░░░░░░░` | 50/75 |
+| P8 Port | `██████████████░░░░░░` | 53/77 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -331,8 +331,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P4.18a` Unterstützen: menu entry, page state and list draw
 - ✅ `P4.18b` Unterstützen: gold transfer click handler and fields
 - ⬜ `P4.18c` Unterstützen: runtime check of gold transfer amount and credit side
-- 🟥 `P4.18d` Unterstützen: credit side of the 1000 gold transfer (record of op 0x35 at 0x406730)
-- ⬜ `P4.18e` Unterstützen: find the recipient credit of the op 0x35 spawn entry (0x237ff00)
+- ✅ `P4.18d` Unterstützen: credit side of the 1000 gold transfer (record of op 0x35 at 0x406730)
+- ✅ `P4.18e` Unterstützen: find the recipient credit of the op 0x35 spawn entry (0x237ff00)
 - ✅ `P4.19` Götterstatue (cell type 0x1c): effect on its owner and on the round end
 - ✅ `P4.19a` Götterstatue: effect on the owner is located; round end not found
 - 🟥 `P4.19b` Götterstatue: find the round-end reader and the owner of DAT_02378c70
@@ -406,7 +406,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P6.4a` Confirm the 24-member list of cluster 0x4b4463 (0x4b44bb owner) from a fresh mfc_split export
 - ✅ `P6.5` LAN game messages: meaning of each message type, ghost mode and turn sync
 - ✅ `P6.5a` Find the writer of the ghost-mode (defeated spectator) flag and its wire type
-- ⬜ `P6.5b` Find the spectator reader of the defeat flag 0x2380A1D == 0xFF (ghost view, LMB castle switch)
+- ✅ `P6.5b` Find the spectator reader of the defeat flag 0x2380A1D == 0xFF (ghost view, LMB castle switch)
+- ⬜ `P6.5c` Runtime check of ghost mode: LAN game with 3 sides, one castle destroyed, log screen 0x239b377 and watched castle 0x2191ee0
 - ✅ `P6.6` Schnelltransfer.dll: functions beyond the handshake (send, receive, session)
 - ⬜ `P6.6a` Confirm LAN search datagrams on a real game run
 
@@ -475,10 +476,12 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.3la` Trace the 0x405670 caller walk: which cells get area hits, in what order, and the 0x405bdb loop
 - ✅ `P8.3lb` Decode the area-hit removal (0x405c20, 0x405af9) and below-half branch (0x405a14..0x405af4)
 - ✅ `P8.3lc` Decode removal 0x405c20 type bodies (0x10, 0x15, 0x1c) and tail 0x405fd2; footprint callees 0x42c220, 0x406220
-- ⬜ `P8.3lca` Decode removal callees 0x42c220 (type switch, assert 0x42bc60), 0x406220 (footprint hit), tail 0x4077d0/0x44a490 and jump table 0x40620c
+- ✅ `P8.3lca` Decode removal callees 0x42c220 (type switch, assert 0x42bc60), 0x406220 (footprint hit), tail 0x4077d0/0x44a490 and jump table 0x40620c
+- ⬜ `P8.3lcb` Port the removal cascade (weapons on a cell, platform under a size-3 weapon, ruin, live counts) to port/src from notes/P8.3lca-removal-callees.md
 - ✅ `P8.3m` Computer opponent picks aim and weapon with port aim code; band test
 - ✅ `P8.3ma` Check port computer opponent bands on real level terrain (local-only needs game media)
-- ⬜ `P8.3mb` Start and target from castle cells for the band check; refit only if bands fail
+- ✅ `P8.3mb` Start and target from castle cells for the band check; refit only if bands fail
+- ⬜ `P8.3mc` Port shot inputs from the measured shots: power limit above 60, start height per weapon type, gravity per player, elevation 242 for type 47
 - ✅ `P8.3n` Port: Freie Spiel mode gates (Action, Schnellspiel, Taktik, Strategie) in match.ts, with a test per gate
 - ⬜ `P8.3na` Runtime check: Action win rule, Schnell weapon factor on Taktik/Strategie, allowance 0x25/0x29 meaning
 - ⬜ `P8.4` Rendering, UI, audio
@@ -504,7 +507,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.7aa` Level picker uses the loader's names (one-step shift, P2.4e) in the web page
 - ✅ `P8.7ab` Rename port levelFiles.ts record names to the game's order (media test path too)
 - ✅ `P8.7ac` Name the web page's grid and flags fields by game record (pln, hmm), not hmm and him
-- ⬜ `P8.7ad` Headless check of the web level picker with the renamed grid and flags fields
+- ✅ `P8.7ad` Headless check of the web level picker with the renamed grid and flags fields
 
 </details>
 
