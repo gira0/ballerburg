@@ -85,13 +85,13 @@ def selfcheck(root, exe):
     rep = report(root, exe)
     for key in sorted(rep):
         print('%s: %s' % (key, rep[key]))
-    assert rep['levels_with_k1'] == 55, rep['levels_with_k1']
-    assert rep['k2_records'] == 15, rep['k2_records']
+    assert rep['levels_with_k1'] == 58, rep['levels_with_k1']
+    assert rep['k2_records'] == 13, rep['k2_records']
     assert rep['max_count_advancing_levels'] <= 1, rep['max_count_advancing_levels']
     assert rep['levels_reaching_index_2'] == [], rep['levels_reaching_index_2']
-    # observed: 10 of the 15 k=2 records sit on a level whose DAT_005364b7 flag is set
+    # observed: 10 of the 13 full-size k=2 records sit on a level whose DAT_005364b7 flag is set
     assert rep['k2_records_with_flag'] == 10, rep['k2_records_with_flag']
-    assert rep['advancing_levels_count_histogram'] == {0: 20, 1: 10}, rep['advancing_levels_count_histogram']
+    assert rep['advancing_levels_count_histogram'] == {0: 23, 1: 10}, rep['advancing_levels_count_histogram']
     print('selfcheck ok')
     return 0
 

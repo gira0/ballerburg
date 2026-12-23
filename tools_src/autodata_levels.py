@@ -5,7 +5,7 @@
 #   1. AutoData.cpr: the three raw bodies (BMP, XML, Lua) found by magic (cpr_extract.scan_raw_autodata).
 #      XML is parsed with ElementTree: menu, language, and every On/Option id cross-checked.
 #      Every handler named in the XML must be a `function NAME(` in the Lua body.
-#   2. Main.cpr: the Data\Kampagne\Lv<c>_<n>_<k>.odn records (74 names, 73 LZ + 1 raw stub).
+#   2. Main.cpr: the Data\Kampagne\Lv<c>_<n>_<k>.odn records (74 names, all LZ).
 #      Every LZ entry is decoded with cpr_lz_decode.decode_entry; decoded length must equal A,
 #      and at most 127 bits of the stream may be unused. Then the 324-byte payloads are
 #      compared word by word (u32 columns constant vs varying).
@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import cpr_dir_map as M  # noqa: E402
+import cpr_header_names as H  # noqa: E402
 import cpr_lz_decode as L  # noqa: E402
 from cpr_extract import scan_raw_autodata  # noqa: E402
 
@@ -81,8 +81,7 @@ def autodata_report(path):
 
 def campaign_records(main_path):
     d = open(main_path, 'rb').read()
-    recs, _ = M.walk(d)
-    recs = M.classify_chains(d, M.classify(d, recs))
+    recs, _ = H.walk(d)  # the game's record order (P8.3ch); cpr_dir_map.walk is one name off
     odn = [r for r in recs if r['name'].endswith('.odn')]
     plateau = [r for r in recs if r['name'].startswith('Data\\Plateaus\\')]
     return d, odn, plateau
@@ -145,10 +144,10 @@ def selfcheck():
     print('  raw record: %s; u32 columns of the 324-byte payloads: %d constant, %d varying'
           % (o['raw_hex'], o['const_u32_cols_324'], o['varying_u32_cols_324']))
     print('  Plateaus records reachable by the directory walk: %d' % len(plateau))
-    assert o['records'] == 74 and o['lz'] == 73 and o['raw'] == 1
+    assert o['records'] == 74 and o['lz'] == 74 and o['raw'] == 0
     assert o['names_match_pattern'] and o['chapters'] == 9
-    assert o['raw_hex'] == 'ffffffff'
-    assert o['payload_sizes'] == {292: 3, 324: 70}
+    assert o['raw_hex'] is None  # the FF FF FF FF stub is plateau.-1, not Lv7_1_2 (P8.3ch)
+    assert o['payload_sizes'] == {292: 3, 324: 71}
     assert o['max_unused_bits'] < 128
     assert o['const_u32_cols_324'] == 27 and o['varying_u32_cols_324'] == 54
     assert len(plateau) == 6
