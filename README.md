@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**355 / 446 tasks done (79%)** `████████████████████████░░░░░░`
+**361 / 448 tasks done (80%)** `████████████████████████░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -14,11 +14,11 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
-| P1 Static inventory | `███████████████░░░░░` | 60/81 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 52/62 |
-| P3 Program structure | `█████████████████░░░` | 24/28 |
+| P1 Static inventory | `███████████████░░░░░` | 62/81 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 54/62 |
+| P3 Program structure | `█████████████████░░░` | 25/29 |
 | P4 Game logic | `████████████████░░░░` | 108/134 |
-| P5 UI & content | `████████████████░░░░` | 20/25 |
+| P5 UI & content | `████████████████░░░░` | 21/26 |
 | P6 Networking & side programs | `████████████████░░░░` | 18/22 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
 | P8 Port | `███████████████░░░░░` | 60/78 |
@@ -81,7 +81,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P1.11c` Explain unexplained functions 211-315 by address: 90 MFC, 8 game, 7 open
 - ✅ `P1.11d` Explain unexplained functions 316-417 by address: 91 MFC, 2 CRT, 9 open
 - ✅ `P1.11da` Identify the 9 open functions from P1.11d: empty bodies and vtable constructors
-- ⬜ `P1.11db` Name owners of 12 open P1.11a rows and 6 empty-stub pairs from P1.11d
+- ✅ `P1.11db` Name owners of 12 open P1.11a rows and 6 empty-stub pairs from P1.11d
 - ✅ `P1.11g` Name the 6 open functions from P1.11b by tracing their callers
 - ✅ `P1.11ga` Find runtime caller of packed-key ctor 0x4d07bd or confirm dead
 - ⬜ `P1.11gb` Trace runtime hits of packed-key ctor 0x4d07bd (local capture)
@@ -107,7 +107,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P1.14ga` Name the DAT_02398720 flag readers and the 0x40aaf3 caller of 0x43f220
 - ✅ `P1.14gb` Find the enclosing procedure of 0x40aaf3 (object spawn caller of 0x43f220)
 - ✅ `P1.14gc` Name the readers 0x40dc31, 0x4290eb and 0x4934ce..0x493962 of DAT_02398720
-- ⬜ `P1.14gce` Tie the byte flag view (writer 0x427e80, reader 0x453fb7) to the dword plateau view (loader 0x40d413, panel 0x4934c0, scoring 0x4290b0)
+- ✅ `P1.14gce` Tie the byte flag view (writer 0x427e80, reader 0x453fb7) to the dword plateau view (loader 0x40d413, panel 0x4934c0, scoring 0x4290b0)
 - ✅ `P1.14gd` Decode slot kind 6 handler 0x40a450 branches (0x4019b0 result, spawn vs update)
 - ✅ `P1.14h` Explain first half of mentioned-only game functions
 - ✅ `P1.15a` Explain the last unexplained game functions
@@ -171,7 +171,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P2.10b` Read the unnamed LoadLibrary sites in Ballerburg.exe and CBS.exe imports
 - ✅ `P2.10c` Find the callers of FUN_004d2700 (Ballerburg.exe) and CBS.exe 0x40bdb0, and the Borland locale suffix
 - 🟥 `P2.10d` Find indirect callers of 0x4dcda7 (shortcut resolver) and the CBS message path to SafeLoadLibrary 0x40bdac
-- ⬜ `P2.10da` CBS/Ballerburg: find the table user of the stored 0x4dcda7 pointer (VA 0x4f1774, index base) to name the resolver caller
+- ✅ `P2.10da` CBS/Ballerburg: find the table user of the stored 0x4dcda7 pointer (VA 0x4f1774, index base) to name the resolver caller
 - ✅ `P2.11` Archiver.dll: which game calls use it and which files it reads or writes
 - ✅ `P2.11a` Archiver.dll: game call sites and files it reads or writes
 - ✅ `P2.11b` Archiver.dll: decode the archive format it reads
@@ -182,7 +182,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P2.11da` Archiver.dll: find the indirect caller of the cpr readers FUN_004a9680 and FUN_004a98c0 (no static reference; check dispatch tables)
 - ✅ `P2.12` Vto.dll, aim.dll and Geometry.dll: exports used by the EXE and their role in the game
 - ✅ `P2.12b` Vto.dll: .sks video container and what SKDN_RenderVideoFrame writes
-- ⬜ `P2.12c` sgl texture lock layout and Vto decode target for .sks frames (SKDN_RenderVideoFrame)
+- ✅ `P2.12c` sgl texture lock layout and Vto decode target for .sks frames (SKDN_RenderVideoFrame)
 
 </details>
 
@@ -211,7 +211,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P3.14a` Account for the 2 cluster 0x4b8196 members not in REA name search
 - ✅ `P3.15` Cluster 0x487490 (23 unexplained functions) in the menu and state dispatch path: name roles
 - ✅ `P3.15a` Name roles of menu-path functions 0x4861f0, 0x486580, 0x486950-0x486b30 (weak role lines)
-- ⬜ `P3.15b` Name the callers and fields of menu list block 0x4861f0-0x486be0 (0x21e7150 float, kinds 0x34-0x37, slot grid 0x2380104)
+- ✅ `P3.15b` Name the callers and fields of menu list block 0x4861f0-0x486be0 (0x21e7150 float, kinds 0x34-0x37, slot grid 0x2380104)
+- ⬜ `P3.15c` Find the writer of the opponent list opp_list 0x2380a1e (3 bytes per player, read by the screen 10 opponent arrows)
 - ✅ `P3.16` Tutorial: the three tutorial screens, what each step teaches and which level files they load
 - ⬜ `P3.16a` Tutorial: confirm step prompts and ladder conditions with a runtime trace (local)
 - ✅ `P3.17` Menu and screen inventory: every screen id, its handler and its buttons (only some traced)
@@ -371,7 +372,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P5.6` Sound and music triggers: which game events call which sound or music routine (mss32)
 - ✅ `P5.6a` Sound triggers follow-up: variable indices, channel classes, pause and volume flags
 - ✅ `P5.6b` Sound follow-up: writers of index bytes, channel slots 0x10 and above, speech volume stream
-- ⬜ `P5.6c` Sound follow-up: +0x39/+0x38 index writers, classes 0x1f+ played?, speech dispatch tables
+- ✅ `P5.6c` Sound follow-up: +0x39/+0x38 index writers, classes 0x1f+ played?, speech dispatch tables
+- ⬜ `P5.6d` Sound follow-up: conditions of the 0x42a6a0 speech calls, collision kinds 2/8, 3D/loop sounds of class 0xff
 - ✅ `P5.7` Options screen: every setting, its storage in settings.dat and its effect in code
 - ✅ `P5.7a` Trace WriteSettings callers and the 0x2399e07 byte meaning
 - ✅ `P5.7b` Trace WriteSettings callers and the 0x2399e07 byte meaning
