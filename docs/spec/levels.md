@@ -13,6 +13,8 @@
   ([P4.2](../../notes/P4.2-terrain-rng.md), [P7.3b](../../notes/P7.3b-terrain-seeds-ai-stats.md)).
 - Castle position: centre of a start-cell footprint from the table at 0x5362c1, four per level
   ([P4.1i](../../notes/P4.1i-castle-position.md), [P4.1m](../../notes/P4.1m-castle-anchor-reconcile.md)).
+- Castle grid to world: 32 x 24 cells of 0x100 units, corner at the start cell, turned by the castle type; byte 0
+  of the level record is the start-table level ([P8.5ee](../../notes/P8.5ee-castle-grid-frame.md)).
 - Castle layouts (`Data\Plateaus`): u32 words with a building type and a cell
   ([P4.1](../../notes/P4.1-plateau-reader.md), [P4.5h](../../notes/P4.5h-palace-cell-writer.md)).
 - Campaign: four campaigns of eight levels, goals listed in [P2.9](../../notes/P2.9-campaign-goals.md).
