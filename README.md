@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**281 / 375 tasks done (74%)** `██████████████████████░░░░░░░░`
+**283 / 378 tasks done (74%)** `██████████████████████░░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -17,11 +17,11 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | P1 Static inventory | `██████████████░░░░░░` | 52/73 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 46/55 |
 | P3 Program structure | `████████████████░░░░` | 21/27 |
-| P4 Game logic | `████████████████░░░░` | 96/123 |
+| P4 Game logic | `███████████████░░░░░` | 96/124 |
 | P5 UI & content | `██████████████░░░░░░` | 15/21 |
 | P6 Networking & side programs | `███████████████░░░░░` | 15/20 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `████████████░░░░░░░░` | 23/40 |
+| P8 Port | `████████████░░░░░░░░` | 25/42 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -304,7 +304,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P4.17` Magic: spell ids 0x6e..0x7d (9 normal, 4 queen, not 18), cost, effect code and targets
 - 🟥 `P4.17a` Spell effects open: Regen 0x70, queen spells 0x7a and 0x7d, sound links
 - ✅ `P4.17b` Find readers: spell 0x70 Regen state and sound 0x32, spell 0x7a shield state
-- ⬜ `P4.17c` Find the loop starter of rain sound 0x32 (variable sound index) and the 0x35 caller
+- 🟥 `P4.17c` Find the loop starter of rain sound 0x32 (variable sound index) and the 0x35 caller
+- ⬜ `P4.17d` Find the writer of hit-record sound byte +0x38/+0x39 (rain 0x32)
 - ⬜ `P4.18` Unterstützen: find the action behind the label and what it does
 - ✅ `P4.18a` Unterstützen: menu entry, page state and list draw
 - 🟥 `P4.18b` Unterstützen: gold transfer click handler and fields
@@ -426,7 +427,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.3h` Find the value of T[-1] at the k==0 scatter read (malloc'd table, FUN_00401360) to settle seeds 28533 and 41880
 - ⬜ `P8.3ha` Runtime check: read the 4 bytes before the terrain table and column 63 of the table at the k==0 scatter read (seeds 28533, 41880)
 - ✅ `P8.3i` Read the full area damage table (0x535190) and the starting durability per cell type; check the >1 area rule and the 0x1e half-durability branch
-- ⬜ `P8.3ia` Trace the writer that sets a new cell's durability byte (+4) and check it equals FULL_DURABILITY[type]; check the 0x1e branch
+- ✅ `P8.3ia` Trace the writer that sets a new cell's durability byte (+4) and check it equals FULL_DURABILITY[type]; check the 0x1e branch
+- ⬜ `P8.3ib` Trace what sets slot word +0x1e nonzero (new cell durability 0 branch, EXE 0x408100)
 - ✅ `P8.3j` Check 3-4 side turn order and time-limit unit at runtime (P8.3e open points)
 - ⬜ `P8.3ja` Runtime check: time-limit unit (tick >> 4) and three-side turn order
 - ⬜ `P8.4` Rendering, UI, audio
@@ -437,7 +439,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P8.5` Single-player playable end to end; accept only with golden vectors green plus a headless smoke test that plays a full match
 - ✅ `P8.5a` Port: draw one level in the browser from the user's own converted .hmm data
 - ✅ `P8.5b` Port page: mouse or key input on the drawn level, no game art (follow-up to P8.5a)
-- ⬜ `P8.5c` Port page: terrain hit test for the aim-and-fire shot (follow-up to P8.5b; needs terrain and 0x4019b0)
+- ✅ `P8.5c` Port page: terrain hit test for the aim-and-fire shot (follow-up to P8.5b; needs terrain and 0x4019b0)
+- ⬜ `P8.5d` Check the browser shot's terrain hit against the original game at run time (local)
 - ⬜ `P8.6` Multiplayer (WebSocket/WebRTC) if protocol understood
 - ⬜ `P8.7` Web build, input for touch, packaging
 
