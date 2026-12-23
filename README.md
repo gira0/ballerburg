@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**308 / 411 tasks done (74%)** `██████████████████████░░░░░░░░`
+**309 / 412 tasks done (75%)** `██████████████████████░░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -21,7 +21,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | P5 UI & content | `███████████████░░░░░` | 16/22 |
 | P6 Networking & side programs | `███████████████░░░░░` | 15/20 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `█████████████░░░░░░░` | 45/69 |
+| P8 Port | `█████████████░░░░░░░` | 46/70 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -448,7 +448,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P8.3ka` Runtime check: per-turn income payment and time-limit tick in one local match (P8.3k glue)
 - ✅ `P8.3l` Port area damage walk (0x405670) and direct hits per weapon in port/src/damage.ts
 - ✅ `P8.3la` Trace the 0x405670 caller walk: which cells get area hits, in what order, and the 0x405bdb loop
-- ⬜ `P8.3lb` Decode the area-hit removal (0x405c20, 0x405af9) and below-half branch (0x405a14..0x405af4)
+- ✅ `P8.3lb` Decode the area-hit removal (0x405c20, 0x405af9) and below-half branch (0x405a14..0x405af4)
+- ⬜ `P8.3lc` Decode removal 0x405c20 type bodies (0x10, 0x15, 0x1c) and tail 0x405fd2; footprint callees 0x42c220, 0x406220
 - ✅ `P8.3m` Computer opponent picks aim and weapon with port aim code; band test
 - ✅ `P8.3ma` Check port computer opponent bands on real level terrain (local-only needs game media)
 - ⬜ `P8.3mb` Start and target from castle cells for the band check; refit only if bands fail
