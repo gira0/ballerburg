@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**252 / 337 tasks done (74%)** `██████████████████████░░░░░░░░`
+**255 / 342 tasks done (74%)** `██████████████████████░░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -16,12 +16,12 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | P0 Setup & triage | `████████████████████` | 5/5 |
 | P1 Static inventory | `██████████████░░░░░░` | 52/73 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 44/53 |
-| P3 Program structure | `███████████████░░░░░` | 20/26 |
+| P3 Program structure | `████████████████░░░░` | 21/27 |
 | P4 Game logic | `████████████████░░░░` | 91/116 |
 | P5 UI & content | `████████████░░░░░░░░` | 10/16 |
 | P6 Networking & side programs | `███████████████░░░░░` | 14/19 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `█████████░░░░░░░░░░░` | 8/18 |
+| P8 Port | `█████████░░░░░░░░░░░` | 10/22 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -196,7 +196,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P3.15a` Name roles of menu-path functions 0x4861f0, 0x486580, 0x486950-0x486b30 (weak role lines)
 - ✅ `P3.16` Tutorial: the three tutorial screens, what each step teaches and which level files they load
 - ⬜ `P3.16a` Tutorial: confirm step prompts and ladder conditions with a runtime trace (local)
-- ⬜ `P3.17` Menu and screen inventory: every screen id, its handler and its buttons (only some traced)
+- ✅ `P3.17` Menu and screen inventory: every screen id, its handler and its buttons (only some traced)
+- ⬜ `P3.17a` Confirm builders and button stores for screen ids without a unique builder
 
 </details>
 
@@ -396,6 +397,10 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P8.3ba` Map level source of the collision height table DAT_02398518 and flag byte DAT_02399870 (writers FUN_00412230, FUN_00436330, FUN_0040d413)
 - ✅ `P8.3c` Port: economy cost table from verified building types, with a unit test
 - ⬜ `P8.3ca` Economy: name types 14 and 23 and trace income and repair (0x486db0)
+- ✅ `P8.3d` Port: cell durability by hit type (direct, area, id decode) with unit tests
+- ✅ `P8.3e` Port turn order and round end (port/src/turns.ts, headless test)
+- ⬜ `P8.3i` Read the full area damage table (0x535190) and the starting durability per cell type; check the >1 area rule and the 0x1e half-durability branch
+- ⬜ `P8.3j` Check 3-4 side turn order and time-limit unit at runtime (P8.3e open points)
 - ⬜ `P8.4` Rendering, UI, audio
 - ✅ `P8.4a` Port: level loader for .hmm, .pln and .alp files, checked against local media counts
 - ⬜ `P8.4aa` Trace the one-step CPR name shift in the directory walk and confirm the loader's names from the EXE read path
