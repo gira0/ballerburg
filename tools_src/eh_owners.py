@@ -1,4 +1,4 @@
-# P1.11hc: owner functions of the MSVC C++ exception tables (FuncInfo) in Ballerburg.exe.
+# P1.11hc, P1.11ha, P1.11hb: owner functions of the MSVC C++ exception tables (FuncInfo) in Ballerburg.exe.
 #
 # Reads the EXE only (no Ghidra needed). An MSVC x86 function with C++ exception handling starts with
 #     mov eax, <handler stub>; call _EH_prolog      (or it pushes the stub address itself)
@@ -23,6 +23,36 @@ FRAME_HANDLER = 0x4b822e
 EH_PROLOG = 0x4ba1d8
 MAGIC = 0x19930520
 HELPER = 0x4d91fa
+
+# Owners behind HELPER that are in no RTTI vtable: name by code shape (evidence: notes/P1.11hb-eh-owner-names.md)
+NAMED = {
+    0x4adb6d: 'CCmdTarget::OnEvent',
+    0x4adee0: 'CWnd::InitControlContainer',
+    0x4ae14f: 'COleControlContainer::CreateControl',
+    0x4b5424: 'COleCurrency::operator=(VARIANT)',
+    0x4b64d9: 'COleDateTime::operator=(VARIANT)',
+    0x4d3823: 'AfxCallWndProc',
+    0x4d3ac6: '_AfxActivationWndProc',
+    0x4d5f6c: 'CWnd::UpdateData',
+    0x4d793a: 'CWnd::CreateDlgIndirect',
+    0x4d853f: 'AfxTermThread',
+    0x4d8c61: 'CRuntimeClass::CreateObject',
+    0x4dcb55: 'CArchive::ReadString',
+}
+# Bytes inside those owners that carry the identification
+SHAPES = {
+    0x4adb6d: 'ff742410 8b4c2408 ff742410 ff742410 e8',  # at 0x4ad079, COccManager slot 1: forwards to it
+    0x4ae14f: 'ff500c',                                  # COccManager slot 3 creates the site
+    0x4b5424: '66833806',                                # cmp word [variant], VT_CY
+    0x4b64d9: '66833807',                                # cmp word [variant], VT_DATE
+    0x4d3823: 'ff9098000000',                            # call the window procedure, slot 0x98/4
+    0x4d3ac6: 'bea0e64e00',                              # mov esi, "AfxOldWndProc423"
+    0x4d5f6c: '6808f10000',                              # push AFX_IDP_INTERNAL_FAILURE
+    0x4d793a: 'ff15dcd54e00',                            # CreateDialogIndirectParamA
+    0x4d853f: '8b0d94ec3702',                            # the global thread slot data 0x237ec94
+    0x4d8c61: 'ff510c',                                  # call [this+0xc], the create pointer
+    0x4dcb55: '83790803',                                # cmp [exception+8], endOfFile
+}
 
 
 class EHImage(Image):
@@ -138,9 +168,9 @@ def show(image, callee):
     tables = vtables(image)
     inside, outside = callee_owners(image, callee)
     print(f'\ncalls to {callee:#x}: {len(inside)} in catch blocks, outside: {[hex(c) for c in outside]}')
-    print('call\tfunclet\tFuncInfo\towner\tcaught\tvirtual method of')
+    print('call\tfunclet\tFuncInfo\towner\tcaught\tname, or class of the virtual method')
     for call, funclet, info, entry, caught in inside:
-        names = ', '.join(f'{c} slot {s}' for c, s, _ in slots(image, tables, entry)) or '-'
+        names = ', '.join(f'{c} slot {s}' for c, s, _ in slots(image, tables, entry)) or NAMED.get(entry, '-')
         print(f'{call:#x}\t{funclet:#x}\t{info:#x}\t{entry:#x}\t{caught}\t{names}')
 
 
@@ -170,8 +200,17 @@ def selfcheck(image):
     tables = vtables(image)
     named = {r[3] for r in inside if slots(image, tables, r[3])}
     assert len(named) == 24, len(named)
+    assert {r[3] for r in inside} - named == set(NAMED), 'every owner has an RTTI class or a name'
+    for entry, shape in SHAPES.items():
+        start = 0x4ad079 if entry == 0x4adb6d else entry
+        assert bytes.fromhex(shape) in image.read(start, 0x1b0), hex(entry)
+    assert image.target(0x4ad089) == 0x4adb6d and image.dword(0x4ef9e8 + 4) == 0x4ad079
+    assert image.read(0x4ee6a0, 17) == b'AfxOldWndProc423\0'
+    # the helper is CException::Delete: both CException constructors set the flag at +4 that it tests
+    assert image.read(HELPER, 18) == bytes.fromhex('837904007e0b85c974078b016a01ff5004c3')
+    assert image.read(0x4d91e4, 10) == bytes.fromhex('8bc1c7400401000000c3')
     print('selfcheck ok: 275 stubs, 249 owners through _EH_prolog; 0x4f7c50 -> 0x4adee0; '
-          f'36 owners behind 0x4d91fa, {len(named)} of them virtual methods of an RTTI class')
+          f'36 owners behind 0x4d91fa, {len(named)} virtual methods of an RTTI class, {len(NAMED)} named by shape')
 
 
 def main():
