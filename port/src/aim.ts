@@ -81,18 +81,18 @@ export interface Flight {
 }
 
 /**
- * Flies one shot from the start cell with zero wind over the level's terrain and returns the cells it passes.
+ * `type` picks the shot's speed and drag (default SHOT_TYPE, the page's shot). Flies one shot from the start cell with zero wind over the level's terrain and returns the cells it passes.
  * Each step is tested with the collision walk FUN_004019b0 in mode 1 (return at the first hit, no hooks).
  * It stops at the first hit, when it leaves the world or the view (before the int16 position can wrap),
  * or after MAX_TICKS.
  */
 export function flight(
-  tables: ShotTables, terrain: CollisionTables, aim: Aim, gravity = GRAVITY, from = START_CELL,
+  tables: ShotTables, terrain: CollisionTables, aim: Aim, gravity = GRAVITY, from = START_CELL, type = SHOT_TYPE,
 ): Flight {
   const a = clampAim(aim);
-  let vel = launch(tables.speed(SHOT_TYPE) * a.power, a.elevation, a.heading);
+  let vel = launch(tables.speed(type) * a.power, a.elevation, a.heading);
   let pos: Vec3 = startPoint(terrain, from);
-  const drag = tables.drag(SHOT_TYPE);
+  const drag = tables.drag(type);
   const cells: [number, number][] = [[from[0], from[1]]];
   const rec: ShotRecord = { prev: pos, cur: pos, hit: [0, 0, 0], flag: 0 };
   const addCell = (col: number, row: number): void => {
