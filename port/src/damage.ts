@@ -129,3 +129,12 @@ export function fullDurability(type: number): number {
 export function isBelowHalfDurability(durability: number, type: number): boolean {
   return durability < (fullDurability(type) >> 1);
 }
+
+/**
+ * Durability byte written for a newly placed cell (EXE 0x408100, Ghidra: UndefinedFunction_00408100, writer of
+ * cell +4 at 0x4081f5). When the slot's 16-bit word at +0x1e is 0 the cell gets FULL_DURABILITY[type]; otherwise 0.
+ * The meaning of that slot word is not yet traced (open); only the branch is ported.
+ */
+export function startingDurability(type: number, slotWordAt1e: number): number {
+  return slotWordAt1e === 0 ? fullDurability(type) : 0;
+}
