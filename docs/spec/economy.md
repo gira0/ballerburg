@@ -32,7 +32,7 @@
 
 ## Unverified or open
 - Income is not traced ([P4.6](../../notes/P4.6-economy-gold.md)).
-- Gold cap 2000 without a Schatzkammer, tax 40 %, up to 10 peasants per farm: manual only
-  ([P0.4](../../notes/P0.4-manual-readme.md), task P4.22).
+- Gold cap 2000 without a Schatzkammer: manual only. The EXE has one clamp to 2000 (0x46cf40, a menu toggle with flag +0x14d), not linked to the rule ([P4.22a](../../notes/P4.22a-hit-types-caps.md)).
+- Tax 40 % and up to 10 peasants per farm: manual only, no constant found ([P4.22a](../../notes/P4.22a-hit-types-caps.md), [P0.4](../../notes/P0.4-manual-readme.md)).
 - Repair or sale (0x486db0) and the second money pool are inferred ([P4.6](../../notes/P4.6-economy-gold.md)).
 - No golden vectors for the economy (task P7.6).
