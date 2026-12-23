@@ -6,10 +6,13 @@
 // (the full-durability table is the likely source, see FULL_DURABILITY; tracing its writer is P8.3ia).
 // Golden data (P7.5) is still missing.
 
-/** Direct-hit damage per hit type t = cost id - 0x22, table at 0x5356f0 (damage byte at +7, 10-byte records). */
+/**
+ * Direct-hit damage per hit type t = cost id - 0x22, table at 0x5356f0 (damage byte at +7, 10-byte records). The last
+ * one, 0x18, is the ball a rocket sheds (P8.3p).
+ */
 export const DIRECT_DAMAGE_TABLE_VA = 0x5356f0;
 export const DIRECT_DAMAGE: readonly number[] = [
-  12, 8, 12, 12, 12, 0, 0, 0, 0, 4, 4, 24, 16, 16, 1, 40, 16, 1, 40, 0, 32, 12, 32, 40,
+  12, 8, 12, 12, 12, 0, 0, 0, 0, 4, 4, 24, 16, 16, 1, 40, 16, 1, 40, 0, 32, 12, 32, 40, 24,
 ];
 
 /** Area damage per cell type: byte at 0x535190 + type (P8.3i; tools_src/cell_damage_tables.py --selfcheck). */
@@ -139,7 +142,7 @@ export function isBelowHalfDurability(durability: number, type: number): boolean
  * Durability byte written for a newly placed cell (EXE 0x408100, Ghidra: UndefinedFunction_00408100, writer of
  * cell +4 at 0x4081f5). When the slot's 16-bit word at +0x1e is 0 the cell gets FULL_DURABILITY[type]; otherwise 0.
  * That word is the build time in ticks, `BUILD_TIME[type] << 4`, in local and LAN builds (notes/P8.3ie-lan-build-gate-word.md).
- * The build-up from 0 to full durability during those ticks (0x408570) is not ported yet (P8.3if).
+ * The build-up from 0 to full durability during those ticks is in construction.ts (P8.3if).
  */
 export function startingDurability(type: number, slotWordAt1e: number): number {
   return slotWordAt1e === 0 ? fullDurability(type) : 0;

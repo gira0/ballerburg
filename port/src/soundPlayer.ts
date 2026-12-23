@@ -3,7 +3,7 @@
 // reports what happens in the match. Without files, or before the first click, everything stays silent.
 
 import { cprRecords, relativeKey } from './assetFolder.js';
-import { isOver, type FiredShot, type Game } from './play.js';
+import type { FiredShot, Game } from './play.js';
 import {
   MENU_TRACK, SOUND, VOLUME_STEPS, effectGain, readSoundTables, shotCues, soundFiles, streamGain, trackFile,
   type Cue, type SoundTables,
@@ -13,12 +13,14 @@ import {
 const START_VOLUME = 4;
 
 export interface PageSounds {
-  /** Follows a match: every shot of it is heard, and the level's track plays until the round ends. */
+  /** Follows a match: every shot of it is heard, and the level's track plays. */
   matchStarted(game: Game, level: number | undefined): void;
+  /** The round ended: the menu music plays again. */
+  matchOver(): void;
   /** Leaves the match (another level is loaded). */
   matchLeft(): void;
-  /** Plays shots fired outside a match. */
-  shots(shots: readonly FiredShot[]): void;
+  /** Plays a shot fired outside a match. */
+  shot(shot: FiredShot): void;
   /** The game's input error sound. */
   error(): void;
   /** What was started so far, newest last (for the headless check). */
@@ -36,8 +38,9 @@ export function mountSounds(
   let effectFiles = new Map<number, File>();
   let buffers = new Map<number, Promise<AudioBuffer | null>>();
   let musicFiles = new Map<string, File>();
-  let waiting: AudioBufferSourceNode[] = [];
-  let turn = 0; // a newer turn drops the cues of an older one that are not decoded yet
+  /** Sounds of shots that still play or wait, with the number of their shot. */
+  const waiting = new Map<AudioBufferSourceNode, { id: number | undefined; flight: boolean }>();
+  let scene = 0; // counts matches: cues of an older one that are not decoded yet are dropped
   let track = MENU_TRACK;
   const played: { index: number; at: number; seconds: number }[] = [];
   const stream = new Audio();
@@ -142,23 +145,31 @@ export function mountSounds(
   }
 
   function silenceShots(): void {
-    turn += 1;
-    for (const source of waiting) source.stop();
-    waiting = [];
+    scene += 1;
+    for (const source of waiting.keys()) source.stop();
+    waiting.clear();
   }
 
-  async function shots(fired: readonly FiredShot[]): Promise<void> {
-    silenceShots();
+  async function shot(fired: FiredShot): Promise<void> {
     if (context === null || tables === null) return;
-    const mine = turn;
+    const { id, stage } = fired;
+    // The flight sound was started for the expected path; a ball that hits a building comes down sooner.
+    if (stage === 'impact') {
+      for (const [source, of] of waiting) if (of.flight && of.id === id) source.stop();
+    }
+    const mine = scene;
+    const heard = context.currentTime;
     const cues = shotCues(fired, tables, () => Math.floor(Math.random() * 4));
-    const sounds = await Promise.all(cues.map((c) => buffer(c.index)));
-    if (mine !== turn) return;
-    const zero = context.currentTime;
-    cues.forEach((cue, i) => {
-      const sound = sounds[i];
-      if (sound) waiting.push(start(cue, sound, zero));
-    });
+    await Promise.all(cues.map(async (cue) => {
+      const sound = await buffer(cue.index);
+      if (sound === null || mine !== scene) return;
+      // A sound that took longer to decode than its flight lasts is not worth starting.
+      const zero = Math.max(heard, context!.currentTime - cue.at);
+      if (cue.until !== undefined && heard + cue.until <= zero + cue.at) return;
+      const source = start(cue, sound, zero);
+      waiting.set(source, { id, flight: cue.until !== undefined });
+      source.addEventListener('ended', () => waiting.delete(source));
+    }));
   }
 
   folderInput.addEventListener('change', async () => {
@@ -235,28 +246,18 @@ export function mountSounds(
       silenceShots();
       track = level ?? MENU_TRACK;
       updateStream();
-      let fired: FiredShot[] = [];
-      game.onShot = (shot) => {
-        fired.push(shot);
-        if (fired.length > 1) return;
-        // The CPU answers inside the same call: collect the whole turn, then play it in order.
-        queueMicrotask(() => {
-          const all = fired;
-          fired = [];
-          void shots(all);
-          if (isOver(game)) {
-            track = MENU_TRACK;
-            updateStream();
-          }
-        });
-      };
+      game.onShot = (fired) => void shot(fired);
+    },
+    matchOver() {
+      track = MENU_TRACK;
+      updateStream();
     },
     matchLeft() {
       silenceShots();
       track = MENU_TRACK;
       updateStream();
     },
-    shots: (fired) => void shots(fired),
+    shot: (fired) => void shot(fired),
     error: () => play(SOUND.error),
     played,
     track: () => (stream.paused ? null : streamFile?.name ?? null),

@@ -1,303 +1,393 @@
-// Playable match on the browser page (P8.5e). Glue between the ported rules and the page:
-//   match.ts          one state machine: turns, round end, castle cells, shot resolution
-//   economy.ts        building costs (buy menu)
-//   aim.ts            the page's shot (flight model over the level's own terrain, P8.5b, P8.5c)
-//   computerOpponent.ts the CPU castle (P8.3m)
-// Placeholder and UNVERIFIED parts, all marked where they are used:
-//   - castle layout: the anchor (centre cell) of each castle comes from the game's start table (castles.ts,
-//     P8.5ea); the cells around it are a fixed slot pattern, the game's own layout is not decoded;
-//   - starting cash, income base and CPU level are placeholders chosen here, not read from the game;
-//   - a turn ends when its side fires or passes; the turn clock is not run in real time (the ticks run at once);
-//   - weapons are the four CPU weapon types with the cost id mapping of damage.ts (hit type = type - 0x22).
+// Playable match on the browser page (P8.5e, P8.3p). Glue between the match and the page:
+//   match.ts, sim/    the real-time match: orders of the player go in, events come out
+//   castleLayout.ts   the game's own castles (P8.5ef). Without castle_layouts.json each side gets a small
+//                     placeholder castle around its anchor from the start table (castles.ts, P8.5ea)
+// Chosen here, not read from the game: the starting values (MATCH_START) and the computer's level.
 // No game bytes in this file: tables and terrain come from the caller.
 
-import { clampAim, flight, headingToward, matchGravity, START_CELL, type Aim, type Flight } from './aim.js';
-import { CELL, type CollisionTables } from './collision.js';
-import { fullDurability } from './damage.js';
-import { ComputerOpponent, Lcg, solvePower, WEAPON_SHARE } from './computerOpponent.js';
-import { BUILDING_COSTS, buildingCost } from './economy.js';
+import { clampAim, matchGravity, worldToCell, type Aim, type Flight, POWER_MAX, POWER_MIN, START_CELL } from './aim.js';
+import { CELL, FLAG_HIT_BIT, FLAG_OUT_OF_WORLD, collide, type CollisionTables, type ShotRecord } from './collision.js';
+import { freePlace, type CastlePlan, type MatchCastles } from './castleLayout.js';
+import { VIEW_CENTRE, type CastleAnchors } from './castles.js';
+import { Lcg } from './computerOpponent.js';
+import { headingStep, stepHeading } from './cpuAim.js';
+import { BUILDING_COSTS } from './economy.js';
+import { PALACE_TYPE, losers, newMatch, orderInMatch, tickMatch, type Match } from './match.js';
+import { CALM, type ShotTables, type Vec3 } from './shotPhysics.js';
+import { movePredicted, straightBall } from './sim/balls.js';
+import { fireRefusal, price, type Refusal } from './sim/orders.js';
 import {
-  PALACE_TYPE, VIEW_CENTRE, newMatch, resolvePath, runToNextTurn, type Cell, type HitReport, type Match,
-  type MatchEvent, type SideSetup,
-} from './match.js';
-import { turnsEnabled } from './turns.js';
-import type { CastleAnchors } from './castles.js';
-import type { ShotTables } from './shotPhysics.js';
+  TYPE_FARM, WEAPON_STATE, barrel, cellCentre, muzzle, weaponCentre, type CastleSetup, type SimCastle, type SimCell,
+  type SimEvent, type SimWeapon,
+} from './sim/state.js';
+import { ELEVATION_RANGE, WEAPON_COST, of } from './sim/tables.js';
 
-/** Chapter and level that turn the turn gate on (turns.ts turnsEnabled: chapter 5, level above 8). */
-export const PLAY_CHAPTER = 5;
-export const PLAY_LEVEL = 9;
+/** Solo chapter: no turns, the match runs in real time (turns.ts). */
+export const PLAY_CHAPTER = 8;
+export const PLAY_LEVEL = 1;
 export const HUMAN = 0;
 export const CPU = 1;
-/** Placeholder: starting gold of each side (the game's start value is not decoded here). */
-export const START_CASH = 1500;
-/** Placeholder: income base paid at each turn advance. */
-export const TURN_BASE = 200;
-/** Placeholder: the CPU's level (1..10). */
+/**
+ * Starting values of each castle: gold, income factor and weapon limit of a Schnellspiel (notes/P4.13-mode-start-sets.md).
+ * People and tax are placeholders: a Schnellspiel starts without people, and their growth is not ported.
+ */
+export const MATCH_START = { gold: 1500, income: 15, weaponCap: 8, people: 30, tax: 40 } as const;
+/** Placeholder: the computer's level (1..10). */
 export const CPU_LEVEL = 5;
 /** Placeholder: the CPU castle anchor, mirrored on the start cell of the human. */
 export const CPU_ANCHOR: readonly [number, number] = [88, 80];
 export const HUMAN_ANCHOR: readonly [number, number] = START_CELL;
 
-/** Weapons the human can fire: the CPU's four shot types (WEAPON_SHARE). Names are placeholders. */
-export const WEAPONS: readonly { type: number; name: string }[] = WEAPON_SHARE.map(([type], i) => ({
-  type,
-  name: `Weapon ${'ABCD'[i] ?? i}`,
-}));
+/** Weapon names of the game (notes/P4.6l, P4.15). 0x31 is not named there. */
+export const WEAPON_NAMES: Readonly<Record<number, string>> = {
+  0x22: 'Katapult', 0x23: 'Feuerkatapult', 0x24: 'Langer Fritz', 0x25: 'Heiße Gina', 0x26: 'Trebuchet', 0x2b: 'Ballista',
+  0x2c: 'Feuerballista', 0x2d: 'Arcaballista', 0x2e: 'Kanone', 0x2f: 'Doppelkanone', 0x30: 'Raketenwerfer II',
+  0x31: 'Weapon 0x31', 0x32: 'Höllenorgel', 0x33: 'Raketenwerfer',
+};
 
-/** Offsets of castle cells from the anchor, in view cells. Index 0 is the palace. Placeholder pattern. */
-export const SLOT_OFFSETS: readonly (readonly [number, number])[] = [
-  [0, 0], [-2, 0], [2, 0], [-1, -1], [1, -1], [-3, 0], [3, 0], [-2, -1], [2, -1], [-1, 1], [1, 1],
-  [-3, -1], [3, -1], [-2, 1], [2, 1], [-4, 0], [4, 0],
+/** Castle without a layout file: palace, three farms (a computer castle needs them to fire), walls and three weapons. */
+const PLACEHOLDER_PIECES: CastlePlan['pieces'] = [
+  [PALACE_TYPE, 12, 8], [TYPE_FARM, 4, 4], [TYPE_FARM, 4, 9], [TYPE_FARM, 4, 14], [0, 17, 7], [0, 17, 12],
+  [12, 20, 10], [0x2f, 20, 10], [0x26, 20, 4], [0x24, 20, 14],
 ];
-
-/** Cells every castle starts with besides the palace (placeholder): two wall pieces. */
-const START_TYPES: readonly { slot: number; type: number }[] = [{ slot: 1, type: 0 }, { slot: 2, type: 0 }];
 
 export interface Game {
   readonly terrain: CollisionTables;
-  /** The castle anchors of the two sides: from the game's start table when known, else the placeholders. */
+  /** View cells of the two palaces: from the game's start table when known, else the placeholders. */
   readonly anchors: CastleAnchors;
+  /** The game's own castles (P8.5ef), or undefined with the placeholder castles. */
+  readonly castles?: MatchCastles;
   readonly shots: ShotTables;
   /** Gravity of this match, 33..40 (aim.ts matchGravity). */
   readonly gravity: number;
   readonly match: Match;
-  readonly cpu: ComputerOpponent;
-  /** How many events of the match were already reported (see freshEvents). */
-  seen: number;
+  /** Weapon slots of the player that fire as soon as they point where they should. */
+  readonly waiting: Set<number>;
   /** Shots fired by the human and by the CPU. */
   fired: [number, number];
-  /** Called after every shot of either side (the page's sounds, soundPlayer.ts). */
+  /** Text lines of what happened since the last freshEvents. */
+  lines: string[];
+  /** Called for every launch, and for every ball of a shot that comes down (the page's sounds, soundPlayer.ts). */
   onShot?: (shot: FiredShot) => void;
 }
 
-/** Cell origin in world units of a view cell (the cell covers [origin, origin + CELL)). */
-export function cellOrigin(col: number, row: number): [number, number] {
-  return [(col - VIEW_CENTRE) * CELL, (row - VIEW_CENTRE) * CELL];
+/** A plan of the placeholder castle whose palace has its centre in a view cell. */
+export function placeholderPlan([col, row]: readonly [number, number]): CastlePlan {
+  // Castle type 0: x grows and z falls with the grid. The palace's centre is grid point (14, 10).
+  return { start: { col: col - VIEW_CENTRE - 3, row: VIEW_CENTRE - 3 - row, type: 0 }, pieces: PLACEHOLDER_PIECES };
 }
 
-/** View cell of a castle cell (its origin in world units). */
-export function viewCellOf(cell: Pick<Cell, 'x' | 'z'>): [number, number] {
-  return [Math.floor(cell.x / CELL) + VIEW_CENTRE, Math.floor(cell.z / CELL) + VIEW_CENTRE];
-}
+const setupFor = (plan: CastlePlan, level: number, kind: number): CastleSetup => ({ ...plan, ...MATCH_START, level, kind });
 
-/** Castle cells at the start: the palace on the anchor and the starting pieces. */
-export function startCastle(anchor: readonly [number, number]): Cell[] {
-  const cell = (slot: number, type: number): Cell => {
-    const [dc, dr] = SLOT_OFFSETS[slot]!;
-    const [x, z] = cellOrigin(anchor[0] + dc, anchor[1] + dr);
-    return { type, x, z, durability: fullDurability(type), alive: true };
-  };
-  return [cell(0, PALACE_TYPE), ...START_TYPES.map((s) => cell(s.slot, s.type))];
-}
-
-function setupFor(anchor: readonly [number, number], kind: number): SideSetup {
-  return { kind, turnBase: TURN_BASE, cash: START_CASH, cells: startCastle(anchor) };
-}
-
-/** A new match on the given terrain. The human moves first; the CPU shoots from its anchor. */
+/** A new match on the given terrain. `castles` are the game's own layouts; bare anchors give placeholder castles. */
 export function newGame(
   terrain: CollisionTables, shots: ShotTables, seed = 1,
-  anchors: CastleAnchors = { human: HUMAN_ANCHOR, cpu: CPU_ANCHOR },
+  castles: CastleAnchors | MatchCastles = { human: HUMAN_ANCHOR, cpu: CPU_ANCHOR },
 ): Game {
-  const match = newMatch({
-    chapter: PLAY_CHAPTER,
-    level: PLAY_LEVEL,
-    tables: terrain,
-    sides: [setupFor(anchors.human, 0), setupFor(anchors.cpu, 1)],
-  });
-  const rng = new Lcg(seed);
-  const gravity = matchGravity(rng.next());
+  const real = 'anchors' in castles ? castles : undefined;
+  const anchors = 'anchors' in castles ? castles.anchors : castles;
+  const gravity = matchGravity(new Lcg(seed).next());
   return {
     terrain,
     anchors,
+    ...(real && { castles: real }),
     shots,
     gravity,
-    match,
-    cpu: new ComputerOpponent(CPU_LEVEL, rng, shots, anchors.cpu, gravity),
-    seen: 0,
+    match: newMatch({
+      chapter: PLAY_CHAPTER,
+      level: PLAY_LEVEL,
+      terrain,
+      shots,
+      gravity,
+      seed,
+      castles: [
+        setupFor(real?.human ?? placeholderPlan(anchors.human), 0, 0),
+        setupFor(real?.cpu ?? placeholderPlan(anchors.cpu), CPU_LEVEL, 1),
+      ],
+    }),
+    waiting: new Set(),
     fired: [0, 0],
+    lines: [],
   };
 }
 
-export const turnsOn = (g: Game): boolean => turnsEnabled(g.match.chapter, g.match.level);
+export const isOver = (g: Game): boolean => g.match.sim.over;
+export const castleOf = (g: Game, side: number): SimCastle => g.match.sim.castles[side]!;
 
-export function isOver(g: Game): boolean {
-  return g.match.result.over;
+/** Standing cells of a side. */
+export function cellsOf(g: Game, side: number): SimCell[] {
+  return castleOf(g, side).cells.filter((c) => c !== undefined);
 }
 
-/** Buildable types: every building with a cost, except the palace (one per castle). */
-export function buildChoices(): { type: number; cost: number; model: string }[] {
-  return BUILDING_COSTS.filter((b) => b.cost > 0 && b.type !== PALACE_TYPE).map((b) => ({
-    type: b.type, cost: b.cost, model: b.model,
-  }));
+export const palaceOf = (g: Game, side: number): SimCell | undefined => cellsOf(g, side).find((c) => c.type === PALACE_TYPE);
+
+/** View cell that holds the centre of a castle cell. */
+export const viewCellOf = (cell: SimCell): [number, number] => worldToCell(...cellCentre(cell));
+
+// ---- weapons ----
+
+export interface WeaponView {
+  slot: number;
+  type: number;
+  name: string;
+  /** View cell of the weapon. */
+  cell: [number, number];
+  /** Why it cannot fire now, or undefined. */
+  refusal: Refusal | undefined;
+  /** Ticks until it is loaded. */
+  reload: number;
 }
 
-/** Slot of the castle that is free (no live or dead cell of this side there), or undefined when full. */
-function freeSlot(cells: readonly Cell[], anchor: readonly [number, number]): readonly [number, number] | undefined {
-  for (const [dc, dr] of SLOT_OFFSETS) {
-    const [x, z] = cellOrigin(anchor[0] + dc, anchor[1] + dr);
-    if (!cells.some((c) => c.alive && c.x === x && c.z === z)) return [x, z];
+/** The player's weapons in slot order. */
+export function weaponsOf(g: Game): WeaponView[] {
+  const castle = castleOf(g, HUMAN);
+  return castle.weapons.flatMap((w, slot) => (w === undefined ? [] : [{
+    slot,
+    type: w.type,
+    name: WEAPON_NAMES[w.type] ?? `Weapon 0x${w.type.toString(16)}`,
+    cell: worldToCell(...weaponCentre(castle, w)),
+    refusal: g.waiting.has(slot) ? 'turning' as const : fireRefusal(g.match.sim, HUMAN, slot),
+    reload: w.state === WEAPON_STATE.reloading ? w.countdown : 0,
+  }]));
+}
+
+/** The page's aim in the weapon's own steps. A weapon turns freely, but its elevation has narrow limits. */
+function stepsOf(castle: SimCastle, w: SimWeapon, aim: Aim): { heading: number; elevation: number; power: number } {
+  const a = clampAim(aim);
+  const [low, high] = of(ELEVATION_RANGE, w.type);
+  return {
+    heading: headingStep(a.heading, castle.start.type),
+    elevation: Math.min(high, Math.max(low, Math.round(a.elevation / 11))),
+    power: a.power,
+  };
+}
+
+/** Aim that a weapon really takes for the page's aim: whole steps, elevation within its limits. */
+export function weaponAim(g: Game, slot: number, aim: Aim): Aim {
+  const castle = castleOf(g, HUMAN);
+  const w = castle.weapons[slot];
+  if (w === undefined) return clampAim(aim);
+  const { heading, elevation, power } = stepsOf(castle, w, aim);
+  return { heading: stepHeading(heading, castle.start.type), elevation: elevation * 11, power };
+}
+
+/** Where a weapon points at the moment. */
+export function currentAim(g: Game, slot: number): Aim | undefined {
+  const castle = castleOf(g, HUMAN);
+  const w = castle.weapons[slot];
+  return w && { ...barrel(castle, w), power: w.power };
+}
+
+/** Path of a shot over the level: what the page draws and the sounds use. */
+export type ShotPath = Pick<Flight, 'cells' | 'ticks' | 'end' | 'flagged'>;
+
+/** Path of a weapon's shot without the random turn of its balls, and without the buildings in its way. */
+export function preview(g: Game, side: number, slot: number, aim?: Aim): ShotPath | undefined {
+  const castle = castleOf(g, side);
+  const w = castle.weapons[slot];
+  if (w === undefined) return undefined;
+  const aimed = aim ? { ...w, ...stepsOf(castle, w, aim) } : w;
+  const ball = straightBall(g.shots, { type: w.type, from: muzzle(castle, aimed), ...barrel(castle, aimed), power: aimed.power });
+  const cells = [worldToCell(ball.pos[0], ball.pos[2])];
+  const add = (at: Vec3): void => {
+    const [col, row] = worldToCell(at[0], at[2]);
+    const last = cells.at(-1)!;
+    if (last[0] !== col || last[1] !== row) cells.push([col, row]);
+  };
+  const rec: ShotRecord = { prev: ball.pos, cur: ball.pos, hit: [0, 0, 0], flag: 0 };
+  for (let ticks = 1; ; ticks++) {
+    rec.prev = movePredicted(g.shots, ball, CALM, g.gravity);
+    rec.cur = ball.pos;
+    const flag = collide(rec, g.terrain, 1);
+    if ((flag & FLAG_OUT_OF_WORLD) !== 0) return { cells, ticks, end: 'left-view', flagged: false };
+    add(flag === 0 ? ball.pos : rec.hit);
+    if (flag !== 0) return { cells, ticks, end: 'hit', flagged: (flag & FLAG_HIT_BIT) !== 0 };
   }
-  return undefined;
 }
 
-export interface BuyResult { ok: boolean; reason?: string }
+/** Aim that brings a weapon's shot down nearest to a view cell, by trying powers (for scripted play). */
+export function aimAt(g: Game, slot: number, target: readonly [number, number]): Aim {
+  const castle = castleOf(g, HUMAN);
+  const w = castle.weapons[slot];
+  if (w === undefined) throw new RangeError(`no weapon in slot ${slot}`);
+  const [x, z] = weaponCentre(castle, w);
+  const to = target.map((v) => (v - VIEW_CENTRE + 0.5) * CELL) as [number, number];
+  const heading = (Math.round((Math.atan2(to[0] - x, to[1] - z) / (2 * Math.PI)) * 4096) + 4096) % 4096;
+  const elevation = of(ELEVATION_RANGE, w.type)[1] * 11;
+  let best = { heading, elevation, power: POWER_MIN };
+  let bestMiss = Infinity;
+  const attempt = (power: number): void => {
+    const aim = { heading, elevation, power };
+    const path = preview(g, HUMAN, slot, aim)!;
+    const [col, row] = path.cells.at(-1)!;
+    const miss = path.end === 'left-view' ? 1e6 : Math.hypot(col - target[0], row - target[1]);
+    if (miss < bestMiss) [best, bestMiss] = [aim, miss];
+  };
+  for (let power = 4; power <= POWER_MAX; power += 4) attempt(power);
+  const near = best.power;
+  for (const step of [-3, -2, -1, 1, 2, 3]) attempt(Math.min(POWER_MAX, Math.max(POWER_MIN, near + step)));
+  return best;
+}
 
-/** The human buys a building for the castle (economy.ts cost, placeholder slot). Does not end the turn. */
-export function buy(g: Game, type: number): BuyResult {
-  if (isOver(g)) return { ok: false, reason: 'The round is over.' };
-  if (g.match.turn.current !== HUMAN) return { ok: false, reason: 'Not your turn.' };
-  const cost = buildingCost(type);
-  if (cost === undefined) return { ok: false, reason: `Type ${type} is not a building.` };
-  const side = g.match.sides[HUMAN]!;
-  if (side.income.cash < cost) return { ok: false, reason: `Need ${cost} gold, have ${side.income.cash}.` };
-  const spot = freeSlot(side.cells, g.anchors.human);
-  if (spot === undefined) return { ok: false, reason: 'No free place in the castle.' };
-  side.cells.push({ type, x: spot[0], z: spot[1], durability: fullDurability(type), alive: true });
-  side.income = { ...side.income, cash: side.income.cash - cost };
+// ---- orders of the player ----
+
+export interface OrderResult { ok: boolean; reason?: string }
+
+const REASONS: Readonly<Record<Refusal | 'turn', string>> = {
+  over: 'The round is over.', lost: 'Your castle has fallen.', turn: 'Not your turn.', malformed: 'That order makes no sense.',
+  mode: 'This mode has no building.', 'unknown type': 'That cannot be bought.', limit: 'The castle is full.',
+  'no place': 'No free place in the castle.', gold: 'Not enough gold.', missing: 'It is gone.', busy: 'It is being worked on.',
+  intact: 'It is not damaged.', reloading: 'The weapon is reloading.', turning: 'The weapon is turning.',
+  power: 'The power must be 1 to 255.',
+};
+
+const result = (refusal: Refusal | 'turn' | undefined): OrderResult =>
+  (refusal === undefined ? { ok: true } : { ok: false, reason: REASONS[refusal] });
+
+/** Everything the player can buy: buildings and weapons with their price. */
+export function buildChoices(): { type: number; cost: number; name: string }[] {
+  const buildings = BUILDING_COSTS.filter((b) => price(b.type) !== undefined)
+    .map((b) => ({ type: b.type, cost: b.cost, name: b.model.replace(/_z0\.7do$|\.7do$/, '') }));
+  const weapons = Object.entries(WEAPON_NAMES).map(([type, name]) => ({ type: Number(type), cost: of(WEAPON_COST, Number(type)), name }));
+  return [...buildings, ...weapons];
+}
+
+/** The player buys a building or weapon; it takes the free place nearest to the palace. */
+export function buy(g: Game, type: number): OrderResult {
+  if (isOver(g)) return result('over');
+  if (price(type) === undefined) return result('unknown type');
+  const place = freePlace(castleOf(g, HUMAN), type);
+  if (place === undefined) return result('no place');
+  return result(orderInMatch(g.match, HUMAN, { k: 'build', type, b: place[0], c: place[1] }));
+}
+
+/** The player's weapon turns to the aim and fires once it points there. Refused while it reloads. */
+export function fireWeapon(g: Game, slot: number, aim: Aim): OrderResult {
+  const castle = castleOf(g, HUMAN);
+  const w = castle.weapons[slot];
+  if (w === undefined) return result('missing');
+  const refusal = orderInMatch(g.match, HUMAN, { k: 'aim', slot, ...stepsOf(castle, w, aim) });
+  if (refusal !== undefined) return result(refusal);
+  const blocked = fireRefusal(g.match.sim, HUMAN, slot);
+  if (blocked !== undefined && blocked !== 'turning') return result(blocked);
+  g.waiting.add(slot);
+  fireWaiting(g);
   return { ok: true };
 }
 
-/** Human cell targets are the palace, else the first live cell (the CPU's aim point). */
-function humanTarget(g: Game): [number, number] | undefined {
-  const cells = g.match.sides[HUMAN]!.cells;
-  const palace = cells.find((c) => c.alive && c.type === PALACE_TYPE);
-  const pick = palace ?? cells.find((c) => c.alive);
-  return pick === undefined ? undefined : viewCellOf(pick);
-}
-
-/** Aim that the page's solver would use to hit `target` from the human's anchor with this weapon (for scripted play). */
-export function aimAt(g: Game, target: readonly [number, number], weapon: number): Aim {
-  const heading = headingToward(g.anchors.human, target) ?? 0;
-  const elevation = g.shots.elevation(weapon);
-  const power = solvePower(g.shots, g.terrain, heading, elevation, target, g.anchors.human, weapon, g.gravity);
-  return clampAim({ heading, elevation, power });
-}
-
-export interface ShotOutcome {
-  flight: Flight;
-  report: HitReport | null;
-}
-
-export interface FiredShot extends ShotOutcome {
-  weapon: number;
-  /** The castle cell the shot struck: its view cell and type. Undefined when the shot hit no castle. */
-  struck?: { cell: [number, number]; type: number };
-}
-
-function reportShot(g: Game, weapon: number, outcome: ShotOutcome): void {
-  const { report } = outcome;
-  const cell = report ? g.match.sides[report.target]!.cells[report.cell]! : undefined;
-  g.onShot?.({ ...outcome, weapon, ...(cell && { struck: { cell: viewCellOf(cell), type: cell.type } }) });
-}
-
-/** The human fires one shot with the page's aim. The turn then passes to the CPU and back. */
-export function humanShot(g: Game, weapon: number, aim: Aim): ShotOutcome {
-  if (isOver(g)) throw new Error('The round is over.');
-  if (g.match.turn.current !== HUMAN) throw new Error('Not your turn.');
-  const f = flight(g.shots, g.terrain, clampAim(aim), g.gravity, g.anchors.human, weapon);
-  const report = resolvePath(g.match, HUMAN, f.cells, weapon - 0x22);
-  g.fired[HUMAN] += 1;
-  reportShot(g, weapon, { flight: f, report });
-  advance(g);
-  return { flight: f, report };
-}
-
-/** The human ends the turn without firing. */
-export function pass(g: Game): void {
-  if (isOver(g)) throw new Error('The round is over.');
-  if (g.match.turn.current !== HUMAN) throw new Error('Not your turn.');
-  advance(g);
-}
-
-/** One CPU salvo at the human's palace (or the first live cell), resolved against the castles. */
-export function cpuShot(g: Game): ShotOutcome | null {
-  const target = humanTarget(g);
-  if (target === undefined) return null;
-  const salvo = g.cpu.fire(g.terrain, target);
-  const report = resolvePath(g.match, CPU, salvo.flight.cells, salvo.weapon - 0x22);
-  g.fired[CPU] += 1;
-  const outcome = { flight: salvo.flight, report };
-  reportShot(g, salvo.weapon, outcome);
-  return outcome;
-}
-
-/**
- * Runs the clock to the next turn, then lets the CPU play its turns until it is the human's move again or the
- * round ends. Without turns (other chapters) the match simply runs to the next turn counter change.
- */
-export function advance(g: Game): void {
-  runToNextTurn(g.match);
-  while (!isOver(g) && g.match.turn.current === CPU) {
-    cpuShot(g);
-    if (isOver(g)) break;
-    runToNextTurn(g.match);
+function fireWaiting(g: Game): void {
+  for (const slot of g.waiting) {
+    const refusal = fireRefusal(g.match.sim, HUMAN, slot);
+    if (refusal === 'turning') continue;
+    g.waiting.delete(slot);
+    if (refusal === undefined) orderInMatch(g.match, HUMAN, { k: 'fire', slot });
+    else g.lines.push(`Your weapon did not fire: ${REASONS[refusal]}`);
   }
 }
 
+// ---- the clock ----
+
+export interface HitReport { target: number; damage: number; removed: boolean }
+
+export interface FiredShot {
+  weapon: number;
+  /** Launch: the predicted path. Impact: the path the ball took. */
+  flight: ShotPath;
+  /** 'impact' for a ball that came down. Without a stage it is a whole shot, launch and impact (the page's free shot). */
+  stage?: 'launch' | 'impact';
+  /** Number of the shot: the launch and all its impacts share it. */
+  id?: number;
+  /** Who fired it. */
+  side?: number;
+  report: HitReport | null;
+  /** The castle cell the shot struck: the last cell of its path, and the building's type. */
+  struck?: { cell: [number, number]; type: number };
+}
+
+const who = (side: number): string => (side === HUMAN ? 'You' : 'CPU');
+
+/** Text of one event of the match for the log; undefined for events the log leaves out. */
+export function describeEvent(e: SimEvent): string | undefined {
+  switch (e.kind) {
+    case 'landed':
+      if (e.hit === undefined) return `${who(e.side)} shot missed.`;
+      return `${who(e.side)} hit ${who(e.hit.target)}'s castle for ${e.hit.damage}${e.hit.removed ? ', cell destroyed' : ''}.`;
+    case 'built':
+      return e.side === HUMAN ? `Type ${e.type} is ready.` : undefined;
+    case 'over':
+      return 'Round over.';
+    default:
+      return undefined;
+  }
+}
+
+function report(g: Game, e: SimEvent): void {
+  if (e.kind === 'launch') {
+    g.fired[e.side]! += 1;
+    const flight = g.onShot && preview(g, e.side, e.slot);
+    if (flight) g.onShot!({ weapon: e.type, flight, stage: 'launch', id: e.shot, side: e.side, report: null });
+  } else if (e.kind === 'landed') {
+    const { hit } = e;
+    const cells = e.trail.map(([col, row]): [number, number] => [col, row]);
+    g.onShot?.({
+      weapon: e.type,
+      flight: { cells, ticks: e.ticks, end: e.end === 'left' ? 'left-view' : 'hit', flagged: e.flagged },
+      stage: 'impact',
+      id: e.shot,
+      side: e.side,
+      report: hit ? { target: hit.target, damage: hit.damage, removed: hit.removed } : null,
+      ...(hit && { struck: { cell: cells.at(-1)!, type: hit.type } }),
+    });
+  }
+}
+
+/** Runs the match for some ticks. The page calls it as time passes (sounds.ts TICK_SECONDS). */
+export function tickGame(g: Game, ticks = 1): void {
+  const { sim } = g.match;
+  for (let i = 0; i < ticks && !sim.over; i++) {
+    tickMatch(g.match);
+    fireWaiting(g);
+    for (const e of sim.events.splice(0)) {
+      const line = describeEvent(e);
+      if (line !== undefined) g.lines.push(line);
+      report(g, e);
+    }
+  }
+}
+
+/** Log lines since the last call. */
+export const freshEvents = (g: Game): string[] => g.lines.splice(0);
+
 export interface Status {
-  turn: number;
-  current: number;
+  /** Game ticks since the start. */
+  tick: number;
   over: boolean;
   /** Text of the round result, empty while the round goes on. */
   result: string;
   cash: number;
   palaceHp: [number, number];
   cellsAlive: [number, number];
+  weapons: [number, number];
   fired: [number, number];
 }
 
+function resultText(g: Game): string {
+  if (!isOver(g)) return '';
+  const lost = losers(g.match);
+  if (lost.includes(HUMAN) && lost.includes(CPU)) return 'Both castles fell: a draw.';
+  return lost.includes(CPU) ? 'Your castle is standing: you win.' : 'Your castle fell: the CPU wins.';
+}
+
 export function status(g: Game): Status {
-  const side = (s: number) => g.match.sides[s]!;
-  const palaceHp = ([HUMAN, CPU] as const).map((s) => {
-    const p = side(s).cells.find((c) => c.alive && c.type === PALACE_TYPE);
-    return p ? p.durability : 0;
-  }) as [number, number];
-  const cellsAlive = ([HUMAN, CPU] as const).map((s) => side(s).cells.filter((c) => c.alive).length) as [number, number];
-  const losers = g.match.result.losers;
-  let result = '';
-  if (g.match.result.over) {
-    if (losers.includes(HUMAN) && losers.includes(CPU)) result = 'Both palaces fell: a draw.';
-    else if (losers.includes(CPU)) result = 'Your palace is standing: you win.';
-    else result = 'Your palace fell: the CPU wins.';
-  }
+  const both = (value: (side: number) => number): [number, number] => [value(HUMAN), value(CPU)];
   return {
-    turn: g.match.turn.turn,
-    current: g.match.turn.current,
-    over: g.match.result.over,
-    result,
-    cash: side(HUMAN).income.cash,
-    palaceHp,
-    cellsAlive,
-    fired: [...g.fired] as [number, number],
+    tick: g.match.sim.clock,
+    over: isOver(g),
+    result: resultText(g),
+    cash: castleOf(g, HUMAN).wealth.gold,
+    palaceHp: both((s) => palaceOf(g, s)?.durability ?? 0),
+    cellsAlive: both((s) => cellsOf(g, s).length),
+    weapons: both((s) => castleOf(g, s).weapons.filter((w) => w !== undefined).length),
+    fired: [...g.fired],
   };
-}
-
-/** Text of one match event for the log; null for events the log leaves out. */
-export function describeEvent(e: MatchEvent): string | null {
-  const who = (s: number) => (s === HUMAN ? 'You' : 'CPU');
-  switch (e.type) {
-    case 'turn':
-      return `Turn ${e.turn}: ${who(e.current)} to move.`;
-    case 'shot-miss':
-      return `${who(e.side)} shot missed.`;
-    case 'hit':
-      return `${who(e.side)} hit ${who(e.target)}'s castle for ${e.damage}${e.removed ? ', cell destroyed' : ''}.`;
-    case 'end':
-      return 'Round over.';
-    default:
-      return null;
-  }
-}
-
-/** Log lines for the events added since the last call. */
-export function freshEvents(g: Game): string[] {
-  const out: string[] = [];
-  for (const e of g.match.events.slice(g.seen)) {
-    const line = describeEvent(e);
-    if (line !== null) out.push(line);
-  }
-  g.seen = g.match.events.length;
-  return out;
 }

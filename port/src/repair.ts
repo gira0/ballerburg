@@ -17,10 +17,12 @@ export interface RepairOrder {
 
 /**
  * Repair order for a cell of `type` with durability `dur` (0..max), when the player has `spendable` gold
- * (cash counter plus Girokonto). `maxHp` is the table byte at MAX_HP_TABLE + type.
+ * (cash counter plus Girokonto). `maxHp` is the table byte at MAX_HP_TABLE + type. `cost` is the full price: with a
+ * 3 x 3 weapon selected the game takes the weapon's price for the platform below it (P8.3p).
  */
-export function repairOrder(type: number, maxHp: number, dur: number, spendable: number): RepairOrder {
-  const cost = buildingCost(type);
+export function repairOrder(
+  type: number, maxHp: number, dur: number, spendable: number, cost = buildingCost(type),
+): RepairOrder {
   if (cost === undefined) throw new Error(`type ${type} has no cost (P4.6g)`);
   const missingPct = 100 - Math.trunc((dur * 100) / maxHp);
   const price = Math.trunc((missingPct * cost * 75) / 10000);
