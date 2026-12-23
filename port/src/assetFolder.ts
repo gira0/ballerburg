@@ -10,15 +10,14 @@ export interface CprRecord {
 }
 
 /**
- * A level's two records as the page reads them. In P8.7aa's game order (notes/P8.4ab) the CPR name of a
- * record is the name the loader reads it under: `pln` (65540 bytes: count, heights, texture and orientation)
- * and `hmm` (4096 bytes: flags). The page's field names are kept: `hmm` holds the grid record (CPR `.pln`),
- * `him` holds the flags record (CPR `.hmm`). Paths are under the cpr folder.
+ * A level's two records as the page reads them, named by the game's record: `grid` is the CPR record
+ * `Level\LevelNN.pln` (65540 bytes: count, heights, texture and orientation), `flags` is `Level\LevelNN.hmm`
+ * (4096 bytes). The names follow P8.7aa's game order (notes/P8.4ab, notes/P8.7ab). Paths are under the cpr folder.
  */
 export interface LevelPair {
   id: string;
-  hmm: string;
-  him: string;
+  grid: string;
+  flags: string;
 }
 
 /**
@@ -51,7 +50,7 @@ export function levelPairs(records: CprRecord[]): LevelPair[] {
     if (m === null) continue;
     const flags = entries.get(`Level\\${m[1]}.hmm`);
     if (flags === undefined) continue;
-    pairs.push({ id: m[1]!, hmm: grid, him: flags });
+    pairs.push({ id: m[1]!, grid, flags });
   }
   return pairs.sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }));
 }
@@ -81,7 +80,7 @@ export function findLevels(
     if (records === null) continue;
     const base = key.slice(0, key.length - 'manifest.json'.length);
     const have = new Set(keys);
-    const pairs = levelPairs(records).filter((p) => have.has(base + p.hmm) && have.has(base + p.him));
+    const pairs = levelPairs(records).filter((p) => have.has(base + p.grid) && have.has(base + p.flags));
     if (pairs.length > 0) return { base, pairs };
   }
   return null;
