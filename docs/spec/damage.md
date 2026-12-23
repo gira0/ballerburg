@@ -9,6 +9,8 @@
 - Direct hit damage is the byte `[0x5356f7 + 10*t]`, `t` = hit record type. Per weapon (t = cost id - 0x22; names verified at runtime for ids 34-38 and 43-52, see [P4.22a](../../notes/P4.22a-hit-types-caps.md)): Katapult 12, Feuerkatapult 8, Langer Fritz 12, Heisse Gina 12, Trebuchet 12, Ballista 4, Feuerballista 4, Arcaballista 24, Kanone 16, Doppelkanone 16, Raketenwerfer II 1, Raketenwerfer 1, Dicke Luise 40, Hoellenorgel 16, Zeppelin 40. Ids 39-42, 53-57 have no name. The manual gives no per-weapon damage numbers. Durability above the damage is
   reduced; otherwise the cell goes to the removal path, 0x405c20
   ([P4.4b](../../notes/P4.4b-castle-cell-damage-path.md)).
+- Blast damage (byte `[0x5356f8 + 10*t]`, falls with distance) to the palace of a CPU castle at alarm level 2 is doubled (0x404385), before the
+  shield halves it ([P1.10](../../notes/P1.10-open-functions.md), section 2; not checked in play, not ported).
 - Timed area damage (0x405670) is the byte `[0x535190 + cell type]`, one less with player flag 0x40, and reaches
   castle cells only ([P4.4b](../../notes/P4.4b-castle-cell-damage-path.md)).
 - Area damage per cell type is the full 64-byte table at 0x535190; the reduction applies only to values above 1

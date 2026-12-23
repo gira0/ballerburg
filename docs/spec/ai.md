@@ -15,6 +15,12 @@
   sample arrays ([P4.7d](../../notes/P4.7d-cell-weapon-grid-writer.md),
   [P4.7e](../../notes/P4.7e-ai-grid-reset.md)).
 
+## Upkeep of a CPU castle (P1.10, static)
+- Alarm level 0 to 2 (byte 0x237f49a, set by 0x418130): level 2 means fewer than 3 Bauernhaus, less than 500 gold and the palace
+  below 80 percent. At level 2 blast damage to its palace counts twice ([P1.10](../../notes/P1.10-open-functions.md), section 2).
+- Tax rate 30 percent below 10 people per Bauernhaus, else 40. Repair budget 50, 40 or 60 percent of the gold by personality;
+  one cell per call, chosen by a score (same section). Not ported (P8.3o).
+
 ## Turn decisions (P4.20)
 - The four steps run as a chain. Each returns 0 when it acted, and the first 0 ends the chain for that tick. The order depends on the category 0..3 ([P4.20](../../notes/P4.20-ai-decisions.md), section 1).
 - Purchase (`0x41a300`) passes when the player has none of the ids 0x14 and 0x16 (counted by `0x4210e0`), when its counter bytes say no, in the time gate, or when the item is 0x11. An item that costs more than the money returns 0 without buying, so the chain stops ([P4.20](../../notes/P4.20-ai-decisions.md), section 2).
