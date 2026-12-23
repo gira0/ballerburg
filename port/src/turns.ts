@@ -56,9 +56,12 @@ export function stepTurn(state: TurnState, tick: number, chapter: number, level:
 export interface RoundInput {
   /** Per side: the palace (cell type 0x1d) still stands. False means the side lost (P4.5l, verified). */
   palaceStanding: readonly boolean[];
-  /** Per side: elapsed match time in seconds (unit inferred, P4.5l section 6). */
-  elapsedSeconds: number;
-  /** Per side: time limit in minutes from the byte at 0x239997f + side*0x144; 0 means no limit (inferred). */
+  /**
+   * Elapsed match value: the tick counter at 0x2378c54 shifted right by 4 (P4.5l section 6, the same tick as the
+   * turn advance). Static reading: the unit is the 16-tick block, NOT verified as seconds (see P8.3j notes).
+   */
+  elapsedUnits: number;
+  /** Per side: time limit byte at 0x239997f + side*0x144, compared as byte * 60 units; 0 means no limit (inferred). */
   limitMinutes: readonly number[];
 }
 
@@ -69,13 +72,23 @@ export interface RoundResult {
   losers: number[];
 }
 
+/**
+ * Palace standing test of the win/lose check (FUN_004163f0 calls FUN_004210e0(side, 0x1d, 0), P8.3j notes).
+ * Mode 0 of that helper adds two per-side byte counters (side*0x160c + 0x237f4b6 and + 0x237f4b8, each read as a
+ * byte, the sum wraps to a byte). The counters are read here as the two inputs; their meaning as "palace
+ * structures" is not verified at runtime beyond the one palace removal in P4.5l.
+ */
+export function palaceStandingFromCounters(first: number, second: number): boolean {
+  return ((first & 0xff) + (second & 0xff)) & 0xff ? true : false;
+}
+
 /** Round end by palace removal and time limit (P4.5l section 6). Goal counts are not included (open). */
 export function roundResult(input: RoundInput): RoundResult {
   const losers: number[] = [];
   for (let side = 0; side < input.palaceStanding.length; side++) {
     const palaceLost = input.palaceStanding[side] === false;
     const limit = input.limitMinutes[side] ?? 0;
-    const timeUp = limit > 0 && input.elapsedSeconds > limit * 60;
+    const timeUp = limit > 0 && input.elapsedUnits > limit * 60;
     if (palaceLost || timeUp) losers.push(side);
   }
   return { over: losers.length > 0, losers };
