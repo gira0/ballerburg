@@ -63,3 +63,30 @@ export function anchorsForLevel(doc: CastleDoc, level: number): CastleAnchors | 
   };
   return { human: of(0), cpu: of(1) };
 }
+
+/** World units per cell of a castle's own 32 x 24 grid (a quarter of a terrain cell). */
+export const CASTLE_CELL = 0x100;
+
+/** Start cell and type of a castle, as in the start table (castles.json has them per castle). */
+export interface CastleStart {
+  readonly col: number;
+  readonly row: number;
+  readonly type: number;
+}
+
+/**
+ * World (x, z) of the point (gx, gy) of a castle's grid, in grid cells (P8.5ee). The grid's corner is the start
+ * cell and the castle type turns it, as FUN_00449a90 and FUN_0041efb0 do. The centre of a building whose
+ * footprint is n cells wide is the point (x + n / 2, y + n / 2).
+ */
+export function castleGridToWorld(castle: CastleStart, gx: number, gy: number): [number, number] {
+  const x = castle.col * CELL, z = 0 - castle.row * CELL;
+  const u = gx * CASTLE_CELL, v = gy * CASTLE_CELL;
+  switch (castle.type) {
+    case 0: return [x + u, z - v];
+    case 1: return [x - v, z - u];
+    case 2: return [x - u, z + v];
+    case 3: return [x + v, z + u];
+    default: throw new RangeError(`castle type ${castle.type}`);
+  }
+}

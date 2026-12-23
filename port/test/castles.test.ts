@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FLAG_COUNT, HEIGHT_COUNT, type CollisionTables } from '../src/collision.js';
-import { anchorCell, anchorsForLevel, levelNumber, parseCastleDoc, type CastleDoc } from '../src/castles.js';
+import { anchorCell, anchorsForLevel, castleGridToWorld, levelNumber, parseCastleDoc, type CastleDoc } from '../src/castles.js';
 import { CPU, HUMAN, buy, newGame, viewCellOf } from '../src/play.js';
 import { PALACE_TYPE } from '../src/match.js';
 import type { ShotTables } from '../src/shotPhysics.js';
@@ -57,4 +57,16 @@ test('a match starts with each palace on its castle anchor, and buying uses the 
   const bought = g.match.sides[HUMAN]!.cells.at(-1)!;
   const [col, row] = viewCellOf(bought);
   assert.ok(Math.abs(col - anchors.human[0]) <= 4 && Math.abs(row - anchors.human[1]) <= 1, 'bought cell near the human castle');
+});
+
+test('the castle grid starts at the start cell and turns with the castle type', () => {
+  const at = (type: number, gx: number, gy: number) => castleGridToWorld({ col: 3, row: -18, type }, gx, gy);
+  for (const type of [0, 1, 2, 3]) assert.deepEqual(at(type, 0, 0), [3072, 18432]);
+  assert.deepEqual(at(0, 2, 1), [3072 + 512, 18432 - 256]);
+  assert.deepEqual(at(1, 2, 1), [3072 - 256, 18432 - 512]);
+  assert.deepEqual(at(2, 2, 1), [3072 - 512, 18432 + 256]);
+  assert.deepEqual(at(3, 2, 1), [3072 + 256, 18432 + 512]);
+  // The far corner of the 32 x 24 grid is the far corner of the 8 x 6 footprint (level 0, player 0).
+  assert.deepEqual(at(2, 32, 24), [-5120, 24576]);
+  assert.throws(() => at(4, 0, 0), RangeError);
 });
