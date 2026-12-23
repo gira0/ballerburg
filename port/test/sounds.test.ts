@@ -13,7 +13,7 @@ const near = (a: number | undefined, b: number): void => assert.ok(a !== undefin
 
 /** Ten cells in a row from column 60 to 69. */
 const flightOf = (over: Partial<Flight> = {}): Flight => ({
-  cells: Array.from({ length: 10 }, (_, i) => [60 + i, 64] as [number, number]), end: 'hit', ticks: 90, hit: [69, 64], flagged: false, ...over,
+  cells: Array.from({ length: 10 }, (_, i) => [60 + i, 64] as [number, number]), track: [], end: 'hit', ticks: 90, hit: [69, 64], flagged: false, ...over,
 });
 const shot = (over: Partial<FiredShot> = {}): FiredShot => ({ weapon: 0x24, flight: flightOf(), report: null, ...over });
 // Made-up tables: these are not the game's values.
