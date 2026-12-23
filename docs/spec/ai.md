@@ -21,6 +21,12 @@
 - The purchase item comes from `0x41aaa0`, which reads the personality index and counts owned items. A placement is chosen by the item's class: a scan around the player's existing items (class 1), a random 5 x 5 free block with up to 50 tries (class 3), or the stored position of item 0x15 (class 4) ([P4.20](../../notes/P4.20-ai-decisions.md), sections 2 and 3).
 - The build step `0x41c6a0` is only partly decoded ([P4.20a](../../notes/P4.20-ai-decisions.md), section 4).
 
+## Port (P8.3m)
+- `port/src/computerOpponent.ts` plays one CPU castle: planned heading toward the target, power by search over the flight
+  model of `aim.ts`, per-level noise, and the P4.7c correction from each landing. The noise values are fitted to the
+  bands of `ai_stats.json` (levels 1, 5, 10), not decoded. Target choice, weapon list, timing and salvo rate are not ported.
+  See [P8.3m](../../notes/P8.3m-computer-opponent.md).
+
 ## How a port is checked
 - A shot-by-shot comparison is not possible: the game reads the clock
   ([P4.7c](../../notes/P4.7c-cpu-level-and-aim.md)). Acceptance uses the statistical bands for levels 1, 5 and 10
