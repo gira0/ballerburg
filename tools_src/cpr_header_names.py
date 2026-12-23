@@ -4,8 +4,9 @@
 # Archiver.dll stores a record as `u32 off | u32 size | u32 kind | name\0`, starting at unit+0x10
 # (writer FUN_100039b0 and open routine FUN_10003d30, notes/P8.4ad-name-table-writer.md and
 # notes/P8.4ab-name-page-walk.md). The header unit is at 0x20, so its first record is at 0x30.
-# cpr_dir_map.walk and cpr_lz_decode.read_directory start at the first NAME (0x3C) and take the
-# (off, size, kind) that FOLLOWS it, so they give name k the data of name k+1.
+# The walk itself is cpr_lz_decode.walk_header, used by all tools since P2.2k. This tool compares it with the
+# order used before (cpr_dir_map.walk_shifted): that one started at the first NAME (0x3C) and took the
+# (off, size, kind) that FOLLOWS it, so it gave name k the data of name k+1.
 # Prints names, offsets and counts only, never payload bytes.
 #
 # Usage:
@@ -19,24 +20,9 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import cpr_dir_map as M  # noqa: E402
+from cpr_lz_decode import walk_header as walk  # noqa: E402,F401  (records of the header unit, game order)
 
 DEFAULT = os.path.join(HERE, '..', 'extracted', 'Data', 'Main.cpr')
-UNIT = 0x20
-MAGIC = b'ASCARON_ARCHIVE V0.9'
-
-
-def walk(d):
-    """Return (records, end): records of the header unit in the game's order."""
-    assert d[:len(MAGIC)] == MAGIC, 'bad magic'
-    capacity, _used, count, _extent = struct.unpack_from('<4I', d, UNIT)
-    pos, recs = UNIT + 0x10, []
-    for _ in range(count):
-        off, size, kind = struct.unpack_from('<3I', d, pos)
-        end = d.index(b'\x00', pos + 12)
-        recs.append({'name': d[pos + 12:end].decode('latin1'), 'off': off, 'size': size, 'kind': kind})
-        pos = end + 1
-    assert pos <= UNIT + capacity
-    return recs, pos
 
 
 def sine_error(d, rec):
@@ -55,7 +41,7 @@ def selfcheck(path):
     assert end == recs[0]['off'] == 0x1020 and recs[0]['name'] == 'Data\\ml_phrasen.dat'
     # every record stays inside the file: no "special" last record is needed
     assert all(r['off'] + r['size'] <= len(d) for r in recs)
-    old, _ = M.walk(d)
+    old, _ = M.walk_shifted(d)
     shifted = sum(1 for k in range(112) if old[k]['name'] == recs[k]['name'] and old[k]['off'] == recs[k + 1]['off'])
     print('old walk: %d of 112 names carry the next record\'s offset' % shifted)
     assert shifted == 112

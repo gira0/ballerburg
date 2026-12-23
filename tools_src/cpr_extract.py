@@ -9,10 +9,11 @@
 # AutoData.cpr has no LZ entries; its three raw bodies (BMP, XML, Lua) come from scan_raw_autodata.
 #
 # Names come from the directory, which has two tables in Main.cpr:
-#   header  the walk from 0x3C (cpr_lz_decode.read_directory), count in the header word 0x28
-#   pages   4096-byte name pages (cpr_locate.name_pages). Record layout, verified on all 22 pages:
-#           u32 kind (1 or 2) | name\0 (Latin-1) | u32 offset | u32 size. Page header: capacity,
-#           used bytes, record count (+8), records start at +0x18.
+#   header  the walk from 0x30 (cpr_lz_decode.read_directory), count in the header word 0x28
+#   pages   4096-byte name pages (cpr_locate.name_pages). Page header: capacity, used bytes, record
+#           count (+8), records start at +0x10 (parse_name_page_game).
+#   Both use the game's record order: u32 offset | u32 size | u32 kind (1 or 2) | name\0 (Latin-1)
+#   (pages since P8.7aa, header since P2.2k).
 # A directory record is resolved against the located entries. Its status is:
 #   entry        its offset is the start of a located entry (the entry is written, named after it)
 #   empty        size 0: nothing to write
@@ -25,8 +26,8 @@
 #                size_rule. Shown as status entry with spill true.
 #   unparsed     (only if a spilled name has no located entry at its page end; 0 records today)
 #   raw-text / raw-table  (P2.3d) uncompressed attribute text or u32 plateau tables at their own
-#                offset, not covered by any scan; matched by content (classify_uncovered). 68 of the
-#                69 former `unlocated` records; Shading27.dat stays unlocated.
+#                offset, not covered by any scan; matched by content (classify_uncovered). Only
+#                sinelist.dat (a raw sine table) stays unlocated.
 # Every record with a usable offset therefore leaves a file.
 #
 # Output (--out DIR, default extracted_out/cpr/<archive>): entries/<off>_<name>.bin (one file per
@@ -84,7 +85,7 @@ def scan_raw_autodata(data):
     """AutoData bodies: BMP (size in its header), XML and Lua text (trailing NUL padding trimmed).
 
     Offsets are the ones NOTES.md (P2.2d, P2.2e) reports; each is checked by its magic, not
-    trusted blindly. The directory has only 3 rows and its pairing is shifted (P2.2d)."""
+    trusted blindly. The three directory rows give the same offsets and sizes (P2.2k, selfcheck)."""
     out = []
     if data[0x1020:0x1022] == b'BM':
         size = struct.unpack_from('<I', data, 0x1022)[0]
@@ -217,7 +218,7 @@ def parse_flat_page(data, p):
 
 def read_records(data):
     """All directory records: the header table, the name pages, and the flat page at FLAT_PAGE."""
-    recs = [{'src': 'header@0x3c', 'name': n, 'off': o, 'size': s}
+    recs = [{'src': 'header@0x30', 'name': n, 'off': o, 'size': s}
             for n, o, s in read_directory(data)]
     # P8.7aa: the game's record order (off | size | kind | name), not the old kind | name | off | size
     # reading that shifted every name by one record. Flat page: same layout (P8.4ab).
@@ -270,7 +271,7 @@ def resolve(data, entries, recs):
 #   raw-text   ASCII attribute scripts `ATTRIBUTES\n ... \n` (Particles\*.pda, Level\Level07.pln):
 #              the record size is exactly the text length, ending on the final '\n' (51 records).
 #   raw-table  u32 lists of Data\Plateaus\* records, ended by a FF FF FF FF sentinel (17 records).
-# Data\Shading27.dat (8192 bytes, u16 values) matches neither and stays `unlocated` (P2.2h).
+# Data\sinelist.dat (8192 bytes, a sine table) matches neither and stays `unlocated` (P2.2h, P2.3d).
 RAW_TEXT_MAGIC = b'ATTRIBUTES\n'
 
 
@@ -411,11 +412,11 @@ EXPECT = {
     'records': 113 + 2089,
     # P8.7aa: game record order (parse_name_page_game). The old reading had 20 empty and 55 raw-text
     # records and 3 spilled names; in the game's order they are entries, raw-text and in-page records.
-    'records_by_status': {'entry': 2015, 'placeholder': 112, 'inside': 1,
+    'records_by_status': {'entry': 2016, 'placeholder': 112,
                           'raw-text': 56, 'raw-table': 17, 'unlocated': 1},
     'spilled_records': 0,
-    'raw_files': 187,  # P8.7aa: 1 unlocated + 1 inside + 112 placeholder + 56 raw-text + 17 raw-table
-    'records_by_source': {'header@0x3c': 113, 'page_total': 2089},
+    'raw_files': 186,  # P2.2k: 1 unlocated + 112 placeholder + 56 raw-text + 17 raw-table
+    'records_by_source': {'header@0x30': 113, 'page_total': 2089},
 }
 
 
@@ -440,8 +441,8 @@ def selfcheck(main_path, auto_path):
     # directory: header count 113 (word 0x28) and 22 name pages
     assert struct.unpack_from('<I', data, 0x28)[0] == 113
     assert s['records'] == EXPECT['records'], s['records']
-    assert s['records_by_source']['header@0x3c'] == 113
-    assert sum(v for k, v in s['records_by_source'].items() if k != 'header@0x3c') == 2089
+    assert s['records_by_source']['header@0x30'] == 113
+    assert sum(v for k, v in s['records_by_source'].items() if k != 'header@0x30') == 2089
     st = s['records_by_status']
     assert sum(st.values()) == s['records'], st
     assert st == EXPECT['records_by_status'], st
@@ -461,8 +462,8 @@ def selfcheck(main_path, auto_path):
     assert not bad, [(r['name'], r['size']) for r in bad[:3]]
     chain_recs = sum(1 for r in recs if r['status'] == 'entry' and by_off[r['off']]['kind'] == 'chain')
     # P8.7aa, game record order: 778 chain records on the 22 name pages + 71 on the flat page (P2.2i)
-    # + 1 in the header table. The old reading had 770 + 2 spilled + 71 (+ 0 header counted here).
-    assert chain_recs == 778 + 71 + 1, chain_recs
+    # + 2 in the header table (P2.2k: ml_phrasen.dat and ml_tooltips.dat).
+    assert chain_recs == 778 + 71 + 2, chain_recs
     # P2.2i: the flat page names the Sound\WeaponFX\ entries (31 keys). P8.7aa: in game record order
     # all 31 point at entries; the old reading gave 29 keys and an empty katapult_horizontal.
     wfx = {r['name']: r for r in recs if r['src'] == f'page@{FLAT_PAGE:#x}'
@@ -477,7 +478,7 @@ def selfcheck(main_path, auto_path):
     assert wfx['Sound\\WeaponFX\\aufschlag_bombe.wav']['off'] == 0x87d3400
     assert wfx['Sound\\WeaponFX\\aufschlag_bombe.wav']['size'] == 477356
     assert wfx['Sound\\WeaponFX\\katapult_abschuss_schwer.wav']['status'] == 'entry'
-    # P2.3d: the 68 uncovered records that are not Shading27 match their content family, each one
+    # P2.3d: the uncovered records other than sinelist.dat match their content family, each one
     # is raw data at its own offset (no entry start or entry extent inside it), and the content
     # checks hold: text ends at its size, tables end with the sentinel
     starts = sorted(by_off)
@@ -494,6 +495,14 @@ def selfcheck(main_path, auto_path):
             assert struct.unpack_from('<I', b, len(b) - 4)[0] == 0xFFFFFFFF, r['name']
     assert sum(1 for r in recs if r['status'] == 'raw-text') == 56
     assert sum(1 for r in recs if r['status'] == 'raw-table') == 17
+    assert [r['name'] for r in uncovered if r['status'] == 'unlocated'] == ['Data\\sinelist.dat']
+    # P2.2k: header records under the game's names (kind of entry or record status)
+    hdr = {r['name'].split('\\')[-1]: r for r in recs if r['src'] == 'header@0x30'}
+    assert hdr['ml_phrasen.dat']['off'] == 0x1020 and hdr['ml_phrasenpointer.dat']['off'] == 0x9840
+    assert all(by_off[hdr[f'Shading{i:02d}.dat']['off']]['declared'] == 1161 for i in range(28))
+    assert hdr['plateau.-1']['status'] == 'placeholder' and hdr['plateau.0']['status'] == 'raw-table'
+    assert all(hdr[f'plateau.{i}']['status'] == 'entry' for i in (1, 10, 100, 101))
+    assert not [r['name'] for r in recs if r['status'] == 'inside']
     # every located entry is named by at least one record, or is unnamed (reported)
     unnamed = sum(1 for e in entries if not e['names'])
     print('unnamed entries:', unnamed)
@@ -501,6 +510,8 @@ def selfcheck(main_path, auto_path):
     raw = scan_raw_autodata(open(auto_path, 'rb').read())
     assert sorted(e['name'] for e in raw) == ['bmp_0x1020', 'lua_0x41fe0', 'xml_0x41ba0']
     sizes = {e['name']: e['declared'] for e in raw}
+    listed = read_directory(open(auto_path, 'rb').read())   # P2.2k: the directory agrees with the magic scan
+    assert [(o, s) for _, o, s in listed] == [(e['off'], e['declared']) for e in raw], listed
     assert sizes == {'bmp_0x1020': 265080, 'xml_0x41ba0': 1072, 'lua_0x41fe0': 5363}, sizes
     print(f"selfcheck ok: entries {s['entries_by_kind']} ({s['entries']}), "
           f"declared {s['entry_declared_bytes']} bytes; records {s['records']} = "

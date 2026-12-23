@@ -3,7 +3,7 @@
 # extracted/ascaron.scripting.dll (packed, strings only). Prints counts, never game bytes.
 #
 # Checks, each with a count:
-#   - every Main.cpr directory record decodes (LZ kind 2 via cpr_lz_decode, raw kind 1)
+#   - every Main.cpr directory record decodes (LZ blocks and chains kind 2 via cpr_dir_map.classify, raw kind 1)
 #   - no payload carries a Lua 4 bytecode header (ESC "Lua")
 #   - no 4-byte event record (x, 0x1f, 30, x), the EXE event-table layout
 #   - no u32 word equal to 31 (opcode) anywhere; one u32 word equal to 30
@@ -22,21 +22,17 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import cpr_dir_map as M  # noqa: E402
-import cpr_lz_decode as L  # noqa: E402
 
-EXPECT = {'records': 113, 'bytes': 112680, 'kinds': {'2': 109, '1': 3, 'chain': 1}}
+EXPECT = {'records': 113, 'bytes': 177241, 'kinds': {'2': 110, '1': 3}}
 
 
 def payloads(root):
     d = open(os.path.join(root, 'extracted', 'Data', 'Main.cpr'), 'rb').read()
     recs, _ = M.walk(d)
-    recs = M.classify_chains(d, M.classify(d, recs))
+    recs = M.classify(d, recs)
     out = []
     for r in recs:
-        if r['kind'] == 2:
-            data, _info = L.decode_entry(d, r['off'])
-        else:
-            data = d[r['off']:r['off'] + r['size']]
+        data = r['_out'] if r['kind'] == 2 else d[r['off']:r['off'] + r['size']]
         out.append((r['name'], data, str(r['kind'])))
     return out
 
