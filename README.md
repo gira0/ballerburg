@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**222 / 299 tasks done (74%)** `██████████████████████░░░░░░░░`
+**225 / 302 tasks done (74%)** `██████████████████████░░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -14,9 +14,9 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
-| P1 Static inventory | `██████████████░░░░░░` | 47/66 |
+| P1 Static inventory | `██████████████░░░░░░` | 49/68 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `████████████████░░░░` | 38/47 |
-| P3 Program structure | `███████████████░░░░░` | 18/24 |
+| P3 Program structure | `███████████████░░░░░` | 19/25 |
 | P4 Game logic | `████████████████░░░░` | 81/102 |
 | P5 UI & content | `████████████░░░░░░░░` | 9/15 |
 | P6 Networking & side programs | `██████████████░░░░░░` | 13/18 |
@@ -73,14 +73,16 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P1.10j` Explain the 28 open functions from P1.10c slice 3
 - ⬜ `P1.10k` Name the classes behind the vtables 0x4ee208 to 0x4efb40
 - ✅ `P1.10l` Identify 15 open functions from P1.10e: 4b770d 4b7864 4b7961 4b83ad 4b8422 4b8576 4b8bfb 4b8e4e 4b8e61 4b8e75 4b8eeb 4b8f7d 4b9006 4bb19d 4bb55a
-- ⬜ `P1.10m` Identify the 4 open functions from P1.10l: 4b770d 4b7961 4b83ad 4b8bfb
+- ✅ `P1.10m` Identify the 4 open functions from P1.10l: 4b770d 4b7961 4b83ad 4b8bfb
+- ⬜ `P1.10n` Name owner of 0x4b770d and 0x4b7961 (lock 0xd, refcount)
 - ✅ `P1.11a` Explain 105 unexplained game functions (rows 1-105 by address)
 - ✅ `P1.11b` Explain unexplained functions 106-210 by address (role lines or library codes)
 - ✅ `P1.11c` Explain unexplained functions 211-315 by address: 90 MFC, 8 game, 7 open
 - ✅ `P1.11d` Explain unexplained functions 316-417 by address: 91 MFC, 2 CRT, 9 open
 - ⬜ `P1.11da` Identify the 9 open functions from P1.11d: empty bodies and vtable constructors
 - ✅ `P1.11g` Name the 6 open functions from P1.11b by tracing their callers
-- ⬜ `P1.11ga` Find runtime caller of packed-key ctor 0x4d07bd or confirm dead
+- ✅ `P1.11ga` Find runtime caller of packed-key ctor 0x4d07bd or confirm dead
+- ⬜ `P1.11gb` Trace runtime hits of packed-key ctor 0x4d07bd (local capture)
 - ✅ `P1.11h` Identify the 7 open functions 0x4d91fa 0x4d9282 0x4ddaa0 0x4df959 0x4df974 0x4dff89 0x4e009c
 - ⬜ `P1.11ha` Name the owner of the release helper 0x4d91fa (39 callers, game and library)
 - ⬜ `P1.11i` Teach mfc_split the CDC, DDX/DDV, CDialogTemplate, CArchive and help-mode clusters
@@ -177,7 +179,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - 🟥 `P3.12` Cluster 0x4b5efe (105 unexplained functions) next to the startup loop and options: name roles
 - ✅ `P3.13` Cluster 0x4b5b93 (36 unexplained functions, no notes neighbour): library or game, name roles
 - ⬜ `P3.13a` Verify oleaut32 ordinals 9, 104, 113, 150 used by COleVariant and COleCurrency helpers
-- ⬜ `P3.14` Cluster 0x4b8196 (32 unexplained functions, no notes neighbour): library or game, name roles
+- ✅ `P3.14` Cluster 0x4b8196 (32 unexplained functions, no notes neighbour): library or game, name roles
+- ⬜ `P3.14a` Account for the 2 cluster 0x4b8196 members not in REA name search
 - ✅ `P3.15` Cluster 0x487490 (23 unexplained functions) in the menu and state dispatch path: name roles
 - ⬜ `P3.15a` Name roles of menu-path functions 0x4861f0, 0x486580, 0x486950-0x486b30 (weak role lines)
 - ⬜ `P3.16` Tutorial: the three tutorial screens, what each step teaches and which level files they load
