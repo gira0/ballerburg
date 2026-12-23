@@ -1,1 +1,1 @@
-{"t": "Weapon reload: count the countdown adds per cannon shot (4 state-6 events) and find the state-1 producer at 0x4069de", "s": "todo", "p": 2}
+{"t": "Weapon reload: count the countdown adds per cannon shot (one state-6 event, count 1) and find the state-1 producer at 0x4069de", "s": "done", "p": 2}
