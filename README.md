@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**232 / 312 tasks done (74%)** `██████████████████████░░░░░░░░`
+**235 / 316 tasks done (74%)** `██████████████████████░░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -15,13 +15,13 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
 | P1 Static inventory | `██████████████░░░░░░` | 51/72 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `████████████████░░░░` | 40/49 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `████████████████░░░░` | 41/50 |
 | P3 Program structure | `███████████████░░░░░` | 19/25 |
-| P4 Game logic | `████████████████░░░░` | 84/106 |
-| P5 UI & content | `████████████░░░░░░░░` | 9/15 |
+| P4 Game logic | `████████████████░░░░` | 84/107 |
+| P5 UI & content | `████████████░░░░░░░░` | 10/16 |
 | P6 Networking & side programs | `██████████████░░░░░░` | 13/18 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `█████░░░░░░░░░░░░░░░` | 3/11 |
+| P8 Port | `███████░░░░░░░░░░░░░` | 4/12 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -154,7 +154,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - 🟥 `P2.9a` Find the campaign win flag and locked-level check (unlock rule address)
 - ✅ `P2.9b` Decode campaign status word DAT_0239995c writers (unlock bits)
 - ⬜ `P2.9c` Find where campaign mission completion is stored (block 1..31 of DAT_0239995c has no direct writer)
-- ⬜ `P2.10` ascaron.scripting.dll and menu_*.lua: which menus and game events call the Lua layer
+- ✅ `P2.10` ascaron.scripting.dll and menu_*.lua: which menus and game events call the Lua layer
+- ⬜ `P2.10a` Find the host that loads AutoData.cpr and runs menu_main.lua
 - ⬜ `P2.11` Archiver.dll: which game calls use it and which files it reads or writes
 - ✅ `P2.11a` Archiver.dll: game call sites and files it reads or writes
 - ⬜ `P2.11b` Archiver.dll: decode the archive format it reads
@@ -296,7 +297,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P4.18c` Unterstützen: runtime check of gold transfer amount and credit side
 - ⬜ `P4.19` Götterstatue (cell type 0x1c): effect on its owner and on the round end
 - ✅ `P4.19a` Götterstatue: effect on the owner is located; round end not found
-- ⬜ `P4.19b` Götterstatue: find the round-end reader and the owner of DAT_02378c70
+- 🟥 `P4.19b` Götterstatue: find the round-end reader and the owner of DAT_02378c70
+- ⬜ `P4.19c` Statue owner: callers of FUN_0040a450 and DAT_02378c70 at destruction
 - ⬜ `P4.20` Computer opponent decision logic beyond statistics: planner, target and weapon choice, purchases
 - ✅ `P4.21` Spielerverwaltung: create, select and delete player profiles and which record fields they set
 - ✅ `P4.21b` Spielerverwaltung: find the Spieler.dat save path and the delete-confirm trigger (screen 0x20)
@@ -319,7 +321,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P5.7` Options screen: every setting, its storage in settings.dat and its effect in code
 - ✅ `P5.7a` Trace WriteSettings callers and the 0x2399e07 byte meaning
 - ✅ `P5.7b` Trace WriteSettings callers and the 0x2399e07 byte meaning
-- ⬜ `P5.7c` Trace what 0x465930 gates and the 0x536a58 threshold table for byte 0x2399e07
+- ✅ `P5.7c` Trace what 0x465930 gates and the 0x536a58 threshold table for byte 0x2399e07
+- ⬜ `P5.7d` Find the probability rule in the comment gate 0x42bc60 and the Videos .sks name
 - ⬜ `P5.8` Videos: which game events play which video index (intro, campaign, Superwaffe clips)
 - ⬜ `P5.9` Extras menu: high scores, medals, records and best times: storage and screens
 
@@ -369,7 +372,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.0` Clean-room boundary and licence: port code is MIT, assets load from the user's own copy, no ported text/art/sound committed
 - ✅ `P8.1` Choose stack (TypeScript + Canvas/WebGL, or Godot web export)
 - ✅ `P8.2` Asset pipeline: converted assets from own extractor (never committed)
-- ⬜ `P8.2a` .6do/.7do model conversion
+- ✅ `P8.2a` .6do/.7do model conversion
+- ⬜ `P8.2b` .6do/.7do chunk-format models (131) and 2 unparsed payloads to glTF
 - ⬜ `P8.3` Game logic port; accept only when a headless test script passes: exact match for shot trajectories (tools_src/golden/shots.json) and terrain placement per seed (terrain_seeds.json), computer opponent inside the P7.3b statistical bands (ai_stats.json, no shot-by-shot AI check)
 - 🟥 `P8.3a` Port: reimplement the shot collision test 0x4019b0 so the port can decide where a shot lands (docs/spec/flight.md)
 - ⬜ `P8.3b` Decode the collision walk 0x401a5a-0x402ee0 and capture hit ticks to check it
