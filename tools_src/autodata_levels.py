@@ -81,7 +81,7 @@ def autodata_report(path):
 
 def campaign_records(main_path):
     d = open(main_path, 'rb').read()
-    recs, _ = H.walk(d)  # the game's record order (P8.3ch); cpr_dir_map.walk is one name off
+    recs, _ = H.walk(d)  # the game's record order (P8.3ch)
     odn = [r for r in recs if r['name'].endswith('.odn')]
     plateau = [r for r in recs if r['name'].startswith('Data\\Plateaus\\')]
     return d, odn, plateau

@@ -70,12 +70,12 @@ def report(out_dir, verbose=True):
 
 def selfcheck(out_dir):
     stats, plateau, level = report(out_dir, verbose=False)
-    # Counts from the local Main.cpr extraction (P2.3 manifest): 126 plateau entries with unique
-    # names, 73 Lv entries of which 70 are 0x144 bytes, and every plateau entry has a declared size.
-    assert stats['plateau_entries'] == 126, stats
+    # Counts from the local Main.cpr extraction (P2.3 manifest): 128 plateau entries with unique
+    # names, 74 Lv entries of which 71 are 0x144 bytes, and every plateau entry has a declared size.
+    assert stats['plateau_entries'] == 128, stats
     assert stats['plateau_unique_names'] == stats['plateau_entries'], stats
-    assert stats['level_entries'] == 73, stats
-    assert stats['level_at_0x144'] == 70, stats
+    assert stats['level_entries'] == 74, stats
+    assert stats['level_at_0x144'] == 71, stats
     assert 0 < stats['plateau_min_declared'] <= stats['plateau_max_declared'], stats
     # Each counted file exists on disk with its declared size.
     for n, e in plateau + level:

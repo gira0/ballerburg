@@ -16,11 +16,13 @@
 - Castle grid to world: 32 x 24 cells of 0x100 units, corner at the start cell, turned by the castle type; byte 0
   of the level record is the start-table level ([P8.5ee](../../notes/P8.5ee-castle-grid-frame.md)).
 - Castle layouts (`Data\Plateaus`): u32 words with a building type and a cell
-  ([P4.1](../../notes/P4.1-plateau-reader.md), [P4.5h](../../notes/P4.5h-palace-cell-writer.md)).
+  ([P4.1](../../notes/P4.1-plateau-reader.md), [P4.5h](../../notes/P4.5h-palace-cell-writer.md)). 145 lists: 128 packed,
+  17 raw ([P2.2k](../../notes/P2.2k-cpr-header-order.md)).
 - Campaign: four campaigns of eight levels, goals listed in [P2.9](../../notes/P2.9-campaign-goals.md).
 - Campaign records `Lv<chapter>_<level>_<k>.odn`: 58 with k=1, all 324 bytes. A second stage (k=2) is loaded for ten
-  levels only; six more k=2 records are never requested, three of them short (292 bytes). Header directory names must
-  be read in the game's order, offset before name ([P8.3ch](../../notes/P8.3ch-short-campaign-records.md)).
+  levels only; six more k=2 records are never requested, three of them short (292 bytes). Header directory names are
+  read in the game's order, offset before name ([P8.3ch](../../notes/P8.3ch-short-campaign-records.md), all tools since
+  [P2.2k](../../notes/P2.2k-cpr-header-order.md)).
 - Campaign unlock: level 1 of each campaign is always open; level n + 1 is listed once the profile has won level n of
   the same campaign. Locked levels are left out of the menu, not greyed
   ([P2.9a](../../notes/P2.9a-unlock-rule.md)).

@@ -89,6 +89,8 @@ export interface Flight {
   ticks: number;
   /** The cell where the shot hit the terrain (end 'hit' only). */
   hit?: [number, number];
+  /** True when the hit cell's flag byte has 0x80 (collision kind 8; end 'hit' only). */
+  flagged?: boolean;
 }
 
 /**
@@ -120,7 +122,7 @@ export function flight(
     if ((flag & (FLAG_HIT | FLAG_HIT_BIT)) !== 0) {
       const [hc, hr] = worldToCell(rec.hit[0], rec.hit[2]);
       addCell(hc, hr);
-      return { cells, end: 'hit', ticks: t, hit: [hc, hr] };
+      return { cells, end: 'hit', ticks: t, hit: [hc, hr], flagged: (flag & FLAG_HIT_BIT) !== 0 };
     }
     const [col, row] = worldToCell(pos[0], pos[2]);
     if (col < 0 || row < 0 || col >= VIEW_SIZE || row >= VIEW_SIZE) return { cells, end: 'left-view', ticks: t };
