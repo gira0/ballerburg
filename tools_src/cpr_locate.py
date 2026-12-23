@@ -217,7 +217,7 @@ def name_pages(data):
 
 
 def residual(data, ents, pages):
-    """Gaps after entries, name pages, the header (0..0x1020) and the Shading27 raw record."""
+    """Gaps after entries, name pages, the header (0..0x1020) and the raw sinelist.dat record."""
     cov = sorted([(e['off'], e['end']) for e in ents] +
                  [(e['off'], e['end']) for e in pages] +
                  [(0, 0x1020), (0xF240, 0xF240 + 8192)])
@@ -260,9 +260,9 @@ def selfcheck(path):
     pages = name_pages(data)
     res = residual(data, ents, pages)
     rb = sum(b - a for a, b in res)
-    print(f'name pages: {len(pages)}; residual after pages, header and Shading27: {len(res)} gaps, {rb} bytes')
-    # Shading27.dat (directory record at 0xF240, size 8192): 4096 u16 values, starts 0, 6, 13, 19
-    # (content not identified; not monotone, 1943 steps go down)
+    print(f'name pages: {len(pages)}; residual after pages, header and sinelist: {len(res)} gaps, {rb} bytes')
+    # sinelist.dat (raw record at 0xF240, size 8192): 4096 u16 values, starts 0, 6, 13, 19 (a sine table,
+    # P2.3d; 1943 steps go down)
     vals = struct.unpack_from('<4096H', data, 0xF240)
     assert vals[:4] == (0, 6, 13, 19) and sum(1 for i in range(4095) if vals[i + 1] < vals[i]) == 1943
     print('selfcheck ok')
