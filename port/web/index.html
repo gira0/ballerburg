@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ballerburg port: level view</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 1.5rem; background: #1b1d22; color: #e6e6e6; }
+  canvas { image-rendering: pixelated; width: 512px; height: 512px; border: 1px solid #444; }
+  #status { margin: 0.5rem 0; min-height: 1.2em; }
+  code { background: #2a2d34; padding: 0 0.25rem; }
+</style>
+</head>
+<body>
+<h1>Level view</h1>
+<p>Draws one level from your own copy of the game (P8.5a). Colours are placeholders: same texture id, same colour.
+Brightness is the height. No game art is on this page.</p>
+<div id="status">loading levels/Level00.hmm ...</div>
+<canvas id="view" width="128" height="128"></canvas>
+<script type="module">
+  import { parseHmm } from '../src/levelFiles.js';
+  import { levelToRgba, VIEW_SIZE } from '../src/levelView.js';
+
+  const status = document.getElementById('status');
+  const canvas = document.getElementById('view');
+  const ctx = canvas.getContext('2d');
+  try {
+    const res = await fetch('levels/Level00.hmm');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const grid = parseHmm(new Uint8Array(await res.arrayBuffer()));
+    const pixels = levelToRgba(grid);
+    ctx.putImageData(new ImageData(pixels, VIEW_SIZE, VIEW_SIZE), 0, 0);
+    const fills = grid.textureIds.reduce((n, t, i) => n + (t === 0xcd && grid.orientations[i] === 0xcd ? 1 : 0), 0);
+    status.textContent = `Level00: ${VIEW_SIZE} x ${VIEW_SIZE} cells, ${fills} fill cells.`;
+  } catch (err) {
+    status.textContent = `No level loaded (${err.message}). Run npm run build with extracted_out/ present, then serve dist/ over HTTP.`;
+  }
+</script>
+</body>
+</html>

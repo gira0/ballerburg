@@ -4,9 +4,11 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node scripts/build-page.mjs",
     "test": "tsc && node --test dist/test/*.test.js",
     "assets": "tsc && node dist/src/assetsCli.js"
   },
