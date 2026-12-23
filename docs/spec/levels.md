@@ -21,9 +21,11 @@
 - Campaign records `Lv<chapter>_<level>_<k>.odn`: 58 with k=1, all 324 bytes. A second stage (k=2) is loaded for ten
   levels only; six more k=2 records are never requested, three of them short (292 bytes). Header directory names must
   be read in the game's order, offset before name ([P8.3ch](../../notes/P8.3ch-short-campaign-records.md)).
+- Campaign unlock: level 1 of each campaign is always open; level n + 1 is listed once the profile has won level n of
+  the same campaign. Locked levels are left out of the menu, not greyed
+  ([P2.9a](../../notes/P2.9a-unlock-rule.md)).
 
 ## Unverified or open
 - The height lookup is not part of the golden vectors ([P7.3b](../../notes/P7.3b-terrain-seeds-ai-stats.md)).
 - Meaning of most fields of the 324-byte level records
   ([P2.5](../../notes/P2.5-level-record-fields.md)).
-- The campaign unlock rule's address (task P2.9a).
