@@ -3,6 +3,7 @@
 //   income.ts     per-turn income pots (P8.3cb)
 //   repair.ts     repair price and points (P8.3ca)
 //   damage.ts     direct hit damage per hit type and durability (P8.3d)
+//   construction.ts durability build-up of new cells over the build time (P8.3if)
 //   collision.ts  shot collision walk 0x4019b0 (P8.3a)
 // The rules are the ported ones. The glue between them is marked UNVERIFIED where the EXE has not been
 // checked at run time (see the notes file for the list and the follow-up P8.3ka):
@@ -22,6 +23,7 @@
 // No game bytes are copied here: tables are passed in by the caller.
 
 import { CELL, FLAG_HIT, collide, type CollisionTables, type ShotRecord } from './collision.js';
+import { stepConstruction, type Construction } from './construction.js';
 import { applyDirectHit, fullDurability } from './damage.js';
 import { buildingCost } from './economy.js';
 import { applyIncome, NO_GATES, type IncomeGates, type IncomeState } from './income.js';
@@ -88,6 +90,8 @@ export interface Cell {
   z: number;
   durability: number;
   alive: boolean;
+  /** Set while the cell is being built (construction.ts). */
+  construction?: Construction;
 }
 
 export interface SideSetup {
@@ -165,7 +169,7 @@ export function newMatch(cfg: MatchConfig): Match {
       limitMinutes: s.limitMinutes ?? rules?.limitMinutes ?? 0,
       economy,
       gates: s.gates ?? NO_GATES,
-      cells: s.cells.map((c) => ({ ...c })),
+      cells: s.cells.map((c) => ({ ...c, ...(c.construction && { construction: { ...c.construction } }) })),
       income: { base: s.turnBase, cash: economy ? s.cash : 0, pots: [0, 0, 0, 0] },
     };
   });
@@ -219,10 +223,18 @@ function payIncome(m: Match): void {
   });
 }
 
-/** Advance one game tick: the turn check (turns.ts) and the round check. Returns true when the match is over. */
+/** One build tick for every live cell. The owner flags are 0: research is not modelled in the match. */
+function buildCells(m: Match): void {
+  for (const side of m.sides) {
+    for (const cell of side.cells) if (cell.alive) stepConstruction(cell, m.tick);
+  }
+}
+
+/** Advance one game tick: construction, the turn check (turns.ts) and the round check. Returns true when the match is over. */
 export function tickMatch(m: Match): boolean {
   if (m.result.over) return true;
   m.tick += 1;
+  buildCells(m);
   const next = stepTurn(m.turn, m.tick, m.chapter, m.level);
   if (next !== m.turn) {
     m.turn = next;
@@ -342,6 +354,7 @@ export function repair(m: Match, side: number, cellIndex: number): { units: numb
   const s = m.sides[side]!;
   const cell = s.cells[cellIndex];
   if (cell === undefined || !cell.alive) throw new Error('no live cell at that index');
+  if (cell.construction !== undefined) return { units: 0, spend: 0 }; // refused and refunded (0x406b3e, 0x486f01)
   if (!s.economy) return { units: 0, spend: 0 }; // Action: no repair (mode gate, P8.3n)
   if (buildingCost(cell.type) === undefined) return { units: 0, spend: 0 };
   const max = fullDurability(cell.type);

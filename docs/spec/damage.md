@@ -33,7 +33,9 @@
   flag 0x2378ca0 is clear, otherwise 0. During the build time (int16 table 0x535090, times 16 ticks) it rises evenly and ends at
   exactly the full value. LAN build records carry the same tick count
   ([P8.3ia](../../notes/P8.3ia-new-cell-durability.md), [P8.3ie](../../notes/P8.3ie-lan-build-gate-word.md)).
-  The rise is not ported yet (P8.3if).
+  Ported in `port/src/construction.ts`. Damage taken during the build stays, a building site cannot be repaired, and
+  with Mauerausbau (player flag 0x2) small walls and towers become large ones at the end of the build, with their
+  durability scaled ([P8.3if](../../notes/P8.3if-durability-build-up.md), functions emulated, not checked in play).
 - Hits of other classes use the 10-byte records at 0x5356f0
   ([P4.4d](../../notes/P4.4d-non-cell-hit.md), [P4.4e](../../notes/P4.4e-object-list-loop.md),
   [P4.4h](../../notes/P4.4h-index-t-source.md)).
