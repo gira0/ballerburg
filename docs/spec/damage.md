@@ -17,6 +17,10 @@
 - Area hit with zero damage skips the cell (0x405950 `je 0x405bdb`), even at durability 0; direct hit with zero damage removes a cell at durability 0 ([P8.3l](../../notes/P8.3l-area-hit-port.md)).
 - Ported: `port/src/damage.ts` (tables, `applyDirectHit`, `applyAreaHit`, `isBelowHalfDurability`), tests in
   `port/test/damage.test.ts`, table reader `tools_src/cell_damage_tables.py --selfcheck`.
+- Removing a cell also removes every weapon on its footprint. Removing a size-3 weapon (Katapult, Feuerkatapult,
+  Langer Fritz, Heisse Gina, Trebuchet, Arcaballista, Dicke Luise, Hoellenorgel) also removes the platform cell under
+  it, without a ruin. A normal removal leaves a ruin except for type 0x10
+  ([P8.3lca](../../notes/P8.3lca-removal-callees.md), functions emulated, not checked in play).
 - Hits of other classes use the 10-byte records at 0x5356f0
   ([P4.4d](../../notes/P4.4d-non-cell-hit.md), [P4.4e](../../notes/P4.4e-object-list-loop.md),
   [P4.4h](../../notes/P4.4h-index-t-source.md)).
