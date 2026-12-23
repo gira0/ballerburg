@@ -74,7 +74,8 @@ def scatter_layer(rng, table, total, count, layer):
             # Original: T[-1] is the word before the malloc'd table (FUN_004d2b3f(40000)), and for j >= 1
             # the never-written column 63 of the heap block. Neither is determined by the seed, so this
             # models them as 0 (the zero-filled table; Python's negative index hits zeros too).
-            # Two golden seeds reach this once (28533, 41880): unverified, see notes/P8.3g-terrain-port.md.
+            # About half the golden seeds reach this 1-4 times; five game-checked seeds with such reads match the game
+            # (notes/P8.3hb-terrain-k0-correction.md).
             ZERO_READS[0] += 1
         # row search in column k-1: first j with r <= T[k-1, j]; capped at 63
         j = 0
