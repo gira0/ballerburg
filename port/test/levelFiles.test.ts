@@ -5,7 +5,6 @@ import { fileURLToPath } from 'node:url';
 import {
   GRID_CELLS,
   LEVEL_RECORD_NAMES,
-  LOADER_NAME,
   LOADER_READ_SIZE,
   LevelFormatError,
   RECORD_SIZE,
@@ -15,8 +14,8 @@ import {
 } from '../src/levelFiles.js';
 
 // synthetic data only, no game bytes
-test('parses a synthetic .hmm record: count, heights, texture id and orientation', () => {
-  const bytes = new Uint8Array(RECORD_SIZE.hmm);
+test('parses a synthetic grid record (pln): count, heights, texture id and orientation', () => {
+  const bytes = new Uint8Array(RECORD_SIZE.pln);
   const view = new DataView(bytes.buffer);
   view.setUint32(0, GRID_CELLS, true);
   view.setInt16(4, -300, true); // cell 0, table A
@@ -33,33 +32,26 @@ test('parses a synthetic .hmm record: count, heights, texture id and orientation
   assert.equal(countFillCells(grid), 1);
 });
 
-test('rejects a .hmm record of the wrong size or count', () => {
-  assert.throws(() => parseHmm(new Uint8Array(12288)), LevelFormatError);
-  const bytes = new Uint8Array(RECORD_SIZE.hmm);
+test('rejects a grid record of the wrong size or count', () => {
+  assert.throws(() => parseHmm(new Uint8Array(RECORD_SIZE.tre)), LevelFormatError);
+  assert.throws(() => parseHmm(new Uint8Array(RECORD_SIZE.hmm)), LevelFormatError); // the 4096-byte flags record
+  const bytes = new Uint8Array(RECORD_SIZE.pln);
   new DataView(bytes.buffer).setUint32(0, 16383, true);
   assert.throws(() => parseHmm(bytes), LevelFormatError);
 });
 
-test('loader read sizes follow the one-step cycle of the CPR names', () => {
+test('loader read sizes equal the sizes of the CPR records with the same name', () => {
   for (const name of LEVEL_RECORD_NAMES) {
-    assert.equal(RECORD_SIZE[name], LOADER_READ_SIZE[LOADER_NAME[name]], name);
+    assert.equal(RECORD_SIZE[name], LOADER_READ_SIZE[name], name);
   }
   assert.equal(LOADER_READ_SIZE.pln, 65540);
 });
 
-// Real media: needs extracted/ (./setup.sh) and the CPR manifest from tools_src/cpr_extract.py.
+// Real media: needs extracted/ (./setup.sh) and the port's asset output (npm run assets in port/).
 const root = fileURLToPath(new URL('../../../', import.meta.url)); // dist/test/ -> repository root
-const manifestPath = `${root}extracted_out/cpr/Main/manifest.json`;
+const manifestPath = `${root}extracted_out/port/cpr/manifest.json`;
 const haveMedia = existsSync(`${root}extracted/Data/Main.cpr`) && existsSync(manifestPath);
-const skipReason = 'no local media: run ./setup.sh and python3 -I tools_src/cpr_extract.py extracted/Data/Main.cpr --out extracted_out/cpr/Main';
-
-// Exceptions to the one-step rule, as in notes/P2.4e-pln-tre-size-mismatch.md (level, CPR name) -> size or null (missing).
-const EXCEPTIONS = new Map<string, number | null>([
-  ['07.hmm', 12288],
-  ['07.pln', 106],
-  ['08.him', null],
-  ['27.tre', 2546199],
-]);
+const skipReason = 'no local media: run ./setup.sh, then npm run assets in port/';
 
 interface Found {
   level: number;
@@ -84,45 +76,42 @@ function findRecords(): Found[] {
   return out;
 }
 
-test('local media: 28 level slots, record sizes match the loader cycle', { skip: haveMedia ? false : skipReason }, () => {
+test('local media: 28 levels, each with all five records at the size of its name', { skip: haveMedia ? false : skipReason }, () => {
   const found = findRecords();
   const levels = new Set(found.map((f) => f.level));
-  assert.equal(levels.size, 28, 'level count');
-  assert.deepEqual([...levels].sort((a, b) => a - b), Array.from({ length: 28 }, (_, i) => i));
+  assert.deepEqual([...levels].sort((a, b) => a - b), Array.from({ length: 28 }, (_, i) => i), 'level numbers');
 
   const slots = new Map(found.map((f) => [`${String(f.level).padStart(2, '0')}.${f.name}`, f]));
   let matched = 0;
-  const seen = new Map<string, number | null>();
   for (let lv = 0; lv < 28; lv++) {
     for (const name of LEVEL_RECORD_NAMES) {
       const key = `${String(lv).padStart(2, '0')}.${name}`;
       const f = slots.get(key);
-      if (EXCEPTIONS.has(key)) {
-        seen.set(key, f ? f.size : null);
-        continue;
-      }
       assert.ok(f, `${key} missing`);
       assert.equal(f.size, RECORD_SIZE[name], `${key} size`);
       matched++;
     }
   }
-  assert.equal(matched, 136, 'matching slots');
-  assert.deepEqual(seen, EXCEPTIONS, 'exceptions');
+  assert.equal(matched, 140, 'matching slots');
 });
 
-test('local media: every full .hmm parses to 16384 cells with 255 fill cells', { skip: haveMedia ? false : skipReason }, () => {
-  const hmms = findRecords().filter((f) => f.name === 'hmm' && f.size === RECORD_SIZE.hmm);
-  assert.equal(hmms.length, 27, 'full hmm records');
-  for (const f of hmms) {
+test('local media: every level grid (pln) parses to 16384 cells with 255 fill cells', { skip: haveMedia ? false : skipReason }, () => {
+  const grids = findRecords().filter((f) => f.name === 'pln');
+  assert.equal(grids.length, 28, 'grid records');
+  for (const f of grids) {
     const grid = parseHmm(readFileSync(f.path));
     assert.equal(grid.count, GRID_CELLS, `${f.level}`);
     assert.equal(countFillCells(grid), 255, `level ${f.level} fill cells`);
   }
 });
 
-test('local media: Level07.hmm is the known short record and is refused', { skip: haveMedia ? false : skipReason }, () => {
-  const f = findRecords().find((r) => r.level === 7 && r.name === 'hmm');
-  assert.ok(f, 'Level07.hmm present');
-  assert.equal(f.size, 12288);
-  assert.throws(() => parseHmm(readFileSync(f.path)), LevelFormatError);
+test('local media: Level07 has a full grid (pln) and a 4096-byte flags record (hmm)', { skip: haveMedia ? false : skipReason }, () => {
+  const records = findRecords().filter((r) => r.level === 7);
+  const grid = records.find((r) => r.name === 'pln');
+  const flags = records.find((r) => r.name === 'hmm');
+  assert.ok(grid, 'Level07.pln present');
+  assert.ok(flags, 'Level07.hmm present');
+  assert.equal(grid.size, RECORD_SIZE.pln);
+  assert.equal(flags.size, RECORD_SIZE.hmm);
+  assert.throws(() => parseHmm(readFileSync(flags.path)), LevelFormatError);
 });
