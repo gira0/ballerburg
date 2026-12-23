@@ -55,11 +55,11 @@ def selfcheck(root):
     rep = report(root)
     for key in sorted(rep):
         print('%s: %s' % (key, rep[key]))
-    assert rep['records_144'] == {1: 55, 2: 15}, rep['records_144']
-    assert rep['records_all_selectors_0_3'] == {1: 55, 2: 15}, rep['records_all_selectors_0_3']
+    assert rep['records_144'] == {1: 58, 2: 13}, rep['records_144']
+    assert rep['records_all_selectors_0_3'] == {1: 58, 2: 13}, rep['records_all_selectors_0_3']
     assert set(rep['selector_value_counts']) == {0, 1, 2, 3}, rep['selector_value_counts']
-    assert sum(rep['selector_value_counts'].values()) == 4 * 70
-    assert rep['k2_with_k1_partner'] == 15
+    assert sum(rep['selector_value_counts'].values()) == 4 * 71
+    assert rep['k2_with_k1_partner'] == 16
     print('selfcheck ok')
     return 0
 

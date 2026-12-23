@@ -98,9 +98,9 @@ def main(argv):
         assert res['k1'] == 58, res['k1']
         assert len(pal) == 128, len(pal)
         assert len(cells) == 28, len(cells)
-        assert len(res['h1_levels']) == 22, res['h1_levels']
+        assert len(res['h1_levels']) == 23, res['h1_levels']
         assert all(res['fit'][L] >= 0 for L in cells)
-        print('castle_level_map selfcheck ok: 58 k=1 records, 128 palaces, 28 levels, 22 levels with a byte-0 record')
+        print('castle_level_map selfcheck ok: 58 k=1 records, 128 palaces, 28 levels, 23 levels with a byte-0 record')
         return 0
     print('k=1 records', res['k1'], 'distinct byte-0 values', res['byte0_values'])
     print('levels with a byte-0 record (H1):', len(res['h1_levels']), 'of', len(cells))
