@@ -118,7 +118,9 @@ function scatterLayer(
     if (k === 0) {
       // The original reads T[-1]: the word before the malloc'd table, and for j >= 1 a never-written
       // heap word. Neither is determined by the seed, so both are modelled as 0 (same as terrain_rng.py).
-      // Unverified; 2 golden seeds reach it once (notes/P8.3g-terrain-port.md).
+      // About half the golden seeds reach it (2-4 times each). Five of the seven game-checked seeds
+      // (12345, 14839, 30000, 47173, 65535) do, and their placements match the game (notes/P8.3hb-terrain-k0-correction.md).
+
       counter.zeroReads++;
     }
     // row: first j with r <= T[k-1, j]
