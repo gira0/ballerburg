@@ -1,5 +1,5 @@
 // Headless smoke test of the browser match (P8.5e): loads the page from dist/web, picks the user's own converted
-// folder (npm run assets writes it) and Ballerburg.exe, plays a match to a palace removal and prints only counts.
+// folder (npm run assets writes it) and Ballerburg.exe, plays a match to its end and prints only counts.
 // Usage (after `npm run build`):
 //   node scripts/play-smoke.cjs <path to extracted_out/port/cpr> <path to Ballerburg.exe>
 // Needs Playwright (the environment's copy works from any directory; otherwise `npm i -D playwright` first).
@@ -43,20 +43,26 @@ server.listen(0, '127.0.0.1', async () => {
     await page.click('#start');
     await page.waitForFunction(() => window.ballerburgPlay.state() !== null);
 
-    const weapons = await page.evaluate(() => window.ballerburgPlay.weapons.map((w) => w.type));
     // Buy through the button once (the first choice in the menu), then check the log line.
     await page.click('#buyBtn');
-    const bought = (await page.evaluate(() => window.ballerburgPlay.log())).some((l) => /^Bought type/.test(l));
+    const bought = (await page.evaluate(() => window.ballerburgPlay.log())).some((l) => /^Bought: /.test(l));
     if (!bought) throw new Error('the Buy button did not buy anything');
-    let shots = 0;
-    let state = await page.evaluate(() => window.ballerburgPlay.state());
-    while (!state.over && shots < 3000) {
-      // Human turn: aim at the CPU palace with the next weapon and fire; the CPU plays inside the call.
-      const weapon = weapons[shots % weapons.length];
-      await page.evaluate((w) => window.ballerburgPlay.aimAtCpu(w), weapon);
-      state = await page.evaluate((w) => window.ballerburgPlay.fire(w), weapon);
-      shots += 1;
-    }
+    // The clock runs by itself: the time in the page must grow without a click.
+    const early = (await page.evaluate(() => window.ballerburgPlay.state())).tick;
+    await page.waitForFunction((t) => window.ballerburgPlay.state().tick > t + 10, early, { timeout: 5000 });
+    // Then the script runs ahead: every loaded weapon aims at the CPU palace and fires.
+    const state = await page.evaluate(() => {
+      const play = window.ballerburgPlay;
+      for (let i = 0; !play.state().over && i < 6000; i++) {
+        for (const w of play.weapons()) {
+          if (w.refusal !== undefined) continue;
+          play.aimAtCpu(w.slot);
+          play.fire(w.slot);
+        }
+        play.run(16);
+      }
+      return play.state();
+    });
     const log = await page.evaluate(() => window.ballerburgPlay.log());
     const hud = await page.textContent('#hud');
     const result = await page.textContent('#result');
@@ -65,9 +71,9 @@ server.listen(0, '127.0.0.1', async () => {
     }));
     console.log(JSON.stringify({
       over: state.over,
-      turns: state.turn,
-      salvosByYou: state.fired[0],
-      salvosByCpu: state.fired[1],
+      ticks: state.tick,
+      shotsByYou: state.fired[0],
+      shotsByCpu: state.fired[1],
       palaceHp: state.palaceHp,
       result,
       hud,
