@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**268 / 358 tasks done (74%)** `██████████████████████░░░░░░░░`
+**273 / 364 tasks done (75%)** `██████████████████████░░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -15,13 +15,13 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
 | P1 Static inventory | `██████████████░░░░░░` | 52/73 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 44/53 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 45/54 |
 | P3 Program structure | `████████████████░░░░` | 21/27 |
-| P4 Game logic | `████████████████░░░░` | 94/119 |
-| P5 UI & content | `█████████████░░░░░░░` | 11/17 |
+| P4 Game logic | `████████████████░░░░` | 96/121 |
+| P5 UI & content | `█████████████░░░░░░░` | 12/18 |
 | P6 Networking & side programs | `███████████████░░░░░` | 15/20 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `███████████░░░░░░░░░` | 18/33 |
+| P8 Port | `███████████░░░░░░░░░` | 19/35 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -162,7 +162,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P2.11` Archiver.dll: which game calls use it and which files it reads or writes
 - ✅ `P2.11a` Archiver.dll: game call sites and files it reads or writes
 - ✅ `P2.11b` Archiver.dll: decode the archive format it reads
-- ⬜ `P2.11c` Archiver.dll: header unit table at 0x20, BAUM reader, write path
+- ✅ `P2.11c` Archiver.dll: header unit table at 0x20, BAUM reader, write path
+- ⬜ `P2.11cb` Archiver.dll: BAUM reader (vtable slot +8) and write path (tmp_%s, arch_)
 - ✅ `P2.12` Vto.dll, aim.dll and Geometry.dll: exports used by the EXE and their role in the game
 - ✅ `P2.12b` Vto.dll: .sks video container and what SKDN_RenderVideoFrame writes
 - ⬜ `P2.12c` sgl texture lock layout and Vto decode target for .sks frames (SKDN_RenderVideoFrame)
@@ -307,14 +308,16 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P4.18a` Unterstützen: menu entry, page state and list draw
 - 🟥 `P4.18b` Unterstützen: gold transfer click handler and fields
 - ⬜ `P4.18c` Unterstützen: runtime check of gold transfer amount and credit side
-- ⬜ `P4.19` Götterstatue (cell type 0x1c): effect on its owner and on the round end
+- ✅ `P4.19` Götterstatue (cell type 0x1c): effect on its owner and on the round end
 - ✅ `P4.19a` Götterstatue: effect on the owner is located; round end not found
 - 🟥 `P4.19b` Götterstatue: find the round-end reader and the owner of DAT_02378c70
 - ✅ `P4.19c` Statue owner: callers of FUN_0040a450 and DAT_02378c70 at destruction
-- ⬜ `P4.19d` Statue hit: which player DAT_02378c70 is at destruction (state-6 slot vs hit record 0x23c1ea8)
+- 🟥 `P4.19d` Statue hit: which player DAT_02378c70 is at destruction (state-6 slot vs hit record 0x23c1ea8)
+- ⬜ `P4.19e` Statue owner check: is DAT_02378c70 the struck Statue's owner at destruction (runtime capture)
 - ✅ `P4.20` Computer opponent decision logic beyond statistics: planner, target and weapon choice, purchases
 - ✅ `P4.20a` Decode AI build step FUN_0041c6a0 and the candidate order in FUN_0041aaa0
-- ⬜ `P4.20b` Name the build-step window score and the AI counters 0x14..0x16 (FUN_0041c6a0, FUN_0041aaa0)
+- ✅ `P4.20b` Name the build-step window score and the AI counters 0x14..0x16 (FUN_0041c6a0, FUN_0041aaa0)
+- ⬜ `P4.20c` Check build placement threshold (-2) and grid penalty at runtime
 - ✅ `P4.21` Spielerverwaltung: create, select and delete player profiles and which record fields they set
 - ✅ `P4.21b` Spielerverwaltung: find the Spieler.dat save path and the delete-confirm trigger (screen 0x20)
 - ✅ `P4.21c` Spielerverwaltung: find the button code and screen that select table group 9 (state 0x20 delete trigger)
@@ -342,7 +345,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P5.7b` Trace WriteSettings callers and the 0x2399e07 byte meaning
 - ✅ `P5.7c` Trace what 0x465930 gates and the 0x536a58 threshold table for byte 0x2399e07
 - ⬜ `P5.7d` Find the probability rule in the comment gate 0x42bc60 and the Videos .sks name
-- ⬜ `P5.8` Videos: which game events play which video index (intro, campaign, Superwaffe clips)
+- ✅ `P5.8` Videos: which game events play which video index (intro, campaign, Superwaffe clips)
+- ⬜ `P5.8a` Trace the events that enter video state 31 (Superwaffe), the E1 start flag and the chapter-end player flag
 - ⬜ `P5.9` Extras menu: high scores, medals, records and best times: storage and screens
 
 </details>
@@ -396,7 +400,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.2a` .6do/.7do model conversion
 - ✅ `P8.2b` .6do/.7do chunk-format models (131) and 2 unparsed payloads to glTF
 - 🟥 `P8.2c` Decode the chunk face stream (tags 0x80000005/6) of the 131 chunk models
-- ⬜ `P8.2d` Find the consumer of chunk tags 0x80000005/6 in d3d_Dll.dll (draw call or point-only path)
+- 🟥 `P8.2d` Find the consumer of chunk tags 0x80000005/6 in d3d_Dll.dll (draw call or point-only path)
+- ⬜ `P8.2e` Trace obj+0x140 transform buffer 0x506d4d8 to a triangle draw call
 - ⬜ `P8.3` Game logic port; accept only when a headless test script passes: exact match for shot trajectories (tools_src/golden/shots.json) and terrain placement per seed (terrain_seeds.json), computer opponent inside the P7.3b statistical bands (ai_stats.json, no shot-by-shot AI check)
 - 🟥 `P8.3a` Port: reimplement the shot collision test 0x4019b0 so the port can decide where a shot lands (docs/spec/flight.md)
 - ✅ `P8.3b` Decode the collision walk gates 0x401a2a-0x40296b (static; hit ticks not needed)
@@ -404,7 +409,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P8.3bb` Confirm level table source at run time: heights and flags for one level, and Level 08 (local capture)
 - ✅ `P8.3c` Port: economy cost table from verified building types, with a unit test
 - ✅ `P8.3ca` Economy: name types 14 and 23 and trace income and repair (0x486db0)
-- ⬜ `P8.3cb` Find writer of cell type 14/23 and the income mode table (P8.3ca follow-up)
+- ✅ `P8.3cb` Find writer of cell type 14/23 and the income mode table (P8.3ca follow-up)
+- ⬜ `P8.3cc` Name the letter-mask loop and build-order string of the income routine
 - ✅ `P8.3d` Port: cell durability by hit type (direct, area, id decode) with unit tests
 - ✅ `P8.3e` Port turn order and round end (port/src/turns.ts, headless test)
 - ✅ `P8.3g` Port: terrain placement per seed (scatter FUN_004013f0) in TypeScript, checked against the golden seeds
