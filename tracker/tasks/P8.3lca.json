@@ -1,1 +1,1 @@
-{"t": "Decode removal callees 0x42c220 (type switch, assert 0x42bc60), 0x406220 (footprint hit), tail 0x4077d0/0x44a490 and jump table 0x40620c", "s": "todo"}
+{"t": "Decode removal callees 0x42c220 (type switch, assert 0x42bc60), 0x406220 (footprint hit), tail 0x4077d0/0x44a490 and jump table 0x40620c", "s": "done"}
