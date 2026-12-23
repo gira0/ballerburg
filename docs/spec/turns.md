@@ -13,6 +13,10 @@
   0x4163f0 runs every 32 ticks; in its network branch, `flag[local side] == 0xff` opens the screen (0x41744c to
   0x417466). Left click shows the next castle, right drag turns, both buttons zoom. No message type is involved, and
   it cannot happen in solo or HotSeat play ([P6.5b](../../notes/P6.5b-ghost-view-reader.md)).
+- LAN orders (static reading): the peer that gives an order writes a 12 to 28 byte record, and every peer queues the action
+  when the record returns in the host's turn packet. Record layouts for upgrade, demolish, steer, fire, cancel research and
+  send gold are in [P1.10j](../../notes/P1.10j-open-functions.md), packets and the 8-tick turn in
+  [P6.5](../../notes/P6.5-lan-messages.md).
 
 ## Unverified or open
 - Finishing a Superwaffe (building type 0x11) also ends the round by static reading: the builder's team gets the win
@@ -23,6 +27,6 @@
 - Time limit unit ([P8.3j](../../notes/P8.3j-match-end-port.md), static): the code compares the tick block
   `[0x2378c54] >> 4` with `byte * 60`. The tick is per main-loop pass, so the unit is not seconds until the runtime
   check (P8.3ja).
-- LAN turn sync is not analysed ([P6.1](../../notes/P6.1-multiplayer-protocol.md), task P6.5).
+- LAN turn sync is known from static reading only ([P6.5](../../notes/P6.5-lan-messages.md)); no session was captured.
 - Three and four sides in HotSeat are not checked at runtime.
 - No golden vectors for turn order (task P7.7).
