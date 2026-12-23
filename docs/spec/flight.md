@@ -15,12 +15,11 @@
 - Wind in a match: captured matches had zero wind, so wind is verified only with the range tables' test wind
   ([P7.2](../../notes/P7.2-shot-physics.md), [P7.1b](../../notes/P7.1b-two-human-wind-modes-weapons.md)).
   **Pending** (PR 254, branch `rea/P7.1d`): the menu settings Windstärke and Windänderung build the wind table.
-- Collision (0x4019b0) is not reimplemented, so the port cannot decide where a shot lands. The gates after the
-  world bounds are now read (P8.3b, [notes](../../notes/P8.3b-collision-walk.md)): a flat-height test at the start
-  (0x10000000), a 1024-unit grid walk with a diagonal split per cell, a hit test per cell against a height table,
-  and returns 0x10000000 / 0x80000000 (hit), 0x40000000 (left the world), 0 (none). The walk needs two level tables
-  (corner heights `DAT_02398518`, cell flags `DAT_02399870`) that are loaded at run time, so the port still lacks
-  their source (follow-up P8.3ba).
+- Collision (0x4019b0) is ported as a cell walk (`port/src/collision.ts`, notes/P8.3a-collision-walk-port.md): start test,
+  1024-unit cells split by the diagonal, hit band 0 <= y - surface < 0x2000, end test below the surface, flags 0x10000000 /
+  0x80000000 (hit, cell bit 0x80) and 0x40000000 (left the world). Tables come from the level files (`loadCollisionTables`,
+  notes/P8.3ba-collision-tables.md). **Unverified at run time**: no captured hit tick or point, so tie-breaking at cell corners
+  and the last unit of the hit point may differ from the game (follow-up P8.3ab, local capture).
 - Types 0x30 and 0x33 and the spiral types are outside the model ([P7.2](../../notes/P7.2-shot-physics.md)).
 - Wine only; no native Windows comparison.
 
