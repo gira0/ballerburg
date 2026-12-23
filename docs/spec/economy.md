@@ -25,6 +25,11 @@
 - The port's copy of this table, with store addresses: [`port/src/economy.ts`](../../port/src/economy.ts) ([P8.3c](../../notes/P8.3c-economy-cost-table.md)).
 - Ids 14 and 23 (cost 1200) have no building model and are not named
   ([P4.6g](../../notes/P4.6g-building-types-14-23.md)).
+
+## Repair (verified by decompile, [P8.3ca](../../notes/P8.3ca-repair-income.md))
+- FUN_00486db0 (0x486db0) repairs a cell. Durability is the cell byte at +4, the maximum is `0x53516c + type`.
+  Missing share times cost times 75 % is the price. Money is taken from cash first, then the Girokonto, and the
+  whole spendable sum goes when it is short. The port rule is `port/src/repair.ts` (tested in `port/test/repair.test.ts`).
 - The build menu stores the id and the buy handler queues it
   ([P4.6j](../../notes/P4.6j-menu-to-placement.md)).
 - Research (Waffenausbau) uses cost ids 106 to 109, not 14 and 23 (108 from
@@ -39,9 +44,9 @@
 - Weapon names for ids from 0x22 up: [P4.6l](../../notes/P4.6l-cost-ids-34-53-names.md).
 
 ## Unverified or open
-- Income is not traced ([P4.6](../../notes/P4.6-economy-gold.md)).
 - Start value and meaning of WEAPON_REMOVED (0x237f495) at turn start: runtime only (P7).
 - Gold cap 2000 without a Schatzkammer: manual only. The EXE has one clamp to 2000 (0x46cf40, a menu toggle with flag +0x14d), not linked to the rule ([P4.22a](../../notes/P4.22a-hit-types-caps.md)).
 - Tax 40 % and up to 10 peasants per farm: manual only, no constant found ([P4.22a](../../notes/P4.22a-hit-types-caps.md), [P0.4](../../notes/P0.4-manual-readme.md)).
-- Repair or sale (0x486db0) and the second money pool are inferred ([P4.6](../../notes/P4.6-economy-gold.md)).
+- Income: the per-turn routine is FUN_00418fc0 (0x4191ca) with four pots capped at 3000; its percentage mode index and the building and 0x11 gates are not named ([P8.3ca](../../notes/P8.3ca-repair-income.md), follow-up P8.3cb).
+- Types 14 and 23: no writer of a cell with these types was found; names stay open ([P8.3ca](../../notes/P8.3ca-repair-income.md)).
 - No golden vectors for the economy (task P7.6).
