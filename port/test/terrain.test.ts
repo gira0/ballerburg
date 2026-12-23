@@ -121,19 +121,21 @@ test(
   { skip: tre ? false : 'no local media: run ./setup.sh and cpr_extract.py (see notes/P8.3g-terrain-port.md)' },
   () => {
     const seeds = [...new Set(golden.pairs.map((p) => p.seed))];
-    // seeds whose column search hits k == 0 once (T[-1] modelled as 0, unverified): notes/P8.3g-terrain-port.md
-    const UNVERIFIED_K0 = [28533, 41880];
-    const k0 = seeds.filter((s) => scatter(tre!, s, 2000).zeroReads > 0).sort((a, b) => a - b);
-    assert.deepEqual(k0, UNVERIFIED_K0);
+    // The k == 0 reads (T[-1] modelled as 0) are not a rare case: about half the golden seeds hit them
+    // (notes/P8.3hb-terrain-k0-correction.md). The expected set comes from the Python reference, not from a list here.
+    const k0Ts = seeds.filter((s) => scatter(tre!, s, 2000).zeroReads > 0).sort((a, b) => a - b);
     const py = `
 import sys, json, hashlib
 sys.path.insert(0, sys.argv[1])
 import terrain_rng as t
 tre = open(sys.argv[2], 'rb').read()[:0x3000]
-out = {}
+out = {'digest': {}, 'zero': []}
 for s in json.loads(sys.argv[3]):
+    t.ZERO_READS[0] = 0
     pts, _ = t.scatter(tre, s, 2000)
-    out[str(s)] = hashlib.sha256(''.join(f'{x},{y},{l};' for x, y, l in pts).encode()).hexdigest()
+    if t.ZERO_READS[0] > 0:
+        out['zero'].append(s)
+    out['digest'][str(s)] = hashlib.sha256(''.join(f'{x},{y},{l};' for x, y, l in pts).encode()).hexdigest()
 print(json.dumps(out))
 `;
     const tmp = `${root}extracted_out/terrain-parity-tre.bin`;
@@ -142,10 +144,11 @@ print(json.dumps(out))
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
     });
-    const ref = JSON.parse(raw) as Record<string, string>;
+    const ref = JSON.parse(raw) as { digest: Record<string, string>; zero: number[] };
+    assert.deepEqual(k0Ts, [...ref.zero].sort((a, b) => a - b), 'seeds with a k == 0 read: TypeScript vs Python');
     for (const s of seeds) {
       const got = digest(scatter(tre!, s, 2000).placements);
-      assert.equal(got, ref[String(s)], `seed ${s}`);
+      assert.equal(got, ref.digest[String(s)], `seed ${s}`);
     }
   },
 );
