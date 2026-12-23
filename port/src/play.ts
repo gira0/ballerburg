@@ -67,6 +67,8 @@ export interface Game {
   seen: number;
   /** Shots fired by the human and by the CPU. */
   fired: [number, number];
+  /** Called after every shot of either side (the page's sounds, soundPlayer.ts). */
+  onShot?: (shot: FiredShot) => void;
 }
 
 /** Cell origin in world units of a view cell (the cell covers [origin, origin + CELL)). */
@@ -178,6 +180,18 @@ export interface ShotOutcome {
   report: HitReport | null;
 }
 
+export interface FiredShot extends ShotOutcome {
+  weapon: number;
+  /** The castle cell the shot struck: its view cell and type. Undefined when the shot hit no castle. */
+  struck?: { cell: [number, number]; type: number };
+}
+
+function reportShot(g: Game, weapon: number, outcome: ShotOutcome): void {
+  const { report } = outcome;
+  const cell = report ? g.match.sides[report.target]!.cells[report.cell]! : undefined;
+  g.onShot?.({ ...outcome, weapon, ...(cell && { struck: { cell: viewCellOf(cell), type: cell.type } }) });
+}
+
 /** The human fires one shot with the page's aim. The turn then passes to the CPU and back. */
 export function humanShot(g: Game, weapon: number, aim: Aim): ShotOutcome {
   if (isOver(g)) throw new Error('The round is over.');
@@ -185,6 +199,7 @@ export function humanShot(g: Game, weapon: number, aim: Aim): ShotOutcome {
   const f = flight(g.shots, g.terrain, clampAim(aim), g.gravity, g.anchors.human, weapon);
   const report = resolvePath(g.match, HUMAN, f.cells, weapon - 0x22);
   g.fired[HUMAN] += 1;
+  reportShot(g, weapon, { flight: f, report });
   advance(g);
   return { flight: f, report };
 }
@@ -203,7 +218,9 @@ export function cpuShot(g: Game): ShotOutcome | null {
   const salvo = g.cpu.fire(g.terrain, target);
   const report = resolvePath(g.match, CPU, salvo.flight.cells, salvo.weapon - 0x22);
   g.fired[CPU] += 1;
-  return { flight: salvo.flight, report };
+  const outcome = { flight: salvo.flight, report };
+  reportShot(g, salvo.weapon, outcome);
+  return outcome;
 }
 
 /**
