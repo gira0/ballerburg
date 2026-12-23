@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**313 / 415 tasks done (75%)** `███████████████████████░░░░░░░`
+**316 / 419 tasks done (75%)** `███████████████████████░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -17,11 +17,11 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | P1 Static inventory | `██████████████░░░░░░` | 53/74 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 47/56 |
 | P3 Program structure | `████████████████░░░░` | 21/27 |
-| P4 Game logic | `████████████████░░░░` | 101/129 |
-| P5 UI & content | `███████████████░░░░░` | 16/22 |
+| P4 Game logic | `████████████████░░░░` | 101/130 |
+| P5 UI & content | `███████████████░░░░░` | 18/24 |
 | P6 Networking & side programs | `███████████████░░░░░` | 15/20 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `█████████████░░░░░░░` | 47/71 |
+| P8 Port | `█████████████░░░░░░░` | 48/72 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -311,7 +311,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - 🟥 `P4.17a` Spell effects open: Regen 0x70, queen spells 0x7a and 0x7d, sound links
 - ✅ `P4.17b` Find readers: spell 0x70 Regen state and sound 0x32, spell 0x7a shield state
 - 🟥 `P4.17c` Find the loop starter of rain sound 0x32 (variable sound index) and the 0x35 caller
-- ⬜ `P4.17d` Find the writer of hit-record sound byte +0x38/+0x39 (rain 0x32)
+- 🟥 `P4.17d` Find the writer of hit-record sound byte +0x38/+0x39 (rain 0x32)
+- ⬜ `P4.17e` Trace the hover record +0x39 writer at runtime when rain is cast (local watchpoint)
 - ✅ `P4.18` Unterstützen: find the action behind the label and what it does
 - ✅ `P4.18a` Unterstützen: menu entry, page state and list draw
 - ✅ `P4.18b` Unterstützen: gold transfer click handler and fields
@@ -351,7 +352,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - 🟥 `P5.5` Cluster 0x4018f0 (61 unexplained functions) next to options, save and render code: name roles
 - ✅ `P5.6` Sound and music triggers: which game events call which sound or music routine (mss32)
 - ✅ `P5.6a` Sound triggers follow-up: variable indices, channel classes, pause and volume flags
-- ⬜ `P5.6b` Sound follow-up: writers of index bytes, channel slots 0x10 and above, speech volume stream
+- ✅ `P5.6b` Sound follow-up: writers of index bytes, channel slots 0x10 and above, speech volume stream
+- ⬜ `P5.6c` Sound follow-up: +0x39/+0x38 index writers, classes 0x1f+ played?, speech dispatch tables
 - ✅ `P5.7` Options screen: every setting, its storage in settings.dat and its effect in code
 - ✅ `P5.7a` Trace WriteSettings callers and the 0x2399e07 byte meaning
 - ✅ `P5.7b` Trace WriteSettings callers and the 0x2399e07 byte meaning
@@ -359,7 +361,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P5.7d` Find the probability rule in the comment gate 0x42bc60 and the Videos .sks name
 - ⬜ `P5.7e` Map the rest of the Videos name table, the sub ids of sound records, and DAT_02191e70 writers
 - ✅ `P5.8` Videos: which game events play which video index (intro, campaign, Superwaffe clips)
-- ⬜ `P5.8a` Trace the events that enter video state 31 (Superwaffe), the E1 start flag and the chapter-end player flag
+- ✅ `P5.8a` Trace the events that enter video state 31 (Superwaffe), the E1 start flag and the chapter-end player flag
+- ⬜ `P5.8b` Find writers of E1 start flag (frame -0x28), chapter-end byte 0x2380a1d, and which menu state holds k=236 (record 56, video state 31)
 - ✅ `P5.9` Extras menu: high scores, medals, records and best times: storage and screens
 - ✅ `P5.9a` Extras records follow-up: medal category meanings, high score field labels and name index order, sub-modes 7 and 8
 - ⬜ `P5.9b` Extras labels: capture medal, high score and tab words at runtime
@@ -479,7 +482,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.7a` Web build loads the user's own converted assets from a chosen folder
 - ✅ `P8.7aa` Level picker uses the loader's names (one-step shift, P2.4e) in the web page
 - ✅ `P8.7ab` Rename port levelFiles.ts record names to the game's order (media test path too)
-- ⬜ `P8.7ac` Name the web page's grid and flags fields by game record (pln, hmm), not hmm and him
+- ✅ `P8.7ac` Name the web page's grid and flags fields by game record (pln, hmm), not hmm and him
+- ⬜ `P8.7ad` Headless check of the web level picker with the renamed grid and flags fields
 
 </details>
 
