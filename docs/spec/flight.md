@@ -8,6 +8,8 @@
   speed relative to the air, and wind acts only through drag. Gravity is added to vy each step
   ([P7.2](../../notes/P7.2-shot-physics.md), formula and table addresses there).
 - Wind per step is `wind_table[(tick >> 5) & 255] + base_wind` ([P7.2](../../notes/P7.2-shot-physics.md)).
+- Power is a byte from 1 to 255. Gravity is drawn once per match, `33 + rand() % 8`. A shot starts at the type's muzzle height plus
+  the block under the weapon, and each type has its own elevation ([P8.3mc](../../notes/P8.3mc-shot-inputs.md), tables there).
 - Bit-exact against traces and 144 golden vectors (`tools_src/golden/shots.json`); ported in
   `port/src/shotPhysics.ts`.
 
