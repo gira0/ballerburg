@@ -5,21 +5,14 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import {
   COUNTER_GROUP, COUNTER_GROUP_TABLE_VA, FOOTPRINT, FOOTPRINT_TABLE_VA, GRID_COLS, GRID_EMPTY, RUIN_BASE, RUIN_SLOTS,
-  damageCell, emptyCastle, footprintTiles, isUnderConstruction, removeCell, removeWeapon,
+  damageCell, emptyCastle, removeCell, removeWeapon,
   type Castle, type CastleWorld, type RemovalEvent,
 } from '../src/removal.js';
+import { buildCastle, world, type GoldenCastle } from './goldenCastle.js';
 
 // dist/test/ -> repository root
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 
-interface GoldenCastle {
-  cells: [index: number, type: number, b: number, c: number, flags: number, durability: number][];
-  weapons: [slot: number, type: number, b: number, c: number][];
-  ruins: [index: number, type: number, b: number, c: number, flags: number][];
-  liveBuildings: number;
-  liveWeapons: number;
-  transporter: number;
-}
 interface Golden {
   op: ['cell' | 'weapon' | 'area' | 'half', number, number, number];
   statuePlayer: number;
@@ -29,31 +22,6 @@ interface Golden {
   want: { events: string[]; castles: unknown[]; actions: number[]; effects: number };
 }
 const golden: Golden[] = JSON.parse(readFileSync(`${root}tools_src/golden/removal.json`, 'utf8'));
-
-function build(g: GoldenCastle): Castle {
-  const castle = emptyCastle();
-  for (const [i, type, b, c, flags, durability] of g.cells) {
-    const cell = { type, b, c, flags, durability };
-    castle.cells[i] = cell;
-    castle.cellOrder.push(i);
-    (isUnderConstruction(cell) ? castle.building : castle.finished)[COUNTER_GROUP[type]!]! += 1;
-    for (const t of footprintTiles(type, b, c)) castle.cellGrid[t] = i;
-  }
-  for (const [i, type, b, c] of g.weapons) {
-    castle.weapons[i] = { type, b, c };
-    if (type < 0x34) for (const t of footprintTiles(type, b, c)) castle.weaponGrid[t] = i;
-  }
-  for (const [i, type, b, c, flags] of g.ruins) {
-    castle.ruins[i] = { type, b, c, flags };
-    castle.ruinOrder.push(i);
-    for (const t of footprintTiles(type, b, c)) castle.weaponGrid[t] = RUIN_BASE + i;
-  }
-  castle.ruinFree = castle.ruinFree.filter((i) => !castle.ruinOrder.includes(i));
-  castle.liveBuildings = g.liveBuildings;
-  castle.liveWeapons = g.liveWeapons;
-  castle.transporter = g.transporter !== 0;
-  return castle;
-}
 
 function state(castle: Castle): unknown {
   return {
@@ -90,7 +58,7 @@ test('replays every removal of the emulated original code', () => {
   assert.equal(golden.length, 200);
   golden.forEach((g, n) => {
     const actions = g.actions.map(([st, key, index, type, owner]) => ({ state: st, key, index, type, owner }));
-    const w: CastleWorld = { castles: g.castles.map(build), actions, statuePlayer: g.statuePlayer, clock: g.clock };
+    const w = world({ castles: g.castles.map(buildCastle), actions, statuePlayer: g.statuePlayer, clock: g.clock });
     const events = apply(w, g.op);
     const got = {
       events: events.flatMap(eventText),
@@ -104,10 +72,10 @@ test('replays every removal of the emulated original code', () => {
 
 /** Castle 0 with a platform (cell 5) at (4, 6) and a Katapult (slot 2) on it. */
 function siege(): CastleWorld {
-  const castle = build({
+  const castle = buildCastle({
     cells: [[5, 0x1f, 4, 6, 0, 60]], weapons: [[2, 0x22, 4, 6]], ruins: [], liveBuildings: 0, liveWeapons: 1, transporter: 0,
   });
-  return { castles: [castle], actions: [], statuePlayer: 0, clock: 0 };
+  return world({ castles: [castle] });
 }
 
 test('platform and weapon go together; only a destroyed platform leaves a ruin', () => {
