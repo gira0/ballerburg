@@ -15,12 +15,19 @@
   sample arrays ([P4.7d](../../notes/P4.7d-cell-weapon-grid-writer.md),
   [P4.7e](../../notes/P4.7e-ai-grid-reset.md)).
 
+## Turn decisions (P4.20)
+- The four steps run as a chain. Each returns 0 when it acted, and the first 0 ends the chain for that tick. The order depends on the category 0..3 ([P4.20](../../notes/P4.20-ai-decisions.md), section 1).
+- Purchase (`0x41a300`) passes when the player has none of the ids 0x14 and 0x16 (counted by `0x4210e0`), when its counter bytes say no, in the time gate, or when the item is 0x11. An item that costs more than the money returns 0 without buying, so the chain stops ([P4.20](../../notes/P4.20-ai-decisions.md), section 2).
+- The purchase item comes from `0x41aaa0`, which reads the personality index and counts owned items. A placement is chosen by the item's class: a scan around the player's existing items (class 1), a random 5 x 5 free block with up to 50 tries (class 3), or the stored position of item 0x15 (class 4) ([P4.20](../../notes/P4.20-ai-decisions.md), sections 2 and 3).
+- The build step `0x41c6a0` is only partly decoded ([P4.20a](../../notes/P4.20-ai-decisions.md), section 4).
+
 ## How a port is checked
 - A shot-by-shot comparison is not possible: the game reads the clock
   ([P4.7c](../../notes/P4.7c-cpu-level-and-aim.md)). Acceptance uses the statistical bands for levels 1, 5 and 10
   in `tools_src/golden/ai_stats.json` ([P7.3b](../../notes/P7.3b-terrain-seeds-ai-stats.md)).
 
 ## Unverified or open
-- Meaning of the steps 0x41c6a0, the categories and the personality strings (task P4.20).
+- Build step 0x41c6a0: what it selects (follow-up P4.20a). The category rule and the personality strings at 0x5354e0 and 0x5354c0 are only partly decoded.
+- The time gate (side byte times 60 against tick >> 4) has no unit confirmed at runtime.
 - Where the aim correction is applied, and how the level changes it.
 - Levels 2 to 4 and 6 to 9 have no statistics.
