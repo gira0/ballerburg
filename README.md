@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**216 / 292 tasks done (73%)** `██████████████████████░░░░░░░░`
+**218 / 294 tasks done (74%)** `██████████████████████░░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -14,10 +14,10 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
-| P1 Static inventory | `██████████████░░░░░░` | 45/64 |
+| P1 Static inventory | `██████████████░░░░░░` | 46/65 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `████████████████░░░░` | 37/45 |
 | P3 Program structure | `███████████████░░░░░` | 17/23 |
-| P4 Game logic | `████████████████░░░░` | 80/101 |
+| P4 Game logic | `████████████████░░░░` | 81/102 |
 | P5 UI & content | `███████████░░░░░░░░░` | 8/15 |
 | P6 Networking & side programs | `██████████████░░░░░░` | 13/18 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
@@ -79,7 +79,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P1.11c` Explain unexplained functions 211-315 by address: 90 MFC, 8 game, 7 open
 - ✅ `P1.11d` Explain unexplained functions 316-417 by address: 91 MFC, 2 CRT, 9 open
 - ⬜ `P1.11da` Identify the 9 open functions from P1.11d: empty bodies and vtable constructors
-- ⬜ `P1.11g` Name the 6 open functions from P1.11b by tracing their callers
+- ✅ `P1.11g` Name the 6 open functions from P1.11b by tracing their callers
+- ⬜ `P1.11ga` Find runtime caller of packed-key ctor 0x4d07bd or confirm dead
 - ✅ `P1.11h` Identify the 7 open functions 0x4d91fa 0x4d9282 0x4ddaa0 0x4df959 0x4df974 0x4dff89 0x4e009c
 - ⬜ `P1.11ha` Name the owner of the release helper 0x4d91fa (39 callers, game and library)
 - ⬜ `P1.11i` Teach mfc_split the CDC, DDX/DDV, CDialogTemplate, CArchive and help-mode clusters
@@ -281,7 +282,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P4.19a` Götterstatue: effect on the owner is located; round end not found
 - ⬜ `P4.19b` Götterstatue: find the round-end reader and the owner of DAT_02378c70
 - ⬜ `P4.20` Computer opponent decision logic beyond statistics: planner, target and weapon choice, purchases
-- ⬜ `P4.21` Spielerverwaltung: create, select and delete player profiles and which record fields they set
+- ✅ `P4.21` Spielerverwaltung: create, select and delete player profiles and which record fields they set
+- ⬜ `P4.21b` Spielerverwaltung: find the Spieler.dat save path and the delete-confirm trigger (screen 0x20)
 - ⬜ `P4.22` Manual rules still open: damage numbers, wind, object cap 149, gold cap 2000, tax 40 percent
 
 </details>
