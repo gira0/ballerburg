@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**321 / 427 tasks done (75%)** `███████████████████████░░░░░░░`
+**324 / 430 tasks done (75%)** `███████████████████████░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -14,7 +14,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
-| P1 Static inventory | `██████████████░░░░░░` | 53/75 |
+| P1 Static inventory | `██████████████░░░░░░` | 56/78 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 49/58 |
 | P3 Program structure | `████████████████░░░░` | 21/27 |
 | P4 Game logic | `███████████████░░░░░` | 103/133 |
@@ -69,12 +69,13 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P1.10e` Classify unexplained functions 201-300 by address: 67 MFC, 18 CRT, 15 open
 - ✅ `P1.10f` Explain unexplained functions 301-400: library classed, 3 open
 - ⬜ `P1.10g` Teach mfc_split the CRT locale, EH, lowio and Ctl3d clusters
-- ⬜ `P1.10h` Identify the 3 open functions 0x4bc563 0x4bc5f2 0x4bc687
+- ✅ `P1.10h` Identify the 3 open functions 0x4bc563 0x4bc5f2 0x4bc687
 - ⬜ `P1.10j` Explain the 28 open functions from P1.10c slice 3
 - ⬜ `P1.10k` Name the classes behind the vtables 0x4ee208 to 0x4efb40
 - ✅ `P1.10l` Identify 15 open functions from P1.10e: 4b770d 4b7864 4b7961 4b83ad 4b8422 4b8576 4b8bfb 4b8e4e 4b8e61 4b8e75 4b8eeb 4b8f7d 4b9006 4bb19d 4bb55a
 - ✅ `P1.10m` Identify the 4 open functions from P1.10l: 4b770d 4b7961 4b83ad 4b8bfb
-- ⬜ `P1.10n` Name owner of 0x4b770d and 0x4b7961 (lock 0xd, refcount)
+- ✅ `P1.10n` Name owner of 0x4b770d and 0x4b7961 (lock 0xd, refcount)
+- ⬜ `P1.10na` Name CRT lock 13 and the owner vtable of the type library cache entry
 - ✅ `P1.11a` Explain 105 unexplained game functions (rows 1-105 by address)
 - ✅ `P1.11b` Explain unexplained functions 106-210 by address (role lines or library codes)
 - ✅ `P1.11c` Explain unexplained functions 211-315 by address: 90 MFC, 8 game, 7 open
@@ -85,7 +86,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P1.11gb` Trace runtime hits of packed-key ctor 0x4d07bd (local capture)
 - ✅ `P1.11h` Identify the 7 open functions 0x4d91fa 0x4d9282 0x4ddaa0 0x4df959 0x4df974 0x4dff89 0x4e009c
 - 🟥 `P1.11ha` Name the owner of the release helper 0x4d91fa (39 callers, game and library)
-- ⬜ `P1.11hb` Name the 36 EH owner functions behind helper 0x4d91fa by class
+- 🟥 `P1.11hb` Name the 36 EH owner functions behind helper 0x4d91fa by class
+- ⬜ `P1.11hc` Decode 0x4f7c50 owner fragments (0x4ebf50 chain) to name one EH owner
 - ⬜ `P1.11i` Teach mfc_split the CDC, DDX/DDV, CDialogTemplate, CArchive and help-mode clusters
 - ⬜ `P1.11j` Explain the 16 open rows from P1.11a (owner unknown)
 - ⬜ `P1.11k` Verify the MSVC EH constants behind the CRT rows of P1.11a
@@ -102,7 +104,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P1.14g` Explain 0x427e80 and 0x43f220 (per-cell sibling and object-record update)
 - ✅ `P1.14ga` Name the DAT_02398720 flag readers and the 0x40aaf3 caller of 0x43f220
 - ✅ `P1.14gb` Find the enclosing procedure of 0x40aaf3 (object spawn caller of 0x43f220)
-- ⬜ `P1.14gc` Name the readers 0x40dc31, 0x4290eb and 0x4934ce..0x493962 of DAT_02398720
+- ✅ `P1.14gc` Name the readers 0x40dc31, 0x4290eb and 0x4934ce..0x493962 of DAT_02398720
+- ⬜ `P1.14gce` Tie the byte flag view (writer 0x427e80, reader 0x453fb7) to the dword plateau view (loader 0x40d413, panel 0x4934c0, scoring 0x4290b0)
 - ⬜ `P1.14gd` Decode slot kind 6 handler 0x40a450 branches (0x4019b0 result, spawn vs update)
 - ✅ `P1.14h` Explain first half of mentioned-only game functions
 - ✅ `P1.15a` Explain the last unexplained game functions
