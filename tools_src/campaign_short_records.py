@@ -3,7 +3,7 @@
 #
 # Compares two name orders for the 74 Data\Kampagne\Lv<c>_<n>_<k>.odn payloads:
 #   game  the record order of Archiver.dll (cpr_header_names.walk)
-#   old   the order used before P8.3ch (cpr_dir_map.walk: each payload under the previous name)
+#   old   the order used before P8.3ch (cpr_dir_map.walk_shifted: each payload under the previous name)
 # and checks in both EXEs that the name format string has only the three known references, so that
 # no other code builds a campaign record name. Prints level ids and counts, never payload bytes.
 #
@@ -66,7 +66,7 @@ def report():
     d = open(H.DEFAULT, 'rb').read()
     exes = {n: open(os.path.join(ROOT, 'extracted', 'exe', n), 'rb').read() for n in ('Ballerburg.exe', 'Spawn.exe')}
     flags = S.read_va(exes['Ballerburg.exe'], S.FLAG_VA, 256)
-    return {'game': measure(levels(d, H.walk(d)[0]), flags), 'old': measure(levels(d, M.walk(d)[0]), flags),
+    return {'game': measure(levels(d, H.walk(d)[0]), flags), 'old': measure(levels(d, M.walk_shifted(d)[0]), flags),
             'refs': {n: format_refs(e) for n, e in exes.items()},
             'exe_has_odn_once': {n: e.count(b'.odn') for n, e in exes.items()}}
 
