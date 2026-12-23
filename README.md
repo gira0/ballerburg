@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**208 / 283 tasks done (73%)** `██████████████████████░░░░░░░░`
+**211 / 284 tasks done (74%)** `██████████████████████░░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -14,10 +14,10 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
-| P1 Static inventory | `██████████████░░░░░░` | 42/62 |
+| P1 Static inventory | `██████████████░░░░░░` | 44/63 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `████████████████░░░░` | 36/44 |
 | P3 Program structure | `███████████████░░░░░` | 17/23 |
-| P4 Game logic | `████████████████░░░░` | 77/97 |
+| P4 Game logic | `████████████████░░░░` | 78/97 |
 | P5 UI & content | `███████████░░░░░░░░░` | 7/13 |
 | P6 Networking & side programs | `██████████████░░░░░░` | 13/18 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
@@ -60,7 +60,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P1.7` Diff Ballerburg.exe vs Spawn.exe (what differs)
 - ✅ `P1.8` Coverage audit: map understood vs unexplained game code and add tasks for the gaps
 - ✅ `P1.9` Cluster 0x4cbe70 (40 unexplained functions): explain or classify the region the receiver tracker cannot type
-- ⬜ `P1.9a` Identify the owning class of the vtable constructor at 0x4cbe0c (PTR_LAB_004f3ee8): MFC or game
+- ✅ `P1.9a` Identify the owning class of the vtable constructor at 0x4cbe0c (PTR_LAB_004f3ee8): MFC or game
 - ⬜ `P1.10` Triage the 51 clusters of 3-9 and the 480 singleton unexplained game functions: library or game, role by callers
 - ✅ `P1.10a` Explain singleton game functions, slice 1 (rows 1-100)
 - ✅ `P1.10b` Explain singleton functions, slice 2 (rows 101-200)
@@ -72,7 +72,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P1.10h` Identify the 3 open functions 0x4bc563 0x4bc5f2 0x4bc687
 - ⬜ `P1.10j` Explain the 28 open functions from P1.10c slice 3
 - ⬜ `P1.10k` Name the classes behind the vtables 0x4ee208 to 0x4efb40
-- ⬜ `P1.10l` Identify 15 open functions from P1.10e: 4b770d 4b7864 4b7961 4b83ad 4b8422 4b8576 4b8bfb 4b8e4e 4b8e61 4b8e75 4b8eeb 4b8f7d 4b9006 4bb19d 4bb55a
+- ✅ `P1.10l` Identify 15 open functions from P1.10e: 4b770d 4b7864 4b7961 4b83ad 4b8422 4b8576 4b8bfb 4b8e4e 4b8e61 4b8e75 4b8eeb 4b8f7d 4b9006 4bb19d 4bb55a
+- ⬜ `P1.10m` Identify the 4 open functions from P1.10l: 4b770d 4b7961 4b83ad 4b8bfb
 - ✅ `P1.11a` Explain 105 unexplained game functions (rows 1-105 by address)
 - ✅ `P1.11b` Explain unexplained functions 106-210 by address (role lines or library codes)
 - ✅ `P1.11c` Explain unexplained functions 211-315 by address: 90 MFC, 8 game, 7 open
@@ -253,7 +254,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P4.7d` Find the writer of the AI aim grid DAT_02380104 (cell to weapon record)
 - ✅ `P4.7e` Find what clears the AI cell-weapon grid at 0x2380704, its overlap, and the player byte 0x237f498
 - ✅ `P4.8` Save/load game format
-- ⬜ `P4.9` Cluster 0x402970 (290 unexplained functions): unit and weapon slot handlers, e.g. FUN_00409310 (Kugelschlepper)
+- ✅ `P4.9` Cluster 0x402970 (290 unexplained functions): unit and weapon slot handlers, e.g. FUN_00409310 (Kugelschlepper)
 - ✅ `P4.9a` Explain cluster 0x402970 rows 1-100: unit and page slot handlers
 - ✅ `P4.9b` Explain slot handlers, slice 2 (cluster 0x402970 rows 101-200)
 - ✅ `P4.9c` Explain slot handlers, slice 3 (cluster 9 rows 201-290)
