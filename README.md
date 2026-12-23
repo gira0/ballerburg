@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**304 / 406 tasks done (74%)** `██████████████████████░░░░░░░░`
+**305 / 408 tasks done (74%)** `██████████████████████░░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -14,14 +14,14 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
-| P1 Static inventory | `██████████████░░░░░░` | 52/73 |
+| P1 Static inventory | `██████████████░░░░░░` | 53/74 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 46/55 |
 | P3 Program structure | `████████████████░░░░` | 21/27 |
 | P4 Game logic | `███████████████░░░░░` | 98/127 |
 | P5 UI & content | `███████████████░░░░░` | 16/22 |
 | P6 Networking & side programs | `███████████████░░░░░` | 15/20 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `█████████████░░░░░░░` | 43/66 |
+| P8 Port | `█████████████░░░░░░░` | 43/67 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -100,8 +100,9 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P1.14fb` Name the class of the per-thread state object (TLS slot DAT_00538a00, +0x68 virtual) used by FUN_004be5b0 and FUN_004b82f7
 - ✅ `P1.14g` Explain 0x427e80 and 0x43f220 (per-cell sibling and object-record update)
 - ✅ `P1.14ga` Name the DAT_02398720 flag readers and the 0x40aaf3 caller of 0x43f220
-- ⬜ `P1.14gb` Find the enclosing procedure of 0x40aaf3 (object spawn caller of 0x43f220)
+- ✅ `P1.14gb` Find the enclosing procedure of 0x40aaf3 (object spawn caller of 0x43f220)
 - ⬜ `P1.14gc` Name the readers 0x40dc31, 0x4290eb and 0x4934ce..0x493962 of DAT_02398720
+- ⬜ `P1.14gd` Decode slot kind 6 handler 0x40a450 branches (0x4019b0 result, spawn vs update)
 - ✅ `P1.14h` Explain first half of mentioned-only game functions
 - ✅ `P1.15a` Explain the last unexplained game functions
 - ✅ `P1.15b` Explain remaining mentioned-only functions
@@ -464,7 +465,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P8.5d` Check the browser shot's terrain hit against the original game at run time (local)
 - ✅ `P8.5e` Browser match playable: turns, weapon fire, buy menu, round end and restart (placeholder art)
 - ✅ `P8.5ea` Place castles from the level's own layout (castle positions and cell origins from the EXE)
-- ⬜ `P8.5ec` Decode the castle cell layout around each anchor, and the 10 castles not on flat ground
+- 🟥 `P8.5ec` Decode the castle cell layout around each anchor, and the 10 castles not on flat ground
+- ⬜ `P8.5ed` Map start-table castle level to its Lv record and plateau ids, then test the layout frame on the non-flat castles
 - ⬜ `P8.6` Multiplayer (WebSocket/WebRTC) if protocol understood
 - ⬜ `P8.7` Web build, input for touch, packaging
 - ✅ `P8.7a` Web build loads the user's own converted assets from a chosen folder
