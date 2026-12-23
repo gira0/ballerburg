@@ -101,6 +101,13 @@ test('area damage: a value of 1 or 0 is not lowered further', () => {
   assert.equal(areaDamage(0, 0x40), 0);
 });
 
+test('area hit with zero damage skips the cell (EXE 0x405950), even at durability 0', () => {
+  assert.deepEqual(applyAreaHit(0, 0, 0), { durability: 0, removed: false });
+  assert.deepEqual(applyAreaHit(5, 0, 0x40), { durability: 5, removed: false });
+  // a value of 1 with flag 0x40 is not lowered, so it still hits for 1
+  assert.deepEqual(applyAreaHit(1, 1, 0x40), { durability: 1, removed: true });
+});
+
 test('area hit uses the reduced damage on durability', () => {
   assert.deepEqual(applyAreaHit(10, 3, 0x40), { durability: 8, removed: false });
   assert.deepEqual(applyAreaHit(10, 3, 0), { durability: 7, removed: false });
