@@ -43,6 +43,13 @@
   (0x237f495); both counters are per player, stride 0x160c ([P4.14a](../../notes/P4.14a-wall-aim-counters.md)).
 - Weapon names for ids from 0x22 up: [P4.6l](../../notes/P4.6l-cost-ids-34-53-names.md).
 
+## Unterstützen: sending gold (verified by code and emulation, [P4.18e](../../notes/P4.18e-unterstuetzen-recipient-credit.md))
+- Needs a finished Schatzkammer. Each player can have one transfer under way at a time; the amount is 1000.
+- The sender pays at once, at most the cash they have. A transporter walks from the sender's Schatzkammer to the
+  recipient's Palast at 40 units per tick (1024 units per cell).
+- On arrival the recipient's cash grows by the full 1000, even if the sender paid less. A transporter destroyed on the
+  way (12 damage points) pays nobody (code reading only).
+
 ## Unverified or open
 - Start value and meaning of WEAPON_REMOVED (0x237f495) at turn start: runtime only (P7).
 - Gold cap 2000 without a Schatzkammer: manual only. The EXE has one clamp to 2000 (0x46cf40, a menu toggle with flag +0x14d), not linked to the rule ([P4.22a](../../notes/P4.22a-hit-types-caps.md)).
