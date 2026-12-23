@@ -9,7 +9,12 @@ export interface CprRecord {
   file: string;
 }
 
-/** A level's two records: heights (.hmm) and flags (.him). `hmm` and `him` are paths under the cpr folder. */
+/**
+ * A level's two records as the page reads them. In P8.7aa's game order (notes/P8.4ab) the CPR name of a
+ * record is the name the loader reads it under: `pln` (65540 bytes: count, heights, texture and orientation)
+ * and `hmm` (4096 bytes: flags). The page's field names are kept: `hmm` holds the grid record (CPR `.pln`),
+ * `him` holds the flags record (CPR `.hmm`). Paths are under the cpr folder.
+ */
 export interface LevelPair {
   id: string;
   hmm: string;
@@ -33,20 +38,20 @@ export function cprRecords(manifest: unknown): CprRecord[] | null {
 }
 
 /**
- * The levels of a CPR: every `Level\LevelNN.hmm` record whose `Level\LevelNN.him` record is also an entry.
- * Names are used as the directory gives them (the one-step shift of P2.4e is not applied here).
- * Sorted by level id, numerically (Level2 before Level10).
+ * The levels of a CPR: every `Level\LevelNN.pln` record (the grid) whose `Level\LevelNN.hmm` record (the flags)
+ * is also an entry. Names are the game's (P8.7aa: the one-step shift of P2.4e is undone, so the names
+ * match the loader's read sizes). Sorted by level id, numerically (Level2 before Level10).
  */
 export function levelPairs(records: CprRecord[]): LevelPair[] {
   const entries = new Map<string, string>();
   for (const r of records) if (r.status === 'entry') entries.set(r.name, r.file);
   const pairs: LevelPair[] = [];
-  for (const [name, hmm] of entries) {
-    const m = /^Level\\(Level\d+)\.hmm$/.exec(name);
+  for (const [name, grid] of entries) {
+    const m = /^Level\\(Level\d+)\.pln$/.exec(name);
     if (m === null) continue;
-    const him = entries.get(`Level\\${m[1]}.him`);
-    if (him === undefined) continue;
-    pairs.push({ id: m[1]!, hmm, him });
+    const flags = entries.get(`Level\\${m[1]}.hmm`);
+    if (flags === undefined) continue;
+    pairs.push({ id: m[1]!, hmm: grid, him: flags });
   }
   return pairs.sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }));
 }
