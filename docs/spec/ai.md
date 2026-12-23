@@ -1,12 +1,13 @@
 # Computer opponent
 
 ## Verified (static)
-- The planner runs per CPU player on its own tick slot: `tick % (T[v] << 4) == 2p + 1`, then 0x415880 picks an
+- The planner runs per CPU player on its own tick slot: `tick % (T[v] << 4) == 2p`, then 0x415880 picks an
   order of the steps purchase (0x41a300), 0x41c6a0, shot (0x41aff0) and scripted build order (0x418e80)
-  ([P4.7](../../notes/P4.7-ai-turn-aim.md)).
-- `v` is the CPU level 1 to 10 during play ([P4.7c](../../notes/P4.7c-cpu-level-and-aim.md)). With the table in
-  [P4.7](../../notes/P4.7-ai-turn-aim.md) the period falls from 128 ticks (level 1) to 16 (level 10); this
-  combination of the two notes is **unverified** at runtime.
+  ([P4.7](../../notes/P4.7-ai-turn-aim.md); slot corrected in [P8.3p](../../notes/P8.3p-real-time-match-core.md)).
+- `v` is the CPU level 1 to 10 during play ([P4.7c](../../notes/P4.7c-cpu-level-and-aim.md)). The period
+  byte at 0x519293 + 2v falls from 15 (240 ticks, level 1) to 5 (80 ticks, level 10); **unverified** at runtime.
+- Every 16 ticks a computer castle with at least three Bauernhäuser aims all loaded weapons anew, each with a new random error, and
+  fires those that already point there (0x41553d, [P8.3p](../../notes/P8.3p-real-time-match-core.md)).
 - Target choice scores the opponent's cells on a 24 x 32 grid and uses the game's own random generator
   ([P4.7](../../notes/P4.7-ai-turn-aim.md)).
 - After each impact a CPU castle corrects its aim: a quarter of the heading error and 1/32 of the range error,
@@ -31,7 +32,7 @@
 
 ## Port
 - `port/src/computerOpponent.ts` plays one CPU castle with this rule (`port/src/cpuAim.ts`, identical to the original on all test vectors).
-  Target choice, weapon list, timing, salvo rate and the spread of each ball are not ported.
+  In a match `port/src/sim/sim.ts` aims and fires every weapon of the castle at the game's pace; the target is the Palast, in Action a weapon.
 - Checked from castle to castle on all 28 level maps: the heading change is in the game's band for nearly all pairs, power depends on the castle
   distance ([P8.3mb](../../notes/P8.3mb-castle-cell-band.md)), the landing shift is **below the band** on most pairs (P8.3mf).
 - Power limit, start height, gravity and elevation follow the game; the port's power equals the game's within 1 unit on all 16
