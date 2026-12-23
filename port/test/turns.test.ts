@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { TURN_TICKS, nextPlayer, roundResult, stepTurn, turnDue, turnsEnabled, type TurnState } from '../src/turns.js';
+import {
+  TURN_TICKS,
+  nextPlayer,
+  palaceStandingFromCounters,
+  roundResult,
+  stepTurn,
+  turnDue,
+  turnsEnabled,
+  type TurnState,
+} from '../src/turns.js';
 
 const two: boolean[] = [true, true, false, false];
 
@@ -60,18 +69,38 @@ test('three live sides: last live slot other than the starting one (static readi
 });
 
 test('round ends when a palace is gone; the owner is the loser', () => {
-  const r = roundResult({ palaceStanding: [true, false], elapsedSeconds: 100, limitMinutes: [0, 0] });
+  const r = roundResult({ palaceStanding: [true, false], elapsedUnits: 100, limitMinutes: [0, 0] });
   assert.deepEqual(r, { over: true, losers: [1] });
 });
 
 test('round continues while every palace stands and no time limit is reached', () => {
-  const r = roundResult({ palaceStanding: [true, true], elapsedSeconds: 3600, limitMinutes: [0, 0] });
+  const r = roundResult({ palaceStanding: [true, true], elapsedUnits: 3600, limitMinutes: [0, 0] });
   assert.deepEqual(r, { over: false, losers: [] });
 });
 
 test('time limit: side over its limit loses (inferred rule, P4.5l)', () => {
-  const r = roundResult({ palaceStanding: [true, true], elapsedSeconds: 361, limitMinutes: [0, 6] });
+  const r = roundResult({ palaceStanding: [true, true], elapsedUnits: 361, limitMinutes: [0, 6] });
   assert.deepEqual(r, { over: true, losers: [1] });
-  const exact = roundResult({ palaceStanding: [true, true], elapsedSeconds: 360, limitMinutes: [0, 6] });
+  const exact = roundResult({ palaceStanding: [true, true], elapsedUnits: 360, limitMinutes: [0, 6] });
   assert.equal(exact.over, false);
+});
+
+test('palace of side 1 removed, side 0 standing: only side 1 loses (both ways, P8.3j)', () => {
+  const standing = roundResult({ palaceStanding: [true, true], elapsedUnits: 10, limitMinutes: [0, 0] });
+  assert.deepEqual(standing, { over: false, losers: [] });
+  const removed = roundResult({ palaceStanding: [true, false], elapsedUnits: 10, limitMinutes: [0, 0] });
+  assert.deepEqual(removed, { over: true, losers: [1] });
+});
+
+test('palace presence from the two per-side counters of the mode 0 helper (P8.3j)', () => {
+  assert.equal(palaceStandingFromCounters(1, 0), true);
+  assert.equal(palaceStandingFromCounters(0, 2), true);
+  assert.equal(palaceStandingFromCounters(0, 0), false);
+  assert.equal(palaceStandingFromCounters(0x80, 0x80), false); // byte sum wraps to 0
+});
+
+test('time limit unit is the tick block (elapsed >> 4), compared with byte * 60 (static, P8.3j)', () => {
+  // 6 * 60 = 360 units: 361 units is over, 360 is not.
+  assert.equal(roundResult({ palaceStanding: [true, true], elapsedUnits: 360, limitMinutes: [6, 0] }).over, false);
+  assert.equal(roundResult({ palaceStanding: [true, true], elapsedUnits: 361, limitMinutes: [6, 0] }).over, true);
 });
