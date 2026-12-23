@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**246 / 329 tasks done (74%)** `██████████████████████░░░░░░░░`
+**251 / 336 tasks done (74%)** `██████████████████████░░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -15,13 +15,13 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
 | P1 Static inventory | `██████████████░░░░░░` | 52/73 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 44/52 |
-| P3 Program structure | `███████████████░░░░░` | 19/25 |
-| P4 Game logic | `████████████████░░░░` | 88/112 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 44/53 |
+| P3 Program structure | `███████████████░░░░░` | 20/26 |
+| P4 Game logic | `████████████████░░░░` | 90/115 |
 | P5 UI & content | `████████████░░░░░░░░` | 10/16 |
 | P6 Networking & side programs | `███████████████░░░░░` | 14/19 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `████████░░░░░░░░░░░░` | 6/16 |
+| P8 Port | `█████████░░░░░░░░░░░` | 8/18 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -157,7 +157,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P2.9c` Find where campaign mission completion is stored (block 1..31 of DAT_0239995c has no direct writer)
 - ✅ `P2.9d` Find the disk writer of Data/Spieler.dat (campaign mask in 0x2399e14)
 - ✅ `P2.10` ascaron.scripting.dll and menu_*.lua: which menus and game events call the Lua layer
-- ⬜ `P2.10a` Find the host that loads AutoData.cpr and runs menu_main.lua
+- 🟥 `P2.10a` Find the host that loads AutoData.cpr and runs menu_main.lua
+- ⬜ `P2.10b` Read the unnamed LoadLibrary sites in Ballerburg.exe and CBS.exe imports
 - ⬜ `P2.11` Archiver.dll: which game calls use it and which files it reads or writes
 - ✅ `P2.11a` Archiver.dll: game call sites and files it reads or writes
 - ✅ `P2.11b` Archiver.dll: decode the archive format it reads
@@ -193,7 +194,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P3.14a` Account for the 2 cluster 0x4b8196 members not in REA name search
 - ✅ `P3.15` Cluster 0x487490 (23 unexplained functions) in the menu and state dispatch path: name roles
 - ⬜ `P3.15a` Name roles of menu-path functions 0x4861f0, 0x486580, 0x486950-0x486b30 (weak role lines)
-- ⬜ `P3.16` Tutorial: the three tutorial screens, what each step teaches and which level files they load
+- ✅ `P3.16` Tutorial: the three tutorial screens, what each step teaches and which level files they load
+- ⬜ `P3.16a` Tutorial: confirm step prompts and ladder conditions with a runtime trace (local)
 - ⬜ `P3.17` Menu and screen inventory: every screen id, its handler and its buttons (only some traced)
 
 </details>
@@ -287,15 +289,18 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P4.12c` Name 0x4dfa02 (region building with CombineRgn and PatBlt, 8 KB pseudo-code)
 - 🟥 `P4.13` Freie Spiel modes Action, Schnellspiel, Taktik, Strategie, Frei: weapon sets, build and magic rules, win conditions
 - ✅ `P4.13a` Freie Spiel modes: win conditions per mode, Frei index, allowance meaning
-- ⬜ `P4.13b` Freie Spiel: name the destroy-queue owner (0x23a431c) and the 0xc4 event; confirm winner side
+- 🟥 `P4.13b` Freie Spiel: name the destroy-queue owner (0x23a431c) and the 0xc4 event; confirm winner side
+- ⬜ `P4.13c` Freie Spiel: runtime check of 0xc4 winner side and the state-0x11 writer
 - ✅ `P4.14` Research effects: what each Universalgenie research (weapon, Mauerausbau, Zielgenauigkeit, Splitterschutz, Feuerschutz) changes
-- ⬜ `P4.14a` Research follow-ups: Mauerausbau wall upgrade table, weapon-count counters, aim function name
+- ✅ `P4.14a` Research follow-ups: Mauerausbau wall upgrade table, weapon-count counters, aim function name
+- ⬜ `P4.14b` Trace Mauerausbau existing-wall handling and WEAPON_REMOVED start value at runtime
 - ✅ `P4.15` Weapon types 0x30 and 0x33 (outside the P7.2 model) and per-weapon special behaviour (split, anti-zeppelin Ballista, Superwaffe)
 - ⬜ `P4.15a` Runtime: impact effects, Zeppelin damage write, weapon ids 39-42/53 [local]
 - ⬜ `P4.16` Units and workers: the top-bar 30 (30) counter and what it counts
 - ✅ `P4.17` Magic: spell ids 0x6e..0x7d (9 normal, 4 queen, not 18), cost, effect code and targets
 - 🟥 `P4.17a` Spell effects open: Regen 0x70, queen spells 0x7a and 0x7d, sound links
-- ⬜ `P4.17b` Find readers: spell 0x70 Regen state and sound 0x32, spell 0x7a shield state
+- ✅ `P4.17b` Find readers: spell 0x70 Regen state and sound 0x32, spell 0x7a shield state
+- ⬜ `P4.17c` Find the loop starter of rain sound 0x32 (variable sound index) and the 0x35 caller
 - ⬜ `P4.18` Unterstützen: find the action behind the label and what it does
 - ✅ `P4.18a` Unterstützen: menu entry, page state and list draw
 - 🟥 `P4.18b` Unterstützen: gold transfer click handler and fields
@@ -382,10 +387,12 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.1` Choose stack (TypeScript + Canvas/WebGL, or Godot web export)
 - ✅ `P8.2` Asset pipeline: converted assets from own extractor (never committed)
 - ✅ `P8.2a` .6do/.7do model conversion
-- ⬜ `P8.2b` .6do/.7do chunk-format models (131) and 2 unparsed payloads to glTF
+- ✅ `P8.2b` .6do/.7do chunk-format models (131) and 2 unparsed payloads to glTF
+- ⬜ `P8.2c` Decode the chunk face stream (tags 0x80000005/6) of the 131 chunk models
 - ⬜ `P8.3` Game logic port; accept only when a headless test script passes: exact match for shot trajectories (tools_src/golden/shots.json) and terrain placement per seed (terrain_seeds.json), computer opponent inside the P7.3b statistical bands (ai_stats.json, no shot-by-shot AI check)
 - 🟥 `P8.3a` Port: reimplement the shot collision test 0x4019b0 so the port can decide where a shot lands (docs/spec/flight.md)
-- ⬜ `P8.3b` Decode the collision walk 0x401a5a-0x402ee0 and capture hit ticks to check it
+- ✅ `P8.3b` Decode the collision walk gates 0x401a2a-0x40296b (static; hit ticks not needed)
+- ⬜ `P8.3ba` Map level source of the collision height table DAT_02398518 and flag byte DAT_02399870 (writers FUN_00412230, FUN_00436330, FUN_0040d413)
 - ✅ `P8.3c` Port: economy cost table from verified building types, with a unit test
 - ⬜ `P8.3ca` Economy: name types 14 and 23 and trace income and repair (0x486db0)
 - ⬜ `P8.4` Rendering, UI, audio
