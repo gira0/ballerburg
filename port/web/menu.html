@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ballerburg port: menu</title>
+<style>
+  body { font: 16px/1.4 system-ui, sans-serif; max-width: 44rem; margin: 1rem auto; padding: 0 1rem; }
+  button { font: inherit; padding: .4rem .7rem; margin: .15rem; }
+  button[aria-pressed="true"] { font-weight: bold; outline: 2px solid; }
+  input { font: inherit; }
+  ul { padding-left: 1.2rem; }
+  section { margin-bottom: 1.5rem; }
+</style>
+</head>
+<body>
+<h1>Menu</h1>
+<section>
+  <h2>Player</h2>
+  <div id="profiles"></div>
+  <form id="new-profile"><input id="name" maxlength="15" placeholder="New player"> <button>Add</button></form>
+  <p id="error" role="alert"></p>
+</section>
+<section>
+  <h2>Game files</h2>
+  <p>Goals and start castles are read from your own copy. Choose <code>extracted_out/port/cpr</code>
+  (written by <code>npm run assets</code>). <input type="file" id="folder" webkitdirectory></p>
+  <p id="status">No folder chosen.</p>
+</section>
+<section id="campaign"><h2>Campaigns</h2><div id="campaigns"></div></section>
+<section id="free">
+  <h2>Free play</h2>
+  <p>Enemies: <select id="enemies"><option>1</option><option>2</option><option>3</option></select></p>
+  <div id="modes"></div>
+</section>
+<section><h2 id="brief-title">Briefing</h2><div id="brief">Choose a mission or a mode.</div></section>
+<p><a href="index.html">Battle page</a> (it does not load the chosen mission yet).</p>
+
+<script type="module">
+  import { addProfile, deleteProfile, loadProfiles, saveProfiles, selectProfile } from '../src/campaign/profiles.js';
+  import { parseLevelRecord } from '../src/campaign/levelRecord.js';
+  import { describeGoals } from '../src/campaign/goals.js';
+  import { CAMPAIGNS } from '../src/campaign/missions.js';
+  import { allowance, moneyFactor } from '../src/campaign/freePlay.js';
+  import { entryFiles, freeRecordFile, missionFiles } from '../src/campaign/userRecords.js';
+  import { campaignMenu, freeModes } from '../src/menu/menuModel.js';
+  import { relativeKey } from '../src/assetFolder.js';
+
+  const $ = (id) => document.getElementById(id);
+  let profiles = loadProfiles(localStorage);
+  let picked = new Map();   // path inside the picked folder -> File
+  let base = '';
+  let files = new Map();    // record name -> path below base
+  let shown = null;         // redraws the open briefing
+
+  const el = (tag, text) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; return e; };
+  const button = (text, onClick) => { const b = el('button', text); b.type = 'button'; b.onclick = onClick; return b; };
+  const list = (title, items) => {
+    const ul = el('ul');
+    for (const item of items) ul.append(el('li', item));
+    return [el('h3', title), ul];
+  };
+
+  function change(next) {
+    try {
+      profiles = next();
+      saveProfiles(localStorage, profiles);
+      $('error').textContent = '';
+    } catch (e) { $('error').textContent = e.message; }
+    draw();
+  }
+
+  function draw() {
+    $('profiles').replaceChildren(...profiles.list.map((p, i) => {
+      const span = el('span');
+      const b = button(p.name, () => change(() => selectProfile(profiles, i)));
+      b.setAttribute('aria-pressed', String(i === profiles.active));
+      span.append(b);
+      if (i !== profiles.active) span.append(button(`Delete ${p.name}`, () => change(() => deleteProfile(profiles, i))));
+      return span;
+    }));
+    const profile = profiles.list[profiles.active];
+    if (!profile) { $('campaigns').replaceChildren(el('p', 'Add a player to see the missions.')); return; }
+    $('campaigns').replaceChildren(...campaignMenu(profile).map((c) => {
+      const div = el('div');
+      div.append(el('h3', c.name));
+      for (const l of c.levels) {
+        div.append(button(`${l.level}${l.won ? ' ✓' : ''}`, () => open(() => missionBrief(l))));
+      }
+      if (c.locked) div.append(el('span', ` ${c.locked} locked`));
+      return div;
+    }));
+  }
+
+  const read = async (path) => new Uint8Array(await picked.get(base + path).arrayBuffer());
+
+  async function missionBrief(m) {
+    const title = `${CAMPAIGNS[m.chapter - 1]}, mission ${m.level}`;
+    const paths = missionFiles(files, m);
+    if (!paths) return [title, [el('p', 'Choose the game files to read this mission\'s goals.')]];
+    const parts = [];
+    for (const [k, path] of paths.entries()) {
+      const goals = describeGoals(parseLevelRecord(await read(path)));
+      const stage = paths.length > 1 ? ` (stage ${k + 1})` : '';
+      parts.push(...list(`To win${stage}`, goals.win.length ? goals.win : ['Be the only side with a palace.']));
+      parts.push(...list(`You lose if${stage}`, goals.lose));
+    }
+    return [title, parts];
+  }
+
+  async function freeBrief(mode, name, parMinutes) {
+    const enemies = Number($('enemies').value);
+    const path = freeRecordFile(files, mode);
+    if (!path) return [name, [el('p', 'Choose the game files to read this mode\'s rules.')]];
+    const rec = parseLevelRecord(await read(path));
+    const weapons = (cpu) => [...allowance(mode, enemies, cpu)].filter(([id]) => id >= 0x22).reduce((n, [, c]) => n + c, 0);
+    const facts = [
+      `Start gold: ${rec.startGold[0] * moneyFactor(mode, enemies)} (yours), ${rec.startGold[0]} (each enemy).`,
+      `Weapons at the start: ${weapons(false)} (yours), ${weapons(true)} (each enemy).`,
+      `Building: ${rec.buildAllowed[0] ? 'allowed' : 'not allowed'}. Magic: ${rec.spellsAllowed[0] ? 'allowed' : 'not allowed'}.`,
+      mode === 0 ? 'Win by destroying every enemy weapon. Destroying a palace loses.' : 'Win by destroying every enemy palace.',
+      `Par time: ${parMinutes} minutes.`,
+    ];
+    return [name, list('Rules', facts)];
+  }
+
+  async function open(brief) {
+    shown = brief;
+    try {
+      const [title, parts] = await brief();
+      if (shown !== brief) return;
+      $('brief-title').textContent = title;
+      $('brief').replaceChildren(...parts);
+    } catch (e) { $('brief').replaceChildren(el('p', e.message)); }
+  }
+
+  $('modes').replaceChildren(...freeModes().map((m) => button(m.name, () => open(() => freeBrief(m.mode, m.name, m.parMinutes)))));
+  $('enemies').onchange = () => { if (shown) open(shown); };
+  $('new-profile').onsubmit = (e) => {
+    e.preventDefault();
+    change(() => addProfile(profiles, $('name').value));
+    $('name').value = '';
+  };
+  $('folder').onchange = async () => {
+    picked = new Map([...$('folder').files].map((f) => [relativeKey(f.webkitRelativePath), f]));
+    base = ''; files = new Map();
+    const manifests = [...picked.keys()].filter((k) => /(^|\/)manifest\.json$/.test(k))
+      .sort((a, b) => a.split('/').length - b.split('/').length);
+    for (const key of manifests) {
+      try {
+        const found = entryFiles(JSON.parse(await picked.get(key).text()));
+        if (!freeRecordFile(found, 0)) continue;
+        base = key.slice(0, -'manifest.json'.length); files = found;
+        break;
+      } catch { /* not the cpr manifest */ }
+    }
+    $('status').textContent = files.size ? 'Game files loaded.' : 'No level records in that folder.';
+    if (shown) open(shown);
+  };
+  // Progress can be written by the battle page in another tab.
+  window.addEventListener('storage', () => { profiles = loadProfiles(localStorage); draw(); });
+  draw();
+</script>
+</body>
+</html>
