@@ -104,9 +104,14 @@ export function applyDirectHit(durability: number, t: number): DamageResult {
   return applyDamage(durability, directDamage(t));
 }
 
-/** Apply a timed area effect to a cell with the given durability. */
+/**
+ * Apply a timed area effect to a cell with the given durability. Zero damage skips the cell entirely (EXE
+ * 0x405950 `je 0x405bdb`), so even a cell with durability 0 is not removed by it (P8.3l).
+ */
 export function applyAreaHit(durability: number, areaByte: number, ownerFlags: number): DamageResult {
-  return applyDamage(durability, areaDamage(areaByte, ownerFlags));
+  const damage = areaDamage(areaByte, ownerFlags);
+  if (damage === 0) return { durability, removed: false };
+  return applyDamage(durability, damage);
 }
 
 /** Area damage of a cell type before the owner-flag reduction. Unknown types are 0. */
