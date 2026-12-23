@@ -6,9 +6,20 @@ import { ComputerOpponent, Lcg, headingDiff, levelParams, pickWeapon, solvePower
 import { HEIGHT_COUNT, FLAG_COUNT, type CollisionTables } from '../src/collision.js';
 import type { ShotTables } from '../src/shotPhysics.js';
 
-// Shot tables: speed 60 and drag 94/48 are the type-0x22 values of tools_src/golden/shots.json. The other weapon
-// types have no speed read here, so every type uses these values (weapon choice only changes the label).
-const tables: ShotTables = { speed: () => 60, drag: () => ({ num: 94, den: 48 }) };
+// Shot tables per weapon type as measured in the running game: speed, drag and elevation from
+// tools_src/golden/shots.json, muzzle heights from notes/P8.3mc-shot-inputs.md.
+interface Measured { type: number; speed: number; drag_num: number; drag_den: number; elev: number; in_match: boolean }
+const SHOTS = JSON.parse(
+  readFileSync(new URL('../../../tools_src/golden/shots.json', import.meta.url), 'utf8'),
+) as Measured[];
+const measured = new Map(SHOTS.filter((s) => s.in_match).map((s) => [s.type, s]));
+const MUZZLES: Record<number, number> = { 36: 330, 37: 281, 38: 600, 47: 60 };
+const tables: ShotTables = {
+  speed: (t) => measured.get(t)!.speed,
+  drag: (t) => ({ num: measured.get(t)!.drag_num, den: measured.get(t)!.drag_den }),
+  muzzle: (t) => MUZZLES[t]!,
+  elevation: (t) => measured.get(t)!.elev,
+};
 
 /** Synthetic hilly terrain from a seed (no game bytes): random heights, smoothed three times. */
 function hills(seed: number): CollisionTables {
@@ -85,13 +96,28 @@ test('the weapon shares add up to one and every draw is one of them', () => {
 
 test('solvePower lands a flat-terrain shot nearer the target than a weak or a strong power', () => {
   const t = hills(7);
-  const p = solvePower(tables, t, 1024, 418, [START_CELL[0] + 30, START_CELL[1]]);
+  const p = solvePower(tables, t, 1024, 418, [START_CELL[0] + 30, START_CELL[1]], START_CELL, 36);
   const dist = (power: number): number => {
-    const f = flight(tables, t, { heading: 1024, elevation: 418, power });
+    const f = flight(tables, t, { heading: 1024, elevation: 418, power }, undefined, START_CELL, 36);
     const last = f.hit ?? f.cells[f.cells.length - 1]!;
     return Math.abs(last[0] - (START_CELL[0] + 30)) + Math.abs(last[1] - START_CELL[1]);
   };
   assert.ok(dist(p) <= dist(1) && dist(p) <= dist(60));
+});
+
+test('a far target needs more power than the old limit of 60, and more gravity needs more power', () => {
+  const t: CollisionTables = { heights: new Int16Array(HEIGHT_COUNT), flags: new Uint8Array(FLAG_COUNT) };
+  const from: readonly [number, number] = [36, 64], to: readonly [number, number] = [90, 64];
+  const low = solvePower(tables, t, 1024, 242, to, from, 47, 33);
+  const high = solvePower(tables, t, 1024, 242, to, from, 47, 40);
+  assert.ok(low > 60 && high > low, `gravity 33: ${low}, gravity 40: ${high}`);
+});
+
+test('every shot without a lob uses the elevation of its weapon', () => {
+  const cpu = new ComputerOpponent(1, new Lcg(5), tables);
+  const terrain = hills(5);
+  const seen = new Map(Array.from({ length: 60 }, () => cpu.fire(terrain, TARGET)).map((s) => [s.weapon, s.aim.elevation]));
+  assert.deepEqual([...seen].sort((a, b) => a[0] - b[0]), [[36, 418], [37, 418], [38, 418], [47, 242]]);
 });
 
 test('the opponent is deterministic for a seed', () => {

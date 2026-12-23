@@ -10,6 +10,8 @@ export const UNMODELLED_TYPES: ReadonlySet<number> = new Set([0x30, 0x33, 0x22 +
 
 const IMAGE_BASE = 0x400000;
 const DRAG_NUM = 0x535610, DRAG_DEN = 0x535644, SPEED = 0x535678; // int16 tables indexed by shot type
+const MUZZLE = 0x534eb0; // int16 y offset of the muzzle, 4 bytes per type (read by FUN_0041efb0)
+const ELEVATION = 0x535268; // two bytes per type: lowest and highest elevation step
 
 // JavaScript's >> and | truncate to 32 bits; some intermediate products do not fit, so shifts are
 // written as floored divisions. All values stay far below 2^53.
@@ -79,7 +81,20 @@ export function fly(shot: Shot, ticks: number, windAt: (i: number) => Wind): { v
   return { vel, pos, prev };
 }
 
-export interface ShotTables { speed(type: number): number; drag(type: number): Drag }
+export interface ShotTables {
+  speed(type: number): number;
+  drag(type: number): Drag;
+  /** Height of the muzzle above the floor the weapon stands on (aim.ts startHeight adds the block under it). */
+  muzzle(type: number): number;
+  /** Elevation of a newly built weapon, in 1/4096 turns. */
+  elevation(type: number): number;
+}
+
+/** Elevation a new weapon gets (0x408f14): step 38 (70 for types 0x30 and 0x33) held inside the type's range, 11 units per step. */
+export function newWeaponElevation(type: number, lowest: number, highest: number): number {
+  const wanted = type === 0x30 || type === 0x33 ? 70 : 38;
+  return Math.min(highest, Math.max(lowest, wanted)) * 11;
+}
 
 /** Reads the per-type tables from the bytes of the user's Ballerburg.exe. */
 export function readShotTables(exe: Uint8Array): ShotTables {
@@ -88,5 +103,10 @@ export function readShotTables(exe: Uint8Array): ShotTables {
   return {
     speed: (t) => at(SPEED, t),
     drag: (t) => ({ num: at(DRAG_NUM, t), den: at(DRAG_DEN, t) }),
+    muzzle: (t) => -at(MUZZLE, 2 * t),
+    elevation: (t) => {
+      const o = ELEVATION - IMAGE_BASE + 2 * t;
+      return newWeaponElevation(t, exe[o]!, exe[o + 1]!);
+    },
   };
 }
