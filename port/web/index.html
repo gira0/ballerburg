@@ -72,6 +72,7 @@ gold and buildings come from the economy table, starting values are placeholders
   <button id="pass" disabled>Pass</button></div>
   <div>Buy: <select id="buy" disabled></select> <button id="buyBtn" disabled>Buy</button></div>
 </div>
+<div class="panel" id="sound"></div>
 <div id="hud"></div>
 <div id="result"></div>
 <div id="log"></div>
@@ -101,6 +102,7 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
     HUMAN, CPU, WEAPONS, newGame, humanShot, pass as passTurn, buy, buildChoices, aimAt, status as matchStatus,
     freshEvents, viewCellOf, START_CASH,
   } from '../src/play.js';
+  import { mountSounds } from '../src/soundPlayer.js';
 
   const status = document.getElementById('status');
   const readout = document.getElementById('readout');
@@ -125,6 +127,7 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
   const $ = (id) => document.getElementById(id);
   const weaponSelect = $('weapon');
   const buySelect = $('buy');
+  const sounds = mountSounds($('sound'), folderInput, exeInput); // P8.4b
 
   const paint = (cells, colour) => {
     ctx.fillStyle = colour;
@@ -201,6 +204,7 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
     const number = levelNumber(levelSelect.value);
     const anchors = castleDoc && number !== undefined ? anchorsForLevel(castleDoc, number) : undefined;
     game = newGame(terrain, tables, 1, anchors);
+    sounds.matchStarted(game, number);
     fired = null;
     $('log').innerHTML = '';
     logLines([
@@ -233,6 +237,7 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
     if (game === null) return;
     const type = Number(buySelect.value);
     const r = buy(game, type);
+    if (!r.ok) sounds.error();
     logLines([r.ok ? `Bought type ${type}.` : `Cannot buy: ${r.reason}`]);
     draw();
   }
@@ -246,6 +251,7 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
     }
     if (!ready()) return;
     fired = flight(tables, terrain, aim);
+    sounds.shots([{ weapon: SHOT_TYPE, flight: fired, report: null }]);
     draw();
   }
 
@@ -367,6 +373,7 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
       fireMatch(weapon);
       return matchStatus(game);
     },
+    sounds,
     log: () => [...$('log').children].map((d) => d.textContent),
   };
 
@@ -383,6 +390,7 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
     terrain = null;
     fired = null;
     game = null;
+    sounds.matchLeft();
     $('log').innerHTML = '';
     status.textContent = `loading ${id} ...`;
     try {

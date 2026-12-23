@@ -95,28 +95,32 @@ def decode_entry(data, off):
     return out, info
 
 
-def read_directory(data):
-    """Directory walk shared with cpr_list.py. Only reliable for the first records."""
+HEADER_UNIT = 0x20  # the header table is the 16-byte-header unit at 0x20, its first record is at 0x30
+
+
+def walk_header(data):
+    """Header table in the order Archiver.dll reads it (P8.4ab, P2.2k): u32 off | u32 size | u32 kind | name\\0.
+    Returns (records as dicts, end of the walk). The walk must stay inside the unit's capacity."""
     assert data[:20] == b'ASCARON_ARCHIVE V0.9', 'bad magic'
-    pos, recs = 0x3C, []
-    while True:
-        end = data.index(b'\x00', pos)
-        name = data[pos:end].decode('latin1')
-        off, size = struct.unpack_from('<II', data, end + 1)
-        recs.append((name, off, size))
-        nxt = end + 1 + 8 + 4
-        if nxt >= len(data) or not data[nxt:nxt + 1].isalpha() or len(recs) >= 4096:
-            break
-        pos = nxt
-        if off + size > len(data):
-            break
-    return recs
+    capacity, _used, count, _extent = struct.unpack_from('<4I', data, HEADER_UNIT)
+    pos, limit, recs = HEADER_UNIT + 0x10, HEADER_UNIT + capacity, []
+    for _ in range(count):
+        off, size, kind = struct.unpack_from('<III', data, pos)
+        end = data.index(b'\x00', pos + 12, limit)
+        recs.append({'name': data[pos + 12:end].decode('latin1'), 'off': off, 'size': size, 'kind': kind, 'at': pos})
+        pos = end + 1
+    return recs, pos
+
+
+def read_directory(data):
+    """(name, off, size) of every header record, in the game's order."""
+    return [(r['name'], r['off'], r['size']) for r in walk_header(data)[0]]
 
 
 def find_entries(data):
     """Locate LZ entries by their 16-byte-aligned header signature (A, B, A, 1).
 
-    Does not use the directory, which is misparsed past its first ~30 records."""
+    Does not use the directory."""
     hits = []
     for o in range(0x1000, len(data) - 16, 16):
         A, B, A2, F = struct.unpack_from('<IIII', data, o)
@@ -141,9 +145,14 @@ def selfcheck(path):
     payload, info = decode_entry(data, 0x9840)
     assert len(payload) == 2736, len(payload)
     offs = struct.unpack('<684I', payload)
-    assert all(a < b for a, b in zip(offs, offs[1:])), 'ml_phrasen offsets not monotonic'
+    assert all(a < b for a, b in zip(offs, offs[1:])), 'ml_phrasenpointer offsets not monotonic'
     assert offs[-1] <= 0x12442 < 0x1244F, hex(offs[-1])
-    print('selfcheck ok: 1054/1054 entries decode to declared size; ml_phrasen 684 monotonic offsets')
+    recs, end = walk_header(data)
+    assert len(recs) == 113 and end == recs[0]['off'] == 0x1020, (len(recs), hex(end))
+    names = {n: (o, s) for n, o, s in read_directory(data)}
+    assert names['Data\\ml_phrasenpointer.dat'] == (0x9840, 1680), 'header directory order'
+    print('selfcheck ok: 1054/1054 entries decode to declared size; ml_phrasenpointer 684 monotonic offsets; '
+          'header walk 113 records, ends at the first body 0x1020')
     return 0
 
 
