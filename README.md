@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**218 / 294 tasks done (74%)** `██████████████████████░░░░░░░░`
+**219 / 295 tasks done (74%)** `██████████████████████░░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -18,10 +18,10 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | P2 Data formats (extracted/Data, Sound, Videos) | `████████████████░░░░` | 37/45 |
 | P3 Program structure | `███████████████░░░░░` | 17/23 |
 | P4 Game logic | `████████████████░░░░` | 81/102 |
-| P5 UI & content | `███████████░░░░░░░░░` | 8/15 |
+| P5 UI & content | `████████████░░░░░░░░` | 9/15 |
 | P6 Networking & side programs | `██████████████░░░░░░` | 13/18 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `██████░░░░░░░░░░░░░░` | 3/10 |
+| P8 Port | `█████░░░░░░░░░░░░░░░` | 3/11 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -300,7 +300,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - 🟥 `P5.5` Cluster 0x4018f0 (61 unexplained functions) next to options, save and render code: name roles
 - ⬜ `P5.6` Sound and music triggers: which game events call which sound or music routine (mss32)
 - ✅ `P5.7` Options screen: every setting, its storage in settings.dat and its effect in code
-- ⬜ `P5.7a` Trace WriteSettings callers and the 0x2399e07 byte meaning
+- ✅ `P5.7a` Trace WriteSettings callers and the 0x2399e07 byte meaning
 - ✅ `P5.7b` Trace WriteSettings callers and the 0x2399e07 byte meaning
 - ⬜ `P5.7c` Trace what 0x465930 gates and the 0x536a58 threshold table for byte 0x2399e07
 - ⬜ `P5.8` Videos: which game events play which video index (intro, campaign, Superwaffe clips)
@@ -352,6 +352,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.0` Clean-room boundary and licence: port code is MIT, assets load from the user's own copy, no ported text/art/sound committed
 - ✅ `P8.1` Choose stack (TypeScript + Canvas/WebGL, or Godot web export)
 - ✅ `P8.2` Asset pipeline: converted assets from own extractor (never committed)
+- ⬜ `P8.2a` .6do/.7do model conversion
 - ⬜ `P8.3` Game logic port; accept only when a headless test script passes: exact match for shot trajectories (tools_src/golden/shots.json) and terrain placement per seed (terrain_seeds.json), computer opponent inside the P7.3b statistical bands (ai_stats.json, no shot-by-shot AI check)
 - 🟥 `P8.3a` Port: reimplement the shot collision test 0x4019b0 so the port can decide where a shot lands (docs/spec/flight.md)
 - ⬜ `P8.3b` Decode the collision walk 0x401a5a-0x402ee0 and capture hit ticks to check it
