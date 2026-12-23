@@ -20,8 +20,10 @@ python('cpr_extract.py', archive, '--out', `${out}/cpr`);
 python('image_formats.py', `${out}/cpr`, '--out', `${out}/images`);
 // Castle anchors of every level from the EXE start table (P8.5ea): numbers only, written next to the manifest.
 const exe = `${root}extracted/exe/Ballerburg.exe`;
-if (existsSync(exe)) python('castle_anchors.py', exe, '--out', `${out}/cpr/castles.json`);
-else console.warn(`no ${exe}: castles.json not written (the page then uses placeholder castles)`);
+if (existsSync(exe)) {
+  python('castle_anchors.py', exe, '--out', `${out}/cpr/castles.json`);
+  python('castle_layout.py', `${out}/cpr`, '--match', `${out}/cpr/castle_layouts.json`); // the buildings of every castle (P8.5ef)
+} else console.warn(`no ${exe}: castles.json and castle_layouts.json not written (the page then uses placeholder castles)`);
 const read = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
 const index = buildAssetIndex(read(`${out}/cpr/manifest.json`).entries, read(`${out}/images/manifest.json`).items);
 writeFileSync(`${out}/assets.json`, JSON.stringify(index, null, 1));
