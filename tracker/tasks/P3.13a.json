@@ -1,1 +1,1 @@
-{"t": "Verify oleaut32 ordinals 9, 104, 113, 150 used by COleVariant and COleCurrency helpers", "s": "todo"}
+{"t": "Verify oleaut32 ordinals 9, 104, 113, 150 used by COleVariant and COleCurrency helpers", "s": "done"}
