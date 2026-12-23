@@ -26,6 +26,9 @@
   model of `aim.ts`, per-level noise, and the P4.7c correction from each landing. The noise values are fitted to the
   bands of `ai_stats.json` (levels 1, 5, 10), not decoded. Target choice, weapon list, timing and salvo rate are not ported.
   See [P8.3m](../../notes/P8.3m-computer-opponent.md).
+- Checked from castle to castle on all 28 level maps: heading change and landing shift stay in the bands on map 0 and on
+  nearly all others, so the noise was not refitted. Power depends on the castle distance and leaves the band on some maps. The port's power limit (60)
+  is too low: the game fires with up to 83 ([P8.3mb](../../notes/P8.3mb-castle-cell-band.md)).
 
 ## How a port is checked
 - A shot-by-shot comparison is not possible: the game reads the clock
