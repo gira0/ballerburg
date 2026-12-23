@@ -55,13 +55,14 @@ Files are read here in your browser and never uploaded.<br>
 <p>3. Choose your <code>Ballerburg.exe</code> to fire (the shot speed and drag come from that file):<br>
 <input type="file" id="exe" accept=".exe"></p>
 <div id="status">Choose the cpr folder to load a level.</div>
-<canvas id="view" width="128" height="128" tabindex="0"></canvas>
+<canvas id="view" width="512" height="512" tabindex="0"></canvas>
 <div id="readout"></div>
 
 <h2>Match (P8.5e)</h2>
-<p>Placeholder art and rules: you are the left castle (blue), the CPU the right one (red). Your turn ends when you fire or pass.
-Turns run at once, not in real time. Castle cells are placeholders from a fixed pattern (P8.5ea). Your side's
-gold and buildings come from the economy table, starting values are placeholders.</p>
+<p>Placeholder art and rules: you are the blue castle, the CPU the red one. Your turn ends when you fire or pass.
+Turns run at once, not in real time. Both castles are the game's own (P8.5ef), read from your folder; the bright square
+is the palace. Without <code>castle_layouts.json</code> in the folder they are a fixed placeholder pattern. The prices
+come from the economy table, starting values are placeholders.</p>
 <p>
   <button id="start" disabled>Start match</button>
   <button id="restart" disabled>Restart</button>
@@ -97,6 +98,9 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
   import { START_CELL, clampAim, flight, headingToward, SHOT_TYPE } from '../src/aim.js';
   import { findLevels, relativeKey } from '../src/assetFolder.js';
   import { anchorsForLevel, levelNumber, parseCastleDoc } from '../src/castles.js';
+  import { castlesForLevel, parseLayoutDoc } from '../src/castleLayout.js';
+  import { CELL } from '../src/collision.js';
+  import { PALACE_TYPE, VIEW_CENTRE } from '../src/match.js';
   import { AIM_KEYS, HoldRepeat, clickFires, stepAim } from '../src/touch.js';
   import {
     HUMAN, CPU, WEAPONS, newGame, humanShot, pass as passTurn, buy, buildChoices, aimAt, status as matchStatus,
@@ -108,6 +112,8 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
   const readout = document.getElementById('readout');
   const canvas = document.getElementById('view');
   const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.scale(canvas.width / VIEW_SIZE, canvas.height / VIEW_SIZE); // drawn in view cells; one castle cell is one pixel
   const folderInput = document.getElementById('folder');
   const levelSelect = document.getElementById('level');
   const exeInput = document.getElementById('exe');
@@ -115,6 +121,7 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
   let files = null; // picked folder: relative path -> File
   let folderBase = ''; // where the cpr entries sit inside that folder ('' or 'cpr/')
   let castleDoc = null; // castles.json of the folder (P8.5ea), null when absent
+  let layoutDoc = null; // castle_layouts.json of the folder (P8.5ef), null when absent
   let levels = []; // [{ id, grid, flags }] from the manifest
   let loadToken = 0; // the newest level load wins
   let picture = null; // the level picture, drawn once per level
@@ -139,7 +146,7 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
 
   function draw() {
     if (!picture) return;
-    ctx.putImageData(picture, 0, 0);
+    ctx.drawImage(picture, 0, 0);
     if (ready()) {
       const path = game
         ? flight(tables, terrain, aim, game.gravity, game.anchors.human, Number(weaponSelect.value))
@@ -160,11 +167,12 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
   // Castle cells of the match: placeholder colours, dead cells are not drawn (play.ts).
   function paintCastles() {
     for (const side of [0, 1]) {
-      const colour = side === 0 ? '#4f8cff' : '#e0524c';
+      const [building, palace] = side === 0 ? ['#4f8cff', '#cfe0ff'] : ['#e0524c', '#ffd0cd'];
       for (const cell of game.match.sides[side].cells) {
         if (!cell.alive) continue;
-        const [c, r] = viewCellOf(cell);
-        paint([[c, r]], colour);
+        const size = (cell.size ?? CELL) / CELL;
+        ctx.fillStyle = cell.type === PALACE_TYPE ? palace : building;
+        ctx.fillRect(cell.x / CELL + VIEW_CENTRE, cell.z / CELL + VIEW_CENTRE, size, size);
       }
     }
   }
@@ -203,13 +211,15 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
     if (!ready()) return;
     const number = levelNumber(levelSelect.value);
     const anchors = castleDoc && number !== undefined ? anchorsForLevel(castleDoc, number) : undefined;
-    game = newGame(terrain, tables, 1, anchors);
+    const castles = layoutDoc && number !== undefined ? castlesForLevel(layoutDoc, number) : undefined;
+    game = newGame(terrain, tables, 1, castles ?? anchors);
     sounds.matchStarted(game, number);
     fired = null;
     $('log').innerHTML = '';
     logLines([
       `Match started with ${START_CASH} gold each.`,
-      anchors ? 'Castles: the start cells from the game (castles.json).' : 'Castles: placeholders (no castles.json in the folder).',
+      castles ? `Castles: the game's own layouts (${castles.record ?? 'default layout, no campaign mission uses this level'}).`
+        : anchors ? 'Castles: placeholders on the start cells from the game (castles.json).' : 'Castles: placeholders (no castles.json in the folder).',
     ]);
     status.textContent = `Match on ${levelSelect.value}. Choose a weapon, aim, and fire.`;
     draw();
@@ -337,6 +347,11 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
     if (castleKey) {
       try { castleDoc = parseCastleDoc(JSON.parse(await files.get(castleKey).text())); } catch (e) { console.warn(e); }
     }
+    layoutDoc = null;
+    const layoutKey = [...files.keys()].find((k) => k === 'castle_layouts.json' || k.endsWith('/castle_layouts.json'));
+    if (layoutKey) {
+      try { layoutDoc = parseLayoutDoc(JSON.parse(await files.get(layoutKey).text())); } catch (e) { console.warn(e); }
+    }
     levels = found.pairs;
     levelSelect.innerHTML = '';
     for (const l of levels) levelSelect.add(new Option(l.id, l.id));
@@ -400,7 +415,8 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
       // The loader's names: heights from the 65540-byte pln record (4-byte header, then int16 negated), flags from hmm.
       const nextTerrain = loadCollisionTables(gridBytes, flagBytes);
       if (token !== loadToken) return;
-      picture = new ImageData(levelToRgba(grid), VIEW_SIZE, VIEW_SIZE);
+      picture = new OffscreenCanvas(VIEW_SIZE, VIEW_SIZE);
+      picture.getContext('2d').putImageData(new ImageData(levelToRgba(grid), VIEW_SIZE, VIEW_SIZE), 0, 0);
       terrain = nextTerrain;
       const fills = grid.textureIds.reduce((n, t, i) => n + (t === 0xcd && grid.orientations[i] === 0xcd ? 1 : 0), 0);
       status.textContent = `${id}: ${VIEW_SIZE} x ${VIEW_SIZE} cells, ${fills} fill cells, terrain loaded. `

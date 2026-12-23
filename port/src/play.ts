@@ -4,8 +4,8 @@
 //   aim.ts            the page's shot (flight model over the level's own terrain, P8.5b, P8.5c)
 //   computerOpponent.ts the CPU castle (P8.3m)
 // Placeholder and UNVERIFIED parts, all marked where they are used:
-//   - castle layout: the anchor (centre cell) of each castle comes from the game's start table (castles.ts,
-//     P8.5ea); the cells around it are a fixed slot pattern, the game's own layout is not decoded;
+//   - castle layout: with castle_layouts.json the castles are the game's own (castleLayout.ts, P8.5ef). Without it
+//     each castle is a fixed slot pattern around its anchor from the start table (castles.ts, P8.5ea);
 //   - starting cash, income base and CPU level are placeholders chosen here, not read from the game;
 //   - a turn ends when its side fires or passes; the turn clock is not run in real time (the ticks run at once);
 //   - weapons are the four CPU weapon types with the cost id mapping of damage.ts (hit type = type - 0x22).
@@ -22,6 +22,7 @@ import {
   type MatchEvent, type SideSetup,
 } from './match.js';
 import { turnsEnabled } from './turns.js';
+import { freePlace, resolveFlight, type MatchCastles } from './castleLayout.js';
 import type { CastleAnchors } from './castles.js';
 import type { ShotTables } from './shotPhysics.js';
 
@@ -59,6 +60,8 @@ export interface Game {
   readonly terrain: CollisionTables;
   /** The castle anchors of the two sides: from the game's start table when known, else the placeholders. */
   readonly anchors: CastleAnchors;
+  /** The game's own castles (P8.5ef), or undefined with the placeholder pattern. */
+  readonly castles?: MatchCastles;
   readonly shots: ShotTables;
   /** Gravity of this match, 33..40 (aim.ts matchGravity). */
   readonly gravity: number;
@@ -77,9 +80,10 @@ export function cellOrigin(col: number, row: number): [number, number] {
   return [(col - VIEW_CENTRE) * CELL, (row - VIEW_CENTRE) * CELL];
 }
 
-/** View cell of a castle cell (its origin in world units). */
-export function viewCellOf(cell: Pick<Cell, 'x' | 'z'>): [number, number] {
-  return [Math.floor(cell.x / CELL) + VIEW_CENTRE, Math.floor(cell.z / CELL) + VIEW_CENTRE];
+/** View cell that holds the centre of a castle cell. */
+export function viewCellOf(cell: Pick<Cell, 'x' | 'z' | 'size'>): [number, number] {
+  const half = (cell.size ?? CELL) / 2;
+  return [Math.floor((cell.x + half) / CELL) + VIEW_CENTRE, Math.floor((cell.z + half) / CELL) + VIEW_CENTRE];
 }
 
 /** Castle cells at the start: the palace on the anchor and the starting pieces. */
@@ -92,26 +96,35 @@ export function startCastle(anchor: readonly [number, number]): Cell[] {
   return [cell(0, PALACE_TYPE), ...START_TYPES.map((s) => cell(s.slot, s.type))];
 }
 
-function setupFor(anchor: readonly [number, number], kind: number): SideSetup {
-  return { kind, turnBase: TURN_BASE, cash: START_CASH, cells: startCastle(anchor) };
+function setupFor(cells: readonly Cell[], kind: number): SideSetup {
+  return { kind, turnBase: TURN_BASE, cash: START_CASH, cells: [...cells] };
 }
 
-/** A new match on the given terrain. The human moves first; the CPU shoots from its anchor. */
+/**
+ * A new match on the given terrain. The human moves first; the CPU shoots from its anchor. `castles` are the game's
+ * own layouts; with bare anchors each side gets the placeholder pattern.
+ */
 export function newGame(
   terrain: CollisionTables, shots: ShotTables, seed = 1,
-  anchors: CastleAnchors = { human: HUMAN_ANCHOR, cpu: CPU_ANCHOR },
+  castles: CastleAnchors | MatchCastles = { human: HUMAN_ANCHOR, cpu: CPU_ANCHOR },
 ): Game {
+  const real = 'anchors' in castles ? castles : undefined;
+  const anchors = 'anchors' in castles ? castles.anchors : castles;
   const match = newMatch({
     chapter: PLAY_CHAPTER,
     level: PLAY_LEVEL,
     tables: terrain,
-    sides: [setupFor(anchors.human, 0), setupFor(anchors.cpu, 1)],
+    sides: [
+      setupFor(real?.human.cells ?? startCastle(anchors.human), 0),
+      setupFor(real?.cpu.cells ?? startCastle(anchors.cpu), 1),
+    ],
   });
   const rng = new Lcg(seed);
   const gravity = matchGravity(rng.next());
   return {
     terrain,
     anchors,
+    ...(real && { castles: real }),
     shots,
     gravity,
     match,
@@ -134,18 +147,18 @@ export function buildChoices(): { type: number; cost: number; model: string }[] 
   }));
 }
 
-/** Slot of the castle that is free (no live or dead cell of this side there), or undefined when full. */
-function freeSlot(cells: readonly Cell[], anchor: readonly [number, number]): readonly [number, number] | undefined {
+/** A new cell on the first free slot of the placeholder pattern, or undefined when it is full. */
+function freeSlot(cells: readonly Cell[], anchor: readonly [number, number], type: number): Cell | undefined {
   for (const [dc, dr] of SLOT_OFFSETS) {
     const [x, z] = cellOrigin(anchor[0] + dc, anchor[1] + dr);
-    if (!cells.some((c) => c.alive && c.x === x && c.z === z)) return [x, z];
+    if (!cells.some((c) => c.alive && c.x === x && c.z === z)) return { type, x, z, durability: fullDurability(type), alive: true };
   }
   return undefined;
 }
 
 export interface BuyResult { ok: boolean; reason?: string }
 
-/** The human buys a building for the castle (economy.ts cost, placeholder slot). It is built up while the clock runs; the turn does not end. */
+/** The human buys a building for the castle (economy.ts cost, place chosen by freePlace or freeSlot). It is built up while the clock runs; the turn does not end. */
 export function buy(g: Game, type: number): BuyResult {
   if (isOver(g)) return { ok: false, reason: 'The round is over.' };
   if (g.match.turn.current !== HUMAN) return { ok: false, reason: 'Not your turn.' };
@@ -153,9 +166,9 @@ export function buy(g: Game, type: number): BuyResult {
   if (cost === undefined) return { ok: false, reason: `Type ${type} is not a building.` };
   const side = g.match.sides[HUMAN]!;
   if (side.income.cash < cost) return { ok: false, reason: `Need ${cost} gold, have ${side.income.cash}.` };
-  const spot = freeSlot(side.cells, g.anchors.human);
-  if (spot === undefined) return { ok: false, reason: 'No free place in the castle.' };
-  side.cells.push({ type, x: spot[0], z: spot[1], alive: true, ...orderConstruction(type, g.match.tick) });
+  const cell = g.castles ? freePlace(g.castles.human, side.cells, type) : freeSlot(side.cells, g.anchors.human, type);
+  if (cell === undefined) return { ok: false, reason: 'No free place in the castle.' };
+  side.cells.push({ ...cell, ...orderConstruction(type, g.match.tick) });
   side.income = { ...side.income, cash: side.income.cash - cost };
   return { ok: true };
 }
@@ -183,14 +196,26 @@ export interface ShotOutcome {
 
 export interface FiredShot extends ShotOutcome {
   weapon: number;
-  /** The castle cell the shot struck: its view cell and type. Undefined when the shot hit no castle. */
+  /** The castle cell the shot struck: the flight's cell nearest to it, and its type. Undefined when the shot hit no castle. */
   struck?: { cell: [number, number]; type: number };
+}
+
+/** What a flight strikes: by footprint and height in the game's own castles, by view cell in the placeholder pattern. */
+function resolve(g: Game, side: number, f: Flight, weapon: number): HitReport | null {
+  const hitType = weapon - 0x22;
+  return g.castles ? resolveFlight(g.match, side, f, g.terrain, hitType) : resolvePath(g.match, side, f.cells, hitType);
+}
+
+/** The cell of the flight nearest to `to`: a shot can clip a building whose centre lies in a cell it never entered. */
+function nearestCell(f: Flight, to: readonly [number, number]): [number, number] {
+  const distance = (c: readonly [number, number]): number => Math.hypot(c[0] - to[0], c[1] - to[1]);
+  return f.cells.reduce((best, c) => (distance(c) < distance(best) ? c : best));
 }
 
 function reportShot(g: Game, weapon: number, outcome: ShotOutcome): void {
   const { report } = outcome;
   const cell = report ? g.match.sides[report.target]!.cells[report.cell]! : undefined;
-  g.onShot?.({ ...outcome, weapon, ...(cell && { struck: { cell: viewCellOf(cell), type: cell.type } }) });
+  g.onShot?.({ ...outcome, weapon, ...(cell && { struck: { cell: nearestCell(outcome.flight, viewCellOf(cell)), type: cell.type } }) });
 }
 
 /** The human fires one shot with the page's aim. The turn then passes to the CPU and back. */
@@ -198,7 +223,7 @@ export function humanShot(g: Game, weapon: number, aim: Aim): ShotOutcome {
   if (isOver(g)) throw new Error('The round is over.');
   if (g.match.turn.current !== HUMAN) throw new Error('Not your turn.');
   const f = flight(g.shots, g.terrain, clampAim(aim), g.gravity, g.anchors.human, weapon);
-  const report = resolvePath(g.match, HUMAN, f.cells, weapon - 0x22);
+  const report = resolve(g, HUMAN, f, weapon);
   g.fired[HUMAN] += 1;
   reportShot(g, weapon, { flight: f, report });
   advance(g);
@@ -217,7 +242,7 @@ export function cpuShot(g: Game): ShotOutcome | null {
   const target = humanTarget(g);
   if (target === undefined) return null;
   const salvo = g.cpu.fire(g.terrain, target);
-  const report = resolvePath(g.match, CPU, salvo.flight.cells, salvo.weapon - 0x22);
+  const report = resolve(g, CPU, salvo.flight, salvo.weapon);
   g.fired[CPU] += 1;
   const outcome = { flight: salvo.flight, report };
   reportShot(g, salvo.weapon, outcome);
