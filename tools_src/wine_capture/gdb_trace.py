@@ -37,7 +37,11 @@ POINTS = {
     0x40A4C3: ("flight", "0fbf06"),            # after the live per-tick step FUN_004a0090(esi, tick)
     0x405C20: ("removal", "83ec18a0"),         # P4.5l: FUN_00405c20(owner, cell, mode); logs the cell word (type = word >> 10)
     0x403820: ("hit", "8b54240483ec40"),       # P4.4k: FUN_00403820(id): hit or damage; id = owner<<16 | cell (class 0x100000)
+    0x403BD8: ("dhit_after", "8b44242825ff0000"),  # P7.5: after the direct durability store 0x403bd2 (mov [ebx+0x237f4f2], al)
+    0x405A0E: ("area_after", "0f83c701000085db"),  # P7.5: after the area durability store 0x405a08 (mov [ebp+0x237f4f2], cl); ebp = owner*0x160c+cell*12
 }
+AREA_DMG_TABLE = 0x535190                      # P4.4b: timed area damage byte per cell type
+DIRECT_DMG_TABLE = 0x5356F7                    # direct damage table, 10 bytes per t (P4.4b)
 REMOVAL_WORD = 0x237F4EE                       # cell word of FUN_00405c20: [0x237f4ee + owner*0x160c + cell*12] (verified, P4.5l)
 LEVEL_SRAND_RET = 0x40DE99                     # return address of the srand call at 0x40de94
 HEIGHT_GRID_PTR = 0x2398518                    # P4.2b: dword pointer to the 128x128 height grid (2-byte cells, row stride 0x80)
@@ -271,9 +275,34 @@ def trace():
                 except gdb.error:
                     t = -1
                 dmg = mem(0x5356F7 + 10 * t, "B") if 0 <= t <= 0x21 else None   # damage byte of the cell path (P4.4b)
+                dur_before = mem(va + 4, "B")
+                st["pend"] = {"id": fid, "dur_before": dur_before, "t": t, "dmg": dmg}   # P7.5: the store is read at dhit_after
                 log(n, id=hex(fid), cls=hex(fid & 0xF00000), owner=owner, cell=cell, cell_va=hex(va),
-                    word=[hex(x) for x in mem(va, "2H")], dur=mem(va + 4, "B"), t=t, dmg=dmg,
+                    word=[hex(x) for x in mem(va, "2H")], dur=dur_before, t=t, dmg=dmg,
                     tick=mem(0x2378C54, "i"), game_s=round(st["game_s"], 3))
+                return False
+            if n == "dhit_after":   # P7.5: durability after a direct hit (not reached when the hit removes the cell)
+                pend = st.get("pend")
+                if pend is None or (pend["id"] & 0xF00000) != 0x100000:
+                    return False
+                st["pend"] = None
+                fid = pend["id"]
+                owner, cell = (fid >> 16) & 3, fid & 0xFFFF
+                va = REMOVAL_WORD + owner * P_STRIDE + cell * 12
+                log(n, id=hex(fid), owner=owner, cell=cell, cell_va=hex(va), word=[hex(x) for x in mem(va, "2H")],
+                    dur_before=pend["dur_before"], dur_after=mem(va + 4, "B"), t=pend["t"], dmg=pend["dmg"],
+                    game_s=round(st["game_s"], 3))
+                return False
+            if n == "area_after":   # P7.5: area durability after the store; ebp = owner*0x160c + cell*12 (P4.4b)
+                off = int(gdb.parse_and_eval("(unsigned int)$ebp")) & 0xFFFFFFFF
+                if off >= 2 * P_STRIDE:   # two players, stride 0x160c
+                    return False
+                va = REMOVAL_WORD + off
+                word = mem(va, "H")
+                typ = word >> 10
+                log(n, owner=off // P_STRIDE, cell=(off % P_STRIDE) // 12, cell_va=hex(va), word=hex(word), type=typ,
+                    dur_after=mem(va + 4, "B"), dmg=mem(AREA_DMG_TABLE + typ, "B") if typ <= 0x21 else None,
+                    game_s=round(st["game_s"], 3))
                 return False
             if n == "flight":
                 r = int(gdb.parse_and_eval("(unsigned int)$esi"))
