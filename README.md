@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**280 / 373 tasks done (75%)** `███████████████████████░░░░░░░`
+**281 / 375 tasks done (74%)** `██████████████████████░░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -17,8 +17,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | P1 Static inventory | `██████████████░░░░░░` | 52/73 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 46/55 |
 | P3 Program structure | `████████████████░░░░` | 21/27 |
-| P4 Game logic | `████████████████░░░░` | 96/122 |
-| P5 UI & content | `██████████████░░░░░░` | 14/20 |
+| P4 Game logic | `████████████████░░░░` | 96/123 |
+| P5 UI & content | `██████████████░░░░░░` | 15/21 |
 | P6 Networking & side programs | `███████████████░░░░░` | 15/20 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
 | P8 Port | `████████████░░░░░░░░` | 23/40 |
@@ -322,7 +322,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P4.21` Spielerverwaltung: create, select and delete player profiles and which record fields they set
 - ✅ `P4.21b` Spielerverwaltung: find the Spieler.dat save path and the delete-confirm trigger (screen 0x20)
 - ✅ `P4.21c` Spielerverwaltung: find the button code and screen that select table group 9 (state 0x20 delete trigger)
-- ⬜ `P4.21d` Name the profile screens: screen ids and labels for states 5 and 9, the delete button 0x63
+- 🟥 `P4.21d` Name the profile screens: screen ids and labels for states 5 and 9, the delete button 0x63
+- ⬜ `P4.21e` Profile list: screen id for state 5 (delete list) and label key of row 11 (0x63)
 - ✅ `P4.22` Manual rules still open: damage numbers, wind, object cap 149, gold cap 2000, tax 40 percent
 - ✅ `P4.22a` Map damage hit types, gold cap field and tax constant to manual rules
 - 🟥 `P4.22b` Name weapon ids 39-42, 53-57 and the field +0x174 behind the 2000 clamp
@@ -351,7 +352,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P5.7e` Map the rest of the Videos name table, the sub ids of sound records, and DAT_02191e70 writers
 - ✅ `P5.8` Videos: which game events play which video index (intro, campaign, Superwaffe clips)
 - ⬜ `P5.8a` Trace the events that enter video state 31 (Superwaffe), the E1 start flag and the chapter-end player flag
-- ⬜ `P5.9` Extras menu: high scores, medals, records and best times: storage and screens
+- ✅ `P5.9` Extras menu: high scores, medals, records and best times: storage and screens
+- ⬜ `P5.9a` Extras records follow-up: medal category meanings, high score field labels and name index order, sub-modes 7 and 8
 
 </details>
 
