@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**225 / 302 tasks done (74%)** `██████████████████████░░░░░░░░`
+**228 / 307 tasks done (74%)** `██████████████████████░░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -14,8 +14,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
-| P1 Static inventory | `██████████████░░░░░░` | 49/68 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `████████████████░░░░` | 38/47 |
+| P1 Static inventory | `██████████████░░░░░░` | 51/72 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `████████████████░░░░` | 39/48 |
 | P3 Program structure | `███████████████░░░░░` | 19/25 |
 | P4 Game logic | `████████████████░░░░` | 81/102 |
 | P5 UI & content | `████████████░░░░░░░░` | 9/15 |
@@ -84,7 +84,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P1.11ga` Find runtime caller of packed-key ctor 0x4d07bd or confirm dead
 - ⬜ `P1.11gb` Trace runtime hits of packed-key ctor 0x4d07bd (local capture)
 - ✅ `P1.11h` Identify the 7 open functions 0x4d91fa 0x4d9282 0x4ddaa0 0x4df959 0x4df974 0x4dff89 0x4e009c
-- ⬜ `P1.11ha` Name the owner of the release helper 0x4d91fa (39 callers, game and library)
+- 🟥 `P1.11ha` Name the owner of the release helper 0x4d91fa (39 callers, game and library)
+- ⬜ `P1.11hb` Name the 36 EH owner functions behind helper 0x4d91fa by class
 - ⬜ `P1.11i` Teach mfc_split the CDC, DDX/DDV, CDialogTemplate, CArchive and help-mode clusters
 - ⬜ `P1.11j` Explain the 16 open rows from P1.11a (owner unknown)
 - ⬜ `P1.11k` Verify the MSVC EH constants behind the CRT rows of P1.11a
@@ -97,12 +98,15 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P1.14f` Identify the 4 open functions from P1.14e by tracing their callers
 - ⬜ `P1.14fa` Find callers of FUN_004b770d, FUN_004d07bd and the callback FUN_004b83ad (P1.14f follow-up)
 - ✅ `P1.14g` Explain 0x427e80 and 0x43f220 (per-cell sibling and object-record update)
-- ⬜ `P1.14ga` Name the DAT_02398720 flag readers and the 0x40aaf3 caller of 0x43f220
+- ✅ `P1.14ga` Name the DAT_02398720 flag readers and the 0x40aaf3 caller of 0x43f220
+- ⬜ `P1.14gb` Find the enclosing procedure of 0x40aaf3 (object spawn caller of 0x43f220)
+- ⬜ `P1.14gc` Name the readers 0x40dc31, 0x4290eb and 0x4934ce..0x493962 of DAT_02398720
 - ✅ `P1.14h` Explain first half of mentioned-only game functions
 - ✅ `P1.15a` Explain the last unexplained game functions
 - ✅ `P1.15b` Explain remaining mentioned-only functions
-- ⬜ `P1.15c` Name the 6 open functions from P1.15a (vtable owners, lock slot, free list)
+- ✅ `P1.15c` Name the 6 open functions from P1.15a (vtable owners, lock slot, free list)
 - ⬜ `P1.15d` Classify the 24 open mentioned-only wrappers and string helpers
+- ⬜ `P1.15e` Name the owners of objects A, B, C (0x5611a8, 0x561118, 0x22228d8) and the +0x20 slot and pool object
 
 </details>
 
@@ -148,7 +152,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P2.8` cbs.ini, cdrombench.dat, config files
 - ✅ `P2.9` Campaign: briefings, mission goals and unlock rule for the four campaigns (8 levels each)
 - 🟥 `P2.9a` Find the campaign win flag and locked-level check (unlock rule address)
-- ⬜ `P2.9b` Decode campaign status word DAT_0239995c writers (unlock bits)
+- ✅ `P2.9b` Decode campaign status word DAT_0239995c writers (unlock bits)
+- ⬜ `P2.9c` Find where campaign mission completion is stored (block 1..31 of DAT_0239995c has no direct writer)
 - ⬜ `P2.10` ascaron.scripting.dll and menu_*.lua: which menus and game events call the Lua layer
 - ⬜ `P2.11` Archiver.dll: which game calls use it and which files it reads or writes
 - ✅ `P2.11a` Archiver.dll: game call sites and files it reads or writes
