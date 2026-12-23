@@ -22,6 +22,7 @@
   | 28 | Götterstatue | 700 |
   | 29 | Palast | 2000 |
 
+- The port's copy of this table, with store addresses: [`port/src/economy.ts`](../../port/src/economy.ts) ([P8.3c](../../notes/P8.3c-economy-cost-table.md)).
 - Ids 14 and 23 (cost 1200) have no building model and are not named
   ([P4.6g](../../notes/P4.6g-building-types-14-23.md)).
 - The build menu stores the id and the buy handler queues it
