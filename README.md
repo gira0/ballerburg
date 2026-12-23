@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**309 / 412 tasks done (75%)** `██████████████████████░░░░░░░░`
+**313 / 415 tasks done (75%)** `███████████████████████░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -17,11 +17,11 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | P1 Static inventory | `██████████████░░░░░░` | 53/74 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 47/56 |
 | P3 Program structure | `████████████████░░░░` | 21/27 |
-| P4 Game logic | `███████████████░░░░░` | 98/127 |
+| P4 Game logic | `████████████████░░░░` | 101/129 |
 | P5 UI & content | `███████████████░░░░░` | 16/22 |
 | P6 Networking & side programs | `███████████████░░░░░` | 15/20 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `█████████████░░░░░░░` | 46/70 |
+| P8 Port | `█████████████░░░░░░░` | 47/71 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -232,7 +232,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P4.1u` Capture a cannon in play (build one via input script) and watch the cannon model slots
 - ✅ `P4.1v` Per-cannon game state (owner, aim, power, damage): find the record behind the carriage/barrel scene nodes; candidates node +0xe8/+0xec
 - ✅ `P4.1w` Weapon slot record: where the reload countdown is loaded and the unread fields (static; runtime damage is local issue #306)
-- ⬜ `P4.1x` Weapon reload: name the event array producer, the table-load caller and the start of the countdown after a shot
+- ✅ `P4.1x` Weapon reload: name the event array producer, the table-load caller and the start of the countdown after a shot
+- ⬜ `P4.1xa` Weapon reload: count the countdown adds per cannon shot (4 state-6 events) and find the state-1 producer at 0x4069de
 - ✅ `P4.2` Terrain generation + RNG (seed, algorithm)
 - ✅ `P4.2b` Terrain height lookup (FUN_00401540) and object store (FUN_0044d0c0): reproduce and trace the renderer
 - ✅ `P4.2c` RNG state before level load: which draws precede FUN_00436330's scatter call
@@ -311,10 +312,11 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P4.17b` Find readers: spell 0x70 Regen state and sound 0x32, spell 0x7a shield state
 - 🟥 `P4.17c` Find the loop starter of rain sound 0x32 (variable sound index) and the 0x35 caller
 - ⬜ `P4.17d` Find the writer of hit-record sound byte +0x38/+0x39 (rain 0x32)
-- ⬜ `P4.18` Unterstützen: find the action behind the label and what it does
+- ✅ `P4.18` Unterstützen: find the action behind the label and what it does
 - ✅ `P4.18a` Unterstützen: menu entry, page state and list draw
-- 🟥 `P4.18b` Unterstützen: gold transfer click handler and fields
+- ✅ `P4.18b` Unterstützen: gold transfer click handler and fields
 - ⬜ `P4.18c` Unterstützen: runtime check of gold transfer amount and credit side
+- ⬜ `P4.18d` Unterstützen: credit side of the 1000 gold transfer (record of op 0x35 at 0x406730)
 - ✅ `P4.19` Götterstatue (cell type 0x1c): effect on its owner and on the round end
 - ✅ `P4.19a` Götterstatue: effect on the owner is located; round end not found
 - 🟥 `P4.19b` Götterstatue: find the round-end reader and the owner of DAT_02378c70
@@ -441,7 +443,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.3ia` Trace the writer that sets a new cell's durability byte (+4) and check it equals FULL_DURABILITY[type]; check the 0x1e branch
 - ✅ `P8.3ib` Trace what sets slot word +0x1e nonzero (new cell durability 0 branch, EXE 0x408100)
 - ✅ `P8.3ic` Trace the other writers of slot word +0x1e (0x40a5xx load path, 0x406ddc, 0x407d31, 0x40c39f)
-- ⬜ `P8.3id` Trace which build paths reach the cell durability reader with a copied slot
+- ✅ `P8.3id` Trace which build paths reach the cell durability reader with a copied slot
+- ⬜ `P8.3ie` Find what the LAN packet writes in record +0x12 (gate word) for copied build records
 - ✅ `P8.3j` Check 3-4 side turn order and time-limit unit at runtime (P8.3e open points)
 - ⬜ `P8.3ja` Runtime check: time-limit unit (tick >> 4) and three-side turn order
 - ✅ `P8.3k` Port: match loop tying turns, economy, income, repair, damage and collision (port/src/match.ts, headless test)
