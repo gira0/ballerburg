@@ -70,11 +70,19 @@ def selfcheck(rows):
           % len(rows))
 
 
+DEFAULT_OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'extracted_out', 'cpr', 'Main')
+
+
 def main(argv):
-    if len(argv) < 2:
+    skip = {argv.index('--out') + 1} if '--out' in argv and argv.index('--out') + 1 < len(argv) else set()
+    args = [a for i, a in enumerate(argv) if i > 0 and not a.startswith('--') and i not in skip]
+    out_dir = args[0] if args else DEFAULT_OUT
+    if not os.path.isfile(os.path.join(out_dir, 'manifest.json')):
+        if '--selfcheck' in argv:
+            print('castle_layout: no extracted_out/cpr/Main here; selfcheck skipped (needs local media)')
+            return 0
         print(__doc__)
         return 2
-    out_dir = argv[1]
     rows = scan(out_dir)
     if '--selfcheck' in argv:
         selfcheck(rows)
