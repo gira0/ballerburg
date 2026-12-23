@@ -78,10 +78,10 @@ Mouse: move over the level to aim, click to fire.</p>
   let files = null; // picked folder: relative path -> File
   let folderBase = ''; // where the cpr entries sit inside that folder ('' or 'cpr/')
   let castleDoc = null; // castles.json of the folder (P8.5ea), null when absent
-  let levels = []; // [{ id, hmm, him }] from the manifest
+  let levels = []; // [{ id, grid, flags }] from the manifest
   let loadToken = 0; // the newest level load wins
   let picture = null; // the level picture, drawn once per level
-  let terrain = null; // collision tables of the level (heights from .hmm entry, flags from .him entry)
+  let terrain = null; // collision tables of the level (heights from the grid entry, flags from the flags entry)
   let tables = null; // shot tables from the user's EXE
   let aim = { heading: 2048, elevation: 300, power: 20 };
   let fired = null; // last shot
@@ -323,11 +323,11 @@ Mouse: move over the level to aim, click to fire.</p>
     $('log').innerHTML = '';
     status.textContent = `loading ${id} ...`;
     try {
-      const [hmm, him] = await Promise.all([readEntry(pair.hmm), readEntry(pair.him)]);
+      const [gridBytes, flagBytes] = await Promise.all([readEntry(pair.grid), readEntry(pair.flags)]);
       if (token !== loadToken) return;
-      const grid = parseHmm(hmm);
-      // The loader's names: heights from the 65540-byte hmm record (4-byte header, then int16 negated), flags from him.
-      const nextTerrain = loadCollisionTables(hmm, him);
+      const grid = parseHmm(gridBytes);
+      // The loader's names: heights from the 65540-byte pln record (4-byte header, then int16 negated), flags from hmm.
+      const nextTerrain = loadCollisionTables(gridBytes, flagBytes);
       if (token !== loadToken) return;
       picture = new ImageData(levelToRgba(grid), VIEW_SIZE, VIEW_SIZE);
       terrain = nextTerrain;
