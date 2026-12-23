@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**301 / 402 tasks done (74%)** `██████████████████████░░░░░░░░`
+**304 / 406 tasks done (74%)** `██████████████████████░░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -17,11 +17,11 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | P1 Static inventory | `██████████████░░░░░░` | 52/73 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 46/55 |
 | P3 Program structure | `████████████████░░░░` | 21/27 |
-| P4 Game logic | `████████████████░░░░` | 97/125 |
+| P4 Game logic | `███████████████░░░░░` | 98/127 |
 | P5 UI & content | `███████████████░░░░░` | 16/22 |
 | P6 Networking & side programs | `███████████████░░░░░` | 15/20 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `█████████████░░░░░░░` | 41/64 |
+| P8 Port | `█████████████░░░░░░░` | 43/66 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -301,7 +301,9 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P4.15` Weapon types 0x30 and 0x33 (outside the P7.2 model) and per-weapon special behaviour (split, anti-zeppelin Ballista, Superwaffe)
 - ⬜ `P4.15a` Runtime: impact effects, Zeppelin damage write, weapon ids 39-42/53 [local]
 - ✅ `P4.16` Units and workers: the top-bar 30 (30) counter and what it counts
-- ⬜ `P4.16a` Top-bar population counter: name DAT_02378c8a weights and the 30 (30) row label
+- ✅ `P4.16a` Top-bar population counter: name DAT_02378c8a weights and the 30 (30) row label
+- ⬜ `P4.16b` Find the run-time fill of the population weight table DAT_02378c8a
+- ⬜ `P4.16c` Population weights DAT_02378c8a: capture values with one object per type
 - ✅ `P4.17` Magic: spell ids 0x6e..0x7d (9 normal, 4 queen, not 18), cost, effect code and targets
 - 🟥 `P4.17a` Spell effects open: Regen 0x70, queen spells 0x7a and 0x7d, sound links
 - ✅ `P4.17b` Find readers: spell 0x70 Regen state and sound 0x32, spell 0x7a shield state
@@ -411,7 +413,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - 🟥 `P8.2c` Decode the chunk face stream (tags 0x80000005/6) of the 131 chunk models
 - 🟥 `P8.2d` Find the consumer of chunk tags 0x80000005/6 in d3d_Dll.dll (draw call or point-only path)
 - 🟥 `P8.2e` Trace obj+0x140 transform buffer 0x506d4d8 to a triangle draw call
-- ⬜ `P8.2f` Decode flush of the triangle command ring or runtime handler for model records
+- ✅ `P8.2f` Decode flush of the triangle command ring or runtime handler for model records
+- ⬜ `P8.2g` Identify the device vtable at 0x5072448 and which opcode path draws triangles (opcodes 3, 5, 0x5027460)
 - ⬜ `P8.3` Game logic port; accept only when a headless test script passes: exact match for shot trajectories (tools_src/golden/shots.json) and terrain placement per seed (terrain_seeds.json), computer opponent inside the P7.3b statistical bands (ai_stats.json, no shot-by-shot AI check)
 - ✅ `P8.3a` Port: reimplement the shot collision test 0x4019b0 so the port can decide where a shot lands (docs/spec/flight.md)
 - ⬜ `P8.3ab` Port: check the collision walk (0x4019b0) hit ticks and table load against a local runtime capture
@@ -430,6 +433,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.3g` Port: terrain placement per seed (scatter FUN_004013f0) in TypeScript, checked against the golden seeds
 - ✅ `P8.3h` Find the value of T[-1] at the k==0 scatter read (malloc'd table, FUN_00401360) to settle seeds 28533 and 41880
 - ⬜ `P8.3ha` Runtime check: read the 4 bytes before the terrain table and column 63 of the table at the k==0 scatter read (seeds 28533, 41880)
+- ✅ `P8.3hb` Correct the k == 0 terrain claim: game-checked seeds fit T[-1] = 0
 - ✅ `P8.3i` Read the full area damage table (0x535190) and the starting durability per cell type; check the >1 area rule and the 0x1e half-durability branch
 - ✅ `P8.3ia` Trace the writer that sets a new cell's durability byte (+4) and check it equals FULL_DURABILITY[type]; check the 0x1e branch
 - ✅ `P8.3ib` Trace what sets slot word +0x1e nonzero (new cell durability 0 branch, EXE 0x408100)
