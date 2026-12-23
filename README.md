@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**286 / 384 tasks done (74%)** `██████████████████████░░░░░░░░`
+**287 / 386 tasks done (74%)** `██████████████████████░░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -21,7 +21,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | P5 UI & content | `██████████████░░░░░░` | 15/21 |
 | P6 Networking & side programs | `███████████████░░░░░` | 15/20 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `████████████░░░░░░░░` | 28/48 |
+| P8 Port | `████████████░░░░░░░░` | 29/50 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -449,6 +449,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P8.5d` Check the browser shot's terrain hit against the original game at run time (local)
 - ⬜ `P8.6` Multiplayer (WebSocket/WebRTC) if protocol understood
 - ⬜ `P8.7` Web build, input for touch, packaging
+- ✅ `P8.7a` Web build loads the user's own converted assets from a chosen folder
+- ⬜ `P8.7aa` Level picker uses the loader's names (one-step shift, P2.4e) in the web page
 
 </details>
 
