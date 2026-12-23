@@ -21,13 +21,13 @@ import {
   isCellHit,
 } from '../src/damage.js';
 
-// Direct damage per hit type t = 0..23 as read from the EXE table at 0x5356f0 (notes/P4.22a-hit-types-caps.md;
+// Direct damage per hit type t = 0..24 as read from the EXE table at 0x5356f0 (notes/P4.22a-hit-types-caps.md;
 // tools_src/hit_damage_table.py --selfcheck). Values are unverified against game behaviour until P7.5.
-const exeDamage = [12, 8, 12, 12, 12, 0, 0, 0, 0, 4, 4, 24, 16, 16, 1, 40, 16, 1, 40, 0, 32, 12, 32, 40];
+const exeDamage = [12, 8, 12, 12, 12, 0, 0, 0, 0, 4, 4, 24, 16, 16, 1, 40, 16, 1, 40, 0, 32, 12, 32, 40, 24];
 
 test('table addresses and length match the EXE reader', () => {
   assert.equal(DIRECT_DAMAGE_TABLE_VA, 0x5356f0);
-  assert.equal(DIRECT_DAMAGE.length, 24);
+  assert.equal(DIRECT_DAMAGE.length, 25);
   assert.deepEqual([...DIRECT_DAMAGE], exeDamage);
   assert.equal(DIRECT_DAMAGE.filter((v) => v === 0).length, 5);
 });
@@ -40,7 +40,7 @@ test('direct damage per named weapon (t = cost id - 0x22)', () => {
 });
 
 test('unknown or out-of-range hit types do nothing', () => {
-  assert.equal(directDamage(24), 0);
+  assert.equal(directDamage(25), 0);
   assert.equal(directDamage(-1), 0);
   assert.equal(directDamage(1.5), 0);
   assert.equal(directDamage(7), 0); // id 41: no name, damage byte 0

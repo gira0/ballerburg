@@ -4,9 +4,7 @@
 
 export type Vec3 = readonly [number, number, number];
 export type Wind = readonly [number, number]; // x, z
-
-/** Shot types with the extra spiral motion, and types with another setup branch: not modelled. */
-export const UNMODELLED_TYPES: ReadonlySet<number> = new Set([0x30, 0x33, 0x22 + 0x0e, 0x22 + 0x11]);
+export const CALM: Wind = [0, 0];
 
 const IMAGE_BASE = 0x400000;
 const DRAG_NUM = 0x535610, DRAG_DEN = 0x535644, SPEED = 0x535678; // int16 tables indexed by shot type
@@ -39,7 +37,7 @@ export function launch(speed: number, elev: number, head: number): Vec3 {
 
 export interface Drag { num: number; den: number }
 
-/** One tick of FUN_004a0090 for types without spiral motion. y grows downwards. */
+/** One tick of FUN_004a0090 without the thrust of rockets (sim/balls.ts adds it). y grows downwards. */
 export function step(pos: Vec3, vel: Vec3, drag: Drag, wind: Wind, gravity: number): { pos: Vec3; vel: Vec3 } {
   let [vx, vy, vz] = vel;
   const rx = wind[0] - vx, rz = wind[1] - vz;
