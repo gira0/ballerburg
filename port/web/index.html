@@ -6,8 +6,9 @@
 <title>Ballerburg port: level view</title>
 <style>
   body { font-family: system-ui, sans-serif; margin: 1.5rem; background: #1b1d22; color: #e6e6e6; }
-  canvas { image-rendering: pixelated; width: 512px; height: 512px; border: 1px solid #444; }
-  #status { margin: 0.5rem 0; min-height: 1.2em; }
+  canvas { image-rendering: pixelated; width: 512px; height: 512px; border: 1px solid #444; cursor: crosshair; }
+  canvas:focus { outline: 2px solid #6aa3ff; }
+  #status, #readout { margin: 0.5rem 0; min-height: 1.2em; }
   code { background: #2a2d34; padding: 0 0.25rem; }
 </style>
 </head>
@@ -15,23 +16,123 @@
 <h1>Level view</h1>
 <p>Draws one level from your own copy of the game (P8.5a). Colours are placeholders: same texture id, same colour.
 Brightness is the height. No game art is on this page.</p>
+<p>Aim and fire (P8.5b). Choose your own <code>Ballerburg.exe</code> below: it is read here in your browser and never uploaded.
+The shot speed and drag come from that file. Gravity, the start cell and the flat ground are placeholders.</p>
+<p><input type="file" id="exe" accept=".exe"></p>
 <div id="status">loading levels/Level00.hmm ...</div>
-<canvas id="view" width="128" height="128"></canvas>
+<canvas id="view" width="128" height="128" tabindex="0"></canvas>
+<div id="readout"></div>
+<p>Keys: &larr; &rarr; heading, &uarr; &darr; elevation, <code>[</code> <code>]</code> power, Space or Enter fires.
+Mouse: move over the level to aim, click to fire.</p>
 <script type="module">
   import { parseHmm } from '../src/levelFiles.js';
   import { levelToRgba, VIEW_SIZE } from '../src/levelView.js';
+  import { readShotTables } from '../src/shotPhysics.js';
+  import { START_CELL, clampAim, flight, headingToward, SHOT_TYPE } from '../src/aim.js';
 
   const status = document.getElementById('status');
+  const readout = document.getElementById('readout');
   const canvas = document.getElementById('view');
   const ctx = canvas.getContext('2d');
+  const exeInput = document.getElementById('exe');
+
+  let base = null; // the level picture, drawn once
+  let tables = null; // shot tables from the user's EXE
+  let aim = { heading: 2048, elevation: 300, power: 20 };
+  let fired = null; // last shot
+  let pointer = null; // cell under the mouse
+
+  const paint = (cells, colour) => {
+    ctx.fillStyle = colour;
+    for (const [c, r] of cells) ctx.fillRect(c, r, 1, 1);
+  };
+
+  function draw() {
+    if (!base) return;
+    ctx.putImageData(base, 0, 0);
+    if (tables) paint(flight(tables, aim).cells, 'rgba(255, 255, 255, 0.45)');
+    if (fired) paint(fired.cells, '#ff5050');
+    paint([START_CELL], '#ffd21f');
+    const deg = (v, full) => ((v / full) * 360).toFixed(1);
+    readout.textContent = `heading ${deg(aim.heading, 4096)}°, elevation ${deg(aim.elevation, 4096)}°, power ${aim.power}`
+      + (fired ? `. Last shot: ${fired.cells.length} cells, ${fired.end} after ${fired.ticks} ticks.` : '')
+      + (tables ? '' : ' Choose your Ballerburg.exe to fire.');
+  }
+
+  function fire() {
+    if (!tables) return;
+    fired = flight(tables, aim);
+    draw();
+  }
+
+  function cellAt(event) {
+    const rect = canvas.getBoundingClientRect();
+    const c = Math.floor(((event.clientX - rect.left) / rect.width) * VIEW_SIZE);
+    const r = Math.floor(((event.clientY - rect.top) / rect.height) * VIEW_SIZE);
+    return [Math.min(VIEW_SIZE - 1, Math.max(0, c)), Math.min(VIEW_SIZE - 1, Math.max(0, r))];
+  }
+
+  canvas.addEventListener('mousemove', (event) => {
+    pointer = cellAt(event);
+    const h = headingToward(START_CELL, pointer);
+    if (h !== undefined) aim = clampAim({ ...aim, heading: h });
+    draw();
+  });
+  canvas.addEventListener('click', (event) => {
+    pointer = cellAt(event);
+    const h = headingToward(START_CELL, pointer);
+    if (h !== undefined) aim = clampAim({ ...aim, heading: h });
+    fire();
+  });
+
+  window.addEventListener('keydown', (event) => {
+    const steps = {
+      ArrowLeft: { heading: -64 }, ArrowRight: { heading: 64 },
+      ArrowUp: { elevation: 16 }, ArrowDown: { elevation: -16 },
+      '[': { power: -1 }, ']': { power: 1 },
+    };
+    if (event.key === ' ' || event.key === 'Enter') {
+      event.preventDefault();
+      fire();
+      return;
+    }
+    const step = steps[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const next = { ...aim };
+    for (const [k, d] of Object.entries(step)) next[k] += d;
+    aim = clampAim(next);
+    draw();
+  });
+
+  exeInput.addEventListener('change', async () => {
+    const file = exeInput.files[0];
+    if (!file) return;
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (bytes[0] !== 0x4d || bytes[1] !== 0x5a) {
+      status.textContent = 'That file is not a Windows program (no MZ header). Choose Ballerburg.exe.';
+      return;
+    }
+    tables = readShotTables(bytes);
+    const speed = tables.speed(SHOT_TYPE);
+    if (speed <= 0) {
+      tables = null;
+      status.textContent = 'No shot speed in that file. Choose Ballerburg.exe.';
+      draw();
+      return;
+    }
+    status.textContent = `Level00 loaded. Shot tables read from your file (type 0x${SHOT_TYPE.toString(16)}, speed ${speed}).`;
+    draw();
+  });
+
   try {
     const res = await fetch('levels/Level00.hmm');
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const grid = parseHmm(new Uint8Array(await res.arrayBuffer()));
-    const pixels = levelToRgba(grid);
-    ctx.putImageData(new ImageData(pixels, VIEW_SIZE, VIEW_SIZE), 0, 0);
+    base = new ImageData(levelToRgba(grid), VIEW_SIZE, VIEW_SIZE);
     const fills = grid.textureIds.reduce((n, t, i) => n + (t === 0xcd && grid.orientations[i] === 0xcd ? 1 : 0), 0);
-    status.textContent = `Level00: ${VIEW_SIZE} x ${VIEW_SIZE} cells, ${fills} fill cells.`;
+    status.textContent = `Level00: ${VIEW_SIZE} x ${VIEW_SIZE} cells, ${fills} fill cells. Choose your Ballerburg.exe to fire.`;
+    draw();
   } catch (err) {
     status.textContent = `No level loaded (${err.message}). Run npm run build with extracted_out/ present, then serve dist/ over HTTP.`;
   }
