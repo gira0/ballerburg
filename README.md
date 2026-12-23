@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**361 / 448 tasks done (80%)** `████████████████████████░░░░░░`
+**362 / 449 tasks done (80%)** `████████████████████████░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -21,7 +21,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | P5 UI & content | `████████████████░░░░` | 21/26 |
 | P6 Networking & side programs | `████████████████░░░░` | 18/22 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `███████████████░░░░░` | 60/78 |
+| P8 Port | `███████████████░░░░░` | 61/79 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -471,7 +471,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.3ib` Trace what sets slot word +0x1e nonzero (new cell durability 0 branch, EXE 0x408100)
 - ✅ `P8.3ic` Trace the other writers of slot word +0x1e (0x40a5xx load path, 0x406ddc, 0x407d31, 0x40c39f)
 - ✅ `P8.3id` Trace which build paths reach the cell durability reader with a copied slot
-- ⬜ `P8.3ie` Find what the LAN packet writes in record +0x12 (gate word) for copied build records
+- ✅ `P8.3ie` Find what the LAN packet writes in record +0x12 (gate word) for copied build records
+- ⬜ `P8.3if` Port the build-up of cell durability over the build time (0x408570, 0x408620)
 - ✅ `P8.3j` Check 3-4 side turn order and time-limit unit at runtime (P8.3e open points)
 - ⬜ `P8.3ja` Runtime check: time-limit unit (tick >> 4) and three-side turn order
 - ✅ `P8.3k` Port: match loop tying turns, economy, income, repair, damage and collision (port/src/match.ts, headless test)
