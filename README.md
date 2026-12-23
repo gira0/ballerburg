@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**283 / 378 tasks done (74%)** `██████████████████████░░░░░░░░`
+**286 / 384 tasks done (74%)** `██████████████████████░░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -21,7 +21,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | P5 UI & content | `██████████████░░░░░░` | 15/21 |
 | P6 Networking & side programs | `███████████████░░░░░` | 15/20 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `████████████░░░░░░░░` | 25/42 |
+| P8 Port | `████████████░░░░░░░░` | 28/48 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -431,6 +431,12 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P8.3ib` Trace what sets slot word +0x1e nonzero (new cell durability 0 branch, EXE 0x408100)
 - ✅ `P8.3j` Check 3-4 side turn order and time-limit unit at runtime (P8.3e open points)
 - ⬜ `P8.3ja` Runtime check: time-limit unit (tick >> 4) and three-side turn order
+- ✅ `P8.3k` Port: match loop tying turns, economy, income, repair, damage and collision (port/src/match.ts, headless test)
+- ⬜ `P8.3ka` Runtime check: per-turn income payment and time-limit tick in one local match (P8.3k glue)
+- ✅ `P8.3l` Port area damage walk (0x405670) and direct hits per weapon in port/src/damage.ts
+- ⬜ `P8.3la` Trace the 0x405670 caller walk: which cells get area hits, in what order, and the 0x405bdb loop
+- ✅ `P8.3m` Computer opponent picks aim and weapon with port aim code; band test
+- ⬜ `P8.3ma` Check port computer opponent bands on real level terrain (local-only needs game media)
 - ⬜ `P8.4` Rendering, UI, audio
 - ✅ `P8.4a` Port: level loader for .hmm, .pln and .alp files, checked against local media counts
 - ✅ `P8.4aa` Trace the one-step CPR name shift in the directory walk and confirm the loader's names from the EXE read path
