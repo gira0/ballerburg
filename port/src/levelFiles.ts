@@ -1,35 +1,28 @@
 // Level file reader (P8.4a). Parses the per-level records of Main.cpr as the port sees them.
 //
-// Names: the CPR directory names each level's records alp, him, hmm, pln, tre, jpg. The loader reads the
-// same bytes under the next name in the cycle alp -> him -> hmm -> pln -> tre -> alp (notes/P2.4e-pln-tre-size-mismatch.md).
-// This module takes the CPR names as they are on disk and gives the loader's read size next to each one.
-// The one format that is decoded here is the .hmm grid (notes/P2.4k-hmm-table-b.md; P2.4f for table A).
-// No game bytes are embedded: callers pass in bytes read from the user's own media.
+// Names: the CPR directory names each level's records alp, him, hmm, pln, tre, jpg, and the game reads each one
+// under the same name. The archive's name pages pair a name with the offset and size written before it
+// (notes/P8.4ab-name-page-walk.md, Archiver.dll's open routine). In that order every level has the same five
+// sizes as the loader's read sizes (notes/P8.7aa-level-picker-names.md).
+// The grid is the record named pln (65540 bytes: u32 count, table A heights, table B texture and orientation).
+// The flags are the record named hmm (4096 bytes). Only the grid format is decoded here (notes/P2.4k-hmm-table-b.md;
+// P2.4f for table A). No game bytes are embedded: callers pass in bytes read from the user's own media.
 
 /** Record names as the CPR directory gives them, one per level. */
 export const LEVEL_RECORD_NAMES = ['alp', 'him', 'hmm', 'pln', 'tre'] as const;
 export type LevelRecordName = (typeof LEVEL_RECORD_NAMES)[number];
 
-/** Decoded size of each record on disk, under its CPR name (checked on the local media by level-files.test). */
+/** Size of each record on disk, under its CPR name, in every level of the media (checked by levelFiles.test). */
 export const RECORD_SIZE: Readonly<Record<LevelRecordName, number>> = {
-  alp: 6144,
-  him: 4096,
-  hmm: 65540,
-  pln: 12288,
-  tre: 16384,
+  alp: 16384,
+  him: 6144,
+  hmm: 4096,
+  pln: 65540,
+  tre: 12288,
 };
 
-/** The loader reads a record under the name in this map (the cycle in P2.4e). */
-export const LOADER_NAME: Readonly<Record<LevelRecordName, string>> = {
-  alp: 'him',
-  him: 'hmm',
-  hmm: 'pln',
-  pln: 'tre',
-  tre: 'alp',
-};
-
-/** Bytes the loader reads per loader name: pln = 4 + 0x8000 + 0x8000, tre 0x3000, hmm 0x1000, him 0x1800, alp 0x4000. */
-export const LOADER_READ_SIZE: Readonly<Record<string, number>> = {
+/** Bytes the loader reads per name: pln = 4 + 0x8000 + 0x8000, tre 0x3000, hmm 0x1000, him 0x1800, alp 0x4000. */
+export const LOADER_READ_SIZE: Readonly<Record<LevelRecordName, number>> = {
   pln: 4 + 0x8000 + 0x8000,
   tre: 0x3000,
   hmm: 0x1000,
@@ -59,12 +52,15 @@ export function checkRecordSize(name: LevelRecordName, bytes: Uint8Array): void 
   }
 }
 
-/** Parses a full 65540-byte .hmm record: u32 count, then table A (heights), then table B (texture and orientation). */
+/**
+ * Parses the grid record (named pln in the CPR, 65540 bytes): u32 count, then table A (heights),
+ * then table B (texture and orientation). The function keeps its older name, which the web page uses.
+ */
 export function parseHmm(bytes: Uint8Array): HmmGrid {
-  checkRecordSize('hmm', bytes);
+  checkRecordSize('pln', bytes);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const count = view.getUint32(0, true);
-  if (count !== GRID_CELLS) throw new LevelFormatError(`hmm: count ${count}, expected ${GRID_CELLS}`);
+  if (count !== GRID_CELLS) throw new LevelFormatError(`pln: count ${count}, expected ${GRID_CELLS}`);
   const heights = new Int16Array(GRID_CELLS);
   const textureIds = new Uint8Array(GRID_CELLS);
   const orientations = new Uint8Array(GRID_CELLS);
