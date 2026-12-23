@@ -42,7 +42,7 @@ function run(terrain, level, seed) {
 const out = [];
 const levels = [];
 for (let lv = 0; lv < 28; lv++) {
-  const pl = found.get(`${lv}.hmm`), hm = found.get(`${lv}.him`);
+  const pl = found.get(`${lv}.pln`), hm = found.get(`${lv}.hmm`);
   if (!pl || !hm) continue;
   const pln = readFileSync(pl), hmm = readFileSync(hm);
   if (pln.length !== 65540 || hmm.length !== 4096) continue;
