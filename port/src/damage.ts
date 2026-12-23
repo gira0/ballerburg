@@ -1,8 +1,10 @@
 // Cell durability by hit type (P8.3d; spec docs/spec/damage.md; notes/P8.3d-damage-port.md).
 // Only the castle-cell path is ported: a direct hit or a timed area effect subtracts from the durability byte
 // of one 12-byte cell of a player, and the cell is removed (FUN_00405c20) when the damage is not below it.
-// Table values are read from the user's own EXE (checked by tools_src/hit_damage_table.py --selfcheck); the
-// durability each cell starts with is not known yet, so it is an input here. Golden data (P7.5) is still missing.
+// Table values are read from the user's own EXE (checked by tools_src/hit_damage_table.py and
+// tools_src/cell_damage_tables.py --selfcheck). The durability each cell starts with is taken as an input here
+// (the full-durability table is the likely source, see FULL_DURABILITY; tracing its writer is P8.3ia).
+// Golden data (P7.5) is still missing.
 
 /** Direct-hit damage per hit type t = cost id - 0x22, table at 0x5356f0 (damage byte at +7, 10-byte records). */
 export const DIRECT_DAMAGE_TABLE_VA = 0x5356f0;
@@ -10,8 +12,26 @@ export const DIRECT_DAMAGE: readonly number[] = [
   12, 8, 12, 12, 12, 0, 0, 0, 0, 4, 4, 24, 16, 16, 1, 40, 16, 1, 40, 0, 32, 12, 32, 40,
 ];
 
-/** Area damage per cell type: byte at 0x535190 + type. Values are not copied here (not yet read into a table). */
+/** Area damage per cell type: byte at 0x535190 + type (P8.3i; tools_src/cell_damage_tables.py --selfcheck). */
 export const AREA_DAMAGE_TABLE_VA = 0x535190;
+export const AREA_DAMAGE: readonly number[] = [
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  3, 3, 1, 3, 1, 2, 1, 2, 2, 0, 2, 0, 0, 3, 1, 0, 0, 0,
+  18, 24, 18, 24, 18, 14, 14, 14, 14, 15, 15, 18, 22, 22, 30, 22, 22, 30, 1, 1,
+  100, 100, 60, 90, 120, 150, 90, 60,
+];
+
+/**
+ * Full durability per cell type: byte at 0x53516c + type. It is the divisor of the damage percentage and the
+ * base of the half-durability test (threshold = full >> 1, EXE 0x403c78..0x403c80 and 0x405a04..0x405a06).
+ * Read as the starting durability of a cell; not yet traced to the code that sets a new cell (open).
+ */
+export const FULL_DURABILITY_TABLE_VA = 0x53516c;
+export const FULL_DURABILITY: readonly number[] = [
+  40, 40, 40, 40, 40, 40, 60, 60, 60, 60, 60, 60, 72, 96, 128, 96, 8, 96, 12, 20, 24, 24, 24, 48, 48, 24, 32, 64,
+  24, 200, 12, 60, 96, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  3, 3, 1, 3, 1, 2, 1, 2, 2, 0,
+];
 
 /** Player flag that lowers area damage by one (P4.4b, 0x405942). */
 export const AREA_FLAG_REDUCE = 0x40;
@@ -87,4 +107,25 @@ export function applyDirectHit(durability: number, t: number): DamageResult {
 /** Apply a timed area effect to a cell with the given durability. */
 export function applyAreaHit(durability: number, areaByte: number, ownerFlags: number): DamageResult {
   return applyDamage(durability, areaDamage(areaByte, ownerFlags));
+}
+
+/** Area damage of a cell type before the owner-flag reduction. Unknown types are 0. */
+export function areaDamageForType(type: number): number {
+  if (!Number.isInteger(type) || type < 0 || type >= AREA_DAMAGE.length) return 0;
+  return AREA_DAMAGE[type] ?? 0;
+}
+
+/** Full durability of a cell type (0 for types without an entry). */
+export function fullDurability(type: number): number {
+  if (!Number.isInteger(type) || type < 0 || type >= FULL_DURABILITY.length) return 0;
+  return FULL_DURABILITY[type] ?? 0;
+}
+
+/**
+ * Half-durability test after a hit (EXE 0x403c80 for direct hits, 0x405a06 for area hits): the branch is taken
+ * when the remaining durability is below half of the full durability of the type. The branch's effect is not
+ * ported (it reads 0x536480, see tools_src/cell_damage_tables.py); the flag itself is what this function reports.
+ */
+export function isBelowHalfDurability(durability: number, type: number): boolean {
+  return durability < (fullDurability(type) >> 1);
 }
