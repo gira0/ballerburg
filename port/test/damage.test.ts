@@ -5,8 +5,13 @@ import {
   DIRECT_DAMAGE,
   DIRECT_DAMAGE_TABLE_VA,
   OWNER_STRIDE,
+  AREA_DAMAGE,
+  FULL_DURABILITY,
   applyAreaHit,
   applyDamage,
+  areaDamageForType,
+  fullDurability,
+  isBelowHalfDurability,
   applyDirectHit,
   areaDamage,
   cellOffset,
@@ -99,4 +104,36 @@ test('area hit uses the reduced damage on durability', () => {
   assert.deepEqual(applyAreaHit(10, 3, 0x40), { durability: 8, removed: false });
   assert.deepEqual(applyAreaHit(10, 3, 0), { durability: 7, removed: false });
   assert.deepEqual(applyAreaHit(2, 3, 0x40), { durability: 2, removed: true });
+});
+
+// Area and full-durability per cell type, EXE 0x535190 and 0x53516c (P8.3i; tools_src/cell_damage_tables.py --selfcheck).
+test('cell type tables have 64 entries; area table is the full table shifted by 36', () => {
+  assert.equal(AREA_DAMAGE.length, 64);
+  assert.equal(FULL_DURABILITY.length, 64);
+  for (let t = 0; t + 36 < 64; t++) assert.equal(AREA_DAMAGE[t], FULL_DURABILITY[t + 36], `type ${t}`);
+});
+
+test('area damage per type: named values from the table', () => {
+  assert.equal(areaDamageForType(18), 3);
+  assert.equal(areaDamageForType(36), 18);
+  assert.equal(areaDamageForType(61), 150);
+  assert.equal(areaDamageForType(0), 0);
+  assert.equal(areaDamageForType(64), 0);
+  assert.equal(areaDamageForType(-1), 0);
+});
+
+test('area rule: the owner flag 0x40 lowers only values above 1 (type 20 has value 1)', () => {
+  assert.equal(areaDamageForType(20), 1);
+  assert.equal(areaDamage(areaDamageForType(20), 0x40), 1);
+  assert.equal(areaDamage(areaDamageForType(18), 0x40), 2);
+});
+
+test('full durability per type and the half-durability threshold (full >> 1)', () => {
+  assert.equal(fullDurability(14), 128);
+  assert.equal(fullDurability(40), 0);
+  assert.equal(fullDurability(99), 0);
+  assert.equal(isBelowHalfDurability(63, 14), true); // 63 < 64
+  assert.equal(isBelowHalfDurability(64, 14), false); // not below 64
+  // a type with full durability 0 is always "below half" only for durability 0 and above: 0 < 0 is false
+  assert.equal(isBelowHalfDurability(0, 40), false);
 });

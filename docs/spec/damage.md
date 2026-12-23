@@ -11,6 +11,11 @@
   ([P4.4b](../../notes/P4.4b-castle-cell-damage-path.md)).
 - Timed area damage (0x405670) is the byte `[0x535190 + cell type]`, one less with player flag 0x40, and reaches
   castle cells only ([P4.4b](../../notes/P4.4b-castle-cell-damage-path.md)).
+- Area damage per cell type is the full 64-byte table at 0x535190; the reduction applies only to values above 1
+  (0x405939..0x40594c). Full durability per type is the table at 0x53516c; a cell below half of it (`>> 1`) takes
+  the half-durability branch (0x403c80 direct, 0x405a06 area). Read in [P8.3i](../../notes/P8.3i-area-table-durability.md).
+- Ported: `port/src/damage.ts` (tables, `applyDirectHit`, `applyAreaHit`, `isBelowHalfDurability`), tests in
+  `port/test/damage.test.ts`, table reader `tools_src/cell_damage_tables.py --selfcheck`.
 - Hits of other classes use the 10-byte records at 0x5356f0
   ([P4.4d](../../notes/P4.4d-non-cell-hit.md), [P4.4e](../../notes/P4.4e-object-list-loop.md),
   [P4.4h](../../notes/P4.4h-index-t-source.md)).
@@ -18,6 +23,8 @@
   ([P4.4f](../../notes/P4.4f-height-writer-runtime.md)).
 
 ## Unverified or open
+- Starting durability of a new cell: the full-durability table is the likely source (divisor and half test), but the
+  writer that sets a new cell's durability byte is not traced yet (follow-up P8.3ia).
 - Terrain deformation: no runtime writer of the height grid is known on `main`.
   **Pending** (PR 218, branch `rea/P4.4`): the grid did not change in one Action-mode capture.
 - Removing a cell of type 0x1c (Götterstatue) has a special branch
