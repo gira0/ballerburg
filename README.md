@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**219 / 295 tasks done (74%)** `██████████████████████░░░░░░░░`
+**222 / 299 tasks done (74%)** `██████████████████████░░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -14,9 +14,9 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
-| P1 Static inventory | `██████████████░░░░░░` | 46/65 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `████████████████░░░░` | 37/45 |
-| P3 Program structure | `███████████████░░░░░` | 17/23 |
+| P1 Static inventory | `██████████████░░░░░░` | 47/66 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `████████████████░░░░` | 38/47 |
+| P3 Program structure | `███████████████░░░░░` | 18/24 |
 | P4 Game logic | `████████████████░░░░` | 81/102 |
 | P5 UI & content | `████████████░░░░░░░░` | 9/15 |
 | P6 Networking & side programs | `██████████████░░░░░░` | 13/18 |
@@ -92,7 +92,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P1.14c` Explain large unexplained functions (0x4204e0 and next three over 512 B)
 - ✅ `P1.14d` Explain large unexplained functions, part 4 (rows 4-10 by size, over 512 B)
 - ✅ `P1.14e` Explain 31 mid-sized unexplained functions (33-512 B): 20 game, 7 library, 4 open
-- ⬜ `P1.14f` Identify the 4 open functions from P1.14e by tracing their callers
+- ✅ `P1.14f` Identify the 4 open functions from P1.14e by tracing their callers
+- ⬜ `P1.14fa` Find callers of FUN_004b770d, FUN_004d07bd and the callback FUN_004b83ad (P1.14f follow-up)
 - ✅ `P1.14g` Explain 0x427e80 and 0x43f220 (per-cell sibling and object-record update)
 - ⬜ `P1.14ga` Name the DAT_02398720 flag readers and the 0x40aaf3 caller of 0x43f220
 - ✅ `P1.14h` Explain first half of mentioned-only game functions
@@ -148,6 +149,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P2.9b` Decode campaign status word DAT_0239995c writers (unlock bits)
 - ⬜ `P2.10` ascaron.scripting.dll and menu_*.lua: which menus and game events call the Lua layer
 - ⬜ `P2.11` Archiver.dll: which game calls use it and which files it reads or writes
+- ✅ `P2.11a` Archiver.dll: game call sites and files it reads or writes
+- ⬜ `P2.11b` Archiver.dll: decode the archive format it reads
 - ✅ `P2.12` Vto.dll, aim.dll and Geometry.dll: exports used by the EXE and their role in the game
 - ⬜ `P2.12b` Vto.dll: .sks video container and what SKDN_RenderVideoFrame writes
 
@@ -175,7 +178,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P3.13` Cluster 0x4b5b93 (36 unexplained functions, no notes neighbour): library or game, name roles
 - ⬜ `P3.13a` Verify oleaut32 ordinals 9, 104, 113, 150 used by COleVariant and COleCurrency helpers
 - ⬜ `P3.14` Cluster 0x4b8196 (32 unexplained functions, no notes neighbour): library or game, name roles
-- ⬜ `P3.15` Cluster 0x487490 (23 unexplained functions) in the menu and state dispatch path: name roles
+- ✅ `P3.15` Cluster 0x487490 (23 unexplained functions) in the menu and state dispatch path: name roles
+- ⬜ `P3.15a` Name roles of menu-path functions 0x4861f0, 0x486580, 0x486950-0x486b30 (weak role lines)
 - ⬜ `P3.16` Tutorial: the three tutorial screens, what each step teaches and which level files they load
 - ⬜ `P3.17` Menu and screen inventory: every screen id, its handler and its buttons (only some traced)
 
