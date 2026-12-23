@@ -17,7 +17,33 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import library_codes  # noqa: E402  (rows named CRT/MFC/OLE in notes/ and docs/pr/*library-codes.tsv)
 ENTRY = '0x4b9fd8'  # PE entry point (game start-up code, see notes/P1.1-strings.md)
-GAME_ONLY_OWNERS = {'CNewTypeDlg'}  # RTTI game class, see notes/P1.5-mfc-classes.md
+GAME_ONLY_OWNERS = {'CNewTypeDlg'}  # kept for the plain split; really MFC, see notes/P1.11i-mfc-clusters.md
+# P1.10g, P1.11i: library clusters that the call graph alone cannot place, because game code calls them (CRT) or
+# they are reached through tables (EH, Ctl3d, MFC message maps and vtables). The linker keeps the objects of a library together, so each
+# cluster is one address block: (first function, last function, anchors). An anchor is a function that
+# must exist, with its Ghidra library name where it has one; a block with a missing anchor is not used.
+# ENTRY lies in the CRT block (it is the CRT start-up code) but stays the root of the game closure.
+LIB_CLUSTERS = {
+    # locale, EH, lowio, stdio, heap, math, time, environment: _access to the setenv helpers
+    'crt': (0x4b7e56, 0x4caf19, {
+        '0x4b7e56': None, '0x4b7fcd': '__fclose_lk', '0x4b84a0': '__global_unwind2', '0x4b9124': '_malloc',
+        '0x4beb80': '__CallSettingFrame@12', '0x4bf75a': '__fassign', '0x4ca68d': '__mbsnbicoll',
+        '0x4caf19': None}),
+    # MFC, first block: multimon helpers, control bars, OLE variants, dates and arrays, type library cache
+    'mfc1': (0x4ac798, 0x4b7e51, {
+        '0x4ac798': None, '0x4ac9c1': 'xMonitorFromWindow', '0x4b7a3b': 'CacheTypeInfo', '0x4b7e51': None}),
+    # C++ standard library: throw helpers and exception classes of std::string
+    'stl': (0x4cbb10, 0x4cbe5a, {'0x4cbb10': None, '0x4cbe0c': None, '0x4cbe5a': None}),
+    # MFC, second block: WinMain wrapper, windows, dialogs, DDX, CDC, CArchive, documents, help mode, threads
+    'mfc2': (0x4cf6b7, 0x4eb0b3, {
+        '0x4cf6b7': None, '0x4cf7d6': 'operator=', '0x4eaed7': 'AfxPostQuitMessage', '0x4eaefa': '~CWinThread',
+        '0x4eb0b3': None}),
+    # static Ctl3d: window property helpers to the bitmap loader (class table at 0x4f3f10)
+    'ctl3d': (0x4cbe70, 0x4cf520, {'0x4cbe70': None, '0x4cdb80': None, '0x4cf520': None}),
+}
+# The only functions in the game's address range that the blocks call: templates and inline functions whose one
+# copy the linker kept in a game object (CString() and three std::string members).
+CLUSTER_GAME_CALLEES = {'0x471240', '0x47e1f0', '0x47e6c0', '0x47e7f0'}
 LIB_OWNERS = ['library-code']  # P1.12: a row that notes/ names CRT, MFC or OLE (library_codes.py)
 
 
@@ -92,8 +118,21 @@ def closure(start, succ):
     return seen
 
 
-def classify(seed_info, fns, calls):
-    """seed_info: list of (va, owners). Returns (partition dict, per-seed status list)."""
+def cluster_functions(fns):
+    """{cluster name: set of function addresses} for the LIB_CLUSTERS blocks whose anchors all match."""
+    found = {}
+    for name, (first, last, anchors) in LIB_CLUSTERS.items():
+        if all(a in fns and (n is None or fns[a][0] == n) for a, n in anchors.items()):
+            found[name] = {a for a in fns if a.startswith('0x') and first <= int(a, 16) <= last} - {ENTRY}
+        else:
+            found[name] = set()
+    return found
+
+
+def classify(seed_info, fns, calls, use_clusters=False):
+    """seed_info: list of (va, owners). Returns (partition dict, per-seed status list).
+    use_clusters: also count the LIB_CLUSTERS blocks as library (mfc_split and coverage_audit). The
+    indirect-call tools compare plain call-graph splits with each other and leave it off."""
     succ, pred = {}, {}
     for a, b in calls:
         succ.setdefault(a, set()).add(b)
@@ -124,9 +163,10 @@ def classify(seed_info, fns, calls):
                 changed = True
 
     in_image = set(fns)  # external import thunks are not counted
-    # the closure starts from the MFC seeds only, so library rows add their own functions and nothing more
+    # the closure starts from the MFC seeds only, so library rows and clusters add their own functions and nothing more
     reach_mfc = closure(mfc, succ) & in_image
-    mfc = mfc | (lib_entries & in_image)
+    clusters = cluster_functions(fns) if use_clusters else {}
+    mfc = mfc | (lib_entries & in_image) | set().union(*clusters.values())
     shared = reach_mfc - mfc
     game_roots = {ENTRY} | game_seed_entries
     reach_game = closure([r for r in game_roots if r in fns], succ) & in_image
@@ -137,6 +177,7 @@ def classify(seed_info, fns, calls):
         'mfc_seed_functions': len(mfc_seed_entries),
         'game_seed_functions': len(game_seed_entries),
         'library_row_functions': len(lib_entries & in_image),
+        'cluster_functions': {name: len(members) for name, members in clusters.items()},
         'mfc': len(mfc),
         'shared_mfc_callees': len(shared),
         'game': len(game),
@@ -180,7 +221,7 @@ def main(argv):
 
     # the seed function must be a function start after Ghidra ran
     valid = [(va, o) for va, o in seed_info if seeds.get(key(va), ('', ''))[1] == key(va)]
-    part, mfc, shared, game, other = classify(valid, fns, calls)
+    part, mfc, shared, game, other = classify(valid, fns, calls, use_clusters=True)
 
     summary = {
         'seeds': len(seed_info),
@@ -198,7 +239,7 @@ def main(argv):
 
 def selfcheck():
     """Asserts the numbers in notes/P1.4b-mfc-functions-split.md (MFC seeds) and notes/P1.12-library-codes.md
-    (library rows from notes/ and docs/pr, local exe, Ghidra 12.2)."""
+    (library rows from notes/ and docs/pr, local exe, Ghidra 12.2), notes/P1.10g-library-clusters.md and notes/P1.11i-mfc-clusters.md (clusters)."""
     summary, seeds, fns, mfc, shared, game, other = main(
         [__file__] + [a for a in sys.argv[1:] if a != '--selfcheck'] + ['--selfcheck'])
     p = summary['partition']
@@ -213,6 +254,15 @@ def selfcheck():
     assert p['library_row_functions'] == rows, p['library_row_functions']
     assert p['functions'] == 3764, p['functions']
     assert p['mfc'] + p['shared_mfc_callees'] + p['game'] + p['other'] == p['functions']
+    # P1.10g, P1.11i: block sizes, and the evidence that the blocks are library: they call nothing outside the
+    # blocks except import thunks and the four CLUSTER_GAME_CALLEES.
+    assert p['cluster_functions'] == {'crt': 450, 'ctl3d': 45, 'mfc1': 509, 'stl': 15,
+                                      'mfc2': 1257}, p['cluster_functions']
+    blocks = set().union(*cluster_functions(fns).values())
+    calls = load_tsv(os.path.join(ROOT, 'extracted_out', 'mfc-split-selfcheck', 'functions.tsv'))[2]
+    out = {b for a, b in calls if a in blocks and b not in blocks and b in fns and not fns[b][1]}
+    assert out == CLUSTER_GAME_CALLEES, sorted(out)
+    assert blocks <= mfc and ENTRY in game, 'cluster functions are library, the entry point is not'
     # three accessor stubs that had no procedure before P1.4b (notes/P1.5-mfc-classes.md)
     for va in ('0x49ed40', '0x4e28ca', '0x4e3330'):
         assert va in fns and fns[va][0] != '', va
