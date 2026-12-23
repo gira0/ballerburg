@@ -5,9 +5,11 @@
 import { cprRecords, relativeKey } from './assetFolder.js';
 import { isOver, type FiredShot, type Game } from './play.js';
 import {
-  MENU_TRACK, SOUND, VOLUME_STEPS, effectGain, readSoundTables, shotCues, soundFiles, streamGain, trackFile,
-  type Cue, type SoundTables,
+  MENU_TRACK, SOUND, VOLUME_STEPS, effectGain, readSoundTables, shotCues, shotTimes, soundFiles, streamGain,
+  trackFile, type Cue, type SoundTables,
 } from './sounds.js';
+import { mountSpeech, type PageSpeech } from './speechPlayer.js';
+import type { SpeechEvent } from './speech.js';
 
 /** Placeholder: slider positions at the start (the game keeps its own in the options file). */
 const START_VOLUME = 4;
@@ -25,6 +27,8 @@ export interface PageSounds {
   readonly played: readonly { index: number; at: number; seconds: number }[];
   /** File name of the running track, or null. */
   track(): string | null;
+  /** The comments on the shots of a match (P8.4c). */
+  readonly speech: PageSpeech;
 }
 
 export function mountSounds(
@@ -55,6 +59,7 @@ export function mountSounds(
   const effectSlider = part<HTMLInputElement>('effects');
   const musicSlider = part<HTMLInputElement>('music');
   const musicInput = part<HTMLInputElement>('folder');
+  const speech = mountSpeech(panel, musicInput, exeInput);
   effectSlider.value = musicSlider.value = String(START_VOLUME);
 
   function showStatus(): void {
@@ -145,9 +150,11 @@ export function mountSounds(
     turn += 1;
     for (const source of waiting) source.stop();
     waiting = [];
+    speech.cancelPending();
   }
 
-  async function shots(fired: readonly FiredShot[]): Promise<void> {
+  /** `lines[i]` are the comments on shot i. */
+  async function shots(fired: readonly FiredShot[], lines: readonly SpeechEvent[][] = []): Promise<void> {
     silenceShots();
     if (context === null || tables === null) return;
     const mine = turn;
@@ -159,6 +166,7 @@ export function mountSounds(
       const sound = sounds[i];
       if (sound) waiting.push(start(cue, sound, zero));
     });
+    shotTimes(fired).forEach((time, i) => speech.later(lines[i] ?? [], time.until));
   }
 
   folderInput.addEventListener('change', async () => {
@@ -233,17 +241,22 @@ export function mountSounds(
   return {
     matchStarted(game, level) {
       silenceShots();
+      speech.matchStarted();
       track = level ?? MENU_TRACK;
       updateStream();
       let fired: FiredShot[] = [];
+      let lines: SpeechEvent[][] = [];
       game.onShot = (shot) => {
         fired.push(shot);
+        lines.push(speech.linesFor(game, shot));
         if (fired.length > 1) return;
         // The CPU answers inside the same call: collect the whole turn, then play it in order.
         queueMicrotask(() => {
           const all = fired;
+          const said = lines;
           fired = [];
-          void shots(all);
+          lines = [];
+          void shots(all, said);
           if (isOver(game)) {
             track = MENU_TRACK;
             updateStream();
@@ -253,12 +266,14 @@ export function mountSounds(
     },
     matchLeft() {
       silenceShots();
+      speech.matchLeft();
       track = MENU_TRACK;
       updateStream();
     },
     shots: (fired) => void shots(fired),
     error: () => play(SOUND.error),
     played,
+    speech,
     track: () => (stream.paused ? null : streamFile?.name ?? null),
   };
 }
