@@ -17,7 +17,7 @@
   **Pending** (PR 254, branch `rea/P7.1d`): the menu settings Windstärke and Windänderung build the wind table.
 - Collision (0x4019b0) is ported as a cell walk (`port/src/collision.ts`, notes/P8.3a-collision-walk-port.md): start test,
   1024-unit cells split by the diagonal, hit band 0 <= y - surface < 0x2000, end test below the surface, flags 0x10000000 /
-  0x80000000 (hit, cell bit 0x80) and 0x40000000 (left the world). Tables come from the level files (`loadCollisionTables`,
+  0x80000000 (hit on a liquid surface, cell bit 0x80, [P5.6d](../../notes/P5.6d-speech-triggers-loops.md)) and 0x40000000 (left the world). Tables come from the level files (`loadCollisionTables`,
   notes/P8.3ba-collision-tables.md). **Unverified at run time**: no captured hit tick or point, so tie-breaking at cell corners
   and the last unit of the hit point may differ from the game (follow-up P8.3ab, local capture).
 - Types 0x30 and 0x33 and the spiral types are outside the model ([P7.2](../../notes/P7.2-shot-physics.md)).
