@@ -13,6 +13,7 @@
 
 import { clampAim, flight, headingToward, matchGravity, START_CELL, type Aim, type Flight } from './aim.js';
 import { CELL, type CollisionTables } from './collision.js';
+import { orderConstruction } from './construction.js';
 import { fullDurability } from './damage.js';
 import { ComputerOpponent, Lcg, solvePower, WEAPON_SHARE } from './computerOpponent.js';
 import { BUILDING_COSTS, buildingCost } from './economy.js';
@@ -144,7 +145,7 @@ function freeSlot(cells: readonly Cell[], anchor: readonly [number, number]): re
 
 export interface BuyResult { ok: boolean; reason?: string }
 
-/** The human buys a building for the castle (economy.ts cost, placeholder slot). Does not end the turn. */
+/** The human buys a building for the castle (economy.ts cost, placeholder slot). It is built up while the clock runs; the turn does not end. */
 export function buy(g: Game, type: number): BuyResult {
   if (isOver(g)) return { ok: false, reason: 'The round is over.' };
   if (g.match.turn.current !== HUMAN) return { ok: false, reason: 'Not your turn.' };
@@ -154,7 +155,7 @@ export function buy(g: Game, type: number): BuyResult {
   if (side.income.cash < cost) return { ok: false, reason: `Need ${cost} gold, have ${side.income.cash}.` };
   const spot = freeSlot(side.cells, g.anchors.human);
   if (spot === undefined) return { ok: false, reason: 'No free place in the castle.' };
-  side.cells.push({ type, x: spot[0], z: spot[1], durability: fullDurability(type), alive: true });
+  side.cells.push({ type, x: spot[0], z: spot[1], alive: true, ...orderConstruction(type, g.match.tick) });
   side.income = { ...side.income, cash: side.income.cash - cost };
   return { ok: true };
 }

@@ -139,7 +139,7 @@ export function isBelowHalfDurability(durability: number, type: number): boolean
  * Durability byte written for a newly placed cell (EXE 0x408100, Ghidra: UndefinedFunction_00408100, writer of
  * cell +4 at 0x4081f5). When the slot's 16-bit word at +0x1e is 0 the cell gets FULL_DURABILITY[type]; otherwise 0.
  * That word is the build time in ticks, `BUILD_TIME[type] << 4`, in local and LAN builds (notes/P8.3ie-lan-build-gate-word.md).
- * The build-up from 0 to full durability during those ticks (0x408570) is not ported yet (P8.3if).
+ * The build-up from 0 to full durability during those ticks is in construction.ts (P8.3if).
  */
 export function startingDurability(type: number, slotWordAt1e: number): number {
   return slotWordAt1e === 0 ? fullDurability(type) : 0;
