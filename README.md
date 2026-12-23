@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**273 / 364 tasks done (75%)** `██████████████████████░░░░░░░░`
+**276 / 368 tasks done (75%)** `██████████████████████░░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -17,11 +17,11 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | P1 Static inventory | `██████████████░░░░░░` | 52/73 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 45/54 |
 | P3 Program structure | `████████████████░░░░` | 21/27 |
-| P4 Game logic | `████████████████░░░░` | 96/121 |
+| P4 Game logic | `████████████████░░░░` | 96/122 |
 | P5 UI & content | `█████████████░░░░░░░` | 12/18 |
 | P6 Networking & side programs | `███████████████░░░░░` | 15/20 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `███████████░░░░░░░░░` | 19/35 |
+| P8 Port | `████████████░░░░░░░░` | 22/38 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -324,7 +324,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P4.21d` Name the profile screens: screen ids and labels for states 5 and 9, the delete button 0x63
 - ✅ `P4.22` Manual rules still open: damage numbers, wind, object cap 149, gold cap 2000, tax 40 percent
 - ✅ `P4.22a` Map damage hit types, gold cap field and tax constant to manual rules
-- ⬜ `P4.22b` Name weapon ids 39-42, 53-57 and the field +0x174 behind the 2000 clamp
+- 🟥 `P4.22b` Name weapon ids 39-42, 53-57 and the field +0x174 behind the 2000 clamp
+- ⬜ `P4.22c` Buy-check weapon ids 39-42 and 53-57 at runtime (queue id)
 
 </details>
 
@@ -403,7 +404,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - 🟥 `P8.2d` Find the consumer of chunk tags 0x80000005/6 in d3d_Dll.dll (draw call or point-only path)
 - ⬜ `P8.2e` Trace obj+0x140 transform buffer 0x506d4d8 to a triangle draw call
 - ⬜ `P8.3` Game logic port; accept only when a headless test script passes: exact match for shot trajectories (tools_src/golden/shots.json) and terrain placement per seed (terrain_seeds.json), computer opponent inside the P7.3b statistical bands (ai_stats.json, no shot-by-shot AI check)
-- 🟥 `P8.3a` Port: reimplement the shot collision test 0x4019b0 so the port can decide where a shot lands (docs/spec/flight.md)
+- ✅ `P8.3a` Port: reimplement the shot collision test 0x4019b0 so the port can decide where a shot lands (docs/spec/flight.md)
+- ⬜ `P8.3ab` Port: check the collision walk (0x4019b0) hit ticks and table load against a local runtime capture
 - ✅ `P8.3b` Decode the collision walk gates 0x401a2a-0x40296b (static; hit ticks not needed)
 - ✅ `P8.3ba` Map level source of the collision height table DAT_02398518 and flag byte DAT_02399870 (writers FUN_00412230, FUN_00436330, FUN_0040d413)
 - ⬜ `P8.3bb` Confirm level table source at run time: heights and flags for one level, and Level 08 (local capture)
@@ -423,10 +425,12 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P8.4` Rendering, UI, audio
 - ✅ `P8.4a` Port: level loader for .hmm, .pln and .alp files, checked against local media counts
 - ✅ `P8.4aa` Trace the one-step CPR name shift in the directory walk and confirm the loader's names from the EXE read path
-- ⬜ `P8.4ab` Trace the game's CPR name-page parser (Archiver.dll or Ballerburg.exe): does record k's name take offset k-1
+- ✅ `P8.4ab` Trace the game's CPR name-page parser (Archiver.dll or Ballerburg.exe): does record k's name take offset k-1
+- ⬜ `P8.4ac` Trace the archive name-lookup compare (cpr_OpenFile by name) to confirm the record order it uses
 - ⬜ `P8.5` Single-player playable end to end; accept only with golden vectors green plus a headless smoke test that plays a full match
 - ✅ `P8.5a` Port: draw one level in the browser from the user's own converted .hmm data
-- ⬜ `P8.5b` Port page: mouse or key input on the drawn level, no game art (follow-up to P8.5a)
+- ✅ `P8.5b` Port page: mouse or key input on the drawn level, no game art (follow-up to P8.5a)
+- ⬜ `P8.5c` Port page: terrain hit test for the aim-and-fire shot (follow-up to P8.5b; needs terrain and 0x4019b0)
 - ⬜ `P8.6` Multiplayer (WebSocket/WebRTC) if protocol understood
 - ⬜ `P8.7` Web build, input for touch, packaging
 
