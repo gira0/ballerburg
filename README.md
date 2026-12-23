@@ -431,7 +431,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P7.3b` Golden vectors for terrain per seed and statistical AI checks (shot vectors exist in tools_src/golden)
 - 🟨 `P7.5` Golden vectors for damage: hit id, cell type and durability before and after at 0x403820 and 0x405670
 - ⬜ `P7.6` Golden vectors for economy: gold, cost id and amounts for purchases and income over a timed match
-- ⬜ `P7.7` Golden vectors for turn order and round end: player index writes at 0x41583a and the loser flags
+- 🟥 `P7.7` Golden vectors for turn order and round end: player index writes at 0x41583a and the loser flags
 
 </details>
 
