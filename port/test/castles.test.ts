@@ -2,8 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FLAG_COUNT, HEIGHT_COUNT, type CollisionTables } from '../src/collision.js';
 import { anchorCell, anchorsForLevel, castleGridToWorld, levelNumber, parseCastleDoc, type CastleDoc } from '../src/castles.js';
-import { CPU, HUMAN, buy, newGame, viewCellOf } from '../src/play.js';
-import { PALACE_TYPE } from '../src/match.js';
+import { CPU, HUMAN, newGame, palaceOf, viewCellOf } from '../src/play.js';
 import type { ShotTables } from '../src/shotPhysics.js';
 
 // Synthetic data only (no game bytes): two castles of level 9 with the centres of the EXE table's rule
@@ -45,18 +44,12 @@ test('level numbers come from the id and the anchors use players 0 and 1', () =>
   assert.equal(anchorsForLevel(doc, 5), undefined);
 });
 
-test('a match starts with each palace on its castle anchor, and buying uses the human anchor', () => {
+test('a match starts with each palace on its castle anchor', () => {
   const anchors = anchorsForLevel(doc, 0)!;
   const g = newGame(flat(), shots, 1, anchors);
   assert.deepEqual(g.anchors, anchors);
-  const palace = (side: number) => g.match.sides[side]!.cells.find((c) => c.type === PALACE_TYPE)!;
-  assert.deepEqual(viewCellOf(palace(HUMAN)), [...anchors.human]);
-  assert.deepEqual(viewCellOf(palace(CPU)), [...anchors.cpu]);
-  g.match.sides[HUMAN]!.income = { ...g.match.sides[HUMAN]!.income, cash: 100000 };
-  assert.equal(buy(g, 24).ok, true);
-  const bought = g.match.sides[HUMAN]!.cells.at(-1)!;
-  const [col, row] = viewCellOf(bought);
-  assert.ok(Math.abs(col - anchors.human[0]) <= 4 && Math.abs(row - anchors.human[1]) <= 1, 'bought cell near the human castle');
+  assert.deepEqual(viewCellOf(palaceOf(g, HUMAN)!), [...anchors.human]);
+  assert.deepEqual(viewCellOf(palaceOf(g, CPU)!), [...anchors.cpu]);
 });
 
 test('the castle grid starts at the start cell and turns with the castle type', () => {

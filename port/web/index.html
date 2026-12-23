@@ -58,19 +58,18 @@ Files are read here in your browser and never uploaded.<br>
 <canvas id="view" width="512" height="512" tabindex="0"></canvas>
 <div id="readout"></div>
 
-<h2>Match (P8.5e)</h2>
-<p>Placeholder art and rules: you are the blue castle, the CPU the red one. Your turn ends when you fire or pass.
-Turns run at once, not in real time. Both castles are the game's own (P8.5ef), read from your folder; the bright square
-is the palace. Without <code>castle_layouts.json</code> in the folder they are a fixed placeholder pattern. The prices
-come from the economy table, starting values are placeholders.</p>
+<h2>Match (P8.5e, P8.3p)</h2>
+<p>Placeholder art: you are the blue castle, the CPU the red one, and the match runs in real time. Fire
+turns the chosen weapon (the yellow dot) to your aim and shoots once; then it reloads. Both castles are the game's
+own (P8.5ef), read from your folder; the bright square is the palace. Without <code>castle_layouts.json</code> in the folder
+they are small placeholders. A bought building or weapon takes the free place nearest to your palace.</p>
 <p>
   <button id="start" disabled>Start match</button>
   <button id="restart" disabled>Restart</button>
 </p>
 <div class="panel">
   <div>Weapon: <select id="weapon" disabled></select>
-  <button id="fire" disabled>Fire<span class="key"> (Space)</span></button>
-  <button id="pass" disabled>Pass</button></div>
+  <button id="fire" disabled>Fire<span class="key"> (Space)</span></button></div>
   <div>Buy: <select id="buy" disabled></select> <button id="buyBtn" disabled>Buy</button></div>
 </div>
 <div class="panel" id="sound"></div>
@@ -100,11 +99,14 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
   import { anchorsForLevel, levelNumber, parseCastleDoc } from '../src/castles.js';
   import { castlesForLevel, parseLayoutDoc } from '../src/castleLayout.js';
   import { CELL } from '../src/collision.js';
-  import { PALACE_TYPE, VIEW_CENTRE } from '../src/match.js';
+  import { VIEW_CENTRE } from '../src/castles.js';
+  import { PALACE_TYPE } from '../src/match.js';
+  import { isBall } from '../src/sim/state.js';
+  import { TICK_SECONDS } from '../src/sounds.js';
   import { AIM_KEYS, HoldRepeat, clickFires, stepAim } from '../src/touch.js';
   import {
-    HUMAN, CPU, WEAPONS, newGame, humanShot, pass as passTurn, buy, buildChoices, aimAt, status as matchStatus,
-    freshEvents, viewCellOf, START_CASH,
+    HUMAN, MATCH_START, aimAt, buildChoices, buy, cellsOf, currentAim, fireWeapon, freshEvents, isOver, newGame, preview,
+    status as matchStatus, tickGame, weaponAim, weaponsOf,
   } from '../src/play.js';
   import { mountSounds } from '../src/soundPlayer.js';
 
@@ -127,10 +129,12 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
   let picture = null; // the level picture, drawn once per level
   let terrain = null; // collision tables of the level (heights from the grid entry, flags from the flags entry)
   let tables = null; // shot tables from the user's EXE
-  let aim = { heading: 2048, elevation: 300, power: 20 };
+  const FREE_AIM = { heading: 2048, elevation: 300, power: 20 };
+  let aim = FREE_AIM;
   let fired = null; // last shot
   let pointer = null; // cell under the mouse
   let game = null; // the match (play.ts), null until Start match
+  let clock = 0; // time up to which the match has run, in milliseconds
   const $ = (id) => document.getElementById(id);
   const weaponSelect = $('weapon');
   const buySelect = $('buy');
@@ -141,59 +145,93 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
     for (const [c, r] of cells) ctx.fillRect(c, r, 1, 1);
   };
 
-  // The shot starts at the human's castle in a match (play.ts humanShot), else at the placeholder cell.
-  const origin = () => (game ? game.anchors.human : START_CELL);
+  const slot = () => Number(weaponSelect.value);
+  const chosen = () => (game ? weaponsOf(game).find((w) => w.slot === slot()) : undefined);
+  // The shot starts at the chosen weapon in a match, else at the placeholder cell.
+  const origin = () => (game ? chosen()?.cell ?? game.anchors.human : START_CELL);
+
+  /** Takes a new aim, in a match in the steps and limits of the chosen weapon. */
+  function setAim(next) {
+    aim = chosen() ? weaponAim(game, slot(), next) : clampAim(next);
+    draw();
+  }
 
   function draw() {
     if (!picture) return;
     ctx.drawImage(picture, 0, 0);
     if (ready()) {
-      const path = game
-        ? flight(tables, terrain, aim, game.gravity, game.anchors.human, Number(weaponSelect.value))
-        : flight(tables, terrain, aim);
-      paint(path.cells, 'rgba(255, 255, 255, 0.45)');
+      const path = game ? preview(game, HUMAN, slot(), aim) : flight(tables, terrain, aim);
+      if (path) paint(path.cells, 'rgba(255, 255, 255, 0.45)');
     }
-    if (game) paintCastles();
-    if (fired) paint(fired.cells, '#ff5050');
-    if (!game) paint([START_CELL], '#ffd21f');
+    if (fired) paint(fired.cells, 'rgba(255, 80, 80, 0.7)');
+    if (game) paintMatch();
+    else paint([START_CELL], '#ffd21f');
     const deg = (v, full) => ((v / full) * 360).toFixed(1);
     const how = { hit: 'hit the terrain', 'left-view': 'left the view', 'max-ticks': 'ran out of ticks' };
     readout.textContent = `heading ${deg(aim.heading, 4096)}°, elevation ${deg(aim.elevation, 4096)}°, power ${aim.power}`
-      + (fired ? `. Last shot: ${fired.cells.length} cells, ${how[fired.end]} after ${fired.ticks} ticks.` : '')
+      + (fired ? `. Last shot: ${fired.cells.length} cells, ${fired.struck ? 'hit a building' : how[fired.end]} after ${fired.ticks} ticks.` : '')
       + (ready() ? '' : ' Choose your Ballerburg.exe to fire.');
     updateMatch();
   }
 
-  // Castle cells of the match: placeholder colours, dead cells are not drawn (play.ts).
-  function paintCastles() {
+  // Castles and balls of the match in placeholder colours.
+  function paintMatch() {
+    const square = (x, z, size, colour) => {
+      ctx.fillStyle = colour;
+      ctx.fillRect(x / CELL + VIEW_CENTRE, z / CELL + VIEW_CENTRE, size / CELL, size / CELL);
+    };
     for (const side of [0, 1]) {
       const [building, palace] = side === 0 ? ['#4f8cff', '#cfe0ff'] : ['#e0524c', '#ffd0cd'];
-      for (const cell of game.match.sides[side].cells) {
-        if (!cell.alive) continue;
-        const size = (cell.size ?? CELL) / CELL;
-        ctx.fillStyle = cell.type === PALACE_TYPE ? palace : building;
-        ctx.fillRect(cell.x / CELL + VIEW_CENTRE, cell.z / CELL + VIEW_CENTRE, size, size);
-      }
+      for (const cell of cellsOf(game, side)) square(cell.x, cell.z, cell.size, cell.type === PALACE_TYPE ? palace : building);
     }
+    const weapon = game.match.sim.castles[HUMAN].weapons[slot()];
+    const below = weapon && cellsOf(game, HUMAN).find((c) => c.b === weapon.b && c.c === weapon.c);
+    if (below) square(below.x, below.z, below.size, '#ffd21f');
+    const { actions, clock: now } = game.match.sim;
+    for (const a of actions) if (isBall(a) && a.start < now) square(a.ball.pos[0] - 256, a.ball.pos[2] - 256, 512, '#fff');
+  }
+
+  /** The weapon menu follows the castle: weapons are bought and lost. */
+  function listWeapons() {
+    const list = game ? weaponsOf(game) : [];
+    const key = list.map((w) => `${w.slot}:${w.type}`).join();
+    if (weaponSelect.dataset.key === key) return;
+    const before = weaponSelect.value;
+    weaponSelect.dataset.key = key;
+    weaponSelect.replaceChildren(...list.map((w) => new Option(w.name, w.slot)));
+    if (list.some((w) => String(w.slot) === before)) weaponSelect.value = before;
+    else chooseWeapon();
+  }
+
+  /** The aim goes on from where the chosen weapon points. */
+  function chooseWeapon() {
+    aim = (game && currentAim(game, slot())) ?? aim;
+  }
+
+  function weaponText(w) {
+    if (!w) return 'No weapon.';
+    const seconds = Math.ceil(w.reload * TICK_SECONDS);
+    const state = { reloading: seconds > 0 ? `reloading, ${seconds} s` : 'firing', turning: 'turning', gold: 'too little gold' };
+    return `${w.name}: ${game.waiting.has(w.slot) ? 'turning' : state[w.refusal === 'turning' ? undefined : w.refusal] ?? 'ready'}.`;
   }
 
   function updateMatch() {
-    const playing = game !== null;
-    const s = playing ? matchStatus(game) : null;
-    const myTurn = playing && !s.over && s.current === HUMAN;
+    const playing = game !== null && !isOver(game);
+    const s = game ? matchStatus(game) : null;
+    const weapon = playing ? chosen() : undefined;
     $('start').disabled = !ready();
-    $('restart').disabled = !playing;
-    weaponSelect.disabled = !myTurn;
-    $('fire').disabled = playing ? !myTurn : !ready();
-    $('pass').disabled = !myTurn;
-    buySelect.disabled = !myTurn;
-    $('buyBtn').disabled = !myTurn;
-    $('hud').textContent = playing
-      ? `Turn ${s.turn}: ${s.current === HUMAN ? 'your move' : 'CPU move'}. Gold ${s.cash}. `
-        + `Palace: you ${s.palaceHp[0]}, CPU ${s.palaceHp[1]}. Cells: you ${s.cellsAlive[0]}, CPU ${s.cellsAlive[1]}. `
-        + `Shots: you ${s.fired[0]}, CPU ${s.fired[1]}.`
+    $('restart').disabled = game === null;
+    weaponSelect.disabled = !weapon;
+    $('fire').disabled = game ? !weapon || game.waiting.has(weapon.slot) || !['turning', undefined].includes(weapon.refusal) : !ready();
+    buySelect.disabled = !playing;
+    $('buyBtn').disabled = !playing;
+    const seconds = s ? Math.floor(s.tick * TICK_SECONDS) : 0;
+    $('hud').textContent = s
+      ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}. Gold ${s.cash}. ${playing ? `${weaponText(weapon)} ` : ''}`
+        + `Palace: you ${s.palaceHp[0]}, CPU ${s.palaceHp[1]}. Buildings: you ${s.cellsAlive[0]}, CPU ${s.cellsAlive[1]}. `
+        + `Weapons: you ${s.weapons[0]}, CPU ${s.weapons[1]}. Shots: you ${s.fired[0]}, CPU ${s.fired[1]}.`
       : '';
-    $('result').textContent = playing ? s.result : '';
+    $('result').textContent = s?.result ?? '';
   }
 
   function logLines(lines) {
@@ -212,43 +250,66 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
     const number = levelNumber(levelSelect.value);
     const anchors = castleDoc && number !== undefined ? anchorsForLevel(castleDoc, number) : undefined;
     const castles = layoutDoc && number !== undefined ? castlesForLevel(layoutDoc, number) : undefined;
-    game = newGame(terrain, tables, 1, castles ?? anchors);
+    game = newGame(terrain, tables, Date.now() >>> 0, castles ?? anchors);
+    clock = performance.now();
     sounds.matchStarted(game, number);
+    const hear = game.onShot;
+    game.onShot = (shot) => {
+      hear(shot);
+      if (shot.side === HUMAN && shot.stage === 'impact') fired = { ...shot.flight, struck: shot.struck };
+    };
     fired = null;
     $('log').innerHTML = '';
     logLines([
-      `Match started with ${START_CASH} gold each.`,
+      `Match started with ${MATCH_START.gold} gold each.`,
       castles ? `Castles: the game's own layouts (${castles.record ?? 'default layout, no campaign mission uses this level'}).`
         : anchors ? 'Castles: placeholders on the start cells from the game (castles.json).' : 'Castles: placeholders (no castles.json in the folder).',
     ]);
     status.textContent = `Match on ${levelSelect.value}. Choose a weapon, aim, and fire.`;
+    delete weaponSelect.dataset.key;
+    listWeapons();
     draw();
     if (document.body.classList.contains('touch')) canvas.scrollIntoView();
   }
 
-  function fireMatch(weapon) {
-    if (game === null || matchStatus(game).over || matchStatus(game).current !== HUMAN) return;
-    const outcome = humanShot(game, weapon, aim);
-    fired = outcome.flight;
+  /** Runs the match and shows what happened. */
+  function run(ticks) {
+    if (game === null || isOver(game)) return;
+    tickGame(game, ticks);
     logLines(freshEvents(game));
-    const s = matchStatus(game);
-    if (s.over) status.textContent = `Round over. ${s.result}`;
+    listWeapons();
+    if (isOver(game)) {
+      sounds.matchOver();
+      status.textContent = `Round over. ${matchStatus(game).result}`;
+    }
     draw();
   }
 
-  function passMatch() {
-    if (game === null || matchStatus(game).over || matchStatus(game).current !== HUMAN) return;
-    passTurn(game);
-    logLines(freshEvents(game));
+  // Real time: the game ticks about 15.3 times a second. After a pause (hidden tab) at most one second is made up.
+  setInterval(() => {
+    const step = TICK_SECONDS * 1000;
+    clock = Math.max(clock, performance.now() - 1000);
+    const due = Math.floor((performance.now() - clock) / step);
+    clock += due * step;
+    if (due > 0) run(due);
+  }, 30);
+
+  function fireMatch() {
+    if (game === null || isOver(game)) return { ok: false };
+    const r = fireWeapon(game, slot(), aim);
+    if (!r.ok) {
+      sounds.error();
+      logLines([r.reason]);
+    }
     draw();
+    return r;
   }
 
   function buyMatch() {
     if (game === null) return;
-    const type = Number(buySelect.value);
-    const r = buy(game, type);
+    const r = buy(game, Number(buySelect.value));
     if (!r.ok) sounds.error();
-    logLines([r.ok ? `Bought type ${type}.` : `Cannot buy: ${r.reason}`]);
+    logLines([r.ok ? `Bought: ${buySelect.selectedOptions[0].text}.` : `Cannot buy: ${r.reason}`]);
     draw();
   }
 
@@ -256,12 +317,12 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
 
   function fire() {
     if (game !== null) {
-      fireMatch(Number(weaponSelect.value));
+      fireMatch();
       return;
     }
     if (!ready()) return;
     fired = flight(tables, terrain, aim);
-    sounds.shots([{ weapon: SHOT_TYPE, flight: fired, report: null }]);
+    sounds.shot({ weapon: SHOT_TYPE, flight: fired, report: null });
     draw();
   }
 
@@ -275,11 +336,10 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
   function aimAtPointer(event) {
     pointer = cellAt(event);
     const h = headingToward(origin(), pointer);
-    if (h !== undefined) aim = clampAim({ ...aim, heading: h });
-    draw();
+    if (h !== undefined) setAim({ ...aim, heading: h });
   }
 
-  // A finger on the level only aims (it hides the target, and a shot ends the turn); a mouse click still fires.
+  // A finger on the level only aims (it hides the target); a mouse click still fires.
   let pointerType = 'mouse';
   canvas.addEventListener('pointerdown', (event) => {
     pointerType = event.pointerType;
@@ -288,10 +348,10 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
   canvas.addEventListener('pointermove', (event) => { if (event.isPrimary) aimAtPointer(event); });
   canvas.addEventListener('click', () => { if (clickFires(pointerType)) fire(); });
 
-  // Touch bar: the aim buttons, and the match panel (weapon, Fire, Pass, Buy) moved next to them.
+  // Touch bar: the aim buttons, and the match panel (weapon, Fire, Buy) moved next to them.
   const hold = new HoldRepeat({ set: (run, ms) => window.setTimeout(run, ms), clear: (id) => window.clearTimeout(id) });
   for (const button of document.querySelectorAll('#aimPad button')) {
-    const step = () => { aim = stepAim(aim, button.dataset.step); draw(); };
+    const step = () => setAim(stepAim(aim, button.dataset.step));
     button.addEventListener('pointerdown', (event) => { if (event.button === 0) hold.start(step); });
     for (const end of ['pointerup', 'pointercancel', 'pointerleave']) button.addEventListener(end, () => hold.stop());
     button.addEventListener('contextmenu', (event) => event.preventDefault()); // a long press opens no menu
@@ -319,8 +379,7 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
     const step = AIM_KEYS[event.key];
     if (!step) return;
     event.preventDefault();
-    aim = stepAim(aim, step);
-    draw();
+    setAim(stepAim(aim, step));
   });
 
   folderInput.addEventListener('change', async () => {
@@ -362,32 +421,30 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
 
   levelSelect.addEventListener('change', () => loadLevel(levelSelect.value));
 
-  for (const w of WEAPONS) weaponSelect.add(new Option(`${w.name} (type 0x${w.type.toString(16)})`, w.type));
-  for (const b of buildChoices()) buySelect.add(new Option(`${b.model.replace(/_z0\.7do$|\.7do$/, '')}: ${b.cost} gold`, b.type));
-  weaponSelect.addEventListener('change', draw);
+  for (const b of buildChoices()) buySelect.add(new Option(`${b.name}, ${b.cost} gold`, b.type));
+  weaponSelect.addEventListener('change', () => { chooseWeapon(); draw(); });
   $('start').addEventListener('click', startMatch);
   $('restart').addEventListener('click', startMatch);
   $('fire').addEventListener('click', fire);
-  $('pass').addEventListener('click', passMatch);
   $('buyBtn').addEventListener('click', buyMatch);
 
-  // Scripted play for the headless smoke test (scripts/play-smoke.cjs): the same calls the buttons make.
+  // Scripted play for the headless checks (scripts/): the same calls the buttons make, and a clock that can run ahead.
   window.ballerburgPlay = {
     start: startMatch,
     state: () => (game ? matchStatus(game) : null),
-    weapons: WEAPONS,
-    aimAtCpu(weapon) {
+    weapons: () => (game ? weaponsOf(game) : []),
+    aimAtCpu(at) {
       if (game === null) throw new Error('no match');
-      const target = viewCellOf(game.match.sides[CPU].cells[0]);
-      aim = aimAt(game, target, weapon);
+      weaponSelect.value = String(at);
+      aim = aimAt(game, at, game.anchors.cpu);
       draw();
       return aim;
     },
-    fire(weapon) {
-      weaponSelect.value = String(weapon);
-      fireMatch(weapon);
-      return matchStatus(game);
+    fire(at) {
+      weaponSelect.value = String(at);
+      return fireMatch();
     },
+    run,
     sounds,
     log: () => [...$('log').children].map((d) => d.textContent),
   };
@@ -404,7 +461,9 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
     picture = null;
     terrain = null;
     fired = null;
+    if (game) aim = FREE_AIM;
     game = null;
+    listWeapons();
     sounds.matchLeft();
     $('log').innerHTML = '';
     status.textContent = `loading ${id} ...`;

@@ -98,33 +98,46 @@ server.listen(0, '127.0.0.1', async () => {
     await trackIs('WaldAtmo.mp3');
     await setMusic('4');
 
-    // One turn: the player's salvo and the CPU's answer.
+    // One shot of the player, in real time: launch, flight and impact.
     await page.waitForTimeout(500);
+    check(await page.evaluate(() => window.ballerburgPlay.sounds.played.some((p) => p.index === 0x4f)), 'no start button sound');
     const before = await page.evaluate(() => window.ballerburgPlay.sounds.played.length);
-    const weapons = await page.evaluate(() => window.ballerburgPlay.weapons.map((w) => w.type));
-    await page.evaluate((w) => { window.outputPeak = 0; window.ballerburgPlay.aimAtCpu(w); window.ballerburgPlay.fire(w); }, weapons[0]);
-    await page.waitForFunction((n) => window.ballerburgPlay.sounds.played.length >= n + 5, before, { timeout: 10000 });
-    const turn = await page.evaluate((n) => window.ballerburgPlay.sounds.played.slice(n), before);
+    await page.evaluate(() => {
+      window.outputPeak = 0;
+      const { slot } = window.ballerburgPlay.weapons()[0];
+      window.ballerburgPlay.aimAtCpu(slot);
+      window.ballerburgPlay.fire(slot);
+    });
+    await page.waitForFunction(() => window.ballerburgPlay.log().some((l) => /^You (hit|shot)/.test(l)), null, { timeout: 40000 });
+    await page.waitForTimeout(200);
+    const firstShot = await page.evaluate((n) => window.ballerburgPlay.sounds.played.slice(n), before);
     await page.waitForTimeout(1500);
     const peak = await page.evaluate(() => window.outputPeak);
     check(peak > 0.001, 'no signal at the output');
 
     // To the end of the round, without waiting for the sounds in between.
-    let state = await page.evaluate(() => window.ballerburgPlay.state());
-    for (let i = 1; !state.over && i < 3000; i += 1) {
-      state = await page.evaluate((w) => { window.ballerburgPlay.aimAtCpu(w); return window.ballerburgPlay.fire(w); }, weapons[i % weapons.length]);
-    }
+    const state = await page.evaluate(() => {
+      const play = window.ballerburgPlay;
+      for (let i = 0; !play.state().over && i < 6000; i++) {
+        for (const w of play.weapons()) {
+          if (w.refusal !== undefined) continue;
+          play.aimAtCpu(w.slot);
+          play.fire(w.slot);
+        }
+        play.run(16);
+      }
+      return play.state();
+    });
     check(state.over, 'the round did not end');
     await trackIs('Menue.mp3');
     await page.waitForTimeout(500);
     const heard = await page.evaluate(() => [...new Set(window.ballerburgPlay.sounds.played.map((p) => p.index))].sort((a, b) => a - b));
     check(heard.includes(0x3d), 'no collapse sound at the lost palace');
-    check(heard.includes(0x4f), 'no start button sound');
     check(errors.length === 0, 'console errors');
     console.log(JSON.stringify({
       status: await status(), decoded,
-      firstTurn: turn.map((p) => `0x${p.index.toString(16)} at ${p.at.toFixed(2)} s`),
-      peak: Number(peak.toFixed(3)), turns: state.turn, heard: heard.map((i) => `0x${i.toString(16)}`),
+      firstShot: firstShot.map((p) => `0x${p.index.toString(16)} at ${p.at.toFixed(2)} s`),
+      peak: Number(peak.toFixed(3)), ticks: state.tick, heard: heard.map((i) => `0x${i.toString(16)}`),
       lastTrack: await track(), errors, failures,
     }, null, 2));
   } catch (err) {

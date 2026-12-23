@@ -1,13 +1,19 @@
-// Plays a scripted match on every level with the game's own castles (P8.5ef): the human aims at the enemy palace each
-// turn, and every match must end with a fallen palace. Prints counts only. Needs `npm run assets` and `npm run build`.
-// Usage: node scripts/castle-match-check.mjs
+// Plays a scripted real-time match on every level with the game's own castles (P8.5ef, P8.3p), twice with the same seed
+// and orders: both runs must have the same state hash after every 256 ticks, and every match must end. The player fires
+// every loaded weapon at the enemy palace; a player without a weapon buys one. Prints counts only.
+// Needs `npm run assets` and `npm run build`. Usage: node scripts/castle-match-check.mjs [seed]
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { castlesForLevel, parseLayoutDoc } from '../dist/src/castleLayout.js';
 import { loadCollisionTables } from '../dist/src/collision.js';
-import { CPU, WEAPONS, aimAt, humanShot, isOver, newGame, status, viewCellOf } from '../dist/src/play.js';
+import { aimAt, buy, fireWeapon, isOver, newGame, status, tickGame, weaponsOf } from '../dist/src/play.js';
 import { readShotTables } from '../dist/src/shotPhysics.js';
+import { hashSim } from '../dist/src/sim/hash.js';
+import { TICK_SECONDS } from '../dist/src/sounds.js';
 
+const seed = Number(process.argv[2] ?? 1);
+const TREBUCHET = 0x26;
+const MAX_TICKS = 100000;
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const cpr = `${root}extracted_out/port/cpr/`;
 const read = (path) => new Uint8Array(readFileSync(path));
@@ -16,20 +22,36 @@ const doc = parseLayoutDoc(json(`${cpr}castle_layouts.json`));
 const files = new Map(json(`${cpr}manifest.json`).records.filter((r) => r.status === 'entry').map((r) => [r.name, cpr + r.file]));
 const shots = readShotTables(read(`${root}extracted/exe/Ballerburg.exe`));
 
-let open = 0;
+function play(terrain, level) {
+  const g = newGame(terrain, shots, seed, castlesForLevel(doc, level));
+  const start = status(g);
+  const aims = new Map();
+  const hashes = [];
+  while (!isOver(g) && status(g).tick < MAX_TICKS) {
+    const weapons = weaponsOf(g);
+    if (weapons.length === 0) buy(g, TREBUCHET);
+    for (const { slot, type, refusal } of weapons) {
+      if (refusal !== undefined) continue;
+      const key = `${slot} ${type}`;
+      if (!aims.has(key)) aims.set(key, aimAt(g, slot, g.anchors.cpu));
+      fireWeapon(g, slot, aims.get(key));
+    }
+    tickGame(g);
+    if (status(g).tick % 256 === 0 || isOver(g)) hashes.push(hashSim(g.match.sim));
+  }
+  return { start, end: status(g), hashes };
+}
+
+let bad = 0;
 for (const { level, record } of doc.levels) {
   const name = `Level\\Level${String(level).padStart(2, '0')}`;
   const terrain = loadCollisionTables(read(files.get(`${name}.pln`)), read(files.get(`${name}.hmm`)));
-  const g = newGame(terrain, shots, 1, castlesForLevel(doc, level));
-  const start = status(g).cellsAlive;
-  for (let n = 0; !isOver(g) && n < 300; n++) {
-    const weapon = WEAPONS[n % WEAPONS.length].type;
-    humanShot(g, weapon, aimAt(g, viewCellOf(g.match.sides[CPU].cells[0]), weapon));
-  }
-  const s = status(g);
-  if (!s.over) open += 1;
-  console.log(`level ${level} (${record ?? 'default'}): buildings ${start.join('/')}, shots ${s.fired.join('/')}, `
-    + `palace durability ${s.palaceHp.join('/')}${s.over ? '' : ' NOT OVER'}`);
+  const { start, end, hashes } = play(terrain, level);
+  const same = play(terrain, level).hashes.join() === hashes.join();
+  if (!end.over || !same) bad += 1;
+  console.log(`level ${level} (${record ?? 'default'}): buildings ${start.cellsAlive.join('/')}, weapons ${start.weapons.join('/')}, `
+    + `shots ${end.fired.join('/')}, ${(end.tick * TICK_SECONDS / 60).toFixed(1)} min, palace ${end.palaceHp.join('/')}, `
+    + `hash ${hashes.at(-1).toString(16).padStart(8, '0')}${end.over ? '' : ' NOT OVER'}${same ? '' : ' RUNS DIFFER'}`);
 }
-console.log(`${doc.levels.length - open} of ${doc.levels.length} matches ended with a fallen palace`);
-process.exit(open === 0 ? 0 : 1);
+console.log(`${doc.levels.length - bad} of ${doc.levels.length} matches ended and gave the same hashes twice`);
+process.exit(bad === 0 ? 0 : 1);

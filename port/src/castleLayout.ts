@@ -2,23 +2,15 @@
 //
 // Input is castle_layouts.json, which tools_src/castle_layout.py --match writes next to castles.json (never
 // committed). Per level it has the castles of one campaign record: start cell, type, plateau list and the
-// human's slot. A list places buildings on the castle's 32 x 24 grid (0x100 units per cell), and
+// human's slot. A list places buildings and weapons on the castle's 32 x 24 grid (0x100 units per cell), and
 // castleGridToWorld puts that grid on the map (P8.5ee).
 //
-// The match has two sides, so the first computer castle of the record is the opponent. The weapons of a list
-// (types from 0x22 on, standing on a building) are left out: the page fires from the palace.
-import { BLOCK_HEIGHT, type Flight } from './aim.js';
-import { CASTLE_CELL, anchorCell, castleGridToWorld, type CastleAnchors, type CastleStart } from './castles.js';
-import { surfaceAt, type CollisionTables } from './collision.js';
-import { fullDurability } from './damage.js';
-import { PALACE_TYPE, assertCanFire, findEnemyCell, strike, type Cell, type HitReport, type Match } from './match.js';
-
-export const GRID_W = 32;
-export const GRID_H = 24;
-/** Types from here on are weapons, not buildings. */
-const FIRST_WEAPON = 0x22;
-/** Distance between two tested points of a shot, below the smallest footprint (0x100). */
-const SAMPLE = 0x40;
+// The match has two sides, so the first computer castle of the record is the opponent.
+import { anchorCell, castleGridToWorld, type CastleAnchors, type CastleStart } from './castles.js';
+import { PALACE_TYPE } from './match.js';
+import { GRID_COLS, GRID_ROWS, footprint } from './removal.js';
+import { fits } from './sim/orders.js';
+import { cellCentre, squareAt, type SimCastle } from './sim/state.js';
 
 export interface LayoutCastle extends CastleStart {
   readonly player: number;
@@ -39,20 +31,19 @@ export interface LayoutDoc {
   readonly plateaus: Readonly<Record<string, readonly (readonly [number, number, number])[]>>;
 }
 
-/** One castle placed on the map. */
-export interface Castle {
-  readonly start: LayoutCastle;
-  readonly sizes: readonly number[];
-  /** The buildings, palace first. */
-  readonly cells: readonly Cell[];
+/** One castle of a match: where it stands and what is in it. */
+export interface CastlePlan {
+  readonly start: CastleStart;
+  /** Buildings and weapons as [type, x, y] on the castle's grid. */
+  readonly pieces: readonly (readonly [number, number, number])[];
 }
 
 export interface MatchCastles {
   readonly record: string | null;
   /** View cells of the two palaces. */
   readonly anchors: CastleAnchors;
-  readonly human: Castle;
-  readonly cpu: Castle;
+  readonly human: CastlePlan;
+  readonly cpu: CastlePlan;
 }
 
 /** Checks the shape of castle_layouts.json and returns it typed. Throws on anything else. */
@@ -78,85 +69,42 @@ export function parseLayoutDoc(json: unknown): LayoutDoc {
   return doc;
 }
 
-/** A new building of `type` whose grid corner is (gx, gy). */
-export function buildingAt(start: CastleStart, sizes: readonly number[], type: number, gx: number, gy: number): Cell {
-  const n = sizes[type];
-  if (n === undefined) throw new RangeError(`no footprint for type ${type}`);
-  // The castle type turns the grid, so the lower world corner is not always the grid corner.
-  const [x0, z0] = castleGridToWorld(start, gx, gy);
-  const [x1, z1] = castleGridToWorld(start, gx + n, gy + n);
-  return {
-    type, x: Math.min(x0, x1), z: Math.min(z0, z1), size: n * CASTLE_CELL, durability: fullDurability(type), alive: true,
-  };
-}
-
-function castleOf(doc: LayoutDoc, start: LayoutCastle): Castle {
-  const cells = doc.plateaus[start.plateau]!
-    .filter(([type]) => type < FIRST_WEAPON)
-    .map(([type, gx, gy]) => buildingAt(start, doc.sizes, type, gx, gy))
-    .sort((a, b) => Number(b.type === PALACE_TYPE) - Number(a.type === PALACE_TYPE));
-  return { start, sizes: doc.sizes, cells };
-}
-
-function centre(cell: Cell): [number, number] {
-  return [cell.x + cell.size! / 2, cell.z + cell.size! / 2];
+/** View cell of a plan's palace. */
+export function palaceCell({ start, pieces }: CastlePlan): [number, number] {
+  const [type, b, c] = pieces.find(([t]) => t === PALACE_TYPE)!;
+  const half = footprint(type) / 2;
+  return anchorCell(castleGridToWorld(start, b + half, c + half));
 }
 
 /** The two castles of a match on `level`, or undefined when the level is absent. */
 export function castlesForLevel(doc: LayoutDoc, level: number): MatchCastles | undefined {
   const lv = doc.levels.find((l) => l.level === level);
   if (!lv) return undefined;
-  const human = castleOf(doc, lv.castles.find((c) => c.player === lv.human)!);
-  const cpu = castleOf(doc, lv.castles.find((c) => c.player !== lv.human)!);
-  const anchor = (c: Castle): [number, number] => anchorCell(centre(c.cells[0]!));
-  return { record: lv.record, anchors: { human: anchor(human), cpu: anchor(cpu) }, human, cpu };
+  const plan = (start: LayoutCastle): CastlePlan => ({ start, pieces: doc.plateaus[start.plateau]! });
+  const human = plan(lv.castles.find((c) => c.player === lv.human)!);
+  const cpu = plan(lv.castles.find((c) => c.player !== lv.human)!);
+  return { record: lv.record, anchors: { human: palaceCell(human), cpu: palaceCell(cpu) }, human, cpu };
 }
 
 /**
- * The free place nearest to the palace for a new building, or undefined when none is left. Only the overlap with
- * standing buildings is tested; the game's own placement rules and the choice by the player are not ported.
+ * The place nearest to the palace where a new building or weapon fits (grid corner), or undefined when none is left.
+ * In the game the player chooses the place.
  */
-export function freePlace(castle: Castle, standing: readonly Cell[], type: number): Cell | undefined {
-  const n = castle.sizes[type];
-  if (n === undefined) return undefined;
-  const [px, pz] = centre(castle.cells[0]!);
-  const live = standing.filter((c) => c.alive);
-  let best: Cell | undefined;
+export function freePlace(castle: SimCastle, type: number): [number, number] | undefined {
+  const palace = castle.cells.find((c) => c?.type === PALACE_TYPE);
+  if (palace === undefined) return undefined;
+  const [px, pz] = cellCentre(palace);
+  let best: [number, number] | undefined;
   let bestDistance = Infinity;
-  for (let gy = 0; gy + n <= GRID_H; gy++) {
-    for (let gx = 0; gx + n <= GRID_W; gx++) {
-      const cell = buildingAt(castle.start, castle.sizes, type, gx, gy);
-      const [x, z] = centre(cell);
-      const distance = Math.hypot(x - px, z - pz);
+  for (let b = 0; b < GRID_ROWS; b++) {
+    for (let c = 0; c < GRID_COLS; c++) {
+      if (!fits(castle, type, b, c)) continue;
+      const { x, z, size } = squareAt(castle.start, footprint(type), b, c);
+      const distance = Math.hypot(x + size / 2 - px, z + size / 2 - pz);
       if (distance >= bestDistance) continue;
-      const size = cell.size!;
-      if (live.some((c) => cell.x < c.x + c.size! && c.x < cell.x + size && cell.z < c.z + c.size! && c.z < cell.z + size)) continue;
-      best = cell;
+      best = [b, c];
       bestDistance = distance;
     }
   }
   return best;
-}
-
-/**
- * Resolves a flight against the footprints of the enemy castles: the shot strikes the first building it passes
- * over at no more than BLOCK_HEIGHT above the ground. Placeholder: the game tests the building's own collision
- * faces (FUN_00402b40); BLOCK_HEIGHT is the measured height of a wall under a weapon, used here for every type.
- */
-export function resolveFlight(m: Match, side: number, f: Flight, terrain: CollisionTables, hitType: number): HitReport | null {
-  assertCanFire(m, side);
-  for (let i = 1; i < f.track.length; i++) {
-    const [x0, y0, z0] = f.track[i - 1]!;
-    const [x1, y1, z1] = f.track[i]!;
-    const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / SAMPLE));
-    for (let s = 1; s <= steps; s++) {
-      const t = s / steps;
-      const x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t, z = z0 + (z1 - z0) * t;
-      const hit = findEnemyCell(m, side, x, z);
-      // y grows downwards
-      if (hit !== null && surfaceAt(terrain, Math.floor(x), Math.floor(z)) - y <= BLOCK_HEIGHT) return strike(m, side, hit, hitType);
-    }
-  }
-  m.events.push({ type: 'shot-miss', side });
-  return null;
 }

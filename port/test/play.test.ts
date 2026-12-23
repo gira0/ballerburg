@@ -1,88 +1,103 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CELL, FLAG_COUNT, HEIGHT_COUNT, type CollisionTables } from '../src/collision.js';
+import { FLAG_COUNT, HEIGHT_COUNT, type CollisionTables } from '../src/collision.js';
 import { PALACE_TYPE } from '../src/match.js';
 import {
-  CPU, HUMAN, HUMAN_ANCHOR, WEAPONS, aimAt, buy, buildChoices, cellOrigin, describeEvent, freshEvents,
-  humanShot, newGame, pass, startCastle, status, START_CASH, viewCellOf, isOver,
+  CPU, HUMAN, MATCH_START, aimAt, buildChoices, buy, castleOf, cellsOf, currentAim, describeEvent, fireWeapon, freshEvents,
+  isOver, newGame, preview, status, tickGame, weaponAim, weaponsOf, type Game,
 } from '../src/play.js';
 import type { ShotTables } from '../src/shotPhysics.js';
 
 // Synthetic tables only (no game bytes): flat ground and a fixed shot speed, as in aim.test.ts.
 const shots: ShotTables = { speed: () => 60, drag: () => ({ num: 0, den: 1 }), muzzle: () => 130, elevation: () => 418 };
-function flat(h = 0): CollisionTables {
-  return { heights: new Int16Array(HEIGHT_COUNT).fill(h), flags: new Uint8Array(FLAG_COUNT) };
-}
+const flat = (): CollisionTables => ({ heights: new Int16Array(HEIGHT_COUNT), flags: new Uint8Array(FLAG_COUNT) });
+const TREBUCHET = 0x26;
+const slotOf = (g: Game, type: number): number => weaponsOf(g).find((w) => w.type === type)!.slot;
 
-test('a castle starts with its palace on the anchor and two wall pieces', () => {
-  const cells = startCastle(HUMAN_ANCHOR);
-  assert.equal(cells.length, 3);
-  assert.equal(cells[0]!.type, PALACE_TYPE);
-  assert.deepEqual(viewCellOf(cells[0]!), [...HUMAN_ANCHOR]);
-  assert.ok(cells.every((c) => c.alive));
-});
-
-test('cell origins and view cells agree (view cell 64 is world 0)', () => {
-  assert.deepEqual(cellOrigin(64, 64), [0, 0]);
-  const [x, z] = cellOrigin(40, 80);
-  assert.deepEqual(viewCellOf({ x, z }), [40, 80]);
-  assert.equal(x + CELL, cellOrigin(41, 80)[0]);
-});
-
-test('buying checks the turn, the cash and the building list', () => {
+test('buying checks the price, the place and the gold, and the piece stands after the next tick', () => {
   const g = newGame(flat(), shots);
-  assert.equal(buy(g, 17).ok, false, 'Superwaffe costs 5000, more than the start cash');
-  assert.ok(buildChoices().every((b) => b.type !== PALACE_TYPE && b.cost > 0));
-  assert.equal(buy(g, 27).ok, true, 'Magierturm costs 900');
-  assert.equal(status(g).cash, START_CASH - 900);
-  assert.equal(buy(g, 27).ok, false, 'only 600 left');
+  assert.equal(buy(g, 17).ok, false, 'Superwaffe costs 5000, more than the start gold');
   assert.equal(buy(g, 14).ok, false, 'type 14 is not a building');
-  assert.equal(g.match.turn.current, HUMAN);
+  assert.ok(buildChoices().every((b) => b.type !== PALACE_TYPE && b.cost > 0));
+  const before = cellsOf(g, HUMAN).length;
+  assert.deepEqual(buy(g, 27), { ok: true }, 'Magierturm costs 900');
+  assert.equal(status(g).cash, MATCH_START.gold - 900);
+  assert.equal(buy(g, 27).reason, 'Not enough gold.');
+  tickGame(g, 2);
+  assert.equal(cellsOf(g, HUMAN).length, before + 1);
 });
 
-test('one shot passes the turn to the CPU and back to the human', () => {
+test('a bought weapon is listed, with its platform under it', () => {
   const g = newGame(flat(), shots);
-  const before = status(g).turn;
-  humanShot(g, WEAPONS[0]!.type, { heading: 1024, elevation: 418, power: 20 });
-  const s = status(g);
-  assert.equal(s.current, HUMAN);
-  assert.equal(s.turn, before + 2);
-  assert.equal(s.fired[HUMAN], 1);
-  assert.equal(s.fired[CPU], 1);
+  assert.equal(buy(g, 0x22).ok, true);
+  tickGame(g, 2);
+  const w = weaponsOf(g).at(-1)!;
+  assert.equal(w.name, 'Katapult');
+  assert.ok(cellsOf(g, HUMAN).some((c) => c.type === 0x1f && c.durability > 0));
+  assert.ok(freshEvents(g).includes('Type 34 is ready.'));
 });
 
-test('the human cannot shoot or buy on the CPU turn', () => {
+test('a weapon turns to the aim, fires once and reloads', () => {
   const g = newGame(flat(), shots);
-  pass(g);
-  assert.equal(status(g).current, HUMAN);
-  g.match.turn = { ...g.match.turn, current: CPU };
-  assert.throws(() => humanShot(g, WEAPONS[0]!.type, { heading: 0, elevation: 418, power: 20 }), /Not your turn/);
-  assert.equal(buy(g, 27).ok, false);
+  const slot = slotOf(g, TREBUCHET);
+  const start = currentAim(g, slot)!;
+  assert.deepEqual(fireWeapon(g, slot, { ...start, heading: (start.heading + 512) & 4095 }), { ok: true });
+  assert.equal(weaponsOf(g).find((w) => w.slot === slot)!.refusal, 'turning');
+  // 45 degrees are 90 steps of half a degree, one per tick.
+  tickGame(g, 89);
+  assert.equal(g.fired[HUMAN], 0);
+  tickGame(g, 3);
+  assert.equal(g.fired[HUMAN], 1);
+  tickGame(g, 10);
+  assert.equal(fireWeapon(g, slot, start).reason, 'The weapon is reloading.');
+  assert.ok(weaponsOf(g).find((w) => w.slot === slot)!.reload > 200);
+  tickGame(g, 300);
+  assert.equal(g.fired[HUMAN], 1, 'one order, one shot');
+  assert.equal(weaponsOf(g).find((w) => w.slot === slot)!.refusal, undefined);
 });
 
-test('a scripted human fires at the CPU palace until a palace falls', () => {
+test('the preview uses the steps and limits of the weapon and ends where its shot is aimed', () => {
   const g = newGame(flat(), shots);
-  let turns = 0;
-  while (!isOver(g) && turns < 2000) {
-    const weapon = WEAPONS[turns % WEAPONS.length]!.type;
-    const target = viewCellOf(g.match.sides[CPU]!.cells[0]!);
-    humanShot(g, weapon, aimAt(g, target, weapon));
-    turns += 1;
+  const slot = slotOf(g, TREBUCHET);
+  assert.equal(weaponAim(g, slot, { heading: 100, elevation: 1000, power: 20 }).elevation, 38 * 11, 'fixed elevation');
+  const [col, row] = preview(g, HUMAN, slot, aimAt(g, slot, g.anchors.cpu))!.cells.at(-1)!;
+  assert.ok(Math.hypot(col - g.anchors.cpu[0], row - g.anchors.cpu[1]) < 5);
+});
+
+test('the same seed and orders give the same match; the computer castle fires too', () => {
+  const play = () => {
+    const g = newGame(flat(), shots, 7);
+    for (let i = 0; i < 40; i++) {
+      for (const w of weaponsOf(g)) if (w.refusal === undefined) fireWeapon(g, w.slot, aimAt(g, w.slot, g.anchors.cpu));
+      tickGame(g, 16);
+    }
+    return g;
+  };
+  const [a, b] = [play(), play()];
+  assert.deepEqual(status(a), status(b));
+  assert.deepEqual(freshEvents(a), freshEvents(b));
+  assert.ok(a.fired[CPU] > 0);
+});
+
+test('a scripted player fires at the CPU palace until a castle falls', () => {
+  const g = newGame(flat(), shots);
+  const aims = weaponsOf(g).map((w) => aimAt(g, w.slot, g.anchors.cpu));
+  while (!isOver(g) && status(g).tick < 100_000) {
+    for (const w of weaponsOf(g)) if (w.refusal === undefined) fireWeapon(g, w.slot, aims[w.slot]!);
+    tickGame(g, 16);
   }
   const s = status(g);
-  assert.equal(s.over, true, `no palace fell in ${turns} turns`);
+  assert.equal(s.over, true);
   assert.ok(s.result.length > 0);
-  const lines = freshEvents(g);
-  assert.ok(lines.some((l) => l.endsWith('Round over.')));
-  assert.ok(lines.every((l) => l.length > 0));
+  assert.ok(castleOf(g, HUMAN).lost !== castleOf(g, CPU).lost);
+  assert.equal(freshEvents(g).at(-1), 'Round over.');
 });
 
 test('event text covers hits, misses and the round end', () => {
-  assert.equal(describeEvent({ type: 'shot-miss', side: HUMAN }), 'You shot missed.');
-  assert.equal(
-    describeEvent({ type: 'hit', side: HUMAN, target: CPU, cell: 0, damage: 12, removed: false }),
-    "You hit CPU's castle for 12.",
-  );
-  assert.equal(describeEvent({ type: 'income', side: 0, cash: 1 }), null);
-  assert.equal(describeEvent({ type: 'end', losers: [CPU], tick: 0 }), 'Round over.');
+  const landed = { kind: 'landed', side: HUMAN, type: 0x26, shot: 1, trail: [], ticks: 9, flagged: false, at: [0, 0, 0] } as const;
+  assert.equal(describeEvent({ ...landed, end: 'ground' }), 'You shot missed.');
+  const hit = { target: CPU, type: 0, x: 0, z: 0, size: 256, damage: 12, removed: false };
+  assert.equal(describeEvent({ ...landed, end: 'castle', hit }), "You hit CPU's castle for 12.");
+  assert.equal(describeEvent({ kind: 'lost', side: 0 }), undefined);
+  assert.equal(describeEvent({ kind: 'over', losers: [CPU] }), 'Round over.');
 });
