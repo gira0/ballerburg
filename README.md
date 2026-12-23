@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**228 / 307 tasks done (74%)** `██████████████████████░░░░░░░░`
+**230 / 309 tasks done (74%)** `██████████████████████░░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -15,9 +15,9 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
 | P1 Static inventory | `██████████████░░░░░░` | 51/72 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `████████████████░░░░` | 39/48 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `████████████████░░░░` | 40/49 |
 | P3 Program structure | `███████████████░░░░░` | 19/25 |
-| P4 Game logic | `████████████████░░░░` | 81/102 |
+| P4 Game logic | `████████████████░░░░` | 82/103 |
 | P5 UI & content | `████████████░░░░░░░░` | 9/15 |
 | P6 Networking & side programs | `██████████████░░░░░░` | 13/18 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
@@ -159,7 +159,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P2.11a` Archiver.dll: game call sites and files it reads or writes
 - ⬜ `P2.11b` Archiver.dll: decode the archive format it reads
 - ✅ `P2.12` Vto.dll, aim.dll and Geometry.dll: exports used by the EXE and their role in the game
-- ⬜ `P2.12b` Vto.dll: .sks video container and what SKDN_RenderVideoFrame writes
+- ✅ `P2.12b` Vto.dll: .sks video container and what SKDN_RenderVideoFrame writes
+- ⬜ `P2.12c` sgl texture lock layout and Vto decode target for .sks frames (SKDN_RenderVideoFrame)
 
 </details>
 
@@ -199,7 +200,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - 🟥 `P4.1b` Per-side player, castle and cannon record fields (0x160c stride, 0x583 counters, Lv side records)
 - ✅ `P4.1c` Castle record layout (4 x 0x48 table, fields, state block)
 - ✅ `P4.1d` Cannon sub-record fields (12-byte entries at player +0xc2, slot records 0x40)
-- ⬜ `P4.1da` Name block classes 0..14 (DAT_00534f18, DAT_0053516c) and the castle cell owner
+- ✅ `P4.1da` Name block classes 0..14 (DAT_00534f18, DAT_0053516c) and the castle cell owner
+- ⬜ `P4.1db` Name the block classes from the castle grid runtime (P7 capture)
 - ✅ `P4.1e` Explain plateau.99 (16,364 bytes, no terminator)
 - ✅ `P4.1f` Locate cannon records (not in the P4.1d grid)
 - ✅ `P4.1g` Identify castle position and state fields (0x23809f0 / 0xb06 tables)
