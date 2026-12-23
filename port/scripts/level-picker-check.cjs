@@ -3,7 +3,7 @@
 // Usage (after `npm run build`):
 //   node scripts/level-picker-check.cjs <path to extracted_out/port/cpr> <path to Ballerburg.exe>
 // Per level: the two files read (Level\LevelNN.pln and .hmm, by path and size), the status line, all 16384 canvas
-// pixels, one shot against flight() in node, and the castle cells of a started match against castles.json.
+// pixels, one shot against flight() in node, and every building of a started match against castle_layouts.json.
 // Then: a fast switch through all levels, picking the parent folder, and two broken pages that must fail the check.
 // Needs Playwright (see play-smoke.cjs). Prints counts only, writes no file and no game data.
 const http = require('node:http');
@@ -44,10 +44,10 @@ function serve(edit) {
 /** What each level must show, from the manifest's names and the files themselves (not from assetFolder.ts). */
 async function expectations() {
   const load = (name) => import(path.join(dist, 'src', `${name}.js`));
-  const [levelFiles, levelView, collision, aim, shots, castles, play] = await Promise.all(
-    ['levelFiles', 'levelView', 'collision', 'aim', 'shotPhysics', 'castles', 'play'].map(load));
+  const [levelFiles, levelView, collision, aim, shots, castles, castleLayout, play] = await Promise.all(
+    ['levelFiles', 'levelView', 'collision', 'aim', 'shotPhysics', 'castles', 'castleLayout', 'play'].map(load));
   const { records } = JSON.parse(fs.readFileSync(path.join(cprDir, 'manifest.json'), 'utf8'));
-  const castleDoc = castles.parseCastleDoc(JSON.parse(fs.readFileSync(path.join(cprDir, 'castles.json'), 'utf8')));
+  const layoutDoc = castleLayout.parseLayoutDoc(JSON.parse(fs.readFileSync(path.join(cprDir, 'castle_layouts.json'), 'utf8')));
   const tables = shots.readShotTables(new Uint8Array(fs.readFileSync(exePath)));
   const fileOf = (name) => {
     const hits = records.filter((r) => r.name === name && r.status === 'entry');
@@ -69,21 +69,28 @@ async function expectations() {
     pixels.set([0xff, 0xd2, 0x1f, 0xff], (r * 128 + c) * 4);
     const terrain = collision.loadCollisionTables(grid, flags);
     const shot = aim.flight(tables, terrain, { heading: 2048, elevation: 300, power: 20 });
-    const anchors = castles.anchorsForLevel(castleDoc, castles.levelNumber(id));
-    const game = play.newGame(terrain, tables, 1, anchors);
-    const castleCells = game.match.sides.map((s) => s.cells.filter((x) => x.alive).map((x) => play.viewCellOf(x)));
+    const game = play.newGame(terrain, tables, 1, castleLayout.castlesForLevel(layoutDoc, castles.levelNumber(id)));
+    // the centre of every building in canvas pixels (4 per view cell, 256 world units each)
+    // the building under the chosen weapon is marked in yellow, so it is left out
+    const [marked] = play.weaponsOf(game);
+    const under = marked && game.match.sim.castles[0].weapons[marked.slot];
+    const castleCells = [0, 1].map((side) => play.cellsOf(game, side)
+      .filter((x) => !(side === 0 && under && x.b === under.b && x.c === under.c))
+      .map((x) => ({ palace: x.type === 29, at: [x.x, x.z].map((v) => (v + x.size / 2) / 256 + 256).map(Math.floor) })));
     return { id, gridFile, flagsFile, fills, pixels, shot, castleCells };
   });
 }
 
-const canvasPixels = (page) => page.evaluate(() => {
+/** The canvas (512 x 512) as RGBA, read back at `size` x `size` pixels. */
+const canvasPixels = (page, size = 128) => page.evaluate((n) => {
   // read from a copy, so that the page's own canvas gives no readback warning
-  const copy = new OffscreenCanvas(128, 128).getContext('2d', { willReadFrequently: true });
-  copy.drawImage(document.getElementById('view'), 0, 0);
+  const copy = new OffscreenCanvas(n, n).getContext('2d', { willReadFrequently: true });
+  copy.imageSmoothingEnabled = false;
+  copy.drawImage(document.getElementById('view'), 0, 0, n, n);
   let s = '';
-  for (const b of copy.getImageData(0, 0, 128, 128).data) s += String.fromCharCode(b);
+  for (const b of copy.getImageData(0, 0, n, n).data) s += String.fromCharCode(b);
   return btoa(s);
-}).then((b64) => Buffer.from(b64, 'base64'));
+}, size).then((b64) => Buffer.from(b64, 'base64'));
 
 const statusText = (page) => page.textContent('#status');
 const settled = (page, id) => page.waitForFunction(
@@ -143,12 +150,13 @@ async function checkPlay(page, want) {
   assert(readout.includes(text), `${want.id}: readout "${readout}", expected "${text}"`);
   await page.click('#start');
   const log = await page.evaluate(() => window.ballerburgPlay.log());
-  assert(log.some((l) => l.includes('the start cells from the game')), `${want.id}: match without castles.json`);
-  const pixels = await canvasPixels(page);
-  const at = ([c, r]) => pixels.subarray((r * 128 + c) * 4, (r * 128 + c) * 4 + 3).toString('hex');
+  assert(log.some((l) => l.includes("the game's own layouts")), `${want.id}: match without castle_layouts.json`);
+  const pixels = await canvasPixels(page, 512);
+  const at = ([c, r]) => pixels.subarray((r * 512 + c) * 4, (r * 512 + c) * 4 + 3).toString('hex');
   want.castleCells.forEach((cells, side) => {
     for (const cell of cells) {
-      assert(['4f8cff', 'e0524c'][side] === at(cell), `${want.id}: side ${side} cell ${cell} has colour ${at(cell)}`);
+      const colour = (cell.palace ? ['cfe0ff', 'ffd0cd'] : ['4f8cff', 'e0524c'])[side];
+      assert(colour === at(cell.at), `${want.id}: side ${side} building at ${cell.at} has colour ${at(cell.at)}`);
     }
   });
 }
@@ -228,7 +236,7 @@ async function main() {
       pixelsCompared: wants.length * CELLS,
       fillCellsPerLevel: [...new Set(wants.map((w) => w.fills))],
       shotEnds: ends,
-      castleCellsCompared: wants.reduce((n, w) => n + w.castleCells.flat().length, 0),
+      buildingsCompared: wants.reduce((n, w) => n + w.castleCells.flat().length, 0),
       fastSwitch: 'last level wins',
       parentFolder: 'ok',
       brokenPagesRejected: rejected,
