@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**255 / 342 tasks done (74%)** `██████████████████████░░░░░░░░`
+**261 / 349 tasks done (74%)** `██████████████████████░░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -17,11 +17,11 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | P1 Static inventory | `██████████████░░░░░░` | 52/73 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 44/53 |
 | P3 Program structure | `████████████████░░░░` | 21/27 |
-| P4 Game logic | `████████████████░░░░` | 91/116 |
-| P5 UI & content | `████████████░░░░░░░░` | 10/16 |
-| P6 Networking & side programs | `███████████████░░░░░` | 14/19 |
+| P4 Game logic | `████████████████░░░░` | 94/119 |
+| P5 UI & content | `█████████████░░░░░░░` | 11/17 |
+| P6 Networking & side programs | `███████████████░░░░░` | 15/20 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `█████████░░░░░░░░░░░` | 10/22 |
+| P8 Port | `█████████░░░░░░░░░░░` | 11/24 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -297,7 +297,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P4.14b` Trace Mauerausbau existing-wall handling and WEAPON_REMOVED start value at runtime
 - ✅ `P4.15` Weapon types 0x30 and 0x33 (outside the P7.2 model) and per-weapon special behaviour (split, anti-zeppelin Ballista, Superwaffe)
 - ⬜ `P4.15a` Runtime: impact effects, Zeppelin damage write, weapon ids 39-42/53 [local]
-- ⬜ `P4.16` Units and workers: the top-bar 30 (30) counter and what it counts
+- ✅ `P4.16` Units and workers: the top-bar 30 (30) counter and what it counts
+- ⬜ `P4.16a` Top-bar population counter: name DAT_02378c8a weights and the 30 (30) row label
 - ✅ `P4.17` Magic: spell ids 0x6e..0x7d (9 normal, 4 queen, not 18), cost, effect code and targets
 - 🟥 `P4.17a` Spell effects open: Regen 0x70, queen spells 0x7a and 0x7d, sound links
 - ✅ `P4.17b` Find readers: spell 0x70 Regen state and sound 0x32, spell 0x7a shield state
@@ -312,10 +313,12 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P4.19c` Statue owner: callers of FUN_0040a450 and DAT_02378c70 at destruction
 - ⬜ `P4.19d` Statue hit: which player DAT_02378c70 is at destruction (state-6 slot vs hit record 0x23c1ea8)
 - ✅ `P4.20` Computer opponent decision logic beyond statistics: planner, target and weapon choice, purchases
-- ⬜ `P4.20a` Decode AI build step FUN_0041c6a0 and the candidate order in FUN_0041aaa0
+- ✅ `P4.20a` Decode AI build step FUN_0041c6a0 and the candidate order in FUN_0041aaa0
+- ⬜ `P4.20b` Name the build-step window score and the AI counters 0x14..0x16 (FUN_0041c6a0, FUN_0041aaa0)
 - ✅ `P4.21` Spielerverwaltung: create, select and delete player profiles and which record fields they set
 - ✅ `P4.21b` Spielerverwaltung: find the Spieler.dat save path and the delete-confirm trigger (screen 0x20)
-- ⬜ `P4.21c` Spielerverwaltung: find the button code and screen that select table group 9 (state 0x20 delete trigger)
+- ✅ `P4.21c` Spielerverwaltung: find the button code and screen that select table group 9 (state 0x20 delete trigger)
+- ⬜ `P4.21d` Name the profile screens: screen ids and labels for states 5 and 9, the delete button 0x63
 - ✅ `P4.22` Manual rules still open: damage numbers, wind, object cap 149, gold cap 2000, tax 40 percent
 - ✅ `P4.22a` Map damage hit types, gold cap field and tax constant to manual rules
 - ⬜ `P4.22b` Name weapon ids 39-42, 53-57 and the field +0x174 behind the 2000 clamp
@@ -332,7 +335,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P5.3d` Trace the byte table for script opcode 0x1f (FUN_00481a00) to find who plays video index 30 (Superwaffe)
 - ✅ `P5.4` Options / settings
 - 🟥 `P5.5` Cluster 0x4018f0 (61 unexplained functions) next to options, save and render code: name roles
-- ⬜ `P5.6` Sound and music triggers: which game events call which sound or music routine (mss32)
+- ✅ `P5.6` Sound and music triggers: which game events call which sound or music routine (mss32)
+- ⬜ `P5.6a` Sound triggers follow-up: variable indices, channel classes, pause and volume flags
 - ✅ `P5.7` Options screen: every setting, its storage in settings.dat and its effect in code
 - ✅ `P5.7a` Trace WriteSettings callers and the 0x2399e07 byte meaning
 - ✅ `P5.7b` Trace WriteSettings callers and the 0x2399e07 byte meaning
@@ -359,7 +363,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - 🟥 `P6.3i` Trace upstream callers of the path-taking open helpers (FUN_004d2031, FUN_004dcd42) to game file names
 - ✅ `P6.3j` Record Start Menu shortcuts and Run keys from the Setup.exe sandbox run
 - ✅ `P6.3k` Observe [Run] entries that need a non-silent install (skipifsilent)
-- ⬜ `P6.4` Cluster 0x4b4463 (24 unexplained functions) with the file open helpers: name roles
+- ✅ `P6.4` Cluster 0x4b4463 (24 unexplained functions) with the file open helpers: name roles
+- ⬜ `P6.4a` Confirm the 24-member list of cluster 0x4b4463 (0x4b44bb owner) from a fresh mfc_split export
 - ✅ `P6.5` LAN game messages: meaning of each message type, ghost mode and turn sync
 - ⬜ `P6.5a` Find the writer of the ghost-mode (defeated spectator) flag and its wire type
 - ✅ `P6.6` Schnelltransfer.dll: functions beyond the handshake (send, receive, session)
@@ -399,6 +404,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P8.3ca` Economy: name types 14 and 23 and trace income and repair (0x486db0)
 - ✅ `P8.3d` Port: cell durability by hit type (direct, area, id decode) with unit tests
 - ✅ `P8.3e` Port turn order and round end (port/src/turns.ts, headless test)
+- ✅ `P8.3g` Port: terrain placement per seed (scatter FUN_004013f0) in TypeScript, checked against the golden seeds
+- ⬜ `P8.3h` Find the value of T[-1] at the k==0 scatter read (malloc'd table, FUN_00401360) to settle seeds 28533 and 41880
 - ⬜ `P8.3i` Read the full area damage table (0x535190) and the starting durability per cell type; check the >1 area rule and the 0x1e half-durability branch
 - ⬜ `P8.3j` Check 3-4 side turn order and time-limit unit at runtime (P8.3e open points)
 - ⬜ `P8.4` Rendering, UI, audio
