@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**331 / 435 tasks done (76%)** `███████████████████████░░░░░░░`
+**391 / 458 tasks done (85%)** `██████████████████████████░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -14,14 +14,14 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
-| P1 Static inventory | `███████████████░░░░░` | 58/79 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 49/58 |
-| P3 Program structure | `████████████████░░░░` | 23/28 |
-| P4 Game logic | `████████████████░░░░` | 104/134 |
-| P5 UI & content | `███████████████░░░░░` | 19/25 |
-| P6 Networking & side programs | `███████████████░░░░░` | 16/21 |
+| P1 Static inventory | `██████████████████░░` | 72/81 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 57/63 |
+| P3 Program structure | `███████████████████░` | 27/29 |
+| P4 Game logic | `█████████████████░░░` | 113/134 |
+| P5 UI & content | `██████████████████░░` | 24/27 |
+| P6 Networking & side programs | `████████████████░░░░` | 18/22 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `█████████████░░░░░░░` | 49/74 |
+| P8 Port | `████████████████░░░░` | 67/86 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -68,30 +68,30 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P1.10d` Explain unexplained functions, rows 101-200 by address
 - ✅ `P1.10e` Classify unexplained functions 201-300 by address: 67 MFC, 18 CRT, 15 open
 - ✅ `P1.10f` Explain unexplained functions 301-400: library classed, 3 open
-- ⬜ `P1.10g` Teach mfc_split the CRT locale, EH, lowio and Ctl3d clusters
+- ✅ `P1.10g` Teach mfc_split the CRT locale, EH, lowio and Ctl3d clusters
 - ✅ `P1.10h` Identify the 3 open functions 0x4bc563 0x4bc5f2 0x4bc687
-- ⬜ `P1.10j` Explain the 28 open functions from P1.10c slice 3
-- ⬜ `P1.10k` Name the classes behind the vtables 0x4ee208 to 0x4efb40
+- ✅ `P1.10j` Explain the 28 open functions from P1.10c slice 3
+- ✅ `P1.10k` Name the classes behind the vtables 0x4ee208 to 0x4efb40
 - ✅ `P1.10l` Identify 15 open functions from P1.10e: 4b770d 4b7864 4b7961 4b83ad 4b8422 4b8576 4b8bfb 4b8e4e 4b8e61 4b8e75 4b8eeb 4b8f7d 4b9006 4bb19d 4bb55a
 - ✅ `P1.10m` Identify the 4 open functions from P1.10l: 4b770d 4b7961 4b83ad 4b8bfb
 - ✅ `P1.10n` Name owner of 0x4b770d and 0x4b7961 (lock 0xd, refcount)
-- ⬜ `P1.10na` Name CRT lock 13 and the owner vtable of the type library cache entry
+- ✅ `P1.10na` Name CRT lock 13 and the owner vtable of the type library cache entry
 - ✅ `P1.11a` Explain 105 unexplained game functions (rows 1-105 by address)
 - ✅ `P1.11b` Explain unexplained functions 106-210 by address (role lines or library codes)
 - ✅ `P1.11c` Explain unexplained functions 211-315 by address: 90 MFC, 8 game, 7 open
 - ✅ `P1.11d` Explain unexplained functions 316-417 by address: 91 MFC, 2 CRT, 9 open
 - ✅ `P1.11da` Identify the 9 open functions from P1.11d: empty bodies and vtable constructors
-- ⬜ `P1.11db` Name owners of 12 open P1.11a rows and 6 empty-stub pairs from P1.11d
+- ✅ `P1.11db` Name owners of 12 open P1.11a rows and 6 empty-stub pairs from P1.11d
 - ✅ `P1.11g` Name the 6 open functions from P1.11b by tracing their callers
 - ✅ `P1.11ga` Find runtime caller of packed-key ctor 0x4d07bd or confirm dead
 - ⬜ `P1.11gb` Trace runtime hits of packed-key ctor 0x4d07bd (local capture)
 - ✅ `P1.11h` Identify the 7 open functions 0x4d91fa 0x4d9282 0x4ddaa0 0x4df959 0x4df974 0x4dff89 0x4e009c
-- 🟥 `P1.11ha` Name the owner of the release helper 0x4d91fa (39 callers, game and library)
-- 🟥 `P1.11hb` Name the 36 EH owner functions behind helper 0x4d91fa by class
-- ⬜ `P1.11hc` Decode 0x4f7c50 owner fragments (0x4ebf50 chain) to name one EH owner
-- ⬜ `P1.11i` Teach mfc_split the CDC, DDX/DDV, CDialogTemplate, CArchive and help-mode clusters
+- ✅ `P1.11ha` Name the owner of the release helper 0x4d91fa (39 callers, game and library)
+- ✅ `P1.11hb` Name the 36 EH owner functions behind helper 0x4d91fa by class
+- ✅ `P1.11hc` Decode 0x4f7c50 owner fragments (0x4ebf50 chain) to name one EH owner
+- ✅ `P1.11i` Teach mfc_split the CDC, DDX/DDV, CDialogTemplate, CArchive and help-mode clusters
 - ✅ `P1.11j` Explain the 16 open rows from P1.11a (owner unknown)
-- ⬜ `P1.11k` Verify the MSVC EH constants behind the CRT rows of P1.11a
+- ✅ `P1.11k` Verify the MSVC EH constants behind the CRT rows of P1.11a
 - ✅ `P1.12` Count library rows named by notes as library in coverage (366 rows, 28 conflicts kept)
 - ✅ `P1.14a` Explain the two largest unexplained game functions 0x44d500 and 0x421380 and their callers
 - ✅ `P1.14b` Explain large functions 0x4048f0 and 0x402f30: LOS test and shot bucket registration
@@ -101,19 +101,21 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P1.14f` Identify the 4 open functions from P1.14e by tracing their callers
 - ✅ `P1.14fa` Find callers of FUN_004b770d, FUN_004d07bd and the callback FUN_004b83ad (P1.14f follow-up)
 - 🟥 `P1.14fb` Name the class of the per-thread state object (TLS slot DAT_00538a00, +0x68 virtual) used by FUN_004be5b0 and FUN_004b82f7
-- ⬜ `P1.14fc` Find the writer of the per-thread +0x68 object and its vtable
+- 🟥 `P1.14fc` Find the writer of the per-thread +0x68 object and its vtable
+- ⬜ `P1.14fca` Runtime watchpoint on the per-thread +0x68 code pointer (writer, local capture)
 - ✅ `P1.14g` Explain 0x427e80 and 0x43f220 (per-cell sibling and object-record update)
 - ✅ `P1.14ga` Name the DAT_02398720 flag readers and the 0x40aaf3 caller of 0x43f220
 - ✅ `P1.14gb` Find the enclosing procedure of 0x40aaf3 (object spawn caller of 0x43f220)
 - ✅ `P1.14gc` Name the readers 0x40dc31, 0x4290eb and 0x4934ce..0x493962 of DAT_02398720
-- ⬜ `P1.14gce` Tie the byte flag view (writer 0x427e80, reader 0x453fb7) to the dword plateau view (loader 0x40d413, panel 0x4934c0, scoring 0x4290b0)
-- ⬜ `P1.14gd` Decode slot kind 6 handler 0x40a450 branches (0x4019b0 result, spawn vs update)
+- ✅ `P1.14gce` Tie the byte flag view (writer 0x427e80, reader 0x453fb7) to the dword plateau view (loader 0x40d413, panel 0x4934c0, scoring 0x4290b0)
+- ✅ `P1.14gd` Decode slot kind 6 handler 0x40a450 branches (0x4019b0 result, spawn vs update)
 - ✅ `P1.14h` Explain first half of mentioned-only game functions
 - ✅ `P1.15a` Explain the last unexplained game functions
 - ✅ `P1.15b` Explain remaining mentioned-only functions
 - ✅ `P1.15c` Name the 6 open functions from P1.15a (vtable owners, lock slot, free list)
-- ⬜ `P1.15d` Classify the 24 open mentioned-only wrappers and string helpers
-- ⬜ `P1.15e` Name the owners of objects A, B, C (0x5611a8, 0x561118, 0x22228d8) and the +0x20 slot and pool object
+- ✅ `P1.15d` Classify the 24 open mentioned-only wrappers and string helpers
+- 🟥 `P1.15e` Name the owners of objects A, B, C (0x5611a8, 0x561118, 0x22228d8) and the +0x20 slot and pool object
+- ✅ `P1.15ea` Find the class behind objects A (0x5611a8) and B (0x561118) and the callers of 0x4b770d
 
 </details>
 
@@ -130,6 +132,9 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P2.2h` Map the second Main.cpr name table at 0x1415C (plateau.102 to plateau.199, not counted by header 0x28)
 - ✅ `P2.2i` Name the Main.cpr records in the page at 0x8489xxx that the directory walk misses (30 WeaponFX names)
 - ✅ `P2.2j` Name Main.cpr WeaponFX entries via the flat name page at 0x8489620 in the extractor
+- ✅ `P2.2k` Read the CPR header directory in the game's order in read_directory, cpr_dir_map and cpr_extract; recheck Shading and plateau.-1 to 101 names in port assets
+- ⬜ `P2.2l` Main.cpr extractor misses name pages 0x1776400 and 0x2ab9ee0 (180 records, first record kind 1)
+- ⬜ `P2.2m` 26 selfchecks still expect the record names from before P8.7aa (126 plateau lists, 132 .6do files, Level names one off); update the numbers and the tools that read plateau.99 by the old order
 - ✅ `P2.3` Extractor tool (Python) for .cpr archives. Done = every directory entry extracted, manifest of counts/sizes checked against the directory, --selfcheck asserts it
 - ✅ `P2.3b` Locate the 142 MB of Main.cpr outside every LZ/chain entry (0x40F6608, 0x10B05A4, ...) and the 4 directory records that match no entry (Shading27.dat, Lv7_1_2.odn, plateau.-1, plateau.101)
 - ✅ `P2.3c` Resolve the 3 name records that straddle a name page end
@@ -158,7 +163,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P2.7` ascaron.scripting.dll: is there a script language/data? (Lua 4.0.1, UPX-packed)
 - ✅ `P2.8` cbs.ini, cdrombench.dat, config files
 - ✅ `P2.9` Campaign: briefings, mission goals and unlock rule for the four campaigns (8 levels each)
-- 🟥 `P2.9a` Find the campaign win flag and locked-level check (unlock rule address)
+- ✅ `P2.9a` Find the campaign win flag and locked-level check (unlock rule address)
 - ✅ `P2.9b` Decode campaign status word DAT_0239995c writers (unlock bits)
 - ✅ `P2.9c` Find where campaign mission completion is stored (block 1..31 of DAT_0239995c has no direct writer)
 - ✅ `P2.9d` Find the disk writer of Data/Spieler.dat (campaign mask in 0x2399e14)
@@ -166,17 +171,19 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - 🟥 `P2.10a` Find the host that loads AutoData.cpr and runs menu_main.lua
 - ✅ `P2.10b` Read the unnamed LoadLibrary sites in Ballerburg.exe and CBS.exe imports
 - ✅ `P2.10c` Find the callers of FUN_004d2700 (Ballerburg.exe) and CBS.exe 0x40bdb0, and the Borland locale suffix
-- ⬜ `P2.10d` Find indirect callers of 0x4dcda7 (shortcut resolver) and the CBS message path to SafeLoadLibrary 0x40bdac
+- ✅ `P2.10d` Find indirect callers of 0x4dcda7 (shortcut resolver) and the CBS message path to SafeLoadLibrary 0x40bdac
+- ✅ `P2.10da` CBS/Ballerburg: find the table user of the stored 0x4dcda7 pointer (VA 0x4f1774, index base) to name the resolver caller
 - ✅ `P2.11` Archiver.dll: which game calls use it and which files it reads or writes
 - ✅ `P2.11a` Archiver.dll: game call sites and files it reads or writes
 - ✅ `P2.11b` Archiver.dll: decode the archive format it reads
 - ✅ `P2.11c` Archiver.dll: header unit table at 0x20, BAUM reader, write path
 - ✅ `P2.11cb` Archiver.dll: BAUM reader (vtable slot +8) and write path (tmp_%s, arch_)
-- ⬜ `P2.11cc` Archiver.dll: trace arc_Reorg temp file (tmp_%s), commit caller, arch_ default
-- ⬜ `P2.11d` Archiver.dll: callers of the cpr readers, Level jpg path, ReleaseContainer call in FUN_0040d060
+- ✅ `P2.11cc` Archiver.dll: trace arc_Reorg temp file (tmp_%s), commit caller, arch_ default
+- ✅ `P2.11d` Archiver.dll: callers of the cpr readers, Level jpg path, ReleaseContainer call in FUN_0040d060
+- ✅ `P2.11da` Archiver.dll: find the indirect caller of the cpr readers FUN_004a9680 and FUN_004a98c0 (no static reference; check dispatch tables)
 - ✅ `P2.12` Vto.dll, aim.dll and Geometry.dll: exports used by the EXE and their role in the game
 - ✅ `P2.12b` Vto.dll: .sks video container and what SKDN_RenderVideoFrame writes
-- ⬜ `P2.12c` sgl texture lock layout and Vto decode target for .sks frames (SKDN_RenderVideoFrame)
+- ✅ `P2.12c` sgl texture lock layout and Vto decode target for .sks frames (SKDN_RenderVideoFrame)
 
 </details>
 
@@ -200,12 +207,13 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P3.11b` Split the 37 references to state byte 0x23A383B into writers and readers, and name each state value by its writer
 - 🟥 `P3.12` Cluster 0x4b5efe (105 unexplained functions) next to the startup loop and options: name roles
 - ✅ `P3.13` Cluster 0x4b5b93 (36 unexplained functions, no notes neighbour): library or game, name roles
-- ⬜ `P3.13a` Verify oleaut32 ordinals 9, 104, 113, 150 used by COleVariant and COleCurrency helpers
+- ✅ `P3.13a` Verify oleaut32 ordinals 9, 104, 113, 150 used by COleVariant and COleCurrency helpers
 - ✅ `P3.14` Cluster 0x4b8196 (32 unexplained functions, no notes neighbour): library or game, name roles
-- ⬜ `P3.14a` Account for the 2 cluster 0x4b8196 members not in REA name search
+- ✅ `P3.14a` Account for the 2 cluster 0x4b8196 members not in REA name search
 - ✅ `P3.15` Cluster 0x487490 (23 unexplained functions) in the menu and state dispatch path: name roles
 - ✅ `P3.15a` Name roles of menu-path functions 0x4861f0, 0x486580, 0x486950-0x486b30 (weak role lines)
-- ⬜ `P3.15b` Name the callers and fields of menu list block 0x4861f0-0x486be0 (0x21e7150 float, kinds 0x34-0x37, slot grid 0x2380104)
+- ✅ `P3.15b` Name the callers and fields of menu list block 0x4861f0-0x486be0 (0x21e7150 float, kinds 0x34-0x37, slot grid 0x2380104)
+- ✅ `P3.15c` Find the writer of the opponent list opp_list 0x2380a1e (3 bytes per player, read by the screen 10 opponent arrows)
 - ✅ `P3.16` Tutorial: the three tutorial screens, what each step teaches and which level files they load
 - ⬜ `P3.16a` Tutorial: confirm step prompts and ladder conditions with a runtime trace (local)
 - ✅ `P3.17` Menu and screen inventory: every screen id, its handler and its buttons (only some traced)
@@ -297,16 +305,16 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P4.9a` Explain cluster 0x402970 rows 1-100: unit and page slot handlers
 - ✅ `P4.9b` Explain slot handlers, slice 2 (cluster 0x402970 rows 101-200)
 - ✅ `P4.9c` Explain slot handlers, slice 3 (cluster 9 rows 201-290)
-- 🟥 `P4.10` Cluster 0x40ce20 (55 unexplained functions) next to damage and terrain deformation: name roles
-- ⬜ `P4.10b` Walk CRT init and atexit table to name owners of the P4.10 thunks
+- ✅ `P4.10` Cluster 0x40ce20 (55 unexplained functions) next to damage and terrain deformation: name roles
+- ✅ `P4.10b` Walk CRT init and atexit table to name owners of the P4.10 thunks
 - ✅ `P4.11` Cluster 0x49f4d0 (47 unexplained functions) next to projectile flight and damage: name roles
 - ✅ `P4.12` Four 13-function unexplained clusters (0x4a30d0, 0x4acbf5, 0x4bb6be, 0x4d3916): name roles
 - ✅ `P4.12b` Classify MSVC CRT and MFC library functions in the 13-function clusters (46 functions) as library in mfc_split
 - ✅ `P4.12c` Name 0x4dfa02 (region building with CombineRgn and PatBlt, 8 KB pseudo-code)
-- ⬜ `P4.12d` Find the runtime owner of region frame 0x4dfa02 (no static xref, call or data pointer)
+- ✅ `P4.12d` Find the runtime owner of region frame 0x4dfa02 (no static xref, call or data pointer)
 - 🟥 `P4.13` Freie Spiel modes Action, Schnellspiel, Taktik, Strategie, Frei: weapon sets, build and magic rules, win conditions
 - ✅ `P4.13a` Freie Spiel modes: win conditions per mode, Frei index, allowance meaning
-- 🟥 `P4.13b` Freie Spiel: name the destroy-queue owner (0x23a431c) and the 0xc4 event; confirm winner side
+- ✅ `P4.13b` Freie Spiel: name the destroy-queue owner (0x23a431c) and the 0xc4 event; confirm winner side
 - ⬜ `P4.13c` Freie Spiel: runtime check of 0xc4 winner side and the state-0x11 writer
 - ✅ `P4.14` Research effects: what each Universalgenie research (weapon, Mauerausbau, Zielgenauigkeit, Splitterschutz, Feuerschutz) changes
 - ✅ `P4.14a` Research follow-ups: Mauerausbau wall upgrade table, weapon-count counters, aim function name
@@ -315,20 +323,20 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P4.15a` Runtime: impact effects, Zeppelin damage write, weapon ids 39-42/53 [local]
 - ✅ `P4.16` Units and workers: the top-bar 30 (30) counter and what it counts
 - ✅ `P4.16a` Top-bar population counter: name DAT_02378c8a weights and the 30 (30) row label
-- ⬜ `P4.16b` Find the run-time fill of the population weight table DAT_02378c8a
+- ✅ `P4.16b` Find the run-time fill of the population weight table DAT_02378c8a
 - ⬜ `P4.16c` Population weights DAT_02378c8a: capture values with one object per type
 - ✅ `P4.17` Magic: spell ids 0x6e..0x7d (9 normal, 4 queen, not 18), cost, effect code and targets
 - 🟥 `P4.17a` Spell effects open: Regen 0x70, queen spells 0x7a and 0x7d, sound links
 - ✅ `P4.17b` Find readers: spell 0x70 Regen state and sound 0x32, spell 0x7a shield state
-- 🟥 `P4.17c` Find the loop starter of rain sound 0x32 (variable sound index) and the 0x35 caller
-- 🟥 `P4.17d` Find the writer of hit-record sound byte +0x38/+0x39 (rain 0x32)
+- ✅ `P4.17c` Find the loop starter of rain sound 0x32 (variable sound index) and the 0x35 caller
+- ✅ `P4.17d` Find the writer of hit-record sound byte +0x38/+0x39 (rain 0x32)
 - ⬜ `P4.17e` Trace the hover record +0x39 writer at runtime when rain is cast (local watchpoint)
 - ✅ `P4.18` Unterstützen: find the action behind the label and what it does
 - ✅ `P4.18a` Unterstützen: menu entry, page state and list draw
 - ✅ `P4.18b` Unterstützen: gold transfer click handler and fields
 - ⬜ `P4.18c` Unterstützen: runtime check of gold transfer amount and credit side
-- 🟥 `P4.18d` Unterstützen: credit side of the 1000 gold transfer (record of op 0x35 at 0x406730)
-- ⬜ `P4.18e` Unterstützen: find the recipient credit of the op 0x35 spawn entry (0x237ff00)
+- ✅ `P4.18d` Unterstützen: credit side of the 1000 gold transfer (record of op 0x35 at 0x406730)
+- ✅ `P4.18e` Unterstützen: find the recipient credit of the op 0x35 spawn entry (0x237ff00)
 - ✅ `P4.19` Götterstatue (cell type 0x1c): effect on its owner and on the round end
 - ✅ `P4.19a` Götterstatue: effect on the owner is located; round end not found
 - 🟥 `P4.19b` Götterstatue: find the round-end reader and the owner of DAT_02378c70
@@ -354,7 +362,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 
 <details><summary><b>P5 UI & content</b></summary>
 
-- 🟥 `P5.1` Menus, dialogs, layout per resolution
+- ✅ `P5.1` Menus, dialogs, layout per resolution
+- ⬜ `P5.1a` Battle screen paint positions: gauges, numbers and minimap drawn by the functions at 0x451310 to 0x45b8c0, per resolution
 - ✅ `P5.2` Text/localisation tables
 - ✅ `P5.3` Animations and effects, intro videos
 - ✅ `P5.3b` Find the writer of the video index DAT_023a3839 (campaign, scene or event that picks the intro or campaign clip)
@@ -365,17 +374,18 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P5.6` Sound and music triggers: which game events call which sound or music routine (mss32)
 - ✅ `P5.6a` Sound triggers follow-up: variable indices, channel classes, pause and volume flags
 - ✅ `P5.6b` Sound follow-up: writers of index bytes, channel slots 0x10 and above, speech volume stream
-- ⬜ `P5.6c` Sound follow-up: +0x39/+0x38 index writers, classes 0x1f+ played?, speech dispatch tables
+- ✅ `P5.6c` Sound follow-up: +0x39/+0x38 index writers, classes 0x1f+ played?, speech dispatch tables
+- ✅ `P5.6d` Sound follow-up: conditions of the 0x42a6a0 speech calls, collision kinds 2/8, 3D/loop sounds of class 0xff
 - ✅ `P5.7` Options screen: every setting, its storage in settings.dat and its effect in code
 - ✅ `P5.7a` Trace WriteSettings callers and the 0x2399e07 byte meaning
 - ✅ `P5.7b` Trace WriteSettings callers and the 0x2399e07 byte meaning
 - ✅ `P5.7c` Trace what 0x465930 gates and the 0x536a58 threshold table for byte 0x2399e07
 - ✅ `P5.7d` Find the probability rule in the comment gate 0x42bc60 and the Videos .sks name
 - ✅ `P5.7e` Map the rest of the Videos name table, the sub ids of sound records, and DAT_02191e70 writers
-- ⬜ `P5.7f` Trace the speech base index (callers of FUN_004658b0) and the clip sub name families
+- ✅ `P5.7f` Trace the speech base index (callers of FUN_004658b0) and the clip sub name families
 - ✅ `P5.8` Videos: which game events play which video index (intro, campaign, Superwaffe clips)
 - ✅ `P5.8a` Trace the events that enter video state 31 (Superwaffe), the E1 start flag and the chapter-end player flag
-- ⬜ `P5.8b` Find writers of E1 start flag (frame -0x28), chapter-end byte 0x2380a1d, and which menu state holds k=236 (record 56, video state 31)
+- ✅ `P5.8b` Find writers of E1 start flag (frame -0x28), chapter-end byte 0x2380a1d, and which menu state holds k=236 (record 56, video state 31)
 - ✅ `P5.9` Extras menu: high scores, medals, records and best times: storage and screens
 - ✅ `P5.9a` Extras records follow-up: medal category meanings, high score field labels and name index order, sub-modes 7 and 8
 - ⬜ `P5.9b` Extras labels: capture medal, high score and tab words at runtime
@@ -399,10 +409,11 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P6.3j` Record Start Menu shortcuts and Run keys from the Setup.exe sandbox run
 - ✅ `P6.3k` Observe [Run] entries that need a non-silent install (skipifsilent)
 - ✅ `P6.4` Cluster 0x4b4463 (24 unexplained functions) with the file open helpers: name roles
-- ⬜ `P6.4a` Confirm the 24-member list of cluster 0x4b4463 (0x4b44bb owner) from a fresh mfc_split export
+- ✅ `P6.4a` Confirm the 24-member list of cluster 0x4b4463 (0x4b44bb owner) from a fresh mfc_split export
 - ✅ `P6.5` LAN game messages: meaning of each message type, ghost mode and turn sync
 - ✅ `P6.5a` Find the writer of the ghost-mode (defeated spectator) flag and its wire type
-- ⬜ `P6.5b` Find the spectator reader of the defeat flag 0x2380A1D == 0xFF (ghost view, LMB castle switch)
+- ✅ `P6.5b` Find the spectator reader of the defeat flag 0x2380A1D == 0xFF (ghost view, LMB castle switch)
+- ⬜ `P6.5c` Runtime check of ghost mode: LAN game with 3 sides, one castle destroyed, log screen 0x239b377 and watched castle 0x2191ee0
 - ✅ `P6.6` Schnelltransfer.dll: functions beyond the handshake (send, receive, session)
 - ⬜ `P6.6a` Confirm LAN search datagrams on a real game run
 
@@ -431,11 +442,12 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.2` Asset pipeline: converted assets from own extractor (never committed)
 - ✅ `P8.2a` .6do/.7do model conversion
 - ✅ `P8.2b` .6do/.7do chunk-format models (131) and 2 unparsed payloads to glTF
-- 🟥 `P8.2c` Decode the chunk face stream (tags 0x80000005/6) of the 131 chunk models
-- 🟥 `P8.2d` Find the consumer of chunk tags 0x80000005/6 in d3d_Dll.dll (draw call or point-only path)
-- 🟥 `P8.2e` Trace obj+0x140 transform buffer 0x506d4d8 to a triangle draw call
+- ✅ `P8.2c` Decode the chunk face stream (tags 0x80000005/6) of the 131 chunk models
+- ✅ `P8.2d` Find the consumer of chunk tags 0x80000005/6 in d3d_Dll.dll (draw call or point-only path)
+- ✅ `P8.2e` Trace obj+0x140 transform buffer 0x506d4d8 to a triangle draw call
 - ✅ `P8.2f` Decode flush of the triangle command ring or runtime handler for model records
-- ⬜ `P8.2g` Identify the device vtable at 0x5072448 and which opcode path draws triangles (opcodes 3, 5, 0x5027460)
+- ✅ `P8.2g` Identify the device vtable at 0x5072448 and which opcode path draws triangles (opcodes 3, 5, 0x5027460)
+- ⬜ `P8.2h` Write chunk models as triangles in mesh_gltf.py (faces from chunk_faces.py) and refresh the selfcheck counts of the four chunk/mesh tools for the current extraction
 - ⬜ `P8.3` Game logic port; accept only when a headless test script passes: exact match for shot trajectories (tools_src/golden/shots.json) and terrain placement per seed (terrain_seeds.json), computer opponent inside the P7.3b statistical bands (ai_stats.json, no shot-by-shot AI check)
 - ✅ `P8.3a` Port: reimplement the shot collision test 0x4019b0 so the port can decide where a shot lands (docs/spec/flight.md)
 - ⬜ `P8.3ab` Port: check the collision walk (0x4019b0) hit ticks and table load against a local runtime capture
@@ -450,7 +462,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.3ce` Trace DAT_02378ca3 readers 0x477830/0x477840 and rows of levels other than 0 (P8.3cd)
 - ✅ `P8.3cf` Check selector rows for sub-level index 2 and above (DAT_005364c0 counts)
 - ✅ `P8.3cg` Explain 5 k=2 records whose level flag DAT_005364b7 is 0
-- ⬜ `P8.3ch` Check short k=1 records and unused Lv6_1_2 reader
+- ✅ `P8.3ch` Check short k=1 records and unused Lv6_1_2 reader
 - ✅ `P8.3d` Port: cell durability by hit type (direct, area, id decode) with unit tests
 - ✅ `P8.3e` Port turn order and round end (port/src/turns.ts, headless test)
 - ✅ `P8.3g` Port: terrain placement per seed (scatter FUN_004013f0) in TypeScript, checked against the golden seeds
@@ -462,7 +474,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.3ib` Trace what sets slot word +0x1e nonzero (new cell durability 0 branch, EXE 0x408100)
 - ✅ `P8.3ic` Trace the other writers of slot word +0x1e (0x40a5xx load path, 0x406ddc, 0x407d31, 0x40c39f)
 - ✅ `P8.3id` Trace which build paths reach the cell durability reader with a copied slot
-- ⬜ `P8.3ie` Find what the LAN packet writes in record +0x12 (gate word) for copied build records
+- ✅ `P8.3ie` Find what the LAN packet writes in record +0x12 (gate word) for copied build records
+- ⬜ `P8.3if` Port the build-up of cell durability over the build time (0x408570, 0x408620)
 - ✅ `P8.3j` Check 3-4 side turn order and time-limit unit at runtime (P8.3e open points)
 - ⬜ `P8.3ja` Runtime check: time-limit unit (tick >> 4) and three-side turn order
 - ✅ `P8.3k` Port: match loop tying turns, economy, income, repair, damage and collision (port/src/match.ts, headless test)
@@ -470,10 +483,16 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.3l` Port area damage walk (0x405670) and direct hits per weapon in port/src/damage.ts
 - ✅ `P8.3la` Trace the 0x405670 caller walk: which cells get area hits, in what order, and the 0x405bdb loop
 - ✅ `P8.3lb` Decode the area-hit removal (0x405c20, 0x405af9) and below-half branch (0x405a14..0x405af4)
-- ⬜ `P8.3lc` Decode removal 0x405c20 type bodies (0x10, 0x15, 0x1c) and tail 0x405fd2; footprint callees 0x42c220, 0x406220
+- ✅ `P8.3lc` Decode removal 0x405c20 type bodies (0x10, 0x15, 0x1c) and tail 0x405fd2; footprint callees 0x42c220, 0x406220
+- ✅ `P8.3lca` Decode removal callees 0x42c220 (type switch, assert 0x42bc60), 0x406220 (footprint hit), tail 0x4077d0/0x44a490 and jump table 0x40620c
+- ✅ `P8.3lcb` Port the removal cascade (weapons on a cell, platform under a size-3 weapon, ruin, live counts) to port/src from notes/P8.3lca-removal-callees.md
+- ⬜ `P8.3lcc` Port what else a removal changes: gold lost with a Schatzkammer and people lost with a Bauernhaus (0x4185d0), new wall shapes (0x42cff0, table 0x519274)
+- ⬜ `P8.3lcd` Use port/src/removal.ts in match.ts: castle cells with footprints, weapons standing on cells, ruins
 - ✅ `P8.3m` Computer opponent picks aim and weapon with port aim code; band test
 - ✅ `P8.3ma` Check port computer opponent bands on real level terrain (local-only needs game media)
-- ⬜ `P8.3mb` Start and target from castle cells for the band check; refit only if bands fail
+- ✅ `P8.3mb` Start and target from castle cells for the band check; refit only if bands fail
+- ✅ `P8.3mc` Port shot inputs from the measured shots: power limit above 60, start height per weapon type, gravity per player, elevation 242 for type 47
+- ⬜ `P8.3md` Port the CPU aim routine FUN_00422960 (power from distance, error by level, correction from the last impact) in place of the fitted noise and the vertical lob
 - ✅ `P8.3n` Port: Freie Spiel mode gates (Action, Schnellspiel, Taktik, Strategie) in match.ts, with a test per gate
 - ⬜ `P8.3na` Runtime check: Action win rule, Schnell weapon factor on Taktik/Strategie, allowance 0x25/0x29 meaning
 - ⬜ `P8.4` Rendering, UI, audio
@@ -482,7 +501,9 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.4ab` Trace the game's CPR name-page parser (Archiver.dll or Ballerburg.exe): does record k's name take offset k-1
 - ✅ `P8.4ac` Trace the archive name-lookup compare (cpr_OpenFile by name) to confirm the record order it uses
 - ✅ `P8.4ad` Find the writer of the Archiver name table at archive+0x28 (buckets +0x44): which record's off/size each name gets
-- ⬜ `P8.4ae` Check installer archiver.dll table writer and record order against root copy
+- ✅ `P8.4ae` Check installer archiver.dll table writer and record order against root copy
+- ✅ `P8.4b` Port: play the game's sound effects and music in the browser match, from the user's own files
+- ⬜ `P8.4c` Port: play the speech clips in the browser match (destruction and hit lines of P5.6c section 4)
 - ⬜ `P8.5` Single-player playable end to end; accept only with golden vectors green plus a headless smoke test that plays a full match
 - ✅ `P8.5a` Port: draw one level in the browser from the user's own converted .hmm data
 - ✅ `P8.5b` Port page: mouse or key input on the drawn level, no game art (follow-up to P8.5a)
@@ -490,16 +511,18 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P8.5d` Check the browser shot's terrain hit against the original game at run time (local)
 - ✅ `P8.5e` Browser match playable: turns, weapon fire, buy menu, round end and restart (placeholder art)
 - ✅ `P8.5ea` Place castles from the level's own layout (castle positions and cell origins from the EXE)
-- 🟥 `P8.5ec` Decode the castle cell layout around each anchor, and the 10 castles not on flat ground
-- 🟥 `P8.5ed` Map start-table castle level to its Lv record and plateau ids, then test the layout frame on the non-flat castles
-- ⬜ `P8.5ee` Find the castle layout offset per level: palace grid to castle centre, with the Lv record mapping still open
+- ✅ `P8.5ec` Decode the castle cell layout around each anchor, and the 10 castles not on flat ground
+- ✅ `P8.5ed` Map start-table castle level to its Lv record and plateau ids, then test the layout frame on the non-flat castles
+- ✅ `P8.5ee` Find the castle layout offset per level: palace grid to castle centre, with the Lv record mapping still open
+- ⬜ `P8.5ef` Place the real castle layouts (plateau lists, 0x100 grid) in the browser match instead of the placeholder pattern
 - ⬜ `P8.6` Multiplayer (WebSocket/WebRTC) if protocol understood
 - ⬜ `P8.7` Web build, input for touch, packaging
 - ✅ `P8.7a` Web build loads the user's own converted assets from a chosen folder
 - ✅ `P8.7aa` Level picker uses the loader's names (one-step shift, P2.4e) in the web page
 - ✅ `P8.7ab` Rename port levelFiles.ts record names to the game's order (media test path too)
 - ✅ `P8.7ac` Name the web page's grid and flags fields by game record (pln, hmm), not hmm and him
-- ⬜ `P8.7ad` Headless check of the web level picker with the renamed grid and flags fields
+- ✅ `P8.7ad` Headless check of the web level picker with the renamed grid and flags fields
+- ✅ `P8.7b` Touch controls for aiming, firing and buying on the web page
 
 </details>
 

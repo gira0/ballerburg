@@ -11,10 +11,10 @@
 //   - weapons are the four CPU weapon types with the cost id mapping of damage.ts (hit type = type - 0x22).
 // No game bytes in this file: tables and terrain come from the caller.
 
-import { clampAim, flight, GRAVITY, headingToward, START_CELL, type Aim, type Flight } from './aim.js';
+import { clampAim, flight, headingToward, matchGravity, START_CELL, type Aim, type Flight } from './aim.js';
 import { CELL, type CollisionTables } from './collision.js';
 import { fullDurability } from './damage.js';
-import { ComputerOpponent, Lcg, solvePower, WEAPON_SHARE, ELEVATION_NORMAL } from './computerOpponent.js';
+import { ComputerOpponent, Lcg, solvePower, WEAPON_SHARE } from './computerOpponent.js';
 import { BUILDING_COSTS, buildingCost } from './economy.js';
 import {
   PALACE_TYPE, VIEW_CENTRE, newMatch, resolvePath, runToNextTurn, type Cell, type HitReport, type Match,
@@ -59,12 +59,16 @@ export interface Game {
   /** The castle anchors of the two sides: from the game's start table when known, else the placeholders. */
   readonly anchors: CastleAnchors;
   readonly shots: ShotTables;
+  /** Gravity of this match, 33..40 (aim.ts matchGravity). */
+  readonly gravity: number;
   readonly match: Match;
   readonly cpu: ComputerOpponent;
   /** How many events of the match were already reported (see freshEvents). */
   seen: number;
   /** Shots fired by the human and by the CPU. */
   fired: [number, number];
+  /** Called after every shot of either side (the page's sounds, soundPlayer.ts). */
+  onShot?: (shot: FiredShot) => void;
 }
 
 /** Cell origin in world units of a view cell (the cell covers [origin, origin + CELL)). */
@@ -102,12 +106,15 @@ export function newGame(
     tables: terrain,
     sides: [setupFor(anchors.human, 0), setupFor(anchors.cpu, 1)],
   });
+  const rng = new Lcg(seed);
+  const gravity = matchGravity(rng.next());
   return {
     terrain,
     anchors,
     shots,
+    gravity,
     match,
-    cpu: new ComputerOpponent(CPU_LEVEL, new Lcg(seed), shots, anchors.cpu),
+    cpu: new ComputerOpponent(CPU_LEVEL, rng, shots, anchors.cpu, gravity),
     seen: 0,
     fired: [0, 0],
   };
@@ -163,8 +170,8 @@ function humanTarget(g: Game): [number, number] | undefined {
 /** Aim that the page's solver would use to hit `target` from the human's anchor with this weapon (for scripted play). */
 export function aimAt(g: Game, target: readonly [number, number], weapon: number): Aim {
   const heading = headingToward(g.anchors.human, target) ?? 0;
-  const elevation = ELEVATION_NORMAL;
-  const power = solvePower(g.shots, g.terrain, heading, elevation, target, g.anchors.human, weapon);
+  const elevation = g.shots.elevation(weapon);
+  const power = solvePower(g.shots, g.terrain, heading, elevation, target, g.anchors.human, weapon, g.gravity);
   return clampAim({ heading, elevation, power });
 }
 
@@ -173,13 +180,26 @@ export interface ShotOutcome {
   report: HitReport | null;
 }
 
+export interface FiredShot extends ShotOutcome {
+  weapon: number;
+  /** The castle cell the shot struck: its view cell and type. Undefined when the shot hit no castle. */
+  struck?: { cell: [number, number]; type: number };
+}
+
+function reportShot(g: Game, weapon: number, outcome: ShotOutcome): void {
+  const { report } = outcome;
+  const cell = report ? g.match.sides[report.target]!.cells[report.cell]! : undefined;
+  g.onShot?.({ ...outcome, weapon, ...(cell && { struck: { cell: viewCellOf(cell), type: cell.type } }) });
+}
+
 /** The human fires one shot with the page's aim. The turn then passes to the CPU and back. */
 export function humanShot(g: Game, weapon: number, aim: Aim): ShotOutcome {
   if (isOver(g)) throw new Error('The round is over.');
   if (g.match.turn.current !== HUMAN) throw new Error('Not your turn.');
-  const f = flight(g.shots, g.terrain, clampAim(aim), GRAVITY, g.anchors.human, weapon);
+  const f = flight(g.shots, g.terrain, clampAim(aim), g.gravity, g.anchors.human, weapon);
   const report = resolvePath(g.match, HUMAN, f.cells, weapon - 0x22);
   g.fired[HUMAN] += 1;
+  reportShot(g, weapon, { flight: f, report });
   advance(g);
   return { flight: f, report };
 }
@@ -198,7 +218,9 @@ export function cpuShot(g: Game): ShotOutcome | null {
   const salvo = g.cpu.fire(g.terrain, target);
   const report = resolvePath(g.match, CPU, salvo.flight.cells, salvo.weapon - 0x22);
   g.fired[CPU] += 1;
-  return { flight: salvo.flight, report };
+  const outcome = { flight: salvo.flight, report };
+  reportShot(g, salvo.weapon, outcome);
+  return outcome;
 }
 
 /**

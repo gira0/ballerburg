@@ -15,18 +15,30 @@ if [ ! -x tools/rea/node_modules/.bin/rea ]; then
   (cd tools/rea && npm init -y >/dev/null && npm install rea-agents@7.1.0)
 fi
 
-# 2. JDK 25 (Temurin, linux x64). If the download is blocked (proxy), fall back to a system
-#    JDK >= 21, which Ghidra 12.2 also accepts.
-if [ ! -x tools/jdk/bin/java ]; then
-  mkdir -p tools/jdk
-  if ! curl -fL "https://api.adoptium.net/v3/binary/latest/25/ga/linux/x64/jdk/hotspot/normal/eclipse" \
-      | tar -xz -C tools/jdk --strip-components=1; then
-    echo "JDK 25 download failed, looking for a system JDK >= 21" >&2
-    rm -rf tools/jdk
-    for j in /usr/lib/jvm/java-2[1-9]-openjdk* /usr/lib/jvm/java-[3-9][0-9]-openjdk*; do
-      if [ -x "$j/bin/java" ]; then ln -sfn "$j" tools/jdk; break; fi
-    done
-    [ -x tools/jdk/bin/java ] || { echo "no JDK >= 21 available (apt-get install -y openjdk-21-jdk)" >&2; exit 1; }
+# 2. JDK 25 or newer (Ghidra 12.2 does not start with an older one). Order: a system JDK, the
+#    Temurin download (linux x64), then apt (some sandboxes block api.adoptium.net). An older JDK
+#    left in tools/jdk by a previous run is replaced.
+link_system_jdk() {
+  local j
+  for j in /usr/lib/jvm/*; do
+    if scripts/jdk-ok.sh "$j"; then ln -sfn "$j" tools/jdk; return 0; fi
+  done
+  return 1
+}
+if ! scripts/jdk-ok.sh tools/jdk; then
+  rm -rf tools/jdk
+  if ! link_system_jdk; then
+    mkdir -p tools/jdk
+    if ! curl -fL "https://api.adoptium.net/v3/binary/latest/25/ga/linux/x64/jdk/hotspot/normal/eclipse" \
+        | tar -xz -C tools/jdk --strip-components=1 || ! scripts/jdk-ok.sh tools/jdk; then
+      rm -rf tools/jdk
+      if [ "$(id -u)" = 0 ] && command -v apt-get >/dev/null; then
+        echo "JDK 25 download failed, installing openjdk-25-jdk-headless with apt" >&2
+        apt-get install -y openjdk-25-jdk-headless >&2 \
+          || { apt-get update >&2 || true; apt-get install -y openjdk-25-jdk-headless >&2; } || true
+      fi
+      link_system_jdk || { echo "no JDK >= 25 available (as root: apt-get install -y openjdk-25-jdk-headless)" >&2; exit 1; }
+    fi
   fi
 fi
 

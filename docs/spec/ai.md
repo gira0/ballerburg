@@ -26,6 +26,13 @@
   model of `aim.ts`, per-level noise, and the P4.7c correction from each landing. The noise values are fitted to the
   bands of `ai_stats.json` (levels 1, 5, 10), not decoded. Target choice, weapon list, timing and salvo rate are not ported.
   See [P8.3m](../../notes/P8.3m-computer-opponent.md).
+- Checked from castle to castle on all 28 level maps: heading change and landing shift stay in the bands on map 0 and on
+  nearly all others, so the noise was not refitted. Power depends on the castle distance and leaves the band on some maps
+  ([P8.3mb](../../notes/P8.3mb-castle-cell-band.md)).
+- Power limit, start height, gravity and elevation follow the game; the port's power equals the game's within 1 unit on all 16
+  measured in-match shots ([P8.3mc](../../notes/P8.3mc-shot-inputs.md)).
+- The game's own aim routine is FUN_00422960 (static read, **unverified** at runtime, not ported: P8.3md). Its random error is
+  `e = (6 - (level*2/3 - w))^2`: percent on power, 1/4096 turns on heading ([P8.3mc](../../notes/P8.3mc-shot-inputs.md)).
 
 ## How a port is checked
 - A shot-by-shot comparison is not possible: the game reads the clock
@@ -35,5 +42,5 @@
 ## Unverified or open
 - Build step 0x41c6a0: what it selects (follow-up P4.20a). The category rule and the personality strings at 0x5354e0 and 0x5354c0 are only partly decoded.
 - The time gate (side byte times 60 against tick >> 4) has no unit confirmed at runtime.
-- Where the aim correction is applied, and how the level changes it.
+- Runtime check and port of the aim routine FUN_00422960, which applies the aim correction and the level's error (P8.3md).
 - Levels 2 to 4 and 6 to 9 have no statistics.

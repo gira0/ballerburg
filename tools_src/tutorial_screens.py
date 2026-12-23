@@ -86,7 +86,7 @@ def selfcheck(cpr_path):
     assert HINT_STRIDE == STEPS_PER_TUTORIAL * 4, HINT_STRIDE
     assert rows[0]['first'] < rows[1]['first'] < rows[2]['first']
     themes = [r['theme'] for r in rows]
-    assert themes == [2, 0, 0], themes
+    assert themes == [0, 0, 0], themes  # record names in the game's order (P8.3ch)
     print('selfcheck ok: 3 tutorials, %d prompts each, hint stride 0x%x, themes %s'
           % (STEPS_PER_TUTORIAL, HINT_STRIDE, themes))
 

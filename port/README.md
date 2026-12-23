@@ -19,5 +19,11 @@ What exists:
 - `src/play.ts` and the match panel of `web/index.html`: a match against a CPU castle with turns, weapons, buy menu,
   round end and restart (placeholder castles and economy; `notes/P8.5e-browser-match.md`). `node scripts/play-smoke.cjs`
   plays one to a palace removal headless, given your own `extracted_out/port/cpr` and `Ballerburg.exe`.
+- `src/sounds.ts`, `src/soundPlayer.ts`: effects and music of the match, from your own cpr folder, `Ballerburg.exe` and the disc's
+  `Sound` folder (`notes/P8.4b-match-sounds.md`). `node scripts/sound-check.cjs` checks them headless.
+- `scripts/level-picker-check.cjs`: chooses every level in the page headless and compares the files read, the picture, one
+  shot and the castle cells with your own folder (`notes/P8.7ad-level-picker-headless.md`). Same arguments as `play-smoke.cjs`.
+- `src/touch.ts` and the touch bar of the page: aim, fire and buy on a phone (`notes/P8.7b-touch-controls.md`).
+  `scripts/touch-check.cjs` plays with emulated touch input. Same arguments as `play-smoke.cjs`.
 - `src/assetIndex.ts`, `src/assetsCli.ts`: run our Python extractors and write `assets.json`, an index
   of the decoded images by archive name. Level file names are shifted by one step (`notes/P2.4e-pln-tre-size-mismatch.md`).
