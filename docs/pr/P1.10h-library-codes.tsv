@@ -1,0 +1,7 @@
+# P1.10h, P1.10n: library codes for the five open rows (CRT = MSVC runtime, MFC = MFC/OLE)
+address	function	code	basis
+0x4bc563	FUN_004bc563	CRT	locale time: day-name list builder
+0x4bc5f2	FUN_004bc5f2	CRT	locale time: month-name list builder
+0x4bc687	FUN_004bc687	CRT	locale time: deep copy of the time-locale block
+0x4b770d	FUN_004b770d	MFC	OLE type library cache: lock 13 guard around cache lookup
+0x4b7961	FUN_004b7961	MFC	OLE type library cache: entry reference count
