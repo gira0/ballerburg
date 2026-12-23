@@ -6,7 +6,8 @@ import { fullDurability } from '../src/damage.js';
 import { repairOrder } from '../src/repair.js';
 import { TURN_TICKS } from '../src/turns.js';
 import {
-  PALACE_TYPE, fire, newMatch, repair, runToNextTurn, tickMatch, type Cell, type MatchConfig,
+  FREE_MODE, FREE_MODE_RULES, PALACE_TYPE, fire, modeRules, newMatch, repair, runToNextTurn, tickMatch,
+  weaponFactor, type Cell, type MatchConfig,
 } from '../src/match.js';
 
 // Synthetic terrain only (flat ground, no game bytes). Heights use the game's sign: y grows downwards.
@@ -135,6 +136,92 @@ test('the same match with the same inputs gives the same events (deterministic)'
     return JSON.stringify(m.events);
   };
   assert.equal(run(), run());
+});
+
+// Freie Spiel mode gates (P8.3n; notes/P8.3n-free-play-mode-gates.md). One test per gate.
+
+test('gate Action: no economy, cash stays 0, no income at a turn advance, repair refused', () => {
+  const m = newMatch({ ...config(), mode: FREE_MODE.action });
+  assert.equal(m.sides[0]!.economy, false);
+  assert.equal(m.sides[0]!.income.cash, 0);
+  const house = m.sides[0]!.cells[1]!;
+  house.durability = 40;
+  assert.deepEqual(repair(m, 0, 1), { units: 0, spend: 0 });
+  assert.equal(house.durability, 40);
+  runToNextTurn(m);
+  assert.equal(m.turn.turn, 1);
+  assert.equal(m.sides[0]!.income.cash, 0);
+  assert.equal(m.events.some((e) => e.type === 'income'), false);
+});
+
+test('gate economy: Schnellspiel, Taktik and Strategie keep cash and pay the income routine', () => {
+  for (const mode of [FREE_MODE.schnell, FREE_MODE.taktik, FREE_MODE.strategie]) {
+    const m = newMatch({ ...config(), mode });
+    assert.equal(m.sides[0]!.economy, true, `mode ${mode}`);
+    assert.equal(m.sides[0]!.income.cash, 100, `mode ${mode}`);
+    runToNextTurn(m);
+    const expected = applyIncome({ base: 1000, cash: 100, pots: [0, 0, 0, 0] }, 0, NO_GATES);
+    assert.deepEqual(m.sides[0]!.income, expected, `mode ${mode}`);
+  }
+});
+
+test('gate time limit: each mode ends a side with no limit at its minutes (10 / 15 / 45 / 60)', () => {
+  const want = [10, 15, 45, 60];
+  for (let mode = 0; mode < 4; mode++) {
+    const m = newMatch({ ...config(), mode });
+    assert.equal(m.sides[0]!.limitMinutes, want[mode], `mode ${mode} limit`);
+    assert.equal(m.sides[0]!.limitMinutes, FREE_MODE_RULES[mode]!.limitMinutes);
+    while (!tickMatch(m) && m.tick < 100_000) { /* run until the round ends */ }
+    assert.equal(m.result.over, true, `mode ${mode} over`);
+    assert.equal(m.tick, (want[mode]! * 60 + 1) * 16, `mode ${mode} tick`);
+  }
+});
+
+test('gate time limit: an explicit side limit overrides the mode default', () => {
+  const cfg: MatchConfig = { ...config(), mode: FREE_MODE.strategie };
+  cfg.sides[0]!.limitMinutes = 2;
+  const m = newMatch(cfg);
+  assert.equal(m.sides[0]!.limitMinutes, 2);
+  assert.equal(m.sides[1]!.limitMinutes, 60);
+});
+
+test('gate weapon factor: 1 in Action; (n + 1) / 2 for 1, 2, 3 enemies in the other modes', () => {
+  for (const enemies of [1, 2, 3]) {
+    assert.equal(weaponFactor(FREE_MODE.action, enemies), 1, `action ${enemies}`);
+    for (const mode of [FREE_MODE.schnell, FREE_MODE.taktik, FREE_MODE.strategie]) {
+      assert.equal(weaponFactor(mode, enemies), (enemies + 1) / 2, `mode ${mode} ${enemies}`);
+    }
+  }
+  assert.equal(weaponFactor(FREE_MODE.schnell, 2), 1.5);
+  assert.equal(weaponFactor(FREE_MODE.schnell, 3), 2);
+  assert.throws(() => weaponFactor(FREE_MODE.schnell, 0), RangeError);
+  assert.throws(() => weaponFactor(FREE_MODE.schnell, 4), RangeError);
+});
+
+test('gate allowance: Action and Schnellspiel share a table; Taktik and Strategie differ at 0x25 and 0x29', () => {
+  const action = modeRules(FREE_MODE.action).allowance;
+  assert.deepEqual(modeRules(FREE_MODE.schnell).allowance, action);
+  assert.equal(action[0x25], 8);
+  assert.equal(modeRules(FREE_MODE.taktik).allowance[0x25], 6);
+  assert.equal(modeRules(FREE_MODE.strategie).allowance[0x25], 3);
+  assert.equal(modeRules(FREE_MODE.taktik).allowance[0x29], 1);
+  assert.equal(modeRules(FREE_MODE.strategie).allowance[0x29], 1);
+});
+
+test('gate index: only 0..3 are modes (Frei has no index yet); other values throw', () => {
+  assert.equal(FREE_MODE_RULES.length, 4);
+  assert.equal(modeRules(FREE_MODE.strategie).name, 'Strategie');
+  assert.throws(() => modeRules(4), RangeError);
+  assert.throws(() => modeRules(-1), RangeError);
+  assert.throws(() => modeRules(1.5), RangeError);
+  assert.throws(() => newMatch({ ...config(), mode: 7 }), RangeError);
+});
+
+test('no mode: the match behaves as before the gates (economy on, no default limit)', () => {
+  const m = newMatch(config());
+  assert.equal(m.mode, undefined);
+  assert.equal(m.sides[0]!.economy, true);
+  assert.equal(m.sides[0]!.limitMinutes, 0);
 });
 
 test('the cell square is CELL wide: x 5119 is the palace, x 5120 the next cell, x 3000 is empty', () => {
