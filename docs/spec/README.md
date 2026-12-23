@@ -14,3 +14,4 @@ For port work, read these before the task notes. Each claim links the note that 
 | [turns.md](turns.md) | Real time in solo play, timed turns in HotSeat; palace removal ends a round |
 | [ai.md](ai.md) | Planner structure known; only statistical checks possible |
 | [levels.md](levels.md) | Terrain data and scatter known; most level record fields not decoded |
+| [ui.md](ui.md) | Control layout known for all menus and six battle resolutions; battle screen paint open |
