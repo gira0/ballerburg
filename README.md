@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**362 / 449 tasks done (80%)** `████████████████████████░░░░░░`
+**368 / 449 tasks done (81%)** `█████████████████████████░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -14,10 +14,10 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
-| P1 Static inventory | `███████████████░░░░░` | 62/81 |
+| P1 Static inventory | `████████████████░░░░` | 64/81 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 54/62 |
 | P3 Program structure | `█████████████████░░░` | 25/29 |
-| P4 Game logic | `████████████████░░░░` | 108/134 |
+| P4 Game logic | `█████████████████░░░` | 112/134 |
 | P5 UI & content | `████████████████░░░░` | 21/26 |
 | P6 Networking & side programs | `████████████████░░░░` | 18/22 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
@@ -75,7 +75,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P1.10l` Identify 15 open functions from P1.10e: 4b770d 4b7864 4b7961 4b83ad 4b8422 4b8576 4b8bfb 4b8e4e 4b8e61 4b8e75 4b8eeb 4b8f7d 4b9006 4bb19d 4bb55a
 - ✅ `P1.10m` Identify the 4 open functions from P1.10l: 4b770d 4b7961 4b83ad 4b8bfb
 - ✅ `P1.10n` Name owner of 0x4b770d and 0x4b7961 (lock 0xd, refcount)
-- ⬜ `P1.10na` Name CRT lock 13 and the owner vtable of the type library cache entry
+- ✅ `P1.10na` Name CRT lock 13 and the owner vtable of the type library cache entry
 - ✅ `P1.11a` Explain 105 unexplained game functions (rows 1-105 by address)
 - ✅ `P1.11b` Explain unexplained functions 106-210 by address (role lines or library codes)
 - ✅ `P1.11c` Explain unexplained functions 211-315 by address: 90 MFC, 8 game, 7 open
@@ -115,7 +115,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P1.15c` Name the 6 open functions from P1.15a (vtable owners, lock slot, free list)
 - ⬜ `P1.15d` Classify the 24 open mentioned-only wrappers and string helpers
 - 🟥 `P1.15e` Name the owners of objects A, B, C (0x5611a8, 0x561118, 0x22228d8) and the +0x20 slot and pool object
-- ⬜ `P1.15ea` Find the class behind objects A (0x5611a8) and B (0x561118) and the callers of 0x4b770d
+- ✅ `P1.15ea` Find the class behind objects A (0x5611a8) and B (0x561118) and the callers of 0x4b770d
 
 </details>
 
@@ -304,8 +304,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P4.9a` Explain cluster 0x402970 rows 1-100: unit and page slot handlers
 - ✅ `P4.9b` Explain slot handlers, slice 2 (cluster 0x402970 rows 101-200)
 - ✅ `P4.9c` Explain slot handlers, slice 3 (cluster 9 rows 201-290)
-- 🟥 `P4.10` Cluster 0x40ce20 (55 unexplained functions) next to damage and terrain deformation: name roles
-- ⬜ `P4.10b` Walk CRT init and atexit table to name owners of the P4.10 thunks
+- ✅ `P4.10` Cluster 0x40ce20 (55 unexplained functions) next to damage and terrain deformation: name roles
+- ✅ `P4.10b` Walk CRT init and atexit table to name owners of the P4.10 thunks
 - ✅ `P4.11` Cluster 0x49f4d0 (47 unexplained functions) next to projectile flight and damage: name roles
 - ✅ `P4.12` Four 13-function unexplained clusters (0x4a30d0, 0x4acbf5, 0x4bb6be, 0x4d3916): name roles
 - ✅ `P4.12b` Classify MSVC CRT and MFC library functions in the 13-function clusters (46 functions) as library in mfc_split
@@ -327,8 +327,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P4.17` Magic: spell ids 0x6e..0x7d (9 normal, 4 queen, not 18), cost, effect code and targets
 - 🟥 `P4.17a` Spell effects open: Regen 0x70, queen spells 0x7a and 0x7d, sound links
 - ✅ `P4.17b` Find readers: spell 0x70 Regen state and sound 0x32, spell 0x7a shield state
-- 🟥 `P4.17c` Find the loop starter of rain sound 0x32 (variable sound index) and the 0x35 caller
-- 🟥 `P4.17d` Find the writer of hit-record sound byte +0x38/+0x39 (rain 0x32)
+- ✅ `P4.17c` Find the loop starter of rain sound 0x32 (variable sound index) and the 0x35 caller
+- ✅ `P4.17d` Find the writer of hit-record sound byte +0x38/+0x39 (rain 0x32)
 - ⬜ `P4.17e` Trace the hover record +0x39 writer at runtime when rain is cast (local watchpoint)
 - ✅ `P4.18` Unterstützen: find the action behind the label and what it does
 - ✅ `P4.18a` Unterstützen: menu entry, page state and list draw
