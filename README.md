@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**331 / 435 tasks done (76%)** `███████████████████████░░░░░░░`
+**335 / 440 tasks done (76%)** `███████████████████████░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -14,14 +14,14 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
-| P1 Static inventory | `███████████████░░░░░` | 58/79 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 49/58 |
+| P1 Static inventory | `███████████████░░░░░` | 60/81 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 50/60 |
 | P3 Program structure | `████████████████░░░░` | 23/28 |
 | P4 Game logic | `████████████████░░░░` | 104/134 |
 | P5 UI & content | `███████████████░░░░░` | 19/25 |
 | P6 Networking & side programs | `███████████████░░░░░` | 16/21 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `█████████████░░░░░░░` | 49/74 |
+| P8 Port | `█████████████░░░░░░░` | 50/75 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -71,7 +71,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P1.10g` Teach mfc_split the CRT locale, EH, lowio and Ctl3d clusters
 - ✅ `P1.10h` Identify the 3 open functions 0x4bc563 0x4bc5f2 0x4bc687
 - ⬜ `P1.10j` Explain the 28 open functions from P1.10c slice 3
-- ⬜ `P1.10k` Name the classes behind the vtables 0x4ee208 to 0x4efb40
+- ✅ `P1.10k` Name the classes behind the vtables 0x4ee208 to 0x4efb40
 - ✅ `P1.10l` Identify 15 open functions from P1.10e: 4b770d 4b7864 4b7961 4b83ad 4b8422 4b8576 4b8bfb 4b8e4e 4b8e61 4b8e75 4b8eeb 4b8f7d 4b9006 4bb19d 4bb55a
 - ✅ `P1.10m` Identify the 4 open functions from P1.10l: 4b770d 4b7961 4b83ad 4b8bfb
 - ✅ `P1.10n` Name owner of 0x4b770d and 0x4b7961 (lock 0xd, refcount)
@@ -101,19 +101,21 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P1.14f` Identify the 4 open functions from P1.14e by tracing their callers
 - ✅ `P1.14fa` Find callers of FUN_004b770d, FUN_004d07bd and the callback FUN_004b83ad (P1.14f follow-up)
 - 🟥 `P1.14fb` Name the class of the per-thread state object (TLS slot DAT_00538a00, +0x68 virtual) used by FUN_004be5b0 and FUN_004b82f7
-- ⬜ `P1.14fc` Find the writer of the per-thread +0x68 object and its vtable
+- 🟥 `P1.14fc` Find the writer of the per-thread +0x68 object and its vtable
+- ⬜ `P1.14fca` Runtime watchpoint on the per-thread +0x68 code pointer (writer, local capture)
 - ✅ `P1.14g` Explain 0x427e80 and 0x43f220 (per-cell sibling and object-record update)
 - ✅ `P1.14ga` Name the DAT_02398720 flag readers and the 0x40aaf3 caller of 0x43f220
 - ✅ `P1.14gb` Find the enclosing procedure of 0x40aaf3 (object spawn caller of 0x43f220)
 - ✅ `P1.14gc` Name the readers 0x40dc31, 0x4290eb and 0x4934ce..0x493962 of DAT_02398720
 - ⬜ `P1.14gce` Tie the byte flag view (writer 0x427e80, reader 0x453fb7) to the dword plateau view (loader 0x40d413, panel 0x4934c0, scoring 0x4290b0)
-- ⬜ `P1.14gd` Decode slot kind 6 handler 0x40a450 branches (0x4019b0 result, spawn vs update)
+- ✅ `P1.14gd` Decode slot kind 6 handler 0x40a450 branches (0x4019b0 result, spawn vs update)
 - ✅ `P1.14h` Explain first half of mentioned-only game functions
 - ✅ `P1.15a` Explain the last unexplained game functions
 - ✅ `P1.15b` Explain remaining mentioned-only functions
 - ✅ `P1.15c` Name the 6 open functions from P1.15a (vtable owners, lock slot, free list)
 - ⬜ `P1.15d` Classify the 24 open mentioned-only wrappers and string helpers
-- ⬜ `P1.15e` Name the owners of objects A, B, C (0x5611a8, 0x561118, 0x22228d8) and the +0x20 slot and pool object
+- 🟥 `P1.15e` Name the owners of objects A, B, C (0x5611a8, 0x561118, 0x22228d8) and the +0x20 slot and pool object
+- ⬜ `P1.15ea` Find the class behind objects A (0x5611a8) and B (0x561118) and the callers of 0x4b770d
 
 </details>
 
@@ -166,14 +168,16 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - 🟥 `P2.10a` Find the host that loads AutoData.cpr and runs menu_main.lua
 - ✅ `P2.10b` Read the unnamed LoadLibrary sites in Ballerburg.exe and CBS.exe imports
 - ✅ `P2.10c` Find the callers of FUN_004d2700 (Ballerburg.exe) and CBS.exe 0x40bdb0, and the Borland locale suffix
-- ⬜ `P2.10d` Find indirect callers of 0x4dcda7 (shortcut resolver) and the CBS message path to SafeLoadLibrary 0x40bdac
+- 🟥 `P2.10d` Find indirect callers of 0x4dcda7 (shortcut resolver) and the CBS message path to SafeLoadLibrary 0x40bdac
+- ⬜ `P2.10da` CBS/Ballerburg: find the table user of the stored 0x4dcda7 pointer (VA 0x4f1774, index base) to name the resolver caller
 - ✅ `P2.11` Archiver.dll: which game calls use it and which files it reads or writes
 - ✅ `P2.11a` Archiver.dll: game call sites and files it reads or writes
 - ✅ `P2.11b` Archiver.dll: decode the archive format it reads
 - ✅ `P2.11c` Archiver.dll: header unit table at 0x20, BAUM reader, write path
 - ✅ `P2.11cb` Archiver.dll: BAUM reader (vtable slot +8) and write path (tmp_%s, arch_)
-- ⬜ `P2.11cc` Archiver.dll: trace arc_Reorg temp file (tmp_%s), commit caller, arch_ default
-- ⬜ `P2.11d` Archiver.dll: callers of the cpr readers, Level jpg path, ReleaseContainer call in FUN_0040d060
+- ✅ `P2.11cc` Archiver.dll: trace arc_Reorg temp file (tmp_%s), commit caller, arch_ default
+- 🟥 `P2.11d` Archiver.dll: callers of the cpr readers, Level jpg path, ReleaseContainer call in FUN_0040d060
+- ⬜ `P2.11da` Archiver.dll: find the indirect caller of the cpr readers FUN_004a9680 and FUN_004a98c0 (no static reference; check dispatch tables)
 - ✅ `P2.12` Vto.dll, aim.dll and Geometry.dll: exports used by the EXE and their role in the game
 - ✅ `P2.12b` Vto.dll: .sks video container and what SKDN_RenderVideoFrame writes
 - ⬜ `P2.12c` sgl texture lock layout and Vto decode target for .sks frames (SKDN_RenderVideoFrame)
@@ -470,7 +474,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.3l` Port area damage walk (0x405670) and direct hits per weapon in port/src/damage.ts
 - ✅ `P8.3la` Trace the 0x405670 caller walk: which cells get area hits, in what order, and the 0x405bdb loop
 - ✅ `P8.3lb` Decode the area-hit removal (0x405c20, 0x405af9) and below-half branch (0x405a14..0x405af4)
-- ⬜ `P8.3lc` Decode removal 0x405c20 type bodies (0x10, 0x15, 0x1c) and tail 0x405fd2; footprint callees 0x42c220, 0x406220
+- ✅ `P8.3lc` Decode removal 0x405c20 type bodies (0x10, 0x15, 0x1c) and tail 0x405fd2; footprint callees 0x42c220, 0x406220
+- ⬜ `P8.3lca` Decode removal callees 0x42c220 (type switch, assert 0x42bc60), 0x406220 (footprint hit), tail 0x4077d0/0x44a490 and jump table 0x40620c
 - ✅ `P8.3m` Computer opponent picks aim and weapon with port aim code; band test
 - ✅ `P8.3ma` Check port computer opponent bands on real level terrain (local-only needs game media)
 - ⬜ `P8.3mb` Start and target from castle cells for the band check; refit only if bands fail
