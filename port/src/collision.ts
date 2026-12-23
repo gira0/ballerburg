@@ -91,6 +91,12 @@ export function surfaceHeight(t: CollisionTables, idx: number, u: number, v: num
   return a + sar10(acc);
 }
 
+/** Surface height (game sign, y grows downwards) under the world point (x, z), with the walk's own lookup. */
+export function surfaceAt(t: CollisionTables, x: number, z: number): number {
+  const u = local(x), v = local(z);
+  return surfaceHeight(t, cellIndex(x, z), u, v, triangle(u, v));
+}
+
 /** Flag of the cell under (x, z): FLAG_HIT_BIT when its 0x80 bit is set, else FLAG_HIT. */
 function hitFlagAt(t: CollisionTables, x: number, z: number): number {
   return (at(t.flags, flagIndex(x, z)) & 0x80) !== 0 ? FLAG_HIT_BIT : FLAG_HIT;
