@@ -4,7 +4,7 @@
 
 Usage:
   python3 -I tools_src/pe_ordinal_calls.py <Ballerburg.exe> <dll> <ord> [<ord> ...]
-  python3 -I tools_src/pe_ordinal_calls.py --selfcheck <Ballerburg.exe>
+  python3 -I tools_src/pe_ordinal_calls.py --selfcheck [<Ballerburg.exe>]   (default: extracted/exe/Ballerburg.exe)
 
 Output: one line per slot (ordinal, IAT VA) and one line per call site (call VA).
 No game bytes are written anywhere; the script only prints addresses and counts.
@@ -92,8 +92,10 @@ def call_sites(data, image_base, sections, slot_va):
 
 
 def main(argv):
-    if len(argv) >= 2 and argv[0] == "--selfcheck":
-        path = argv[1]
+    if argv and argv[0] == "--selfcheck":
+        import os
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        path = argv[1] if len(argv) >= 2 else os.path.join(root, "extracted", "exe", "Ballerburg.exe")
         data, base, secs, imp = load_pe(path)
         slots = ordinal_slots(data, base, secs, imp, "OLEAUT32.dll")
         assert len(slots) == 35, f"OLEAUT32 ordinal count {len(slots)} != 35"
