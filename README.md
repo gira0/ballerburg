@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**235 / 316 tasks done (74%)** `██████████████████████░░░░░░░░`
+**241 / 322 tasks done (74%)** `██████████████████████░░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -15,11 +15,11 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
 | P1 Static inventory | `██████████████░░░░░░` | 51/72 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `████████████████░░░░` | 41/50 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 43/51 |
 | P3 Program structure | `███████████████░░░░░` | 19/25 |
-| P4 Game logic | `████████████████░░░░` | 84/107 |
+| P4 Game logic | `████████████████░░░░` | 87/111 |
 | P5 UI & content | `████████████░░░░░░░░` | 10/16 |
-| P6 Networking & side programs | `██████████████░░░░░░` | 13/18 |
+| P6 Networking & side programs | `███████████████░░░░░` | 14/19 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
 | P8 Port | `███████░░░░░░░░░░░░░` | 4/12 |
 
@@ -153,7 +153,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P2.9` Campaign: briefings, mission goals and unlock rule for the four campaigns (8 levels each)
 - 🟥 `P2.9a` Find the campaign win flag and locked-level check (unlock rule address)
 - ✅ `P2.9b` Decode campaign status word DAT_0239995c writers (unlock bits)
-- ⬜ `P2.9c` Find where campaign mission completion is stored (block 1..31 of DAT_0239995c has no direct writer)
+- ✅ `P2.9c` Find where campaign mission completion is stored (block 1..31 of DAT_0239995c has no direct writer)
+- ✅ `P2.9d` Find the disk writer of Data/Spieler.dat (campaign mask in 0x2399e14)
 - ✅ `P2.10` ascaron.scripting.dll and menu_*.lua: which menus and game events call the Lua layer
 - ⬜ `P2.10a` Find the host that loads AutoData.cpr and runs menu_main.lua
 - ⬜ `P2.11` Archiver.dll: which game calls use it and which files it reads or writes
@@ -285,12 +286,14 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - 🟥 `P4.13` Freie Spiel modes Action, Schnellspiel, Taktik, Strategie, Frei: weapon sets, build and magic rules, win conditions
 - ✅ `P4.13a` Freie Spiel modes: win conditions per mode, Frei index, allowance meaning
 - ⬜ `P4.13b` Freie Spiel: name the destroy-queue owner (0x23a431c) and the 0xc4 event; confirm winner side
-- ⬜ `P4.14` Research effects: what each Universalgenie research (weapon, Mauerausbau, Zielgenauigkeit, Splitterschutz, Feuerschutz) changes
+- ✅ `P4.14` Research effects: what each Universalgenie research (weapon, Mauerausbau, Zielgenauigkeit, Splitterschutz, Feuerschutz) changes
+- ⬜ `P4.14a` Research follow-ups: Mauerausbau wall upgrade table, weapon-count counters, aim function name
 - ✅ `P4.15` Weapon types 0x30 and 0x33 (outside the P7.2 model) and per-weapon special behaviour (split, anti-zeppelin Ballista, Superwaffe)
 - ⬜ `P4.15a` Runtime: impact effects, Zeppelin damage write, weapon ids 39-42/53 [local]
 - ⬜ `P4.16` Units and workers: the top-bar 30 (30) counter and what it counts
 - ✅ `P4.17` Magic: spell ids 0x6e..0x7d (9 normal, 4 queen, not 18), cost, effect code and targets
-- ⬜ `P4.17a` Spell effects open: Regen 0x70, queen spells 0x7a and 0x7d, sound links
+- 🟥 `P4.17a` Spell effects open: Regen 0x70, queen spells 0x7a and 0x7d, sound links
+- ⬜ `P4.17b` Find readers: spell 0x70 Regen state and sound 0x32, spell 0x7a shield state
 - ⬜ `P4.18` Unterstützen: find the action behind the label and what it does
 - ✅ `P4.18a` Unterstützen: menu entry, page state and list draw
 - 🟥 `P4.18b` Unterstützen: gold transfer click handler and fields
@@ -299,11 +302,13 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P4.19a` Götterstatue: effect on the owner is located; round end not found
 - 🟥 `P4.19b` Götterstatue: find the round-end reader and the owner of DAT_02378c70
 - ⬜ `P4.19c` Statue owner: callers of FUN_0040a450 and DAT_02378c70 at destruction
-- ⬜ `P4.20` Computer opponent decision logic beyond statistics: planner, target and weapon choice, purchases
+- ✅ `P4.20` Computer opponent decision logic beyond statistics: planner, target and weapon choice, purchases
+- ⬜ `P4.20a` Decode AI build step FUN_0041c6a0 and the candidate order in FUN_0041aaa0
 - ✅ `P4.21` Spielerverwaltung: create, select and delete player profiles and which record fields they set
 - ✅ `P4.21b` Spielerverwaltung: find the Spieler.dat save path and the delete-confirm trigger (screen 0x20)
 - ⬜ `P4.21c` Spielerverwaltung: find the button code and screen that select table group 9 (state 0x20 delete trigger)
-- ⬜ `P4.22` Manual rules still open: damage numbers, wind, object cap 149, gold cap 2000, tax 40 percent
+- ✅ `P4.22` Manual rules still open: damage numbers, wind, object cap 149, gold cap 2000, tax 40 percent
+- ⬜ `P4.22a` Map damage hit types, gold cap field and tax constant to manual rules
 
 </details>
 
@@ -347,7 +352,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P6.4` Cluster 0x4b4463 (24 unexplained functions) with the file open helpers: name roles
 - ✅ `P6.5` LAN game messages: meaning of each message type, ghost mode and turn sync
 - ⬜ `P6.5a` Find the writer of the ghost-mode (defeated spectator) flag and its wire type
-- ⬜ `P6.6` Schnelltransfer.dll: functions beyond the handshake (send, receive, session)
+- ✅ `P6.6` Schnelltransfer.dll: functions beyond the handshake (send, receive, session)
+- ⬜ `P6.6a` Confirm LAN search datagrams on a real game run
 
 </details>
 
