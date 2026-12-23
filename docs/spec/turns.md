@@ -14,6 +14,9 @@
 - A time limit and goal counts are further ways to lose by static reading
   ([P4.5l](../../notes/P4.5l-palace-removal-capture.md), section 6). The time limit is **pending**
   (branch `rea/P4.5m`, no PR): not confirmed at runtime.
+- Time limit unit ([P8.3j](../../notes/P8.3j-match-end-port.md), static): the code compares the tick block
+  `[0x2378c54] >> 4` with `byte * 60`. The tick is per main-loop pass, so the unit is not seconds until the runtime
+  check (P8.3ja).
 - LAN turn sync is not analysed ([P6.1](../../notes/P6.1-multiplayer-protocol.md), task P6.5).
 - Three and four sides in HotSeat are not checked at runtime.
 - No golden vectors for turn order (task P7.7).
