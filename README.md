@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**287 / 386 tasks done (74%)** `██████████████████████░░░░░░░░`
+**292 / 393 tasks done (74%)** `██████████████████████░░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -21,7 +21,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | P5 UI & content | `██████████████░░░░░░` | 15/21 |
 | P6 Networking & side programs | `███████████████░░░░░` | 15/20 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `████████████░░░░░░░░` | 29/50 |
+| P8 Port | `████████████░░░░░░░░` | 34/57 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -428,15 +428,20 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P8.3ha` Runtime check: read the 4 bytes before the terrain table and column 63 of the table at the k==0 scatter read (seeds 28533, 41880)
 - ✅ `P8.3i` Read the full area damage table (0x535190) and the starting durability per cell type; check the >1 area rule and the 0x1e half-durability branch
 - ✅ `P8.3ia` Trace the writer that sets a new cell's durability byte (+4) and check it equals FULL_DURABILITY[type]; check the 0x1e branch
-- ⬜ `P8.3ib` Trace what sets slot word +0x1e nonzero (new cell durability 0 branch, EXE 0x408100)
+- ✅ `P8.3ib` Trace what sets slot word +0x1e nonzero (new cell durability 0 branch, EXE 0x408100)
+- ⬜ `P8.3ic` Trace the other writers of slot word +0x1e (0x40a5xx load path, 0x406ddc, 0x407d31, 0x40c39f)
 - ✅ `P8.3j` Check 3-4 side turn order and time-limit unit at runtime (P8.3e open points)
 - ⬜ `P8.3ja` Runtime check: time-limit unit (tick >> 4) and three-side turn order
 - ✅ `P8.3k` Port: match loop tying turns, economy, income, repair, damage and collision (port/src/match.ts, headless test)
 - ⬜ `P8.3ka` Runtime check: per-turn income payment and time-limit tick in one local match (P8.3k glue)
 - ✅ `P8.3l` Port area damage walk (0x405670) and direct hits per weapon in port/src/damage.ts
-- ⬜ `P8.3la` Trace the 0x405670 caller walk: which cells get area hits, in what order, and the 0x405bdb loop
+- ✅ `P8.3la` Trace the 0x405670 caller walk: which cells get area hits, in what order, and the 0x405bdb loop
+- ⬜ `P8.3lb` Decode the area-hit removal (0x405c20, 0x405af9) and below-half branch (0x405a14..0x405af4)
 - ✅ `P8.3m` Computer opponent picks aim and weapon with port aim code; band test
-- ⬜ `P8.3ma` Check port computer opponent bands on real level terrain (local-only needs game media)
+- ✅ `P8.3ma` Check port computer opponent bands on real level terrain (local-only needs game media)
+- ⬜ `P8.3mb` Start and target from castle cells for the band check; refit only if bands fail
+- ✅ `P8.3n` Port: Freie Spiel mode gates (Action, Schnellspiel, Taktik, Strategie) in match.ts, with a test per gate
+- ⬜ `P8.3na` Runtime check: Action win rule, Schnell weapon factor on Taktik/Strategie, allowance 0x25/0x29 meaning
 - ⬜ `P8.4` Rendering, UI, audio
 - ✅ `P8.4a` Port: level loader for .hmm, .pln and .alp files, checked against local media counts
 - ✅ `P8.4aa` Trace the one-step CPR name shift in the directory walk and confirm the loader's names from the EXE read path
@@ -447,6 +452,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.5b` Port page: mouse or key input on the drawn level, no game art (follow-up to P8.5a)
 - ✅ `P8.5c` Port page: terrain hit test for the aim-and-fire shot (follow-up to P8.5b; needs terrain and 0x4019b0)
 - ⬜ `P8.5d` Check the browser shot's terrain hit against the original game at run time (local)
+- ✅ `P8.5e` Browser match playable: turns, weapon fire, buy menu, round end and restart (placeholder art)
+- ⬜ `P8.5ea` Place castles from the level's own layout (castle positions and cell origins from the EXE)
 - ⬜ `P8.6` Multiplayer (WebSocket/WebRTC) if protocol understood
 - ⬜ `P8.7` Web build, input for touch, packaging
 - ✅ `P8.7a` Web build loads the user's own converted assets from a chosen folder
