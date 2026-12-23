@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**305 / 408 tasks done (74%)** `██████████████████████░░░░░░░░`
+**308 / 411 tasks done (74%)** `██████████████████████░░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -15,13 +15,13 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
 | P1 Static inventory | `██████████████░░░░░░` | 53/74 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 46/55 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 47/56 |
 | P3 Program structure | `████████████████░░░░` | 21/27 |
 | P4 Game logic | `███████████████░░░░░` | 98/127 |
 | P5 UI & content | `███████████████░░░░░` | 16/22 |
 | P6 Networking & side programs | `███████████████░░░░░` | 15/20 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `█████████████░░░░░░░` | 43/67 |
+| P8 Port | `█████████████░░░░░░░` | 45/69 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -159,7 +159,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P2.9d` Find the disk writer of Data/Spieler.dat (campaign mask in 0x2399e14)
 - ✅ `P2.10` ascaron.scripting.dll and menu_*.lua: which menus and game events call the Lua layer
 - 🟥 `P2.10a` Find the host that loads AutoData.cpr and runs menu_main.lua
-- ⬜ `P2.10b` Read the unnamed LoadLibrary sites in Ballerburg.exe and CBS.exe imports
+- ✅ `P2.10b` Read the unnamed LoadLibrary sites in Ballerburg.exe and CBS.exe imports
+- ⬜ `P2.10c` Find the callers of FUN_004d2700 (Ballerburg.exe) and CBS.exe 0x40bdb0, and the Borland locale suffix
 - ⬜ `P2.11` Archiver.dll: which game calls use it and which files it reads or writes
 - ✅ `P2.11a` Archiver.dll: game call sites and files it reads or writes
 - ✅ `P2.11b` Archiver.dll: decode the archive format it reads
@@ -428,7 +429,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.3cc` Name the letter-mask loop and build-order string of the income routine
 - ✅ `P8.3cd` Find the writers of the letter-string selector DAT_0237f488 (income routine)
 - ✅ `P8.3ce` Trace DAT_02378ca3 readers 0x477830/0x477840 and rows of levels other than 0 (P8.3cd)
-- ⬜ `P8.3cf` Check selector rows for sub-level index 2 and above (DAT_005364c0 counts)
+- ✅ `P8.3cf` Check selector rows for sub-level index 2 and above (DAT_005364c0 counts)
+- ⬜ `P8.3cg` Explain 5 k=2 records whose level flag DAT_005364b7 is 0
 - ✅ `P8.3d` Port: cell durability by hit type (direct, area, id decode) with unit tests
 - ✅ `P8.3e` Port turn order and round end (port/src/turns.ts, headless test)
 - ✅ `P8.3g` Port: terrain placement per seed (scatter FUN_004013f0) in TypeScript, checked against the golden seeds
@@ -457,7 +459,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.4aa` Trace the one-step CPR name shift in the directory walk and confirm the loader's names from the EXE read path
 - ✅ `P8.4ab` Trace the game's CPR name-page parser (Archiver.dll or Ballerburg.exe): does record k's name take offset k-1
 - ✅ `P8.4ac` Trace the archive name-lookup compare (cpr_OpenFile by name) to confirm the record order it uses
-- ⬜ `P8.4ad` Find the writer of the Archiver name table at archive+0x28 (buckets +0x44): which record's off/size each name gets
+- ✅ `P8.4ad` Find the writer of the Archiver name table at archive+0x28 (buckets +0x44): which record's off/size each name gets
+- ⬜ `P8.4ae` Check installer archiver.dll table writer and record order against root copy
 - ⬜ `P8.5` Single-player playable end to end; accept only with golden vectors green plus a headless smoke test that plays a full match
 - ✅ `P8.5a` Port: draw one level in the browser from the user's own converted .hmm data
 - ✅ `P8.5b` Port page: mouse or key input on the drawn level, no game art (follow-up to P8.5a)
