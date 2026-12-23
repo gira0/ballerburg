@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**292 / 393 tasks done (74%)** `██████████████████████░░░░░░░░`
+**295 / 396 tasks done (74%)** `██████████████████████░░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -18,10 +18,10 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 46/55 |
 | P3 Program structure | `████████████████░░░░` | 21/27 |
 | P4 Game logic | `███████████████░░░░░` | 96/124 |
-| P5 UI & content | `██████████████░░░░░░` | 15/21 |
+| P5 UI & content | `███████████████░░░░░` | 16/22 |
 | P6 Networking & side programs | `███████████████░░░░░` | 15/20 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `████████████░░░░░░░░` | 34/57 |
+| P8 Port | `████████████░░░░░░░░` | 36/59 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -354,7 +354,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P5.8` Videos: which game events play which video index (intro, campaign, Superwaffe clips)
 - ⬜ `P5.8a` Trace the events that enter video state 31 (Superwaffe), the E1 start flag and the chapter-end player flag
 - ✅ `P5.9` Extras menu: high scores, medals, records and best times: storage and screens
-- ⬜ `P5.9a` Extras records follow-up: medal category meanings, high score field labels and name index order, sub-modes 7 and 8
+- ✅ `P5.9a` Extras records follow-up: medal category meanings, high score field labels and name index order, sub-modes 7 and 8
+- ⬜ `P5.9b` Extras labels: capture medal, high score and tab words at runtime
 
 </details>
 
@@ -420,7 +421,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.3ca` Economy: name types 14 and 23 and trace income and repair (0x486db0)
 - ✅ `P8.3cb` Find writer of cell type 14/23 and the income mode table (P8.3ca follow-up)
 - ✅ `P8.3cc` Name the letter-mask loop and build-order string of the income routine
-- ⬜ `P8.3cd` Find the writers of the letter-string selector DAT_0237f488 (income routine)
+- ✅ `P8.3cd` Find the writers of the letter-string selector DAT_0237f488 (income routine)
+- ⬜ `P8.3ce` Trace DAT_02378ca3 readers 0x477830/0x477840 and rows of levels other than 0 (P8.3cd)
 - ✅ `P8.3d` Port: cell durability by hit type (direct, area, id decode) with unit tests
 - ✅ `P8.3e` Port turn order and round end (port/src/turns.ts, headless test)
 - ✅ `P8.3g` Port: terrain placement per seed (scatter FUN_004013f0) in TypeScript, checked against the golden seeds
@@ -457,7 +459,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P8.6` Multiplayer (WebSocket/WebRTC) if protocol understood
 - ⬜ `P8.7` Web build, input for touch, packaging
 - ✅ `P8.7a` Web build loads the user's own converted assets from a chosen folder
-- ⬜ `P8.7aa` Level picker uses the loader's names (one-step shift, P2.4e) in the web page
+- ✅ `P8.7aa` Level picker uses the loader's names (one-step shift, P2.4e) in the web page
+- ⬜ `P8.7ab` Rename port levelFiles.ts record names to the game's order (media test path too)
 
 </details>
 
