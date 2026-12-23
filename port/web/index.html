@@ -61,6 +61,7 @@ Mouse: move over the level to aim, click to fire.</p>
   import { loadCollisionTables } from '../src/collision.js';
   import { START_CELL, clampAim, flight, headingToward, SHOT_TYPE } from '../src/aim.js';
   import { findLevels, relativeKey } from '../src/assetFolder.js';
+  import { anchorsForLevel, levelNumber, parseCastleDoc } from '../src/castles.js';
   import {
     HUMAN, CPU, WEAPONS, newGame, humanShot, pass as passTurn, buy, buildChoices, aimAt, status as matchStatus,
     freshEvents, viewCellOf, START_CASH,
@@ -76,6 +77,7 @@ Mouse: move over the level to aim, click to fire.</p>
 
   let files = null; // picked folder: relative path -> File
   let folderBase = ''; // where the cpr entries sit inside that folder ('' or 'cpr/')
+  let castleDoc = null; // castles.json of the folder (P8.5ea), null when absent
   let levels = []; // [{ id, hmm, him }] from the manifest
   let loadToken = 0; // the newest level load wins
   let picture = null; // the level picture, drawn once per level
@@ -153,10 +155,15 @@ Mouse: move over the level to aim, click to fire.</p>
 
   function startMatch() {
     if (!ready()) return;
-    game = newGame(terrain, tables);
+    const number = levelNumber(levelSelect.value);
+    const anchors = castleDoc && number !== undefined ? anchorsForLevel(castleDoc, number) : undefined;
+    game = newGame(terrain, tables, 1, anchors);
     fired = null;
     $('log').innerHTML = '';
-    logLines([`Match started with ${START_CASH} gold each.`]);
+    logLines([
+      `Match started with ${START_CASH} gold each.`,
+      anchors ? 'Castles: the start cells from the game (castles.json).' : 'Castles: placeholders (no castles.json in the folder).',
+    ]);
     status.textContent = `Match on ${levelSelect.value}. Choose a weapon, aim, and fire.`;
     draw();
   }
@@ -257,6 +264,11 @@ Mouse: move over the level to aim, click to fire.</p>
       return;
     }
     folderBase = found.base;
+    castleDoc = null;
+    const castleKey = [...files.keys()].find((k) => k === 'castles.json' || k.endsWith('/castles.json'));
+    if (castleKey) {
+      try { castleDoc = parseCastleDoc(JSON.parse(await files.get(castleKey).text())); } catch (e) { console.warn(e); }
+    }
     levels = found.pairs;
     levelSelect.innerHTML = '';
     for (const l of levels) levelSelect.add(new Option(l.id, l.id));
