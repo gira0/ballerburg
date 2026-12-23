@@ -11,6 +11,8 @@
   0x4163f0 (seen in one clean runtime case, [P4.5l](../../notes/P4.5l-palace-removal-capture.md)).
 
 ## Unverified or open
+- Finishing a Superwaffe (building type 0x11) also ends the round by static reading: the builder's team gets the win
+  flag, all other sides 0xff (finish handler 0x408620, [P5.8b](../../notes/P5.8b-start-flag-chapter-end-writers.md)).
 - A time limit and goal counts are further ways to lose by static reading
   ([P4.5l](../../notes/P4.5l-palace-removal-capture.md), section 6). The time limit is **pending**
   (branch `rea/P4.5m`, no PR): not confirmed at runtime.
