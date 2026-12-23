@@ -55,7 +55,10 @@
 
 ## Unverified or open
 - Start value and meaning of WEAPON_REMOVED (0x237f495) at turn start: runtime only (P7).
-- Gold cap 2000 without a Schatzkammer: manual only. The EXE has one clamp to 2000 (0x46cf40, a menu toggle with flag +0x14d), not linked to the rule ([P4.22a](../../notes/P4.22a-hit-types-caps.md)).
+- Gold cap 2000 without a Schatzkammer: found only for the start gold on the Freies Spiel options page. 0x46cf40 clamps it when the
+  start building Schatzkammer (+0x14d) is switched off ([P4.13](../../notes/P4.13-mode-start-sets.md)). No in-match cap was found.
+- Start gold, build, weapon and magic permissions per Freies Spiel mode come from the records Lv8_1 to Lv8_4 (static reading,
+  [P4.13](../../notes/P4.13-mode-start-sets.md)).
 - Tax 40 % and up to 10 peasants per farm: manual only, no constant found ([P4.22a](../../notes/P4.22a-hit-types-caps.md), [P0.4](../../notes/P0.4-manual-readme.md)).
 - Income: the per-turn routine is FUN_00418fc0 (0x4191ca) with four pots capped at 3000. Its percentages come from a per-player kind row at 0x5354ce (kinds 0..2 verified; kinds 3..7 open). The gates are CountBuildings (FUN_004210e0, counter groups from 0x536520) and NextUnmetBuildCode (FUN_0041aaa0, returns 0x11 when the build order is complete); see [P8.3cb](../../notes/P8.3cb-income-mode-gates.md), arithmetic in `port/src/income.ts`. Open: the letter-mask loop and its count (follow-up P8.3cc).
 - Types 14 and 23: no writer of a cell with these types was found; names stay open ([P8.3ca](../../notes/P8.3ca-repair-income.md)).
