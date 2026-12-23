@@ -10,3 +10,14 @@ Evidence: [notes/P5.1-ui-layout.md](../../notes/P5.1-ui-layout.md). Numbers: `py
   ([notes/P3.10c](../../notes/P3.10c-button-callback-invoker.md)).
 - **Unverified:** only 800x600 was compared with the running game.
 - **Open:** painted, non-clickable parts of the battle screen (P5.1a).
+
+## Port menu
+
+`port/web/menu.html` offers players, the four campaigns and the four free-play modes
+([notes/P8.5f](../../notes/P8.5f-menus-campaign-modes.md)).
+
+- Level 1 of each campaign is open; winning level n opens n + 1. Locked levels are left out of the list
+  ([notes/P2.9a](../../notes/P2.9a-unlock-rule.md)).
+- Mission goals are fields of the level record; nine missions have a second stage
+  ([notes/P8.5f](../../notes/P8.5f-menus-campaign-modes.md)). **Unverified** at run time.
+- **Not wired:** the battle page does not yet start the chosen mission or record a win (P8.5fa).
