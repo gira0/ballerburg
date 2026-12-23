@@ -15,5 +15,6 @@ What exists:
 - `src/shotPhysics.ts`: the integer flight model of `notes/P7.2-shot-physics.md`. The collision test
   (0x4019b0) is not ported, so the caller supplies the number of ticks. Types 0x30, 0x33 and the spiral
   motion are not covered.
+- `src/levelView.ts` and `web/index.html`: draw one level (`notes/P8.5a-browser-level-view.md`). `npm run build` writes `dist/web/`; serve `dist/` over HTTP. Colours are placeholders, no game art.
 - `src/assetIndex.ts`, `src/assetsCli.ts`: run our Python extractors and write `assets.json`, an index
   of the decoded images by archive name. Level file names are shifted by one step (`notes/P2.4e-pln-tre-size-mismatch.md`).
