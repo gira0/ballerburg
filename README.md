@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**211 / 284 tasks done (74%)** `██████████████████████░░░░░░░░`
+**212 / 286 tasks done (74%)** `██████████████████████░░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -17,7 +17,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | P1 Static inventory | `██████████████░░░░░░` | 44/63 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `████████████████░░░░` | 36/44 |
 | P3 Program structure | `███████████████░░░░░` | 17/23 |
-| P4 Game logic | `████████████████░░░░` | 78/97 |
+| P4 Game logic | `████████████████░░░░` | 79/99 |
 | P5 UI & content | `███████████░░░░░░░░░` | 7/13 |
 | P6 Networking & side programs | `██████████████░░░░░░` | 13/18 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
@@ -273,6 +273,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P4.17` Magic: spell ids 0x6e..0x7d (9 normal, 4 queen, not 18), cost, effect code and targets
 - ⬜ `P4.17a` Spell effects open: Regen 0x70, queen spells 0x7a and 0x7d, sound links
 - ⬜ `P4.18` Unterstützen: find the action behind the label and what it does
+- ✅ `P4.18a` Unterstützen: menu entry, page state and list draw
+- ⬜ `P4.18b` Unterstützen: gold transfer click handler and fields
 - ⬜ `P4.19` Götterstatue (cell type 0x1c): effect on its owner and on the round end
 - ⬜ `P4.20` Computer opponent decision logic beyond statistics: planner, target and weapon choice, purchases
 - ⬜ `P4.21` Spielerverwaltung: create, select and delete player profiles and which record fields they set
