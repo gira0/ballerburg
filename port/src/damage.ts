@@ -6,10 +6,13 @@
 // (the full-durability table is the likely source, see FULL_DURABILITY; tracing its writer is P8.3ia).
 // Golden data (P7.5) is still missing.
 
-/** Direct-hit damage per hit type t = cost id - 0x22, table at 0x5356f0 (damage byte at +7, 10-byte records). */
+/**
+ * Direct-hit damage per hit type t = cost id - 0x22, table at 0x5356f0 (damage byte at +7, 10-byte records). The last
+ * one, 0x18, is the ball a rocket sheds (P8.3p).
+ */
 export const DIRECT_DAMAGE_TABLE_VA = 0x5356f0;
 export const DIRECT_DAMAGE: readonly number[] = [
-  12, 8, 12, 12, 12, 0, 0, 0, 0, 4, 4, 24, 16, 16, 1, 40, 16, 1, 40, 0, 32, 12, 32, 40,
+  12, 8, 12, 12, 12, 0, 0, 0, 0, 4, 4, 24, 16, 16, 1, 40, 16, 1, 40, 0, 32, 12, 32, 40, 24,
 ];
 
 /** Area damage per cell type: byte at 0x535190 + type (P8.3i; tools_src/cell_damage_tables.py --selfcheck). */
