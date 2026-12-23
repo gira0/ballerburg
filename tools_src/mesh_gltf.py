@@ -9,16 +9,23 @@
 #                primitive per material value, uint32 indices. The material is kept in
 #                primitive.extras.material; the id 8 table it indexes is not decoded.
 # Axes and units are the game's stored values (not verified against the renderer).
-# Chunk-format payloads (tags 0x80000002/3, P2.4n) are not converted; they are listed in index.json.
+# Chunk-format payloads (131, tags 0x80000001..0x8000000a; P8.2b) are converted as POSITION point clouds:
+#   POSITION  <- tag 0x80000002, SoA 4-vertex groups (decode_block in tools_src/chunk_block_positions.py,
+#                notes/P2.4p-block-reader.md; runtime-checked block identity)
+#   NORMAL    <- tag 0x80000003 when present (same SoA layout, same length as the positions; P2.4s)
+#   mode 0 (POINTS), no indices: the face stream of these models is not decoded (tags 0x80000005/6 are open).
+# The 2 payloads that fail both walks (object_mesh_list.classify) are listed under `skipped` with the
+# byte offset where the record walk breaks.
 #
 # Output (gitignored, default extracted_out/models/):
-#   <model>.gltf, <model>.bin for each record-format model, and index.json with counts per model.
+#   <model>.gltf, <model>.bin for each converted model, and index.json with counts per model.
 #
 # Usage (run with -I):
 #   python3 -I tools_src/mesh_gltf.py [cpr_out_dir] [--out DIR]
 #   python3 -I tools_src/mesh_gltf.py --selfcheck [cpr_out_dir]   (writes to a temp dir, asserts counts)
 import array
 import json
+import math
 import os
 import re
 import struct
@@ -40,6 +47,9 @@ def _load(name):
 
 oml = _load('object_mesh_list')
 mbl = _load('mesh_body_layout')
+cbp = _load('chunk_block_positions')
+cbn = _load('chunk_block_normals')
+cbs = _load('chunk_block_survey')
 
 
 def _u32_bytes(values):
@@ -165,6 +175,86 @@ def convert_one(d, name, stem):
             'primitives': len(prims)}
     return gltf, bytes(blob), info
 
+def failing_record_offset(d):
+    """Byte offset of the record header where oml.walk_records breaks (None if it walks)."""
+    p = 4
+    while True:
+        if p + 8 > len(d):
+            return p
+        rid, size = struct.unpack_from('<II', d, p)
+        if rid == oml.REC_END_ID:
+            return None if (size == 0 and p + 8 == len(d)) else p
+        padded = (size + 3) & ~3
+        if p + 8 + padded > len(d):
+            return p
+        p += 8 + padded
+
+
+def convert_chunk(d, name, stem):
+    """Return (gltf_dict, bin_bytes, info) for one chunk-format payload (tags 0x80000001..0x8000000a)."""
+    tags = cbs.blocks(d)
+    if 0x80000002 not in tags:
+        raise ValueError('no position block 0x80000002 in %s' % name)
+    pos_buf = tags[0x80000002]
+    pts = cbp.decode_block(pos_buf)             # raises unless whole 4-vertex groups
+    n = len(pts)
+    flat = [c for p in pts for c in p]
+    if not all(math.isfinite(c) for c in flat):
+        raise ValueError('non-finite position in %s' % name)
+    mins = [min(flat[i::3]) for i in range(3)] if n else [0.0, 0.0, 0.0]
+    maxs = [max(flat[i::3]) for i in range(3)] if n else [0.0, 0.0, 0.0]
+
+    nrm_buf = tags.get(0x80000003, b'')
+    nrm = None
+    if nrm_buf:
+        if len(nrm_buf) != len(pos_buf):
+            raise ValueError('normal block length %d != position %d in %s' % (len(nrm_buf), len(pos_buf), name))
+        nrm = cbn.decode_soa(nrm_buf)
+
+    blob = bytearray()
+    views, accessors = [], []
+
+    def add_view(data, target):
+        while len(blob) % 4:
+            blob.append(0)
+        off = len(blob)
+        blob.extend(data)
+        views.append({'buffer': 0, 'byteOffset': off, 'byteLength': len(data), 'target': target})
+        return len(views) - 1
+
+    def add_acc(view, count, atype, extra=None):
+        a = {'bufferView': view, 'componentType': 5126, 'count': count, 'type': atype}
+        if extra:
+            a.update(extra)
+        accessors.append(a)
+        return len(accessors) - 1
+
+    attrs = {}
+    v = add_view(struct.pack('<%df' % (3 * n), *flat), 34962)
+    attrs['POSITION'] = add_acc(v, n, 'VEC3', {'min': mins, 'max': maxs})
+    if nrm is not None:
+        nflat = [c for p in nrm for c in p]
+        v = add_view(struct.pack('<%df' % (3 * n), *nflat), 34962)
+        attrs['NORMAL'] = add_acc(v, n, 'VEC3')
+
+    gltf = {
+        'asset': {'version': '2.0', 'generator': 'ballerburg-port tools_src/mesh_gltf.py'},
+        'scene': 0,
+        'scenes': [{'nodes': [0]}],
+        'nodes': [{'mesh': 0, 'name': name}],
+        # mode 0 = POINTS: the face stream of chunk-format models is not decoded
+        'meshes': [{'name': name, 'primitives': [{'attributes': attrs, 'mode': 0,
+                                                  'extras': {'faces': 'not decoded'}}]}],
+        'accessors': accessors,
+        'bufferViews': views,
+        'buffers': [{'uri': stem + '.bin', 'byteLength': len(blob)}],
+        'extras': {'source': name, 'tags': sorted('0x%08x' % t for t in tags),
+                   'axes': 'game coordinates as stored (unverified)'},
+    }
+    info = {'kind': 'chunk', 'name': name, 'file': stem + '.gltf', 'vertices': n, 'triangles': 0,
+            'runs': 0, 'materials': [], 'uv': False, 'normals': nrm is not None, 'primitives': 1}
+    return gltf, bytes(blob), info
+
 
 def convert_all(in_dir, out_dir):
     items = oml.load(in_dir)
@@ -172,22 +262,32 @@ def convert_all(in_dir, out_dir):
     used = set()
     models, skipped = [], []
     for ext, name, d in items:
-        kind, _ = oml.classify(d)
-        if kind != 'record':
-            skipped.append({'name': name, 'kind': kind})
+        kind, detail = oml.classify(d)
+        if kind not in ('record', 'chunk'):
+            off = failing_record_offset(d)
+            skipped.append({'name': name, 'kind': kind, 'length': len(d), 'fail_offset': off,
+                            'detail': str(detail)})
             continue
         stem = _safe_stem(name, used)
-        gltf, blob, info = convert_one(d, name, stem)
+        if kind == 'record':
+            gltf, blob, info = convert_one(d, name, stem)
+            info['kind'] = 'record'
+        else:
+            gltf, blob, info = convert_chunk(d, name, stem)
         with open(os.path.join(out_dir, stem + '.bin'), 'wb') as f:
             f.write(blob)
         with open(os.path.join(out_dir, stem + '.gltf'), 'w', encoding='utf-8') as f:
             json.dump(gltf, f, indent=1)
         models.append(info)
     summary = {
-        'format': 'glTF 2.0 (.gltf + .bin per model; float32 attributes, uint32 indices)',
+        'format': 'glTF 2.0 (.gltf + .bin per model; float32 attributes; uint32 indices for record models, '
+                  'chunk models are POINTS without indices)',
         'models': models,
         'skipped': skipped,
-        'totals': {'models': len(models), 'vertices': sum(m['vertices'] for m in models),
+        'totals': {'models': len(models),
+                   'record_models': sum(1 for m in models if m['kind'] == 'record'),
+                   'chunk_models': sum(1 for m in models if m['kind'] == 'chunk'),
+                   'vertices': sum(m['vertices'] for m in models),
                    'triangles': sum(m['triangles'] for m in models),
                    'skipped': len(skipped)},
     }
@@ -207,9 +307,13 @@ def _read_gltf_check(out_dir, info):
     p = mesh['primitives'][0] if mesh['primitives'] else None
     if info['vertices'] and p is not None:
         assert acc[p['attributes']['POSITION']]['count'] == info['vertices'], info['name']
-        assert acc[p['attributes']['NORMAL']]['count'] == info['vertices'], info['name']
+        if 'NORMAL' in p['attributes']:
+            assert acc[p['attributes']['NORMAL']]['count'] == info['vertices'], info['name']
     tri = 0
     for prim in mesh['primitives']:
+        if 'indices' not in prim:           # chunk model: POINTS, no index stream
+            assert prim['mode'] == 0 and info['kind'] == 'chunk', info['name']
+            continue
         a = acc[prim['indices']]
         tri += a['count'] // 3
         v = g['bufferViews'][a['bufferView']]
@@ -230,21 +334,26 @@ def selfcheck(in_dir):
     s = convert_all(in_dir, tmp)
     t = s['totals']
     print(json.dumps({'totals': t, 'payload_kinds': kinds}, indent=1))
-    assert t['models'] == 476, t['models']                  # record-format payloads (P2.4m)
+    assert t['record_models'] == 476, t['record_models']   # record-format payloads (P2.4m)
     assert kinds.get('record', 0) == 476
+    assert t['chunk_models'] == 131 == kinds.get('chunk', 0), (t['chunk_models'], kinds)   # P8.2b
+    assert t['models'] == 607, t['models']
     # two payloads (Objects\Buildings\erfinder_z2.7DO, Objects\Wolken\wolkenlayer01_03.6do) fail both
-    # walks of P2.4i; they are reported as skipped, not converted (see notes/P8.2a-mesh-gltf.md)
+    # walks of P2.4i; they are reported as skipped with the failing record offset (12 and 28)
     assert kinds.get('other', 0) == 2, kinds
-    assert t['skipped'] == kinds.get('chunk', 0) + kinds.get('other', 0), (t['skipped'], kinds)
-    assert t['vertices'] == 63882 and t['triangles'] == 43945, (t['vertices'], t['triangles'])
+    assert t['skipped'] == 2 and sorted(x['fail_offset'] for x in s['skipped']) == [12, 28], s['skipped']
+    assert t['vertices'] == 86742 and t['triangles'] == 43945, (t['vertices'], t['triangles'])
+    chunk = [m for m in s['models'] if m['kind'] == 'chunk']
+    assert sum(m['vertices'] for m in chunk) == 22860, sum(m['vertices'] for m in chunk)
+    assert sum(1 for m in chunk if m['normals']) == 7 and all(m['triangles'] == 0 for m in chunk)
     v_sum = t_sum = 0
     for info in s['models']:
         v, tr = _read_gltf_check(tmp, info)
         v_sum += v
         t_sum += tr
-    assert v_sum == 63882 and t_sum == 43945
-    print('selfcheck ok (output in temp dir %s, %d models, %d chunk-format skipped)'
-          % (tmp, t['models'], t['skipped']))
+    assert v_sum == 86742 and t_sum == 43945, (v_sum, t_sum)
+    print('selfcheck ok (output in temp dir %s, %d models: %d record, %d chunk; %d skipped)'
+          % (tmp, t['models'], t['record_models'], t['chunk_models'], t['skipped']))
 
 
 def main(argv):
