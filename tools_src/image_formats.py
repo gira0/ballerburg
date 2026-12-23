@@ -126,10 +126,10 @@ def _selfcheck(root, out):
     rows, summary = run(root, out, verbose=False)
     bk = summary["by_kind_status"]
     # Counts observed on the local media (P2.4 notes). A change means the extractor or classifier changed.
-    # 186 raw slices: 182 at P2.4 plus 4 ATTRIBUTES records located later (cpr_extract.py names them)
+    # 186 raw slices of cpr_extract.py: 1 unlocated, 112 placeholder, 56 raw-text, 17 raw-table (P2.2k)
     assert summary["items"] == 2195 + 186, summary["items"]  # every entry and raw slice of Main.cpr
     assert bk.get("tga/ok", 0) == 428, bk
-    assert bk.get("other/skipped", 0) == 1121 and bk.get("attr/skipped", 0) == 463, bk
+    assert bk.get("other/skipped", 0) == 1120 and bk.get("attr/skipped", 0) == 464, bk
     assert not summary["failed"], summary["failed"]
     assert sum(v for k, v in bk.items() if k.endswith("/error")) == 0, bk
     jpeg_ok = bk.get("jpeg/ok", 0)

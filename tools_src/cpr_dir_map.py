@@ -1,17 +1,13 @@
-# P2.2f: Main.cpr directory walk that does not break, and the name <-> entry mapping.
+# P2.2f, P2.2k: Main.cpr header directory: name <-> entry mapping, every record decoded.
 #
-# Directory record (verified on Main.cpr, no REA):
-#   name\0 | u32 off | u32 size | u32 kind
-# The next record's name starts 12 bytes after the end of this record's kind dword (e + 12),
-# except for a chained entry (see below). `kind` is 2 for an LZ entry (header at off, one block),
-# 1 for a raw record (no LZ header), and for a chained entry it is S of the first block (0x1A00).
-#   * kind 2: header at off = (A, B, A, 1, W), stream data[off+20 : off+8+B], size == B+8.
-#   * kind 1: raw bytes at off, size bytes (no LZ header). Three such records in Main.cpr.
-#   * chained: the record is name\0 followed directly by the first block header at name_end+1
-#     (A, B, S, F, W). The chain is decoded with cpr_lz_chain.decode_chain; its last block ends
-#     exactly where the next record's name begins (plateau.101 -> plateau.102 at 0x1415C).
-# The old walk (cpr_list.py / read_directory) stopped at plateau.101 because it assumed kind 2
-# after every record. Its "shifted names" were this chained record, not a one-record shift.
+# Directory record, in the order Archiver.dll reads it (notes/P8.4ab-name-page-walk.md):
+#   u32 off | u32 size | u32 kind | name\0      first record at 0x30, the next one right after the NUL
+#   * kind 2: LZ entry at off. One block: header (A, B, A, 1, W), size == B+8. Several blocks (S = 0x1A00):
+#     decoded with cpr_lz_chain.decode_chain, size == chain extent + 4.
+#   * kind 1: raw bytes at off, size bytes (no LZ header).
+# Until P2.2k this tool started at the first NAME (0x3C) and gave each name the (off, size, kind) after it,
+# so name k had the data of name k+1. That reading needed a special case for the last record. It is kept as
+# walk_shifted only for the tools that compare the two orders (cpr_header_names, campaign_short_records).
 #
 # Usage (run with -I; game media stays out of git):
 #   python3 -I tools_src/cpr_dir_map.py <Main.cpr> [--csv FILE]
@@ -19,15 +15,22 @@
 import csv, os, re, struct, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from cpr_lz_decode import decode_lz  # noqa: E402
+from cpr_lz_decode import decode_lz, walk_header  # noqa: E402
 from cpr_lz_chain import decode_chain  # noqa: E402
 
 MAGIC = b'ASCARON_ARCHIVE V0.9'
+TOOLTIPS = 636       # offsets in ml_tooltipspointer.dat
+SHADING_BYTES = 1161  # unpacked size of every ShadingNN.dat
 NAME_RE = re.compile(rb'[A-Za-z][\x21-\x7e]{0,120}\x00')
 
 
 def walk(data):
-    """Walk the directory from 0x3C using the header count at 0x28. Returns a list of dicts."""
+    """Header records in the game's order. Returns (list of dicts, end of the walk)."""
+    return walk_header(data)
+
+
+def walk_shifted(data):
+    """The wrong order used before P2.2k (each name with the fields after it). For comparisons only."""
     assert data[:20] == MAGIC, 'bad magic'
     count = struct.unpack_from('<I', data, 0x28)[0]
     pos, recs = 0x3C, []
@@ -55,39 +58,28 @@ def walk(data):
 
 
 def classify(data, recs):
-    """Add decode results. LZ single: header check + decode to A. Raw: keep bytes."""
+    """Add class and decode results. One LZ block: header check + decode to A. Chain: decode. Raw: keep."""
     for r in recs:
-        if r['kind'] == 2:
-            off = r['off']
-            A, B, A2, F, W = struct.unpack_from('<IIIII', data, off)
-            ok = A2 == A and F == 1 and B + 8 == r['size']
-            r['class'] = 'lz' if ok else 'lz-bad-header'
-            if ok:
-                out, used, total = decode_lz(data[off + 20: off + 8 + B], A, W)
-                assert len(out) == A, f"{r['name']}: decoded {len(out)} != {A}"
-                r['A'] = A
-        elif r['kind'] == 1:
-            blob = data[r['off']: r['off'] + r['size']]
+        off = r['off']
+        if r['kind'] == 1:
+            blob = data[off: off + r['size']]
             r['class'] = 'raw-empty' if blob == b'\xff\xff\xff\xff' else 'raw'
+            r['_bytes'] = len(blob)
+            continue
+        assert r['kind'] == 2, f"{r['name']}: unknown kind {r['kind']}"
+        A, B, S, F, W = struct.unpack_from('<IIIII', data, off)
+        assert F == 1, f"{r['name']}: flag {F:#x}"
+        if S == A:
+            out, _used, _total = decode_lz(data[off + 20: off + 8 + B], A, W)
+            extent, r['class'] = B + 8, 'lz'
         else:
-            r['class'] = 'chain-embedded'
-    return recs
-
-
-def classify_chains(data, recs):
-    """kind-2 records whose header is a multi-block chain (S = 0x1A00): decode from off.
-    The record size is the chain extent rounded up to 16 bytes (checked)."""
-    for r in recs:
-        if r['kind'] == 2 and r['class'] == 'lz-bad-header':
-            out, blocks = decode_chain(data, r['off'])
-            end = blocks[-1]['off'] + 4 + blocks[-1]['B']
-            assert ((end + 15) & ~15) - r['off'] == r['size'], \
-                f"{r['name']}: chain extent {end - r['off']} vs size {r['size']}"
-            r['class'] = 'chain-at-off'
-            r['A'] = struct.unpack_from('<I', data, r['off'])[0]
-            r['blocks'] = len(blocks)
-            r['end'] = end
-            r['_bytes'] = len(out)
+            out, blocks = decode_chain(data, off)
+            extent = blocks[-1]['off'] + 4 + blocks[-1]['B'] - off + 4  # chain records count 4 bytes more
+            r['class'], r['blocks'] = 'chain', len(blocks)
+        assert len(out) == A, f"{r['name']}: decoded {len(out)} != {A}"
+        assert extent == r['size'], f"{r['name']}: extent {extent} vs size {r['size']}"
+        r['A'] = r['_bytes'] = A
+        r['_out'] = out
     return recs
 
 
@@ -101,24 +93,42 @@ def manifest(recs):
 def selfcheck(path):
     data = open(path, 'rb').read()
     recs, end = walk(data)
-    recs = classify_chains(data, classify(data, recs))
-    by = manifest(recs)
-    assert len(recs) == 113, len(recs)                        # header count 0x28 = 113
-    assert len({r['name'] for r in recs}) == 113, 'duplicate names'
-    assert by == {'lz': 108, 'chain-at-off': 1, 'chain-embedded': 1, 'raw': 2, 'raw-empty': 1}, by
-    emb = next(r for r in recs if r['class'] == 'chain-embedded')
-    assert emb['name'] == 'Data\\Plateaus\\plateau.101' and emb['A'] == 0x1244F
-    assert emb['blocks'] == 12 and emb['end'] == 0x9828 and emb['_bytes'] == 0x1244F
-    atoff = next(r for r in recs if r['class'] == 'chain-at-off')
-    assert atoff['name'] == 'Data\\ml_phrasenpointer.dat' and atoff['A'] == 0x79EA
-    assert atoff['blocks'] == 5 and atoff['_bytes'] == 0x79EA and atoff['size'] == 0x2970
-    lz = [r for r in recs if r['class'] == 'lz']
-    assert all(r['off'] >= 0x1000 for r in lz)
-    ml = next(r for r in recs if r['name'] == 'Data\\ml_phrasen.dat')
-    assert ml['off'] == 0x9840 and ml['size'] == 1680 and ml['A'] == 0xAB0
-    print(f'manifest: records=113 (count field 0x28) {by}')
-    print('chains: plateau.101 embedded (12 blocks, A=0x1244F); ml_phrasenpointer at 0x9EE0 (5 blocks, A=0x79EA)')
-    print(f'lz decoded to declared A: {len(lz)}/108; raw-empty Lv7_1_2 at 0x13D00 size 4 = FFFFFFFF')
+    by = manifest(classify(data, recs))
+    names = {r['name'].split('\\')[-1]: r for r in recs}
+    assert len(recs) == len(names) == 113, (len(recs), len(names))  # header count 0x28 = 113
+    assert end == recs[0]['off'] == 0x1020, hex(end)                # directory ends at the first body
+    assert by == {'lz': 108, 'chain': 2, 'raw': 2, 'raw-empty': 1}, by
+    # the bodies follow each other in record order, each in a slot of its size rounded up to 32 bytes
+    for a, b in zip(recs, recs[1:]):
+        assert b['off'] == a['off'] + ((a['size'] + 31) & ~31), (a['name'], b['name'])
+    # content checks that do not depend on the DLL reading: each pointer table indexes its own text
+    for text, pointer, count in (('ml_phrasen.dat', 'ml_phrasenpointer.dat', 684),
+                                 ('ml_tooltips.dat', 'ml_tooltipspointer.dat', TOOLTIPS)):
+        raw = names[pointer]['_out']
+        offs = struct.unpack('<%dI' % (len(raw) // 4), raw)
+        assert len(offs) == count and offs[0] == 0, (pointer, len(offs), offs[0])
+        assert all(a < b for a, b in zip(offs, offs[1:])) and offs[-1] < names[text]['A'], pointer
+        body = names[text]['_out']
+        assert all(body[o - 1] == 0 for o in offs[1:]), f'{pointer}: an offset is not a string start'
+    shading = [r for n, r in names.items() if n.startswith('Shading')]
+    assert len(shading) == 28 and {r['class'] for r in shading} == {'lz'}
+    assert {r['A'] for r in shading} == {SHADING_BYTES}, {r['A'] for r in shading}
+    sine = names['sinelist.dat']
+    assert (sine['off'], sine['size'], sine['class']) == (0xF240, 8192, 'raw')
+    plateaus = [n for n in names if n.startswith('plateau.')]
+    assert plateaus == ['plateau.-1', 'plateau.0', 'plateau.1', 'plateau.10', 'plateau.100', 'plateau.101']
+    assert names['plateau.-1']['class'] == 'raw-empty' and names['plateau.0']['class'] == 'raw'
+    for n in plateaus[1:]:   # one placement list each: ends with the only FF FF FF FF
+        p = names[n]
+        b = p['_out'] if p['kind'] == 2 else data[p['off']: p['off'] + p['size']]
+        words = struct.unpack('<%dI' % (len(b) // 4), b)
+        assert words.index(0xFFFFFFFF) == len(words) - 1, n
+    old, _ = walk_shifted(data)
+    moved = sum(1 for a, b in zip(old, recs) if a['off'] != b['off'])
+    assert moved == 113, moved
+    print(f'manifest: records=113 (count field 0x28) {by}, decoded {sum(r["_bytes"] for r in recs)} bytes')
+    print(f'walk ends at {end:#x} = first body; bodies contiguous in record order; {moved} names moved by P2.2k')
+    print(f'text tables: 684 and {TOOLTIPS} offsets, all string starts; 28 Shading tables of {SHADING_BYTES} bytes')
     print('selfcheck ok')
 
 
@@ -129,7 +139,7 @@ def main(argv):
     path = argv[1]
     data = open(path, 'rb').read()
     recs, end = walk(data)
-    recs = classify_chains(data, classify(data, recs))
+    recs = classify(data, recs)
     if '--csv' in argv:
         with open(argv[argv.index('--csv') + 1], 'w', newline='') as f:
             w = csv.writer(f)

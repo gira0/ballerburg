@@ -1,1 +1,1 @@
-{"t": "Read the CPR header directory in the game's order in read_directory, cpr_dir_map and cpr_extract; recheck Shading and plateau.-1 to 101 names in port assets", "s": "todo", "p": 1}
+{"t": "Read the CPR header directory in the game's order in read_directory, cpr_dir_map and cpr_extract; recheck Shading and plateau.-1 to 101 names in port assets", "s": "done", "p": 1}
