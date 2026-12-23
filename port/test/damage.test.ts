@@ -9,6 +9,7 @@ import {
   FULL_DURABILITY,
   applyAreaHit,
   applyDamage,
+  startingDurability,
   areaDamageForType,
   fullDurability,
   isBelowHalfDurability,
@@ -136,4 +137,12 @@ test('full durability per type and the half-durability threshold (full >> 1)', (
   assert.equal(isBelowHalfDurability(64, 14), false); // not below 64
   // a type with full durability 0 is always "below half" only for durability 0 and above: 0 < 0 is false
   assert.equal(isBelowHalfDurability(0, 40), false);
+});
+
+test('starting durability of a new cell is FULL_DURABILITY[type] when slot +0x1e is 0 (EXE 0x408100)', () => {
+  for (const type of [0, 5, 12, 14, 16, 29, 36, 53, 63]) {
+    assert.equal(startingDurability(type, 0), fullDurability(type));
+  }
+  assert.equal(startingDurability(14, 0x1000), 0);
+  assert.equal(startingDurability(29, 1), 0);
 });
