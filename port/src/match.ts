@@ -204,6 +204,11 @@ export function fire(m: Match, side: number, rec: ShotRecord, hitType: number): 
     m.events.push({ type: 'shot-miss', side });
     return null;
   }
+  return strike(m, side, hit, hitType);
+}
+
+/** Direct hit on one cell: durability, removal, event and round check. */
+function strike(m: Match, side: number, hit: { target: number; cell: number }, hitType: number): HitReport {
   const cell = m.sides[hit.target]!.cells[hit.cell]!;
   const before = cell.durability;
   const r = applyDirectHit(before, hitType);
@@ -215,6 +220,42 @@ export function fire(m: Match, side: number, rec: ShotRecord, hitType: number): 
   m.events.push({ type: 'hit', side, ...report });
   checkRound(m);
   return report;
+}
+
+/** Column or row of a view cell whose origin is the level's centre (view cell 64 = world 0). */
+export const VIEW_CENTRE = 64;
+
+/**
+ * The shot of the page (aim.ts flight) resolved against the castles: `cells` are the view cells the shot passed,
+ * in order, ending at its terrain hit. The first cell that holds a live cell of another side takes the hit. Own
+ * cells are never hit (no friendly fire). Returns null when the shot passes no enemy cell (a miss).
+ */
+export function resolvePath(m: Match, side: number, cells: readonly (readonly [number, number])[], hitType: number): HitReport | null {
+  if (m.result.over) throw new Error('match is over');
+  assertOnTurn(m, side);
+  for (const [col, row] of cells) {
+    const x = (col - VIEW_CENTRE) * CELL + CELL / 2;
+    const z = (row - VIEW_CENTRE) * CELL + CELL / 2;
+    const hit = findEnemyCell(m, side, x, z);
+    if (hit !== null) return strike(m, side, hit, hitType);
+  }
+  m.events.push({ type: 'shot-miss', side });
+  return null;
+}
+
+/** Live cell of a side other than `shooter` whose square contains (x, z). */
+export function findEnemyCell(m: Match, shooter: number, x: number, z: number): { target: number; cell: number } | null {
+  for (let s = 0; s < m.sides.length; s++) {
+    if (s === shooter || m.turn.alive[s] === false) continue;
+    const cells = m.sides[s]!.cells;
+    for (let c = 0; c < cells.length; c++) {
+      const cell = cells[c]!;
+      if (cell.alive && x >= cell.x && x < cell.x + CELL && z >= cell.z && z < cell.z + CELL) {
+        return { target: s, cell: c };
+      }
+    }
+  }
+  return null;
 }
 
 /** Live cell whose square contains (x, z), searched side by side in order. UNVERIFIED lookup (see header). */

@@ -10,7 +10,14 @@
   canvas:focus { outline: 2px solid #6aa3ff; }
   #status, #readout { margin: 0.5rem 0; min-height: 1.2em; }
   code { background: #2a2d34; padding: 0 0.25rem; }
-  select:disabled { opacity: 0.5; }
+  select:disabled, button:disabled { opacity: 0.5; }
+  #hud { font-weight: 600; margin: 0.5rem 0; }
+  #result { color: #ffd21f; font-weight: 600; min-height: 1.2em; }
+  #log { font-family: ui-monospace, monospace; font-size: 0.9rem; max-height: 14rem; overflow-y: auto;
+    background: #22252b; border: 1px solid #333; padding: 0.4rem 0.8rem; margin: 0.5rem 0; min-height: 3rem; }
+  #log div { margin: 0.1rem 0; }
+  .panel { background: #22252b; border: 1px solid #333; padding: 0.5rem 0.8rem; margin: 0.5rem 0; display: inline-block; }
+  button { margin-right: 0.3rem; }
 </style>
 </head>
 <body>
@@ -27,6 +34,24 @@ Files are read here in your browser and never uploaded.<br>
 <div id="status">Choose the cpr folder to load a level.</div>
 <canvas id="view" width="128" height="128" tabindex="0"></canvas>
 <div id="readout"></div>
+
+<h2>Match (P8.5e)</h2>
+<p>Placeholder art and rules: you are the left castle (blue), the CPU the right one (red). Your turn ends when you fire or pass.
+Turns run at once, not in real time. Castle cells are placeholders from a fixed pattern (P8.5ea). Your side's
+gold and buildings come from the economy table, starting values are placeholders.</p>
+<p>
+  <button id="start" disabled>Start match</button>
+  <button id="restart" disabled>Restart</button>
+</p>
+<div class="panel">
+  <div>Weapon: <select id="weapon" disabled></select>
+  <button id="fire" disabled>Fire (Space)</button>
+  <button id="pass" disabled>Pass</button></div>
+  <div>Buy: <select id="buy" disabled></select> <button id="buyBtn" disabled>Buy</button></div>
+</div>
+<div id="hud"></div>
+<div id="result"></div>
+<div id="log"></div>
 <p>Keys: &larr; &rarr; heading, &uarr; &darr; elevation, <code>[</code> <code>]</code> power, Space or Enter fires.
 Mouse: move over the level to aim, click to fire.</p>
 <script type="module">
@@ -36,6 +61,10 @@ Mouse: move over the level to aim, click to fire.</p>
   import { loadCollisionTables } from '../src/collision.js';
   import { START_CELL, clampAim, flight, headingToward, SHOT_TYPE } from '../src/aim.js';
   import { findLevels, relativeKey } from '../src/assetFolder.js';
+  import {
+    HUMAN, CPU, WEAPONS, newGame, humanShot, pass as passTurn, buy, buildChoices, aimAt, status as matchStatus,
+    freshEvents, viewCellOf, START_CASH,
+  } from '../src/play.js';
 
   const status = document.getElementById('status');
   const readout = document.getElementById('readout');
@@ -55,6 +84,10 @@ Mouse: move over the level to aim, click to fire.</p>
   let aim = { heading: 2048, elevation: 300, power: 20 };
   let fired = null; // last shot
   let pointer = null; // cell under the mouse
+  let game = null; // the match (play.ts), null until Start match
+  const $ = (id) => document.getElementById(id);
+  const weaponSelect = $('weapon');
+  const buySelect = $('buy');
 
   const paint = (cells, colour) => {
     ctx.fillStyle = colour;
@@ -65,6 +98,7 @@ Mouse: move over the level to aim, click to fire.</p>
     if (!picture) return;
     ctx.putImageData(picture, 0, 0);
     if (ready()) paint(flight(tables, terrain, aim).cells, 'rgba(255, 255, 255, 0.45)');
+    if (game) paintCastles();
     if (fired) paint(fired.cells, '#ff5050');
     paint([START_CELL], '#ffd21f');
     const deg = (v, full) => ((v / full) * 360).toFixed(1);
@@ -72,11 +106,93 @@ Mouse: move over the level to aim, click to fire.</p>
     readout.textContent = `heading ${deg(aim.heading, 4096)}°, elevation ${deg(aim.elevation, 4096)}°, power ${aim.power}`
       + (fired ? `. Last shot: ${fired.cells.length} cells, ${how[fired.end]} after ${fired.ticks} ticks.` : '')
       + (ready() ? '' : ' Choose your Ballerburg.exe to fire.');
+    updateMatch();
+  }
+
+  // Castle cells of the match: placeholder colours, dead cells are not drawn (play.ts).
+  function paintCastles() {
+    for (const side of [0, 1]) {
+      const colour = side === 0 ? '#4f8cff' : '#e0524c';
+      for (const cell of game.match.sides[side].cells) {
+        if (!cell.alive) continue;
+        const [c, r] = viewCellOf(cell);
+        paint([[c, r]], colour);
+      }
+    }
+  }
+
+  function updateMatch() {
+    const playing = game !== null;
+    const s = playing ? matchStatus(game) : null;
+    const myTurn = playing && !s.over && s.current === HUMAN;
+    $('start').disabled = !ready();
+    $('restart').disabled = !playing;
+    weaponSelect.disabled = !myTurn;
+    $('fire').disabled = !myTurn;
+    $('pass').disabled = !myTurn;
+    buySelect.disabled = !myTurn;
+    $('buyBtn').disabled = !myTurn;
+    $('hud').textContent = playing
+      ? `Turn ${s.turn}: ${s.current === HUMAN ? 'your move' : 'CPU move'}. Gold ${s.cash}. `
+        + `Palace: you ${s.palaceHp[0]}, CPU ${s.palaceHp[1]}. Cells: you ${s.cellsAlive[0]}, CPU ${s.cellsAlive[1]}. `
+        + `Shots: you ${s.fired[0]}, CPU ${s.fired[1]}.`
+      : '';
+    $('result').textContent = playing ? s.result : '';
+  }
+
+  function logLines(lines) {
+    const log = $('log');
+    for (const line of lines) {
+      const div = document.createElement('div');
+      div.textContent = line;
+      log.appendChild(div);
+    }
+    while (log.childElementCount > 60) log.firstElementChild.remove();
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function startMatch() {
+    if (!ready()) return;
+    game = newGame(terrain, tables);
+    fired = null;
+    $('log').innerHTML = '';
+    logLines([`Match started with ${START_CASH} gold each.`]);
+    status.textContent = `Match on ${levelSelect.value}. Choose a weapon, aim, and fire.`;
+    draw();
+  }
+
+  function fireMatch(weapon) {
+    if (game === null || matchStatus(game).over || matchStatus(game).current !== HUMAN) return;
+    const outcome = humanShot(game, weapon, aim);
+    fired = outcome.flight;
+    logLines(freshEvents(game));
+    const s = matchStatus(game);
+    if (s.over) status.textContent = `Round over. ${s.result}`;
+    draw();
+  }
+
+  function passMatch() {
+    if (game === null || matchStatus(game).over || matchStatus(game).current !== HUMAN) return;
+    passTurn(game);
+    logLines(freshEvents(game));
+    draw();
+  }
+
+  function buyMatch() {
+    if (game === null) return;
+    const type = Number(buySelect.value);
+    const r = buy(game, type);
+    logLines([r.ok ? `Bought type ${type}.` : `Cannot buy: ${r.reason}`]);
+    draw();
   }
 
   const ready = () => tables !== null && terrain !== null;
 
   function fire() {
+    if (game !== null) {
+      fireMatch(Number(weaponSelect.value));
+      return;
+    }
     if (!ready()) return;
     fired = flight(tables, terrain, aim);
     draw();
@@ -151,6 +267,34 @@ Mouse: move over the level to aim, click to fire.</p>
 
   levelSelect.addEventListener('change', () => loadLevel(levelSelect.value));
 
+  for (const w of WEAPONS) weaponSelect.add(new Option(`${w.name} (type 0x${w.type.toString(16)})`, w.type));
+  for (const b of buildChoices()) buySelect.add(new Option(`${b.model.replace(/_z0\.7do$|\.7do$/, '')}: ${b.cost} gold`, b.type));
+  $('start').addEventListener('click', startMatch);
+  $('restart').addEventListener('click', startMatch);
+  $('fire').addEventListener('click', fire);
+  $('pass').addEventListener('click', passMatch);
+  $('buyBtn').addEventListener('click', buyMatch);
+
+  // Scripted play for the headless smoke test (scripts/play-smoke.cjs): the same calls the buttons make.
+  window.ballerburgPlay = {
+    start: startMatch,
+    state: () => (game ? matchStatus(game) : null),
+    weapons: WEAPONS,
+    aimAtCpu(weapon) {
+      if (game === null) throw new Error('no match');
+      const target = viewCellOf(game.match.sides[CPU].cells[0]);
+      aim = aimAt(game, target, weapon);
+      draw();
+      return aim;
+    },
+    fire(weapon) {
+      weaponSelect.value = String(weapon);
+      fireMatch(weapon);
+      return matchStatus(game);
+    },
+    log: () => [...$('log').children].map((d) => d.textContent),
+  };
+
   async function readEntry(path) {
     const file = files.get(folderBase + path);
     if (!file) throw new Error(`${folderBase + path} is not in the folder`);
@@ -163,6 +307,8 @@ Mouse: move over the level to aim, click to fire.</p>
     picture = null;
     terrain = null;
     fired = null;
+    game = null;
+    $('log').innerHTML = '';
     status.textContent = `loading ${id} ...`;
     try {
       const [hmm, him] = await Promise.all([readEntry(pair.hmm), readEntry(pair.him)]);
