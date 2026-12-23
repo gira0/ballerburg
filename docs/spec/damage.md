@@ -13,7 +13,8 @@
   castle cells only ([P4.4b](../../notes/P4.4b-castle-cell-damage-path.md)).
 - Area damage per cell type is the full 64-byte table at 0x535190; the reduction applies only to values above 1
   (0x405939..0x40594c). Full durability per type is the table at 0x53516c; a cell below half of it (`>> 1`) takes
-  the half-durability branch (0x403c80 direct, 0x405a06 area). Read in [P8.3i](../../notes/P8.3i-area-table-durability.md).
+  the half-durability branch (0x403c80 direct, 0x405a06 area). Read in [P8.3i](../../notes/P8.3i-area-table-durability.md). The caller walk 0x405670 that visits the cells is open (P8.3la).
+- Area hit with zero damage skips the cell (0x405950 `je 0x405bdb`), even at durability 0; direct hit with zero damage removes a cell at durability 0 ([P8.3l](../../notes/P8.3l-area-hit-port.md)).
 - Ported: `port/src/damage.ts` (tables, `applyDirectHit`, `applyAreaHit`, `isBelowHalfDurability`), tests in
   `port/test/damage.test.ts`, table reader `tools_src/cell_damage_tables.py --selfcheck`.
 - Hits of other classes use the 10-byte records at 0x5356f0
