@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  START_CELL, START_HEIGHT, clampAim, cellToWorld, flight, headingToward, startPoint, worldToCell, UNITS_PER_CELL,
+  START_CELL, BLOCK_HEIGHT, clampAim, matchGravity, startHeight, cellToWorld, flight, headingToward, startPoint, worldToCell, UNITS_PER_CELL,
   ELEVATION_MAX, POWER_MAX,
 } from '../src/aim.js';
 import { HEIGHT_COUNT, FLAG_COUNT, type CollisionTables } from '../src/collision.js';
 import type { ShotTables } from '../src/shotPhysics.js';
 
 // synthetic tables only, no game bytes: no drag, speed 60
-const tables: ShotTables = { speed: () => 60, drag: () => ({ num: 0, den: 1 }) };
+const tables: ShotTables = { speed: () => 60, drag: () => ({ num: 0, den: 1 }), muzzle: () => 130, elevation: () => 418 };
 
 /** Flat terrain at surface height h (game sign, y grows downwards). */
 function flatTerrain(h = 0): CollisionTables {
@@ -50,12 +50,29 @@ test('cell and world mapping round-trips through cell centres (1024 units per ce
   assert.equal(UNITS_PER_CELL, 1024);
 });
 
-test('the start point is START_HEIGHT above the terrain under the start cell', () => {
+test('power is limited to 1..255 as in the game', () => {
+  assert.equal(POWER_MAX, 255);
+  assert.equal(clampAim({ heading: 0, elevation: 0, power: 83 }).power, 83);
+  assert.equal(clampAim({ heading: 0, elevation: 0, power: 300 }).power, 255);
+  assert.equal(clampAim({ heading: 0, elevation: 0, power: 0 }).power, 1);
+});
+
+test('the gravity of a match is 33..40, every value from the low three bits', () => {
+  const seen = new Set(Array.from({ length: 32768 }, (_, r) => matchGravity(r)));
+  assert.deepEqual([...seen].sort((a, b) => a - b), [33, 34, 35, 36, 37, 38, 39, 40]);
+});
+
+test('only type 0x2f starts on top of a castle block', () => {
+  assert.equal(startHeight(tables, 0x24), 130);
+  assert.equal(startHeight(tables, 0x2f), 130 + BLOCK_HEIGHT);
+});
+
+test('the start point is the given height above the terrain under the start cell', () => {
   const t = wallTerrain(100, -5000);
-  const [x, y, z] = startPoint(t);
-  assert.equal(y, 0 - START_HEIGHT);
+  const [x, y, z] = startPoint(t, 330);
+  assert.equal(y, -330);
   assert.deepEqual(worldToCell(x, z), START_CELL);
-  assert.equal(startPoint(flat)[1], -START_HEIGHT);
+  assert.equal(startPoint(flat, 1005)[1], -1005);
   // the start cell lies inside the int16 world with room on every side
   assert.ok(START_CELL[0] >= 33 && START_CELL[0] <= 94 && START_CELL[1] >= 33 && START_CELL[1] <= 94);
 });

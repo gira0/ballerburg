@@ -10,8 +10,6 @@ import type { CollisionTables } from './collision.js';
 import type { ShotTables } from './shotPhysics.js';
 
 const TURN = 4096;
-/** Normal elevation in 1/4096 turns (about 37 degrees): the median of every band in ai_stats.json. */
-export const ELEVATION_NORMAL = 418;
 /** High arc used for the occasional lob. Only its chance per salvo is fitted. */
 export const ELEVATION_LOB = 3500;
 
@@ -42,7 +40,7 @@ export interface LevelParams {
   headingSd: number;
   /** Standard deviation of the power noise, power units. Fitted, not decoded. */
   powerSd: number;
-  /** Chance per salvo of a lob (ELEVATION_LOB instead of ELEVATION_NORMAL). */
+  /** Chance per salvo of a lob (ELEVATION_LOB instead of the weapon's own elevation). */
   lobChance: number;
 }
 
@@ -79,9 +77,13 @@ export function landingCell(f: Flight): [number, number] {
 export function solvePower(
   tables: ShotTables, terrain: CollisionTables, heading: number, elevation: number,
   target: readonly [number, number], from: readonly [number, number] = START_CELL, type?: number,
+  gravity: number = GRAVITY,
 ): number {
+  let left = false; // the last shot tried left the view
   const miss = (power: number): number => {
-    const [c, r] = landingCell(flight(tables, terrain, { heading, elevation, power }, GRAVITY, from, type));
+    const f = flight(tables, terrain, { heading, elevation, power }, gravity, from, type);
+    left = f.end === 'left-view';
+    const [c, r] = landingCell(f);
     return (c - target[0]) ** 2 + (r - target[1]) ** 2;
   };
   // coarse scan, then the cells next to the best coarse power
@@ -90,6 +92,7 @@ export function solvePower(
   for (let p = POWER_MIN; p <= POWER_MAX; p += 3) {
     const m = miss(p);
     if (m < bestMiss) { bestMiss = m; best = p; }
+    if (left) break; // more power only leaves the view earlier
   }
   for (let p = Math.max(POWER_MIN, best - 2); p <= Math.min(POWER_MAX, best + 2); p++) {
     const m = miss(p);
@@ -116,6 +119,7 @@ export class ComputerOpponent {
     private readonly rng: Lcg,
     private readonly tables: ShotTables,
     private readonly from: readonly [number, number] = START_CELL,
+    private readonly gravity: number = GRAVITY,
   ) {
     this.params = levelParams(level);
   }
@@ -125,15 +129,16 @@ export class ComputerOpponent {
     const toTarget = headingToward(this.from, target) ?? 0;
     if (this.planned === undefined) this.planned = toTarget;
     const planned = this.planned;
-    const elevation = this.rng.unit() < this.params.lobChance ? ELEVATION_LOB : ELEVATION_NORMAL;
+    const lob = this.rng.unit() < this.params.lobChance;
     const weapon = pickWeapon(this.rng);
-    const power = solvePower(this.tables, terrain, planned, elevation, target, this.from, weapon);
+    const elevation = lob ? ELEVATION_LOB : this.tables.elevation(weapon);
+    const power = solvePower(this.tables, terrain, planned, elevation, target, this.from, weapon, this.gravity);
     const aim = clampAim({
       heading: planned + this.rng.gauss(this.params.headingSd),
       elevation,
       power: power + this.rng.gauss(this.params.powerSd),
     });
-    const f = flight(this.tables, terrain, aim, GRAVITY, this.from, weapon);
+    const f = flight(this.tables, terrain, aim, this.gravity, this.from, weapon);
     const landing = landingCell(f);
     // correction from the impact: a quarter of the heading error, clamped to +-127 (P4.7c)
     const seen = headingToward(this.from, landing);

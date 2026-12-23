@@ -21,7 +21,7 @@ const doc: CastleDoc = {
     },
   ],
 };
-const shots: ShotTables = { speed: () => 60, drag: () => ({ num: 0, den: 1 }) };
+const shots: ShotTables = { speed: () => 60, drag: () => ({ num: 0, den: 1 }), muzzle: () => 130, elevation: () => 418 };
 function flat(h = 0): CollisionTables {
   return { heights: new Int16Array(HEIGHT_COUNT).fill(h), flags: new Uint8Array(FLAG_COUNT) };
 }
