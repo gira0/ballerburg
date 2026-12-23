@@ -18,8 +18,8 @@ test('levels pair a .pln grid with its .hmm flags, sorted numerically (P8.7aa ga
     rec('Data\\ml_phrasen.dat'),
   ];
   assert.deepEqual(levelPairs(records), [
-    { id: 'Level2', hmm: 'entries/c.bin', him: 'entries/d.bin' },
-    { id: 'Level10', hmm: 'entries/a.bin', him: 'entries/b.bin' },
+    { id: 'Level2', grid: 'entries/c.bin', flags: 'entries/d.bin' },
+    { id: 'Level10', grid: 'entries/a.bin', flags: 'entries/b.bin' },
   ]);
 });
 
@@ -49,7 +49,7 @@ test('the cpr folder is found from a picked folder one level up', () => {
     ['cpr/manifest.json', manifest],
   ]);
   const found = findLevels(keys, manifests);
-  assert.deepEqual(found, { base: 'cpr/', pairs: [{ id: 'Level00', hmm: 'entries/h.bin', him: 'entries/i.bin' }] });
+  assert.deepEqual(found, { base: 'cpr/', pairs: [{ id: 'Level00', grid: 'entries/h.bin', flags: 'entries/i.bin' }] });
 });
 
 test('the cpr folder itself can be picked', () => {
