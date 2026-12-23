@@ -7,7 +7,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { START_CELL, POWER_MAX, cellToWorld, startHeight, worldToCell } from '../dist/src/aim.js';
-import { ComputerOpponent, Lcg, headingDiff, solvePower } from '../dist/src/computerOpponent.js';
+import { ComputerOpponent, Lcg, solvePower } from '../dist/src/computerOpponent.js';
+import { aimMetrics, median as med } from '../dist/test/aimMetrics.js';
 import { loadCollisionTables, surfaceAt } from '../dist/src/collision.js';
 import { readShotTables } from '../dist/src/shotPhysics.js';
 import { anchorCell, parseCastleDoc } from '../dist/src/castles.js';
@@ -24,7 +25,6 @@ const doc = parseCastleDoc(json(`${base}castles.json`));
 
 // Speed, drag, muzzle height and elevation per weapon type from the local EXE.
 const tables = readShotTables(new Uint8Array(readFileSync(`${ROOT}extracted/exe/Ballerburg.exe`)));
-const med = (xs) => xs.slice().sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 
 // The loader's reads: Level%.2d.pln (heights) and Level%.2d.hmm (flags).
 const files = new Map(json(`${base}manifest.json`).records.filter((r) => r.file).map((r) => [r.name, base + r.file]));
@@ -63,19 +63,10 @@ function phys0() { return json(`${ROOT}tools_src/golden/shots.json`).filter((s) 
 function run(terrain, level, seed, from, to) {
   const cpu = new ComputerOpponent(level, new Lcg(seed ^ 0x5a5a), tables, from);
   const shots = Array.from({ length: 40 }, () => cpu.fire(terrain, to));
-  const hc = [], ls = [];
-  for (let i = 1; i < shots.length; i++) {
-    hc.push(Math.abs(headingDiff(shots[i].aim.heading, shots[i - 1].aim.heading)));
-    const [x0, z0] = cellToWorld(...shots[i - 1].landing), [x1, z1] = cellToWorld(...shots[i].landing);
-    ls.push(Math.hypot(x1 - x0, z1 - z0));
-  }
   const tgt = cellToWorld(...to);
   return {
-    median_power: med(shots.map((s) => s.aim.power)),
-    median_elev: med(shots.map((s) => s.aim.elevation)),
-    median_heading_change: med(hc),
-    median_landing_shift: med(ls),
-    miss: med(shots.map((s) => { const w = cellToWorld(...s.landing); return Math.hypot(w[0] - tgt[0], w[1] - tgt[1]); })),
+    ...aimMetrics(shots),
+    miss: med(shots.map((s) => Math.hypot(s.flight.impact[0] - tgt[0], s.flight.impact[2] - tgt[1]))),
     capped: shots.filter((s) => s.aim.power === POWER_MAX).length / shots.length,
   };
 }
