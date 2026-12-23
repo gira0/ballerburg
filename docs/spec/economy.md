@@ -26,12 +26,20 @@
   ([P4.6g](../../notes/P4.6g-building-types-14-23.md)).
 - The build menu stores the id and the buy handler queues it
   ([P4.6j](../../notes/P4.6j-menu-to-placement.md)).
-- Research (Waffenausbau) uses cost ids 106 to 108, not 14 and 23
-  ([P4.6h](../../notes/P4.6h-research-cost-ids.md)).
+- Research (Waffenausbau) uses cost ids 106 to 109, not 14 and 23 (108 from
+  [P4.6h](../../notes/P4.6h-research-cost-ids.md); 109 from the completion switch in
+  [P4.14](../../notes/P4.14-research-effects.md)).
+- Mauerausbau (id 91) at completion clears the basic wall ids 0-5 and tower 12 from the per-level
+  allowed-build mask 0x23999b4 (`& 0x3fffefc0`). A new wall job gets class +6 only while the castle's
+  research bit 0x2 is set (the only reader, 0x40868a). Existing walls are not rewritten at completion
+  ([P4.14a](../../notes/P4.14a-wall-aim-counters.md)).
+- Weapon cap: placement is refused when cap (0x237f497) <= WEAPON_ADDED (0x237f496) + WEAPON_REMOVED
+  (0x237f495); both counters are per player, stride 0x160c ([P4.14a](../../notes/P4.14a-wall-aim-counters.md)).
 - Weapon names for ids from 0x22 up: [P4.6l](../../notes/P4.6l-cost-ids-34-53-names.md).
 
 ## Unverified or open
 - Income is not traced ([P4.6](../../notes/P4.6-economy-gold.md)).
+- Start value and meaning of WEAPON_REMOVED (0x237f495) at turn start: runtime only (P7).
 - Gold cap 2000 without a Schatzkammer, tax 40 %, up to 10 peasants per farm: manual only
   ([P0.4](../../notes/P0.4-manual-readme.md), task P4.22).
 - Repair or sale (0x486db0) and the second money pool are inferred ([P4.6](../../notes/P4.6-economy-gold.md)).
