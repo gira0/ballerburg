@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**389 / 455 tasks done (85%)** `██████████████████████████░░░░`
+**391 / 458 tasks done (85%)** `██████████████████████████░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -15,13 +15,13 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
 | P1 Static inventory | `██████████████████░░` | 72/81 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 56/62 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 57/63 |
 | P3 Program structure | `███████████████████░` | 27/29 |
 | P4 Game logic | `█████████████████░░░` | 113/134 |
 | P5 UI & content | `██████████████████░░` | 24/27 |
 | P6 Networking & side programs | `████████████████░░░░` | 18/22 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `████████████████░░░░` | 66/84 |
+| P8 Port | `████████████████░░░░` | 67/86 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -132,8 +132,9 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P2.2h` Map the second Main.cpr name table at 0x1415C (plateau.102 to plateau.199, not counted by header 0x28)
 - ✅ `P2.2i` Name the Main.cpr records in the page at 0x8489xxx that the directory walk misses (30 WeaponFX names)
 - ✅ `P2.2j` Name Main.cpr WeaponFX entries via the flat name page at 0x8489620 in the extractor
-- ⬜ `P2.2k` Read the CPR header directory in the game's order in read_directory, cpr_dir_map and cpr_extract; recheck Shading and plateau.-1 to 101 names in port assets
+- ✅ `P2.2k` Read the CPR header directory in the game's order in read_directory, cpr_dir_map and cpr_extract; recheck Shading and plateau.-1 to 101 names in port assets
 - ⬜ `P2.2l` Main.cpr extractor misses name pages 0x1776400 and 0x2ab9ee0 (180 records, first record kind 1)
+- ⬜ `P2.2m` 26 selfchecks still expect the record names from before P8.7aa (126 plateau lists, 132 .6do files, Level names one off); update the numbers and the tools that read plateau.99 by the old order
 - ✅ `P2.3` Extractor tool (Python) for .cpr archives. Done = every directory entry extracted, manifest of counts/sizes checked against the directory, --selfcheck asserts it
 - ✅ `P2.3b` Locate the 142 MB of Main.cpr outside every LZ/chain entry (0x40F6608, 0x10B05A4, ...) and the 4 directory records that match no entry (Shading27.dat, Lv7_1_2.odn, plateau.-1, plateau.101)
 - ✅ `P2.3c` Resolve the 3 name records that straddle a name page end
@@ -501,6 +502,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.4ac` Trace the archive name-lookup compare (cpr_OpenFile by name) to confirm the record order it uses
 - ✅ `P8.4ad` Find the writer of the Archiver name table at archive+0x28 (buckets +0x44): which record's off/size each name gets
 - ✅ `P8.4ae` Check installer archiver.dll table writer and record order against root copy
+- ✅ `P8.4b` Port: play the game's sound effects and music in the browser match, from the user's own files
+- ⬜ `P8.4c` Port: play the speech clips in the browser match (destruction and hit lines of P5.6c section 4)
 - ⬜ `P8.5` Single-player playable end to end; accept only with golden vectors green plus a headless smoke test that plays a full match
 - ✅ `P8.5a` Port: draw one level in the browser from the user's own converted .hmm data
 - ✅ `P8.5b` Port page: mouse or key input on the drawn level, no game art (follow-up to P8.5a)
