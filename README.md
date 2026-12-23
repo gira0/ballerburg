@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**251 / 336 tasks done (74%)** `██████████████████████░░░░░░░░`
+**252 / 337 tasks done (74%)** `██████████████████████░░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -17,7 +17,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | P1 Static inventory | `██████████████░░░░░░` | 52/73 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 44/53 |
 | P3 Program structure | `███████████████░░░░░` | 20/26 |
-| P4 Game logic | `████████████████░░░░` | 90/115 |
+| P4 Game logic | `████████████████░░░░` | 91/116 |
 | P5 UI & content | `████████████░░░░░░░░` | 10/16 |
 | P6 Networking & side programs | `███████████████░░░░░` | 14/19 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
@@ -316,7 +316,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P4.21b` Spielerverwaltung: find the Spieler.dat save path and the delete-confirm trigger (screen 0x20)
 - ⬜ `P4.21c` Spielerverwaltung: find the button code and screen that select table group 9 (state 0x20 delete trigger)
 - ✅ `P4.22` Manual rules still open: damage numbers, wind, object cap 149, gold cap 2000, tax 40 percent
-- ⬜ `P4.22a` Map damage hit types, gold cap field and tax constant to manual rules
+- ✅ `P4.22a` Map damage hit types, gold cap field and tax constant to manual rules
+- ⬜ `P4.22b` Name weapon ids 39-42, 53-57 and the field +0x174 behind the 2000 clamp
 
 </details>
 
