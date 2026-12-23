@@ -23,13 +23,19 @@
   ([P8.3lca](../../notes/P8.3lca-removal-callees.md), functions emulated, not checked in play).
 - A cell that a hit leaves below half of its full durability stays but loses the weapons on it; platforms (types
   0x1f..0x21) are removed at that point. A castle keeps at most 30 ruins, the oldest goes first. The removal rules are
-  ported in `port/src/removal.ts` and replay 200 vectors of the emulated original code; the match does not use them yet
+  ported in `port/src/removal.ts` and replay 200 vectors of the emulated original code; the match uses them
   ([P8.3lcb](../../notes/P8.3lcb-removal-cascade-port.md)).
+- Removing a wall, a tower or a type 14 cell gives the walls next to it a new shape and turn; their size and durability
+  stay. A lost Schatzkammer costs gold and a lost Bauernhaus costs people, see [economy.md](economy.md). Ported in
+  `port/src/walls.ts` and `port/src/removalLosses.ts`, checked against the emulated original code
+  ([P8.3lcc](../../notes/P8.3lcc-removal-losses.md)).
 - Starting durability of a new cell (0x408100): full if the build time of its type is 0 or the build is queued while the
   flag 0x2378ca0 is clear, otherwise 0. During the build time (int16 table 0x535090, times 16 ticks) it rises evenly and ends at
   exactly the full value. LAN build records carry the same tick count
   ([P8.3ia](../../notes/P8.3ia-new-cell-durability.md), [P8.3ie](../../notes/P8.3ie-lan-build-gate-word.md)).
-  The rise is not ported yet (P8.3if).
+  Ported in `port/src/construction.ts`. Damage taken during the build stays, a building site cannot be repaired, and
+  with Mauerausbau (player flag 0x2) small walls and towers become large ones at the end of the build, with their
+  durability scaled ([P8.3if](../../notes/P8.3if-durability-build-up.md), functions emulated, not checked in play).
 - Hits of other classes use the 10-byte records at 0x5356f0
   ([P4.4d](../../notes/P4.4d-non-cell-hit.md), [P4.4e](../../notes/P4.4e-object-list-loop.md),
   [P4.4h](../../notes/P4.4h-index-t-source.md)).
