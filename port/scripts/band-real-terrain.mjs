@@ -6,12 +6,13 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 import { cellToWorld } from '../dist/src/aim.js';
 import { ComputerOpponent, Lcg, headingDiff } from '../dist/src/computerOpponent.js';
 import { loadCollisionTables } from '../dist/src/collision.js';
+import { readShotTables } from '../dist/src/shotPhysics.js';
 
 const base = ROOT + 'extracted_out/cpr/';
 const manifest = JSON.parse(readFileSync(base + 'manifest.json', 'utf8'));
 const stats = JSON.parse(readFileSync(ROOT + 'tools_src/golden/ai_stats.json', 'utf8'));
 const TARGET = [76, 70]; // fixed target cell, as in port/test/computerOpponent.test.ts
-const tables = { speed: () => 60, drag: () => ({ num: 94, den: 48 }) };
+const tables = readShotTables(new Uint8Array(readFileSync(`${ROOT}extracted/exe/Ballerburg.exe`)));
 const med = (xs) => xs.slice().sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 
 const found = new Map();

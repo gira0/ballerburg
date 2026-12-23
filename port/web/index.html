@@ -99,7 +99,12 @@ Mouse: move over the level to aim, click to fire.</p>
   function draw() {
     if (!picture) return;
     ctx.putImageData(picture, 0, 0);
-    if (ready()) paint(flight(tables, terrain, aim).cells, 'rgba(255, 255, 255, 0.45)');
+    if (ready()) {
+      const path = game
+        ? flight(tables, terrain, aim, game.gravity, game.anchors.human, Number(weaponSelect.value))
+        : flight(tables, terrain, aim);
+      paint(path.cells, 'rgba(255, 255, 255, 0.45)');
+    }
     if (game) paintCastles();
     if (fired) paint(fired.cells, '#ff5050');
     paint([START_CELL], '#ffd21f');
@@ -281,6 +286,7 @@ Mouse: move over the level to aim, click to fire.</p>
 
   for (const w of WEAPONS) weaponSelect.add(new Option(`${w.name} (type 0x${w.type.toString(16)})`, w.type));
   for (const b of buildChoices()) buySelect.add(new Option(`${b.model.replace(/_z0\.7do$|\.7do$/, '')}: ${b.cost} gold`, b.type));
+  weaponSelect.addEventListener('change', draw);
   $('start').addEventListener('click', startMatch);
   $('restart').addEventListener('click', startMatch);
   $('fire').addEventListener('click', fire);

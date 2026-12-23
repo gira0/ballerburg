@@ -6,9 +6,10 @@
 // --golden compares the powers with the 16 measured in-match shots of tools_src/golden/shots.json on map 0.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { START_CELL, POWER_MAX, cellToWorld, worldToCell } from '../dist/src/aim.js';
+import { START_CELL, POWER_MAX, cellToWorld, startHeight, worldToCell } from '../dist/src/aim.js';
 import { ComputerOpponent, Lcg, headingDiff, solvePower } from '../dist/src/computerOpponent.js';
 import { loadCollisionTables, surfaceAt } from '../dist/src/collision.js';
+import { readShotTables } from '../dist/src/shotPhysics.js';
 import { anchorCell, parseCastleDoc } from '../dist/src/castles.js';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -21,12 +22,8 @@ const only = opt('--maps', '') === '' ? undefined : new Set(opt('--maps', '').sp
 const stats = json(`${ROOT}tools_src/golden/ai_stats.json`);
 const doc = parseCastleDoc(json(`${base}castles.json`));
 
-// Speed and drag per weapon type as measured in the running game (tools_src/golden/shots.json).
-const phys = new Map(json(`${ROOT}tools_src/golden/shots.json`).map((s) => [s.type, s]));
-const tables = {
-  speed: (t) => phys.get(t).speed,
-  drag: (t) => ({ num: phys.get(t).drag_num, den: phys.get(t).drag_den }),
-};
+// Speed, drag, muzzle height and elevation per weapon type from the local EXE.
+const tables = readShotTables(new Uint8Array(readFileSync(`${ROOT}extracted/exe/Ballerburg.exe`)));
 const med = (xs) => xs.slice().sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 
 // The loader's reads: Level%.2d.pln (heights) and Level%.2d.hmm (flags).
@@ -53,11 +50,11 @@ if (args.includes('--golden')) {
   for (const s of phys0()) {
     const [sx, sy, sz] = s.start;
     const [ex, , ez] = s.last_position.map((v, i) => v + s.end_velocity[i]);
-    const power = solvePower(tables, map0.terrain, s.head, s.elev, worldToCell(ex, ez), worldToCell(sx, sz), s.type);
-    if (s.power <= POWER_MAX) diffs.push(power - s.power);
-    console.log(`type ${s.type} elev ${s.elev} distance ${Math.round(Math.hypot(ex - sx, ez - sz))}: power game ${s.power} port ${power}, start above ground ${surfaceAt(map0.terrain, sx, sz) - sy}, gravity ${s.gravity}`);
+    const power = solvePower(tables, map0.terrain, s.head, s.elev, worldToCell(ex, ez), worldToCell(sx, sz), s.type, s.gravity);
+    diffs.push(power - s.power);
+    console.log(`type ${s.type} elev ${s.elev} distance ${Math.round(Math.hypot(ex - sx, ez - sz))}: power game ${s.power} port ${power}, start above ground game ${surfaceAt(map0.terrain, sx, sz) - sy} port ${startHeight(tables, s.type)}, gravity ${s.gravity}`);
   }
-  console.log(`port minus game power: ${Math.min(...diffs)}..${Math.max(...diffs)} over ${diffs.length} shots with game power <= ${POWER_MAX}`);
+  console.log(`port minus game power: ${Math.min(...diffs)}..${Math.max(...diffs)} over ${diffs.length} shots`);
   process.exit(0);
 }
 /** The shots measured inside a match (all on map 0, see tools_src/castle_frame_runtime.py). */
