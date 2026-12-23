@@ -9,6 +9,10 @@
   ([P4.6i](../../notes/P4.6i-build-queue-consumer.md), [P4.7d](../../notes/P4.7d-cell-weapon-grid-writer.md)).
 - Removing a player's palace (cell type 0x1d) ends the round with that player as loser; the win/lose check is
   0x4163f0 (seen in one clean runtime case, [P4.5l](../../notes/P4.5l-palace-removal-capture.md)).
+- LAN ghost mode (static reading): a defeated player gets screen 0x10, which only watches. The defeat check
+  0x4163f0 runs every 32 ticks; in its network branch, `flag[local side] == 0xff` opens the screen (0x41744c to
+  0x417466). Left click shows the next castle, right drag turns, both buttons zoom. No message type is involved, and
+  it cannot happen in solo or HotSeat play ([P6.5b](../../notes/P6.5b-ghost-view-reader.md)).
 
 ## Unverified or open
 - A time limit and goal counts are further ways to lose by static reading
