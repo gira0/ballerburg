@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**215 / 291 tasks done (73%)** `██████████████████████░░░░░░░░`
+**216 / 292 tasks done (73%)** `██████████████████████░░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -15,7 +15,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
 | P1 Static inventory | `██████████████░░░░░░` | 45/64 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `████████████████░░░░` | 36/44 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `████████████████░░░░` | 37/45 |
 | P3 Program structure | `███████████████░░░░░` | 17/23 |
 | P4 Game logic | `████████████████░░░░` | 80/101 |
 | P5 UI & content | `███████████░░░░░░░░░` | 8/15 |
@@ -147,7 +147,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P2.9b` Decode campaign status word DAT_0239995c writers (unlock bits)
 - ⬜ `P2.10` ascaron.scripting.dll and menu_*.lua: which menus and game events call the Lua layer
 - ⬜ `P2.11` Archiver.dll: which game calls use it and which files it reads or writes
-- ⬜ `P2.12` Vto.dll, aim.dll and Geometry.dll: exports used by the EXE and their role in the game
+- ✅ `P2.12` Vto.dll, aim.dll and Geometry.dll: exports used by the EXE and their role in the game
+- ⬜ `P2.12b` Vto.dll: .sks video container and what SKDN_RenderVideoFrame writes
 
 </details>
 
