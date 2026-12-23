@@ -12,6 +12,13 @@
 //   - area damage to neighbouring cells is not applied (timed effects are open);
 //   - Girokonto is not modelled: repairs are paid from cash only;
 //   - the shot is a ready collision record; the launch and flight model (shotPhysics.ts) is not wired in.
+// Freie Spiel mode gates (P8.3n; notes/P8.3n-free-play-mode-gates.md, from P4.13 and P4.13a). The mode is optional:
+// without one the match has no mode gates, as before. With a mode:
+//   - Action (0) has no economy: cash stays 0, no income is paid, and repair does nothing (P4.6h, P4.13 section 2);
+//   - the default time limit per side is the mode's minutes (10 / 15 / 45 / 60; P4.13 section 4);
+//   - the weapon factor (n + 1) / 2 is defined for the non-Action modes (see weaponFactor for the manual conflict);
+//   - the allowance bytes of FUN_00480e50 are listed per mode with their meaning left unnamed (P4.13 section 3a).
+// The palace rule is used in every mode. The Action win rule is not verified (follow-up P8.3na).
 // No game bytes are copied here: tables are passed in by the caller.
 
 import { CELL, FLAG_HIT, collide, type CollisionTables, type ShotRecord } from './collision.js';
@@ -31,6 +38,46 @@ import {
 
 /** Cell type of the palace (P4.5h, ballerburg-palace-cell-writer). Losing it ends the side's round. */
 export const PALACE_TYPE = 29;
+
+/** Freie Spiel mode index (DAT_02378ca2, P4.13 section 1). Frei has no plain index yet, so it is not here. */
+export const FREE_MODE = { action: 0, schnell: 1, taktik: 2, strategie: 3 } as const;
+export type FreeMode = (typeof FREE_MODE)[keyof typeof FREE_MODE];
+
+export interface ModeRules {
+  readonly name: string;
+  /** Time limit used when a side has none, in minutes (FUN_004283b0 threshold, P4.13 section 4). */
+  readonly limitMinutes: number;
+  /** False in Action: no income, no build or repair, cash stays 0 (P4.13 section 2, P4.6h). */
+  readonly economy: boolean;
+  /** Allowance bytes written by FUN_00480e50 (P4.13 section 3a): fixed entries only, index -> value. Meaning unnamed. */
+  readonly allowance: Readonly<Record<number, number>>;
+}
+
+/** Mode rules by index. Values are the ones read from the EXE (notes/P4.13-freie-spiel-modes.md). */
+export const FREE_MODE_RULES: readonly ModeRules[] = [
+  { name: 'Action', limitMinutes: 10, economy: false, allowance: { 0x25: 8, 0x27: 2, 0x29: 2, 0x2b: 1 } },
+  { name: 'Schnellspiel', limitMinutes: 15, economy: true, allowance: { 0x25: 8, 0x27: 2, 0x29: 2, 0x2b: 1 } },
+  { name: 'Taktik', limitMinutes: 45, economy: true, allowance: { 0x25: 6, 0x29: 1 } },
+  { name: 'Strategie', limitMinutes: 60, economy: true, allowance: { 0x25: 3, 0x29: 1 } },
+];
+
+/** The rules of a mode index. Throws for an index that is not one of the four named modes. */
+export function modeRules(mode: number): ModeRules {
+  const rules = Number.isInteger(mode) ? FREE_MODE_RULES[mode] : undefined;
+  if (rules === undefined) throw new RangeError('Freie Spiel mode must be 0..3');
+  return rules;
+}
+
+/**
+ * Weapon amount factor for `enemies` opponents (FUN_0042a080, P4.13 section 3b): 1 in Action, (n + 1) / 2 otherwise.
+ * The code applies it to every non-Action mode; the manual states it for Schnellspiel only. This is UNVERIFIED at
+ * run time and is the open check in P8.3na.
+ */
+export function weaponFactor(mode: number, enemies: number): number {
+  modeRules(mode);
+  if (!Number.isInteger(enemies) || enemies < 1 || enemies > 3) throw new RangeError('1..3 enemies');
+  return mode === FREE_MODE.action ? 1 : (enemies + 1) / 2;
+}
 
 export interface Cell {
   /** Cell type (the building type id; 0..47). */
@@ -62,6 +109,8 @@ export interface MatchConfig {
   level: number;
   tables: CollisionTables;
   sides: readonly SideSetup[];
+  /** Freie Spiel mode index (FREE_MODE). Undefined means no mode gates (the match as before P8.3n). */
+  mode?: number;
 }
 
 export type MatchEvent =
@@ -76,6 +125,8 @@ export interface Side {
   readonly kind: number;
   readonly turnBase: number;
   readonly limitMinutes: number;
+  /** False in Action (mode gate): no income is paid and repairs are refused. */
+  readonly economy: boolean;
   readonly gates: IncomeGates;
   readonly cells: Cell[];
   income: IncomeState;
@@ -84,6 +135,8 @@ export interface Side {
 export interface Match {
   readonly chapter: number;
   readonly level: number;
+  /** Freie Spiel mode index, or undefined when the match has no mode. */
+  readonly mode: number | undefined;
   readonly tables: CollisionTables;
   readonly sides: Side[];
   /** Game ticks (the tick counter; a turn lasts 30 units of 16 ticks). */
@@ -103,18 +156,24 @@ export interface HitReport {
 
 export function newMatch(cfg: MatchConfig): Match {
   if (cfg.sides.length < 1 || cfg.sides.length > SLOTS) throw new RangeError('1..4 sides');
-  const sides: Side[] = cfg.sides.map((s) => ({
-    kind: s.kind,
-    turnBase: s.turnBase,
-    limitMinutes: s.limitMinutes ?? 0,
-    gates: s.gates ?? NO_GATES,
-    cells: s.cells.map((c) => ({ ...c })),
-    income: { base: s.turnBase, cash: s.cash, pots: [0, 0, 0, 0] },
-  }));
+  const rules = cfg.mode === undefined ? undefined : modeRules(cfg.mode);
+  const sides: Side[] = cfg.sides.map((s) => {
+    const economy = rules?.economy ?? true;
+    return {
+      kind: s.kind,
+      turnBase: s.turnBase,
+      limitMinutes: s.limitMinutes ?? rules?.limitMinutes ?? 0,
+      economy,
+      gates: s.gates ?? NO_GATES,
+      cells: s.cells.map((c) => ({ ...c })),
+      income: { base: s.turnBase, cash: economy ? s.cash : 0, pots: [0, 0, 0, 0] },
+    };
+  });
   const alive = Array.from({ length: SLOTS }, (_, k) => k < sides.length);
   return {
     chapter: cfg.chapter,
     level: cfg.level,
+    mode: cfg.mode,
     tables: cfg.tables,
     sides,
     tick: 0,
@@ -153,7 +212,7 @@ function checkRound(m: Match): void {
 /** Income of every live side, once per turn advance (UNVERIFIED timing; P8.3ka). */
 function payIncome(m: Match): void {
   m.sides.forEach((side, i) => {
-    if (m.turn.alive[i] === false) return;
+    if (m.turn.alive[i] === false || !side.economy) return;
     const base = { ...side.income, base: side.turnBase };
     side.income = applyIncome(base, side.kind, side.gates);
     m.events.push({ type: 'income', side: i, cash: side.income.cash });
@@ -242,6 +301,7 @@ export function repair(m: Match, side: number, cellIndex: number): { units: numb
   const s = m.sides[side]!;
   const cell = s.cells[cellIndex];
   if (cell === undefined || !cell.alive) throw new Error('no live cell at that index');
+  if (!s.economy) return { units: 0, spend: 0 }; // Action: no repair (mode gate, P8.3n)
   if (buildingCost(cell.type) === undefined) return { units: 0, spend: 0 };
   const max = fullDurability(cell.type);
   const order = repairOrder(cell.type, max, cell.durability, s.income.cash);
