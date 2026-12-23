@@ -22,6 +22,9 @@
   0x80000000 (hit on a liquid surface, cell bit 0x80, [P5.6d](../../notes/P5.6d-speech-triggers-loops.md)) and 0x40000000 (left the world). Tables come from the level files (`loadCollisionTables`,
   notes/P8.3ba-collision-tables.md). **Unverified at run time**: no captured hit tick or point, so tie-breaking at cell corners
   and the last unit of the hit point may differ from the game (follow-up P8.3ab, local capture).
+- Buildings: 0x402b40 tests a shot step against the collision faces of each building (types below 0x22) and keeps the
+  nearest hit ([P8.5ef](../../notes/P8.5ef-real-castle-layouts.md)). **Not ported**: the port uses the footprint and one
+  height for all types (follow-up P8.5eg).
 - Types 0x30 and 0x33 and the spiral types are outside the model ([P7.2](../../notes/P7.2-shot-physics.md)).
 - Wine only; no native Windows comparison.
 

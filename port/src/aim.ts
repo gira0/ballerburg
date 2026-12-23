@@ -84,6 +84,8 @@ export function startPoint(terrain: CollisionTables, height: number, from: reado
 export interface Flight {
   /** Cells the shot passes, from the start cell on; consecutive duplicates are dropped. On a hit, the hit cell is last. */
   cells: [number, number][];
+  /** World positions, one per tick from the start point on; on a hit, the hit point is last (P8.5ef). */
+  track: Vec3[];
   /** Why the flight stopped. */
   end: 'hit' | 'left-view' | 'max-ticks';
   ticks: number;
@@ -107,6 +109,7 @@ export function flight(
   let pos: Vec3 = startPoint(terrain, startHeight(tables, type), from);
   const drag = tables.drag(type);
   const cells: [number, number][] = [[from[0], from[1]]];
+  const track: Vec3[] = [pos];
   const rec: ShotRecord = { prev: pos, cur: pos, hit: [0, 0, 0], flag: 0 };
   const addCell = (col: number, row: number): void => {
     const last = cells[cells.length - 1]!;
@@ -118,15 +121,17 @@ export function flight(
     rec.prev = before;
     rec.cur = pos;
     const flag = collide(rec, terrain, 1);
-    if ((flag & FLAG_OUT_OF_WORLD) !== 0) return { cells, end: 'left-view', ticks: t };
+    if ((flag & FLAG_OUT_OF_WORLD) !== 0) return { cells, track, end: 'left-view', ticks: t };
     if ((flag & (FLAG_HIT | FLAG_HIT_BIT)) !== 0) {
       const [hc, hr] = worldToCell(rec.hit[0], rec.hit[2]);
       addCell(hc, hr);
-      return { cells, end: 'hit', ticks: t, hit: [hc, hr], flagged: (flag & FLAG_HIT_BIT) !== 0 };
+      track.push(rec.hit);
+      return { cells, track, end: 'hit', ticks: t, hit: [hc, hr], flagged: (flag & FLAG_HIT_BIT) !== 0 };
     }
+    track.push(pos);
     const [col, row] = worldToCell(pos[0], pos[2]);
-    if (col < 0 || row < 0 || col >= VIEW_SIZE || row >= VIEW_SIZE) return { cells, end: 'left-view', ticks: t };
+    if (col < 0 || row < 0 || col >= VIEW_SIZE || row >= VIEW_SIZE) return { cells, track, end: 'left-view', ticks: t };
     addCell(col, row);
   }
-  return { cells, end: 'max-ticks', ticks: MAX_TICKS };
+  return { cells, track, end: 'max-ticks', ticks: MAX_TICKS };
 }

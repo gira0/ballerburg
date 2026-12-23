@@ -5,17 +5,25 @@
 # plateau, the palace cell, the cell count per type and every cell offset from the palace. No game bytes are
 # embedded in the tool; its output is game-derived and goes to extracted_out/ (never committed).
 #
+# --match writes what the browser match needs (P8.5ef, port/src/castleLayout.ts): the lists the levels use, the
+# footprint sizes, and per level one campaign record with its castles and the human's slot.
+#
 # Usage (run with -I; Main.cpr extracted first with tools_src/cpr_extract.py):
-#   python3 -I tools_src/castle_layout.py extracted_out/cpr/Main [--out extracted_out/port/castle_layout.json] [--selfcheck]
+#   python3 -I tools_src/castle_layout.py extracted_out/cpr/Main [--out extracted_out/port/castle_layout.json]
+#   python3 -I tools_src/castle_layout.py extracted_out/cpr/Main --match extracted_out/port/cpr/castle_layouts.json
+#   python3 -I tools_src/castle_layout.py extracted_out/cpr/Main --selfcheck
 import collections
 import json
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import castle_grid_frame as frame  # noqa: E402
 import plateau_words as pw  # noqa: E402
 
 OP_PALACE = 0x1D
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+DEFAULT_PLATEAU = 0  # the list the game's own records use for all four castles (Lv0_0_1, chapters 7 and 8)
 GRID_W, GRID_H = 32, 24  # per-player cell grid (notes/P4.1d-closure.md)
 
 
@@ -33,14 +41,13 @@ def scan(out_dir):
     with open(os.path.join(out_dir, 'manifest.json'), encoding='utf-8') as f:
         man = json.load(f)
     rows = []
-    for e in man['entries']:
-        for n in e.get('names', []):
-            if not n.startswith(pw.PLATEAU_PREFIX):
-                continue
-            with open(os.path.join(out_dir, e['file']), 'rb') as f:
-                data = f.read()
-            words, term = pw.decode_words(data)
-            rows.append({'name': n, 'terminated': term, 'words': words})
+    for r in man['records']:
+        # A list is packed ('entry') or stored as it is ('raw-table', notes/P2.2k-cpr-header-order.md).
+        if not r['name'].startswith(pw.PLATEAU_PREFIX) or r['status'] not in ('entry', 'raw-table'):
+            continue
+        with open(os.path.join(out_dir, r['file']), 'rb') as f:
+            words, term = pw.decode_words(f.read())
+        rows.append({'name': r['name'], 'terminated': term, 'words': words})
     return rows
 
 
@@ -57,8 +64,37 @@ def summarise(row):
     }
 
 
+def human_slot(record):
+    """The human's castle: byte 1 of the record. Its level byte (2 + slot) is 0; every computer castle has 1..10."""
+    slot = record[1]
+    ids, cpu = record[frame.ID_OFF:frame.ID_OFF + 4], record[2:6]
+    fits = slot < 4 and ids[slot] != frame.NO_PLATEAU and all(
+        (cpu[p] > 0) == (ids[p] != frame.NO_PLATEAU and p != slot) for p in range(4))
+    return slot if fits else None
+
+
+def match_doc(rows):
+    """Per level the first requested record of chapters 1..4, or DEFAULT_PLATEAU for all four castles without one."""
+    exe, sizes, flags = frame.load_exe(os.path.join(ROOT, frame.start.DEFAULT_EXE))
+    _, records = frame.load_archive(os.path.join(ROOT, 'extracted', 'Data', 'Main.cpr'))
+    lists = {int(r['name'].rsplit('.', 1)[1]): layout_of(r['words'])[1] for r in rows}
+    levels = []
+    for level in range(frame.anchors.LEVELS):
+        key = next((k for k, r in sorted(records.items()) if 1 <= k[0] <= 4 and r[0] == level
+                    and frame.requested(k, flags) and human_slot(r) is not None), None)
+        ids = records[key][frame.ID_OFF:frame.ID_OFF + 4] if key else [DEFAULT_PLATEAU] * 4
+        castles = [{'player': p, 'col': col, 'row': row, 'type': typ, 'plateau': ids[p]}
+                   for p, (col, row, typ) in enumerate(frame.start.castle_triples(exe, level))
+                   if ids[p] != frame.NO_PLATEAU]
+        levels.append({'level': level, 'record': 'Lv%d_%d_%d' % key if key else None,
+                       'human': human_slot(records[key]) if key else 0, 'castles': castles})
+    used = sorted({c['plateau'] for lv in levels for c in lv['castles']})
+    return {'sizes': sizes, 'levels': levels,
+            'plateaus': {str(i): [[op, x, y] for x, y, op in lists[i]] for i in used}}
+
+
 def selfcheck(rows):
-    assert len(rows) == 128, len(rows)
+    assert len(rows) == 145, len(rows)
     assert all(r['terminated'] for r in rows), 'unterminated list'
     for r in rows:
         assert len(r['words']) > 0
@@ -66,15 +102,28 @@ def selfcheck(rows):
         assert 0 <= s['palace'][0] < GRID_W and 0 <= s['palace'][1] < GRID_H, s['palace']
         for x, y, _ in ((x + s['palace'][0], y + s['palace'][1], op) for x, y, op in s['offsets']):
             assert 0 <= x < GRID_W and 0 <= y < GRID_H, (r['name'], x, y)
-    print('selfcheck ok: %d plateau lists, each terminated, one palace (op 0x1d), all cells on the 32x24 grid'
-          % len(rows))
+    # The archive read directly, in the game's own order, gives the same lists.
+    _, _, flags = frame.load_exe(os.path.join(ROOT, frame.start.DEFAULT_EXE))
+    plateaus, records = frame.load_archive(os.path.join(ROOT, 'extracted', 'Data', 'Main.cpr'))
+    direct = {i: [(f['x'], f['y'], f['op']) for f in w] for i, w in plateaus.items() if w}
+    assert direct == {int(r['name'].rsplit('.', 1)[1]): layout_of(r['words'])[1] for r in rows}
+    asked = {k: r for k, r in records.items() if 1 <= k[0] <= 4 and frame.requested(k, flags)}
+    odd = [k for k, r in asked.items() if human_slot(r) is None]
+    assert (len(asked), odd) == (42, [(4, 1, 2)]), (len(asked), odd)
+    doc = match_doc(rows)
+    assert [lv['level'] for lv in doc['levels'] if lv['record'] is None] == [6, 7, 11, 13, 20, 27]
+    assert all(len(lv['castles']) >= 2 and lv['human'] in [c['player'] for c in lv['castles']] for lv in doc['levels'])
+    print('selfcheck ok: %d plateau lists, each terminated, one palace (op 0x1d), all cells on the 32x24 grid; '
+          'human slot in %d of %d campaign records; match layouts for %d levels, %d from a record, %d lists'
+          % (len(rows), len(asked) - len(odd), len(asked), len(doc['levels']),
+             sum(lv['record'] is not None for lv in doc['levels']), len(doc['plateaus'])))
 
 
 DEFAULT_OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'extracted_out', 'cpr', 'Main')
 
 
 def main(argv):
-    skip = {argv.index('--out') + 1} if '--out' in argv and argv.index('--out') + 1 < len(argv) else set()
+    skip = {argv.index(o) + 1 for o in ('--out', '--match') if o in argv}
     args = [a for i, a in enumerate(argv) if i > 0 and not a.startswith('--') and i not in skip]
     out_dir = args[0] if args else DEFAULT_OUT
     if not os.path.isfile(os.path.join(out_dir, 'manifest.json')):
@@ -86,6 +135,12 @@ def main(argv):
     rows = scan(out_dir)
     if '--selfcheck' in argv:
         selfcheck(rows)
+        return 0
+    if '--match' in argv:
+        path, doc = argv[argv.index('--match') + 1], match_doc(rows)
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(doc, f, separators=(',', ':'))
+        print('%s: castles of %d levels, %d layouts' % (path, len(doc['levels']), len(doc['plateaus'])))
         return 0
     out = None
     if '--out' in argv:
