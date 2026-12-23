@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**278 / 371 tasks done (74%)** `██████████████████████░░░░░░░░`
+**280 / 373 tasks done (75%)** `███████████████████████░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -18,10 +18,10 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 46/55 |
 | P3 Program structure | `████████████████░░░░` | 21/27 |
 | P4 Game logic | `████████████████░░░░` | 96/122 |
-| P5 UI & content | `██████████████░░░░░░` | 13/19 |
+| P5 UI & content | `██████████████░░░░░░` | 14/20 |
 | P6 Networking & side programs | `███████████████░░░░░` | 15/20 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `███████████░░░░░░░░░` | 22/39 |
+| P8 Port | `████████████░░░░░░░░` | 23/40 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -341,7 +341,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P5.4` Options / settings
 - 🟥 `P5.5` Cluster 0x4018f0 (61 unexplained functions) next to options, save and render code: name roles
 - ✅ `P5.6` Sound and music triggers: which game events call which sound or music routine (mss32)
-- ⬜ `P5.6a` Sound triggers follow-up: variable indices, channel classes, pause and volume flags
+- ✅ `P5.6a` Sound triggers follow-up: variable indices, channel classes, pause and volume flags
+- ⬜ `P5.6b` Sound follow-up: writers of index bytes, channel slots 0x10 and above, speech volume stream
 - ✅ `P5.7` Options screen: every setting, its storage in settings.dat and its effect in code
 - ✅ `P5.7a` Trace WriteSettings callers and the 0x2399e07 byte meaning
 - ✅ `P5.7b` Trace WriteSettings callers and the 0x2399e07 byte meaning
@@ -415,7 +416,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.3c` Port: economy cost table from verified building types, with a unit test
 - ✅ `P8.3ca` Economy: name types 14 and 23 and trace income and repair (0x486db0)
 - ✅ `P8.3cb` Find writer of cell type 14/23 and the income mode table (P8.3ca follow-up)
-- ⬜ `P8.3cc` Name the letter-mask loop and build-order string of the income routine
+- ✅ `P8.3cc` Name the letter-mask loop and build-order string of the income routine
+- ⬜ `P8.3cd` Find the writers of the letter-string selector DAT_0237f488 (income routine)
 - ✅ `P8.3d` Port: cell durability by hit type (direct, area, id decode) with unit tests
 - ✅ `P8.3e` Port turn order and round end (port/src/turns.ts, headless test)
 - ✅ `P8.3g` Port: terrain placement per seed (scatter FUN_004013f0) in TypeScript, checked against the golden seeds
