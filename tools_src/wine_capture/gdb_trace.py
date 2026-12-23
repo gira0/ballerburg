@@ -161,6 +161,9 @@ def trace():
 
     state_s = float(os.environ.get("TRACE_STATE_S", "0") or 0)   # P4.5m: time-limit and loser state every N game s
     grid_s = float(os.environ.get("TRACE_GRID_S", "0") or 0)     # P4.4k: height-grid snapshots every N game s and per shot
+    # P7.7: optional time limit in minutes, written to all four side bytes once the level is loaded (debugger poke,
+    # same kind as TRACE_SEED). Unset = the game's own value. Used to reach the time-limit round end in a short run.
+    limit_min = int(os.environ["TRACE_LIMIT_MIN"]) if os.environ.get("TRACE_LIMIT_MIN", "") else None
     grid_dir = os.path.join(os.path.dirname(os.environ["TRACE_OUT"]), "grid")
     def log_state():
         log("state", limit_min=[mem(LIMIT_BYTE + 0x144 * s, "B") for s in range(4)],
@@ -318,6 +321,11 @@ def trace():
             elif n == "scatter_done":
                 st["loaded"] = True
                 log(n, rand_state=mem(0x53C3B8, "I"))
+                if limit_min is not None:
+                    before = [mem(LIMIT_BYTE + 0x144 * s, "B") for s in range(4)]
+                    for s in range(4):
+                        inf.write_memory(LIMIT_BYTE + 0x144 * s, bytes([limit_min & 0xFF]))
+                    log("limit_set", before=before, value=limit_min)
             elif n == "order":
                 log(n, ret=hex(ret), p=a[0], weapon=a[1], x=a[2], y=a[3], mode=a[4])
             elif n == "scatter_enter":
