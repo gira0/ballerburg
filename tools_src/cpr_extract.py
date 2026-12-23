@@ -159,6 +159,34 @@ def parse_name_page(data, p):
     return out
 
 
+def parse_name_page_game(data, p):
+    """Records of one name page at p in the order Archiver.dll's open routine walks them (P8.4ab).
+
+    Record layout: u32 off | u32 size | u32 kind | name\\0, the next record right after the NUL, records
+    from p+0x10. So a name takes the (off, size) written BEFORE it. parse_name_page reads the same bytes
+    as kind | name | off | size and pairs each name with the (off, size) after it: its name k holds the
+    game's record k+1. Use this one for manifest names (P8.7aa). The walk must end exactly at used."""
+    cap, used, cnt = struct.unpack_from('<III', data, p)
+    if cap != PAGE or cnt == 0:
+        raise ValueError(f'page {p:#x}: capacity {cap:#x}, count {cnt}')
+    out, r = [], p + 0x10
+    for i in range(cnt):
+        if r + 12 > p + PAGE:
+            raise ValueError(f'page {p:#x}: record {i} starts past the page end')
+        off, size, kind = struct.unpack_from('<III', data, r)
+        e = data.find(b'\x00', r + 12, p + PAGE)
+        if e < 0:
+            raise ValueError(f'page {p:#x}: record {i} has no name end')
+        name = data[r + 12:e].decode('latin1')
+        if kind not in (1, 2) or not name:
+            raise ValueError(f'page {p:#x}: bad record at {r:#x} (kind {kind})')
+        out.append({'src': f'page@{p:#x}', 'name': name, 'off': off, 'size': size, 'kind': kind})
+        r = e + 1
+    if r - p != used:
+        raise ValueError(f'page {p:#x}: used {used:#x} != walk end {r - p:#x}')
+    return out
+
+
 # P2.2i: one name page of Main.cpr at 0x8489620 is missed by name_pages (its word at +0x18 is 1,
 # not 2). Layout, verified on the media (notes/P2.2i-name-page-0x8489620.md): u32 capacity 0x1000,
 # u32 used, u32 record count (85), a leading u32 1 at +0x18 (not a record), then records from +0x1C:
@@ -191,9 +219,11 @@ def read_records(data):
     """All directory records: the header table, the name pages, and the flat page at FLAT_PAGE."""
     recs = [{'src': 'header@0x3c', 'name': n, 'off': o, 'size': s}
             for n, o, s in read_directory(data)]
+    # P8.7aa: the game's record order (off | size | kind | name), not the old kind | name | off | size
+    # reading that shifted every name by one record. Flat page: same layout (P8.4ab).
     for p in _cpr_locate().name_pages(data):
-        recs += parse_name_page(data, p['off'])
-    recs += parse_flat_page(data, FLAT_PAGE)
+        recs += parse_name_page_game(data, p['off'])
+    recs += parse_name_page_game(data, FLAT_PAGE)
     return recs
 
 
@@ -379,10 +409,12 @@ def extract_autodata(path, outdir):
 EXPECT = {
     'entries_by_kind': {'lz': 1054, 'chain': 897, 'jpeg': 231, 'wav': 13},
     'records': 113 + 2089,
-    'records_by_status': {'entry': 1996, 'empty': 20, 'placeholder': 112, 'inside': 1,
-                          'raw-text': 55, 'raw-table': 17, 'unlocated': 1},
-    'spilled_records': 3,
-    'raw_files': 186,
+    # P8.7aa: game record order (parse_name_page_game). The old reading had 20 empty and 55 raw-text
+    # records and 3 spilled names; in the game's order they are entries, raw-text and in-page records.
+    'records_by_status': {'entry': 2015, 'placeholder': 112, 'inside': 1,
+                          'raw-text': 56, 'raw-table': 17, 'unlocated': 1},
+    'spilled_records': 0,
+    'raw_files': 187,  # P8.7aa: 1 unlocated + 1 inside + 112 placeholder + 56 raw-text + 17 raw-table
     'records_by_source': {'header@0x3c': 113, 'page_total': 2089},
 }
 
@@ -418,32 +450,39 @@ def selfcheck(main_path, auto_path):
     # P2.3c: the three spilled names resolve to the entries at their page ends (p + 0x1000),
     # and every entry record's size follows size_rule (chain: extent + 4, others: extent)
     by_off = {e['off']: e for e in entries}
+    # P8.7aa: in the game's order those three names are records inside their page (no spill); each
+    # still points at the entry at the page end (P2.3c), now with its own off/size.
     spilled = sorted((r['name'], r['off']) for r in recs if r.get('spill'))
-    assert sorted(o for _, o in spilled) == [0x498d20, 0x3ac8e60, 0x3ea4480], spilled
-    assert all(by_off[o]['kind'] in ('chain', 'lz') for _, o in spilled)
+    assert spilled == [], spilled
+    for o in (0x498d20, 0x3ac8e60, 0x3ea4480):
+        assert o in by_off and by_off[o]['kind'] in ('chain', 'lz'), hex(o)
     assert s['spilled_records'] == EXPECT['spilled_records'], s['spilled_records']
     bad = [r for r in recs if r['status'] == 'entry' and r['size'] != size_rule(by_off[r['off']])]
     assert not bad, [(r['name'], r['size']) for r in bad[:3]]
     chain_recs = sum(1 for r in recs if r['status'] == 'entry' and by_off[r['off']]['kind'] == 'chain')
-    # 770 normal chain records + 2 spilled chains + 71 chains on the flat page (P2.2i)
-    assert chain_recs == 770 + 2 + 71, chain_recs
-    # P2.2i: the flat page names the Sound\WeaponFX\ entries. 29 keys point at entries (28 chain,
-    # 1 wav), katapult_horizontal is the empty slot, aufschlag_fels_gewaltig is the extra record.
+    # P8.7aa, game record order: 778 chain records on the 22 name pages + 71 on the flat page (P2.2i)
+    # + 1 in the header table. The old reading had 770 + 2 spilled + 71 (+ 0 header counted here).
+    assert chain_recs == 778 + 71 + 1, chain_recs
+    # P2.2i: the flat page names the Sound\WeaponFX\ entries (31 keys). P8.7aa: in game record order
+    # all 31 point at entries; the old reading gave 29 keys and an empty katapult_horizontal.
     wfx = {r['name']: r for r in recs if r['src'] == f'page@{FLAT_PAGE:#x}'
            and r['name'].startswith('Sound\\WeaponFX\\')}
     assert len(wfx) == 31, len(wfx)
-    assert sum(1 for r in wfx.values() if r['status'] == 'entry') == 30
-    assert wfx['Sound\\WeaponFX\\katapult_horizontal.wav']['status'] == 'empty'
+    # P8.7aa, game record order: all 31 names are entries; katapult_horizontal is no empty slot
+    # (the old reading shifted it onto the record before it).
+    assert sum(1 for r in wfx.values() if r['status'] == 'entry') == 31
+    assert wfx['Sound\\WeaponFX\\katapult_horizontal.wav']['off'] == 0x8c538c0
     assert by_off[wfx['Sound\\WeaponFX\\aufschlag_bombe.wav']['off']]['kind'] == 'chain'
-    assert wfx['Sound\\WeaponFX\\aufschlag_bombe.wav']['off'] == 142900416
-    assert wfx['Sound\\WeaponFX\\aufschlag_bombe.wav']['size'] == 282296
+    # P8.7aa: game order gives aufschlag_bombe its own off/size (the old reading had the next record's)
+    assert wfx['Sound\\WeaponFX\\aufschlag_bombe.wav']['off'] == 0x87d3400
+    assert wfx['Sound\\WeaponFX\\aufschlag_bombe.wav']['size'] == 477356
     assert wfx['Sound\\WeaponFX\\katapult_abschuss_schwer.wav']['status'] == 'entry'
     # P2.3d: the 68 uncovered records that are not Shading27 match their content family, each one
     # is raw data at its own offset (no entry start or entry extent inside it), and the content
     # checks hold: text ends at its size, tables end with the sentinel
     starts = sorted(by_off)
     uncovered = [r for r in recs if r['status'] in ('raw-text', 'raw-table', 'unlocated')]
-    assert len(uncovered) == 73, len(uncovered)
+    assert len(uncovered) == 74, len(uncovered)
     for r in uncovered:
         assert r['off'] % 16 == 0 or r['status'] == 'unlocated', r
         i = bisect.bisect_right(starts, r['off'])
@@ -453,7 +492,7 @@ def selfcheck(main_path, auto_path):
             assert b.startswith(RAW_TEXT_MAGIC) and b.endswith(b'\n'), r['name']
         elif r['status'] == 'raw-table':
             assert struct.unpack_from('<I', b, len(b) - 4)[0] == 0xFFFFFFFF, r['name']
-    assert sum(1 for r in recs if r['status'] == 'raw-text') == 55
+    assert sum(1 for r in recs if r['status'] == 'raw-text') == 56
     assert sum(1 for r in recs if r['status'] == 'raw-table') == 17
     # every located entry is named by at least one record, or is unnamed (reported)
     unnamed = sum(1 for e in entries if not e['names'])
