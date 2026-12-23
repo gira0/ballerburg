@@ -16,6 +16,9 @@
 - Castle layouts (`Data\Plateaus`): u32 words with a building type and a cell
   ([P4.1](../../notes/P4.1-plateau-reader.md), [P4.5h](../../notes/P4.5h-palace-cell-writer.md)).
 - Campaign: four campaigns of eight levels, goals listed in [P2.9](../../notes/P2.9-campaign-goals.md).
+- Campaign records `Lv<chapter>_<level>_<k>.odn`: 58 with k=1, all 324 bytes. A second stage (k=2) is loaded for ten
+  levels only; six more k=2 records are never requested, three of them short (292 bytes). Header directory names must
+  be read in the game's order, offset before name ([P8.3ch](../../notes/P8.3ch-short-campaign-records.md)).
 
 ## Unverified or open
 - The height lookup is not part of the golden vectors ([P7.3b](../../notes/P7.3b-terrain-seeds-ai-stats.md)).
