@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**212 / 286 tasks done (74%)** `██████████████████████░░░░░░░░`
+**215 / 291 tasks done (73%)** `██████████████████████░░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -14,11 +14,11 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
-| P1 Static inventory | `██████████████░░░░░░` | 44/63 |
+| P1 Static inventory | `██████████████░░░░░░` | 45/64 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `████████████████░░░░` | 36/44 |
 | P3 Program structure | `███████████████░░░░░` | 17/23 |
-| P4 Game logic | `████████████████░░░░` | 79/99 |
-| P5 UI & content | `███████████░░░░░░░░░` | 7/13 |
+| P4 Game logic | `████████████████░░░░` | 80/101 |
+| P5 UI & content | `███████████░░░░░░░░░` | 8/15 |
 | P6 Networking & side programs | `██████████████░░░░░░` | 13/18 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
 | P8 Port | `██████░░░░░░░░░░░░░░` | 3/10 |
@@ -80,7 +80,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P1.11d` Explain unexplained functions 316-417 by address: 91 MFC, 2 CRT, 9 open
 - ⬜ `P1.11da` Identify the 9 open functions from P1.11d: empty bodies and vtable constructors
 - ⬜ `P1.11g` Name the 6 open functions from P1.11b by tracing their callers
-- ⬜ `P1.11h` Identify the 7 open functions 0x4d91fa 0x4d9282 0x4ddaa0 0x4df959 0x4df974 0x4dff89 0x4e009c
+- ✅ `P1.11h` Identify the 7 open functions 0x4d91fa 0x4d9282 0x4ddaa0 0x4df959 0x4df974 0x4dff89 0x4e009c
+- ⬜ `P1.11ha` Name the owner of the release helper 0x4d91fa (39 callers, game and library)
 - ⬜ `P1.11i` Teach mfc_split the CDC, DDX/DDV, CDialogTemplate, CArchive and help-mode clusters
 - ⬜ `P1.11j` Explain the 16 open rows from P1.11a (owner unknown)
 - ⬜ `P1.11k` Verify the MSVC EH constants behind the CRT rows of P1.11a
@@ -276,6 +277,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P4.18a` Unterstützen: menu entry, page state and list draw
 - ⬜ `P4.18b` Unterstützen: gold transfer click handler and fields
 - ⬜ `P4.19` Götterstatue (cell type 0x1c): effect on its owner and on the round end
+- ✅ `P4.19a` Götterstatue: effect on the owner is located; round end not found
+- ⬜ `P4.19b` Götterstatue: find the round-end reader and the owner of DAT_02378c70
 - ⬜ `P4.20` Computer opponent decision logic beyond statistics: planner, target and weapon choice, purchases
 - ⬜ `P4.21` Spielerverwaltung: create, select and delete player profiles and which record fields they set
 - ⬜ `P4.22` Manual rules still open: damage numbers, wind, object cap 149, gold cap 2000, tax 40 percent
@@ -295,6 +298,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P5.6` Sound and music triggers: which game events call which sound or music routine (mss32)
 - ✅ `P5.7` Options screen: every setting, its storage in settings.dat and its effect in code
 - ⬜ `P5.7a` Trace WriteSettings callers and the 0x2399e07 byte meaning
+- ✅ `P5.7b` Trace WriteSettings callers and the 0x2399e07 byte meaning
+- ⬜ `P5.7c` Trace what 0x465930 gates and the 0x536a58 threshold table for byte 0x2399e07
 - ⬜ `P5.8` Videos: which game events play which video index (intro, campaign, Superwaffe clips)
 - ⬜ `P5.9` Extras menu: high scores, medals, records and best times: storage and screens
 
