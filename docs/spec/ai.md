@@ -15,7 +15,7 @@
   sample arrays ([P4.7d](../../notes/P4.7d-cell-weapon-grid-writer.md),
   [P4.7e](../../notes/P4.7e-ai-grid-reset.md)).
 
-## Turn decisions (P4.20, P8.3q)
+## Turn decisions (P4.20)
 All rules here are ported (`port/src/cpuPlanner.ts`) and equal the original functions on 1,320 emulated decisions
 (`tools_src/cpu_planner_vectors.py`). Details and addresses: [P8.3q](../../notes/P8.3q-cpu-planner.md).
 - A turn first looks at spells. Then four steps run as a chain until one gives an order. A step that cannot pay for what it wants also ends the
