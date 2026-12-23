@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**241 / 322 tasks done (74%)** `██████████████████████░░░░░░░░`
+**246 / 329 tasks done (74%)** `██████████████████████░░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -14,14 +14,14 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
-| P1 Static inventory | `██████████████░░░░░░` | 51/72 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 43/51 |
+| P1 Static inventory | `██████████████░░░░░░` | 52/73 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 44/52 |
 | P3 Program structure | `███████████████░░░░░` | 19/25 |
-| P4 Game logic | `████████████████░░░░` | 87/111 |
+| P4 Game logic | `████████████████░░░░` | 88/112 |
 | P5 UI & content | `████████████░░░░░░░░` | 10/16 |
 | P6 Networking & side programs | `███████████████░░░░░` | 14/19 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `███████░░░░░░░░░░░░░` | 4/12 |
+| P8 Port | `████████░░░░░░░░░░░░` | 6/16 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -96,7 +96,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P1.14d` Explain large unexplained functions, part 4 (rows 4-10 by size, over 512 B)
 - ✅ `P1.14e` Explain 31 mid-sized unexplained functions (33-512 B): 20 game, 7 library, 4 open
 - ✅ `P1.14f` Identify the 4 open functions from P1.14e by tracing their callers
-- ⬜ `P1.14fa` Find callers of FUN_004b770d, FUN_004d07bd and the callback FUN_004b83ad (P1.14f follow-up)
+- ✅ `P1.14fa` Find callers of FUN_004b770d, FUN_004d07bd and the callback FUN_004b83ad (P1.14f follow-up)
+- ⬜ `P1.14fb` Name the class of the per-thread state object (TLS slot DAT_00538a00, +0x68 virtual) used by FUN_004be5b0 and FUN_004b82f7
 - ✅ `P1.14g` Explain 0x427e80 and 0x43f220 (per-cell sibling and object-record update)
 - ✅ `P1.14ga` Name the DAT_02398720 flag readers and the 0x40aaf3 caller of 0x43f220
 - ⬜ `P1.14gb` Find the enclosing procedure of 0x40aaf3 (object spawn caller of 0x43f220)
@@ -159,7 +160,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P2.10a` Find the host that loads AutoData.cpr and runs menu_main.lua
 - ⬜ `P2.11` Archiver.dll: which game calls use it and which files it reads or writes
 - ✅ `P2.11a` Archiver.dll: game call sites and files it reads or writes
-- ⬜ `P2.11b` Archiver.dll: decode the archive format it reads
+- ✅ `P2.11b` Archiver.dll: decode the archive format it reads
+- ⬜ `P2.11c` Archiver.dll: header unit table at 0x20, BAUM reader, write path
 - ✅ `P2.12` Vto.dll, aim.dll and Geometry.dll: exports used by the EXE and their role in the game
 - ✅ `P2.12b` Vto.dll: .sks video container and what SKDN_RenderVideoFrame writes
 - ⬜ `P2.12c` sgl texture lock layout and Vto decode target for .sks frames (SKDN_RenderVideoFrame)
@@ -301,7 +303,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P4.19` Götterstatue (cell type 0x1c): effect on its owner and on the round end
 - ✅ `P4.19a` Götterstatue: effect on the owner is located; round end not found
 - 🟥 `P4.19b` Götterstatue: find the round-end reader and the owner of DAT_02378c70
-- ⬜ `P4.19c` Statue owner: callers of FUN_0040a450 and DAT_02378c70 at destruction
+- ✅ `P4.19c` Statue owner: callers of FUN_0040a450 and DAT_02378c70 at destruction
+- ⬜ `P4.19d` Statue hit: which player DAT_02378c70 is at destruction (state-6 slot vs hit record 0x23c1ea8)
 - ✅ `P4.20` Computer opponent decision logic beyond statistics: planner, target and weapon choice, purchases
 - ⬜ `P4.20a` Decode AI build step FUN_0041c6a0 and the candidate order in FUN_0041aaa0
 - ✅ `P4.21` Spielerverwaltung: create, select and delete player profiles and which record fields they set
@@ -383,7 +386,11 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P8.3` Game logic port; accept only when a headless test script passes: exact match for shot trajectories (tools_src/golden/shots.json) and terrain placement per seed (terrain_seeds.json), computer opponent inside the P7.3b statistical bands (ai_stats.json, no shot-by-shot AI check)
 - 🟥 `P8.3a` Port: reimplement the shot collision test 0x4019b0 so the port can decide where a shot lands (docs/spec/flight.md)
 - ⬜ `P8.3b` Decode the collision walk 0x401a5a-0x402ee0 and capture hit ticks to check it
+- ✅ `P8.3c` Port: economy cost table from verified building types, with a unit test
+- ⬜ `P8.3ca` Economy: name types 14 and 23 and trace income and repair (0x486db0)
 - ⬜ `P8.4` Rendering, UI, audio
+- ✅ `P8.4a` Port: level loader for .hmm, .pln and .alp files, checked against local media counts
+- ⬜ `P8.4aa` Trace the one-step CPR name shift in the directory walk and confirm the loader's names from the EXE read path
 - ⬜ `P8.5` Single-player playable end to end; accept only with golden vectors green plus a headless smoke test that plays a full match
 - ⬜ `P8.6` Multiplayer (WebSocket/WebRTC) if protocol understood
 - ⬜ `P8.7` Web build, input for touch, packaging
