@@ -17,9 +17,10 @@
 <p>Draws one level from your own copy of the game (P8.5a). Colours are placeholders: same texture id, same colour.
 Brightness is the height. No game art is on this page.</p>
 <p>Aim and fire (P8.5b). Choose your own <code>Ballerburg.exe</code> below: it is read here in your browser and never uploaded.
-The shot speed and drag come from that file. Gravity, the start cell and the flat ground are placeholders.</p>
+The shot speed and drag come from that file. Shots hit the level's terrain (P8.5c): heights and flags come from the
+level records. Gravity and the start cell are placeholders.</p>
 <p><input type="file" id="exe" accept=".exe"></p>
-<div id="status">loading levels/Level00.hmm ...</div>
+<div id="status">loading levels/Level00.hmm and levels/Level00.him ...</div>
 <canvas id="view" width="128" height="128" tabindex="0"></canvas>
 <div id="readout"></div>
 <p>Keys: &larr; &rarr; heading, &uarr; &darr; elevation, <code>[</code> <code>]</code> power, Space or Enter fires.
@@ -28,6 +29,7 @@ Mouse: move over the level to aim, click to fire.</p>
   import { parseHmm } from '../src/levelFiles.js';
   import { levelToRgba, VIEW_SIZE } from '../src/levelView.js';
   import { readShotTables } from '../src/shotPhysics.js';
+  import { loadCollisionTables } from '../src/collision.js';
   import { START_CELL, clampAim, flight, headingToward, SHOT_TYPE } from '../src/aim.js';
 
   const status = document.getElementById('status');
@@ -37,6 +39,7 @@ Mouse: move over the level to aim, click to fire.</p>
   const exeInput = document.getElementById('exe');
 
   let base = null; // the level picture, drawn once
+  let terrain = null; // collision tables of the level (heights from .hmm entry, flags from .him entry)
   let tables = null; // shot tables from the user's EXE
   let aim = { heading: 2048, elevation: 300, power: 20 };
   let fired = null; // last shot
@@ -50,18 +53,21 @@ Mouse: move over the level to aim, click to fire.</p>
   function draw() {
     if (!base) return;
     ctx.putImageData(base, 0, 0);
-    if (tables) paint(flight(tables, aim).cells, 'rgba(255, 255, 255, 0.45)');
+    if (ready()) paint(flight(tables, terrain, aim).cells, 'rgba(255, 255, 255, 0.45)');
     if (fired) paint(fired.cells, '#ff5050');
     paint([START_CELL], '#ffd21f');
     const deg = (v, full) => ((v / full) * 360).toFixed(1);
+    const how = { hit: 'hit the terrain', 'left-view': 'left the view', 'max-ticks': 'ran out of ticks' };
     readout.textContent = `heading ${deg(aim.heading, 4096)}°, elevation ${deg(aim.elevation, 4096)}°, power ${aim.power}`
-      + (fired ? `. Last shot: ${fired.cells.length} cells, ${fired.end} after ${fired.ticks} ticks.` : '')
-      + (tables ? '' : ' Choose your Ballerburg.exe to fire.');
+      + (fired ? `. Last shot: ${fired.cells.length} cells, ${how[fired.end]} after ${fired.ticks} ticks.` : '')
+      + (ready() ? '' : ' Choose your Ballerburg.exe to fire.');
   }
 
+  const ready = () => tables !== null && terrain !== null;
+
   function fire() {
-    if (!tables) return;
-    fired = flight(tables, aim);
+    if (!ready()) return;
+    fired = flight(tables, terrain, aim);
     draw();
   }
 
@@ -125,13 +131,20 @@ Mouse: move over the level to aim, click to fire.</p>
     draw();
   });
 
+  const fetchBytes = async (name) => {
+    const res = await fetch(`levels/${name}`);
+    if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`);
+    return new Uint8Array(await res.arrayBuffer());
+  };
+
   try {
-    const res = await fetch('levels/Level00.hmm');
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const grid = parseHmm(new Uint8Array(await res.arrayBuffer()));
+    const [hmm, him] = await Promise.all([fetchBytes('Level00.hmm'), fetchBytes('Level00.him')]);
+    const grid = parseHmm(hmm);
     base = new ImageData(levelToRgba(grid), VIEW_SIZE, VIEW_SIZE);
+    // The loader's names: heights from the 65540-byte hmm record (4-byte header, then int16 negated), flags from him.
+    terrain = loadCollisionTables(hmm, him);
     const fills = grid.textureIds.reduce((n, t, i) => n + (t === 0xcd && grid.orientations[i] === 0xcd ? 1 : 0), 0);
-    status.textContent = `Level00: ${VIEW_SIZE} x ${VIEW_SIZE} cells, ${fills} fill cells. Choose your Ballerburg.exe to fire.`;
+    status.textContent = `Level00: ${VIEW_SIZE} x ${VIEW_SIZE} cells, ${fills} fill cells, terrain loaded. Choose your Ballerburg.exe to fire.`;
     draw();
   } catch (err) {
     status.textContent = `No level loaded (${err.message}). Run npm run build with extracted_out/ present, then serve dist/ over HTTP.`;
