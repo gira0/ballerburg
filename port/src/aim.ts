@@ -2,7 +2,7 @@
 // and returns the path as view cells, so the page can draw it over the level picture. No game art.
 // Terrain: each step is tested with the collision walk (collision.ts, P8.3a) on the level's own tables, so
 // a shot lands where the ground is (P8.5c). Power limit, start height and gravity as in the game (P8.3mc). No wind table.
-import { launch, step, type ShotTables, type Vec3 } from './shotPhysics.js';
+import { cdiv, launch, step, type ShotTables, type Vec3 } from './shotPhysics.js';
 import { VIEW_SIZE } from './levelView.js';
 import {
   CELL, FLAG_HIT, FLAG_HIT_BIT, FLAG_OUT_OF_WORLD, collide, surfaceAt,
@@ -91,6 +91,8 @@ export interface Flight {
   ticks: number;
   /** The cell where the shot hit the terrain (end 'hit' only). */
   hit?: [number, number];
+  /** The middle of the last step on a hit, else the last point inside the view: what the CPU corrects its aim from (cpuAim.ts). */
+  impact: Vec3;
   /** True when the hit cell's flag byte has 0x80 (collision kind 8; end 'hit' only). */
   flagged?: boolean;
 }
@@ -121,17 +123,18 @@ export function flight(
     rec.prev = before;
     rec.cur = pos;
     const flag = collide(rec, terrain, 1);
-    if ((flag & FLAG_OUT_OF_WORLD) !== 0) return { cells, track, end: 'left-view', ticks: t };
+    if ((flag & FLAG_OUT_OF_WORLD) !== 0) return { cells, track, end: 'left-view', ticks: t, impact: before };
     if ((flag & (FLAG_HIT | FLAG_HIT_BIT)) !== 0) {
       const [hc, hr] = worldToCell(rec.hit[0], rec.hit[2]);
       addCell(hc, hr);
       track.push(rec.hit);
-      return { cells, track, end: 'hit', ticks: t, hit: [hc, hr], flagged: (flag & FLAG_HIT_BIT) !== 0 };
+      const impact: Vec3 = [cdiv(before[0] + pos[0], 2), cdiv(before[1] + pos[1], 2), cdiv(before[2] + pos[2], 2)];
+      return { cells, track, end: 'hit', ticks: t, impact, hit: [hc, hr], flagged: (flag & FLAG_HIT_BIT) !== 0 };
     }
     track.push(pos);
     const [col, row] = worldToCell(pos[0], pos[2]);
-    if (col < 0 || row < 0 || col >= VIEW_SIZE || row >= VIEW_SIZE) return { cells, track, end: 'left-view', ticks: t };
+    if (col < 0 || row < 0 || col >= VIEW_SIZE || row >= VIEW_SIZE) return { cells, track, end: 'left-view', ticks: t, impact: before };
     addCell(col, row);
   }
-  return { cells, track, end: 'max-ticks', ticks: MAX_TICKS };
+  return { cells, track, end: 'max-ticks', ticks: MAX_TICKS, impact: pos };
 }
