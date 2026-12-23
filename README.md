@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**324 / 430 tasks done (75%)** `███████████████████████░░░░░░░`
+**331 / 435 tasks done (76%)** `███████████████████████░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -14,12 +14,12 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
-| P1 Static inventory | `██████████████░░░░░░` | 56/78 |
+| P1 Static inventory | `███████████████░░░░░` | 58/79 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 49/58 |
-| P3 Program structure | `████████████████░░░░` | 21/27 |
-| P4 Game logic | `███████████████░░░░░` | 103/133 |
-| P5 UI & content | `███████████████░░░░░` | 18/24 |
-| P6 Networking & side programs | `███████████████░░░░░` | 15/20 |
+| P3 Program structure | `████████████████░░░░` | 23/28 |
+| P4 Game logic | `████████████████░░░░` | 104/134 |
+| P5 UI & content | `███████████████░░░░░` | 19/25 |
+| P6 Networking & side programs | `███████████████░░░░░` | 16/21 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
 | P8 Port | `█████████████░░░░░░░` | 49/74 |
 
@@ -80,7 +80,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P1.11b` Explain unexplained functions 106-210 by address (role lines or library codes)
 - ✅ `P1.11c` Explain unexplained functions 211-315 by address: 90 MFC, 8 game, 7 open
 - ✅ `P1.11d` Explain unexplained functions 316-417 by address: 91 MFC, 2 CRT, 9 open
-- ⬜ `P1.11da` Identify the 9 open functions from P1.11d: empty bodies and vtable constructors
+- ✅ `P1.11da` Identify the 9 open functions from P1.11d: empty bodies and vtable constructors
+- ⬜ `P1.11db` Name owners of 12 open P1.11a rows and 6 empty-stub pairs from P1.11d
 - ✅ `P1.11g` Name the 6 open functions from P1.11b by tracing their callers
 - ✅ `P1.11ga` Find runtime caller of packed-key ctor 0x4d07bd or confirm dead
 - ⬜ `P1.11gb` Trace runtime hits of packed-key ctor 0x4d07bd (local capture)
@@ -89,7 +90,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - 🟥 `P1.11hb` Name the 36 EH owner functions behind helper 0x4d91fa by class
 - ⬜ `P1.11hc` Decode 0x4f7c50 owner fragments (0x4ebf50 chain) to name one EH owner
 - ⬜ `P1.11i` Teach mfc_split the CDC, DDX/DDV, CDialogTemplate, CArchive and help-mode clusters
-- ⬜ `P1.11j` Explain the 16 open rows from P1.11a (owner unknown)
+- ✅ `P1.11j` Explain the 16 open rows from P1.11a (owner unknown)
 - ⬜ `P1.11k` Verify the MSVC EH constants behind the CRT rows of P1.11a
 - ✅ `P1.12` Count library rows named by notes as library in coverage (366 rows, 28 conflicts kept)
 - ✅ `P1.14a` Explain the two largest unexplained game functions 0x44d500 and 0x421380 and their callers
@@ -203,11 +204,12 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P3.14` Cluster 0x4b8196 (32 unexplained functions, no notes neighbour): library or game, name roles
 - ⬜ `P3.14a` Account for the 2 cluster 0x4b8196 members not in REA name search
 - ✅ `P3.15` Cluster 0x487490 (23 unexplained functions) in the menu and state dispatch path: name roles
-- ⬜ `P3.15a` Name roles of menu-path functions 0x4861f0, 0x486580, 0x486950-0x486b30 (weak role lines)
+- ✅ `P3.15a` Name roles of menu-path functions 0x4861f0, 0x486580, 0x486950-0x486b30 (weak role lines)
+- ⬜ `P3.15b` Name the callers and fields of menu list block 0x4861f0-0x486be0 (0x21e7150 float, kinds 0x34-0x37, slot grid 0x2380104)
 - ✅ `P3.16` Tutorial: the three tutorial screens, what each step teaches and which level files they load
 - ⬜ `P3.16a` Tutorial: confirm step prompts and ladder conditions with a runtime trace (local)
 - ✅ `P3.17` Menu and screen inventory: every screen id, its handler and its buttons (only some traced)
-- ⬜ `P3.17a` Confirm builders and button stores for screen ids without a unique builder
+- ✅ `P3.17a` Confirm builders and button stores for screen ids without a unique builder
 
 </details>
 
@@ -300,7 +302,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P4.11` Cluster 0x49f4d0 (47 unexplained functions) next to projectile flight and damage: name roles
 - ✅ `P4.12` Four 13-function unexplained clusters (0x4a30d0, 0x4acbf5, 0x4bb6be, 0x4d3916): name roles
 - ✅ `P4.12b` Classify MSVC CRT and MFC library functions in the 13-function clusters (46 functions) as library in mfc_split
-- ⬜ `P4.12c` Name 0x4dfa02 (region building with CombineRgn and PatBlt, 8 KB pseudo-code)
+- ✅ `P4.12c` Name 0x4dfa02 (region building with CombineRgn and PatBlt, 8 KB pseudo-code)
+- ⬜ `P4.12d` Find the runtime owner of region frame 0x4dfa02 (no static xref, call or data pointer)
 - 🟥 `P4.13` Freie Spiel modes Action, Schnellspiel, Taktik, Strategie, Frei: weapon sets, build and magic rules, win conditions
 - ✅ `P4.13a` Freie Spiel modes: win conditions per mode, Frei index, allowance meaning
 - 🟥 `P4.13b` Freie Spiel: name the destroy-queue owner (0x23a431c) and the 0xc4 event; confirm winner side
@@ -368,7 +371,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P5.7b` Trace WriteSettings callers and the 0x2399e07 byte meaning
 - ✅ `P5.7c` Trace what 0x465930 gates and the 0x536a58 threshold table for byte 0x2399e07
 - ✅ `P5.7d` Find the probability rule in the comment gate 0x42bc60 and the Videos .sks name
-- ⬜ `P5.7e` Map the rest of the Videos name table, the sub ids of sound records, and DAT_02191e70 writers
+- ✅ `P5.7e` Map the rest of the Videos name table, the sub ids of sound records, and DAT_02191e70 writers
+- ⬜ `P5.7f` Trace the speech base index (callers of FUN_004658b0) and the clip sub name families
 - ✅ `P5.8` Videos: which game events play which video index (intro, campaign, Superwaffe clips)
 - ✅ `P5.8a` Trace the events that enter video state 31 (Superwaffe), the E1 start flag and the chapter-end player flag
 - ⬜ `P5.8b` Find writers of E1 start flag (frame -0x28), chapter-end byte 0x2380a1d, and which menu state holds k=236 (record 56, video state 31)
@@ -397,7 +401,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P6.4` Cluster 0x4b4463 (24 unexplained functions) with the file open helpers: name roles
 - ⬜ `P6.4a` Confirm the 24-member list of cluster 0x4b4463 (0x4b44bb owner) from a fresh mfc_split export
 - ✅ `P6.5` LAN game messages: meaning of each message type, ghost mode and turn sync
-- ⬜ `P6.5a` Find the writer of the ghost-mode (defeated spectator) flag and its wire type
+- ✅ `P6.5a` Find the writer of the ghost-mode (defeated spectator) flag and its wire type
+- ⬜ `P6.5b` Find the spectator reader of the defeat flag 0x2380A1D == 0xFF (ghost view, LMB castle switch)
 - ✅ `P6.6` Schnelltransfer.dll: functions beyond the handshake (send, receive, session)
 - ⬜ `P6.6a` Confirm LAN search datagrams on a real game run
 
