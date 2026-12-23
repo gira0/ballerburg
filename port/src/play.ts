@@ -4,8 +4,8 @@
 //   aim.ts            the page's shot (flight model over the level's own terrain, P8.5b, P8.5c)
 //   computerOpponent.ts the CPU castle (P8.3m)
 // Placeholder and UNVERIFIED parts, all marked where they are used:
-//   - castle layout: the human and CPU castles are built from a fixed slot pattern around an anchor cell;
-//     the game's own castle layout is not decoded (follow-up P8.5ea);
+//   - castle layout: the anchor (centre cell) of each castle comes from the game's start table (castles.ts,
+//     P8.5ea); the cells around it are a fixed slot pattern, the game's own layout is not decoded;
 //   - starting cash, income base and CPU level are placeholders chosen here, not read from the game;
 //   - a turn ends when its side fires or passes; the turn clock is not run in real time (the ticks run at once);
 //   - weapons are the four CPU weapon types with the cost id mapping of damage.ts (hit type = type - 0x22).
@@ -21,6 +21,7 @@ import {
   type MatchEvent, type SideSetup,
 } from './match.js';
 import { turnsEnabled } from './turns.js';
+import type { CastleAnchors } from './castles.js';
 import type { ShotTables } from './shotPhysics.js';
 
 /** Chapter and level that turn the turn gate on (turns.ts turnsEnabled: chapter 5, level above 8). */
@@ -55,6 +56,8 @@ const START_TYPES: readonly { slot: number; type: number }[] = [{ slot: 1, type:
 
 export interface Game {
   readonly terrain: CollisionTables;
+  /** The castle anchors of the two sides: from the game's start table when known, else the placeholders. */
+  readonly anchors: CastleAnchors;
   readonly shots: ShotTables;
   readonly match: Match;
   readonly cpu: ComputerOpponent;
@@ -89,18 +92,22 @@ function setupFor(anchor: readonly [number, number], kind: number): SideSetup {
 }
 
 /** A new match on the given terrain. The human moves first; the CPU shoots from its anchor. */
-export function newGame(terrain: CollisionTables, shots: ShotTables, seed = 1): Game {
+export function newGame(
+  terrain: CollisionTables, shots: ShotTables, seed = 1,
+  anchors: CastleAnchors = { human: HUMAN_ANCHOR, cpu: CPU_ANCHOR },
+): Game {
   const match = newMatch({
     chapter: PLAY_CHAPTER,
     level: PLAY_LEVEL,
     tables: terrain,
-    sides: [setupFor(HUMAN_ANCHOR, 0), setupFor(CPU_ANCHOR, 1)],
+    sides: [setupFor(anchors.human, 0), setupFor(anchors.cpu, 1)],
   });
   return {
     terrain,
+    anchors,
     shots,
     match,
-    cpu: new ComputerOpponent(CPU_LEVEL, new Lcg(seed), shots, CPU_ANCHOR),
+    cpu: new ComputerOpponent(CPU_LEVEL, new Lcg(seed), shots, anchors.cpu),
     seen: 0,
     fired: [0, 0],
   };
@@ -138,7 +145,7 @@ export function buy(g: Game, type: number): BuyResult {
   if (cost === undefined) return { ok: false, reason: `Type ${type} is not a building.` };
   const side = g.match.sides[HUMAN]!;
   if (side.income.cash < cost) return { ok: false, reason: `Need ${cost} gold, have ${side.income.cash}.` };
-  const spot = freeSlot(side.cells, HUMAN_ANCHOR);
+  const spot = freeSlot(side.cells, g.anchors.human);
   if (spot === undefined) return { ok: false, reason: 'No free place in the castle.' };
   side.cells.push({ type, x: spot[0], z: spot[1], durability: fullDurability(type), alive: true });
   side.income = { ...side.income, cash: side.income.cash - cost };
@@ -155,9 +162,9 @@ function humanTarget(g: Game): [number, number] | undefined {
 
 /** Aim that the page's solver would use to hit `target` from the human's anchor with this weapon (for scripted play). */
 export function aimAt(g: Game, target: readonly [number, number], weapon: number): Aim {
-  const heading = headingToward(HUMAN_ANCHOR, target) ?? 0;
+  const heading = headingToward(g.anchors.human, target) ?? 0;
   const elevation = ELEVATION_NORMAL;
-  const power = solvePower(g.shots, g.terrain, heading, elevation, target, HUMAN_ANCHOR, weapon);
+  const power = solvePower(g.shots, g.terrain, heading, elevation, target, g.anchors.human, weapon);
   return clampAim({ heading, elevation, power });
 }
 
@@ -170,7 +177,7 @@ export interface ShotOutcome {
 export function humanShot(g: Game, weapon: number, aim: Aim): ShotOutcome {
   if (isOver(g)) throw new Error('The round is over.');
   if (g.match.turn.current !== HUMAN) throw new Error('Not your turn.');
-  const f = flight(g.shots, g.terrain, clampAim(aim), GRAVITY, HUMAN_ANCHOR, weapon);
+  const f = flight(g.shots, g.terrain, clampAim(aim), GRAVITY, g.anchors.human, weapon);
   const report = resolvePath(g.match, HUMAN, f.cells, weapon - 0x22);
   g.fired[HUMAN] += 1;
   advance(g);

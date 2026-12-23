@@ -1,5 +1,6 @@
 // First asset-pipeline step (P8.2): run our own extractors on the user's Main.cpr and write
-// extracted_out/port/ (gitignored): images as PNG plus assets.json. Nothing here is committed.
+// extracted_out/port/ (gitignored): images as PNG plus assets.json, and castles.json from the EXE (P8.5ea).
+// Nothing here is committed.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -17,6 +18,10 @@ const python = (tool: string, ...args: string[]): void => {
 };
 python('cpr_extract.py', archive, '--out', `${out}/cpr`);
 python('image_formats.py', `${out}/cpr`, '--out', `${out}/images`);
+// Castle anchors of every level from the EXE start table (P8.5ea): numbers only, written next to the manifest.
+const exe = `${root}extracted/exe/Ballerburg.exe`;
+if (existsSync(exe)) python('castle_anchors.py', exe, '--out', `${out}/cpr/castles.json`);
+else console.warn(`no ${exe}: castles.json not written (the page then uses placeholder castles)`);
 const read = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
 const index = buildAssetIndex(read(`${out}/cpr/manifest.json`).entries, read(`${out}/images/manifest.json`).items);
 writeFileSync(`${out}/assets.json`, JSON.stringify(index, null, 1));
