@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**319 / 424 tasks done (75%)** `███████████████████████░░░░░░░`
+**321 / 427 tasks done (75%)** `███████████████████████░░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -15,13 +15,13 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
 | P1 Static inventory | `██████████████░░░░░░` | 53/75 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 48/57 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 49/58 |
 | P3 Program structure | `████████████████░░░░` | 21/27 |
-| P4 Game logic | `███████████████░░░░░` | 102/132 |
+| P4 Game logic | `███████████████░░░░░` | 103/133 |
 | P5 UI & content | `███████████████░░░░░` | 18/24 |
 | P6 Networking & side programs | `███████████████░░░░░` | 15/20 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `█████████████░░░░░░░` | 49/73 |
+| P8 Port | `█████████████░░░░░░░` | 49/74 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -163,12 +163,13 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P2.10b` Read the unnamed LoadLibrary sites in Ballerburg.exe and CBS.exe imports
 - ✅ `P2.10c` Find the callers of FUN_004d2700 (Ballerburg.exe) and CBS.exe 0x40bdb0, and the Borland locale suffix
 - ⬜ `P2.10d` Find indirect callers of 0x4dcda7 (shortcut resolver) and the CBS message path to SafeLoadLibrary 0x40bdac
-- ⬜ `P2.11` Archiver.dll: which game calls use it and which files it reads or writes
+- ✅ `P2.11` Archiver.dll: which game calls use it and which files it reads or writes
 - ✅ `P2.11a` Archiver.dll: game call sites and files it reads or writes
 - ✅ `P2.11b` Archiver.dll: decode the archive format it reads
 - ✅ `P2.11c` Archiver.dll: header unit table at 0x20, BAUM reader, write path
 - ✅ `P2.11cb` Archiver.dll: BAUM reader (vtable slot +8) and write path (tmp_%s, arch_)
 - ⬜ `P2.11cc` Archiver.dll: trace arc_Reorg temp file (tmp_%s), commit caller, arch_ default
+- ⬜ `P2.11d` Archiver.dll: callers of the cpr readers, Level jpg path, ReleaseContainer call in FUN_0040d060
 - ✅ `P2.12` Vto.dll, aim.dll and Geometry.dll: exports used by the EXE and their role in the game
 - ✅ `P2.12b` Vto.dll: .sks video container and what SKDN_RenderVideoFrame writes
 - ⬜ `P2.12c` sgl texture lock layout and Vto decode target for .sks frames (SKDN_RenderVideoFrame)
@@ -336,7 +337,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P4.21b` Spielerverwaltung: find the Spieler.dat save path and the delete-confirm trigger (screen 0x20)
 - ✅ `P4.21c` Spielerverwaltung: find the button code and screen that select table group 9 (state 0x20 delete trigger)
 - 🟥 `P4.21d` Name the profile screens: screen ids and labels for states 5 and 9, the delete button 0x63
-- ⬜ `P4.21e` Profile list: screen id for state 5 (delete list) and label key of row 11 (0x63)
+- ✅ `P4.21e` Profile list: screen id for state 5 (delete list) and label key of row 11 (0x63)
+- ⬜ `P4.21f` Runtime check: delete list drawn on screen 9 and row 11 shows LOESCHEN
 - ✅ `P4.22` Manual rules still open: damage numbers, wind, object cap 149, gold cap 2000, tax 40 percent
 - ✅ `P4.22a` Map damage hit types, gold cap field and tax constant to manual rules
 - 🟥 `P4.22b` Name weapon ids 39-42, 53-57 and the field +0x174 behind the 2000 clamp
@@ -481,7 +483,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.5e` Browser match playable: turns, weapon fire, buy menu, round end and restart (placeholder art)
 - ✅ `P8.5ea` Place castles from the level's own layout (castle positions and cell origins from the EXE)
 - 🟥 `P8.5ec` Decode the castle cell layout around each anchor, and the 10 castles not on flat ground
-- ⬜ `P8.5ed` Map start-table castle level to its Lv record and plateau ids, then test the layout frame on the non-flat castles
+- 🟥 `P8.5ed` Map start-table castle level to its Lv record and plateau ids, then test the layout frame on the non-flat castles
+- ⬜ `P8.5ee` Find the castle layout offset per level: palace grid to castle centre, with the Lv record mapping still open
 - ⬜ `P8.6` Multiplayer (WebSocket/WebRTC) if protocol understood
 - ⬜ `P8.7` Web build, input for touch, packaging
 - ✅ `P8.7a` Web build loads the user's own converted assets from a chosen folder
