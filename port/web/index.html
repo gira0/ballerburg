@@ -10,17 +10,21 @@
   canvas:focus { outline: 2px solid #6aa3ff; }
   #status, #readout { margin: 0.5rem 0; min-height: 1.2em; }
   code { background: #2a2d34; padding: 0 0.25rem; }
+  select:disabled { opacity: 0.5; }
 </style>
 </head>
 <body>
 <h1>Level view</h1>
-<p>Draws one level from your own copy of the game (P8.5a). Colours are placeholders: same texture id, same colour.
-Brightness is the height. No game art is on this page.</p>
-<p>Aim and fire (P8.5b). Choose your own <code>Ballerburg.exe</code> below: it is read here in your browser and never uploaded.
-The shot speed and drag come from that file. Shots hit the level's terrain (P8.5c): heights and flags come from the
-level records. Gravity and the start cell are placeholders.</p>
-<p><input type="file" id="exe" accept=".exe"></p>
-<div id="status">loading levels/Level00.hmm and levels/Level00.him ...</div>
+<p>Draws one level from your own copy of the game (P8.5a, P8.7a). Colours are placeholders: same texture id, same colour.
+Brightness is the height. No game art is on this page, and no game file is served with it.</p>
+<p>Aim and fire (P8.5b). Shots hit the level's terrain (P8.5c). Gravity and the start cell are placeholders.</p>
+<p>1. Choose the folder your own copy produced with <code>npm run assets</code>: <code>extracted_out/port/cpr</code>.
+Files are read here in your browser and never uploaded.<br>
+<input type="file" id="folder" webkitdirectory></p>
+<p>2. Choose a level: <select id="level" disabled></select></p>
+<p>3. Choose your <code>Ballerburg.exe</code> to fire (the shot speed and drag come from that file):<br>
+<input type="file" id="exe" accept=".exe"></p>
+<div id="status">Choose the cpr folder to load a level.</div>
 <canvas id="view" width="128" height="128" tabindex="0"></canvas>
 <div id="readout"></div>
 <p>Keys: &larr; &rarr; heading, &uarr; &darr; elevation, <code>[</code> <code>]</code> power, Space or Enter fires.
@@ -31,14 +35,21 @@ Mouse: move over the level to aim, click to fire.</p>
   import { readShotTables } from '../src/shotPhysics.js';
   import { loadCollisionTables } from '../src/collision.js';
   import { START_CELL, clampAim, flight, headingToward, SHOT_TYPE } from '../src/aim.js';
+  import { findLevels, relativeKey } from '../src/assetFolder.js';
 
   const status = document.getElementById('status');
   const readout = document.getElementById('readout');
   const canvas = document.getElementById('view');
   const ctx = canvas.getContext('2d');
+  const folderInput = document.getElementById('folder');
+  const levelSelect = document.getElementById('level');
   const exeInput = document.getElementById('exe');
 
-  let base = null; // the level picture, drawn once
+  let files = null; // picked folder: relative path -> File
+  let folderBase = ''; // where the cpr entries sit inside that folder ('' or 'cpr/')
+  let levels = []; // [{ id, hmm, him }] from the manifest
+  let loadToken = 0; // the newest level load wins
+  let picture = null; // the level picture, drawn once per level
   let terrain = null; // collision tables of the level (heights from .hmm entry, flags from .him entry)
   let tables = null; // shot tables from the user's EXE
   let aim = { heading: 2048, elevation: 300, power: 20 };
@@ -51,8 +62,8 @@ Mouse: move over the level to aim, click to fire.</p>
   };
 
   function draw() {
-    if (!base) return;
-    ctx.putImageData(base, 0, 0);
+    if (!picture) return;
+    ctx.putImageData(picture, 0, 0);
     if (ready()) paint(flight(tables, terrain, aim).cells, 'rgba(255, 255, 255, 0.45)');
     if (fired) paint(fired.cells, '#ff5050');
     paint([START_CELL], '#ffd21f');
@@ -111,6 +122,68 @@ Mouse: move over the level to aim, click to fire.</p>
     draw();
   });
 
+  folderInput.addEventListener('change', async () => {
+    const picked = [...folderInput.files];
+    if (picked.length === 0) return;
+    files = new Map(picked.map((f) => [relativeKey(f.webkitRelativePath), f]));
+    const manifests = new Map();
+    for (const [key, file] of files) {
+      if (key !== 'manifest.json' && !key.endsWith('/manifest.json')) continue;
+      try { manifests.set(key, JSON.parse(await file.text())); } catch { /* not JSON: not a manifest */ }
+    }
+    const found = findLevels([...files.keys()], manifests);
+    if (found === null) {
+      files = null;
+      levels = [];
+      levelSelect.disabled = true;
+      levelSelect.innerHTML = '';
+      status.textContent = 'No level in that folder. Choose extracted_out/port/cpr (the folder npm run assets writes).';
+      return;
+    }
+    folderBase = found.base;
+    levels = found.pairs;
+    levelSelect.innerHTML = '';
+    for (const l of levels) levelSelect.add(new Option(l.id, l.id));
+    levelSelect.disabled = false;
+    levelSelect.value = levels.some((l) => l.id === 'Level00') ? 'Level00' : levels[0].id;
+    await loadLevel(levelSelect.value);
+  });
+
+  levelSelect.addEventListener('change', () => loadLevel(levelSelect.value));
+
+  async function readEntry(path) {
+    const file = files.get(folderBase + path);
+    if (!file) throw new Error(`${folderBase + path} is not in the folder`);
+    return new Uint8Array(await file.arrayBuffer());
+  }
+
+  async function loadLevel(id) {
+    const token = ++loadToken;
+    const pair = levels.find((l) => l.id === id);
+    picture = null;
+    terrain = null;
+    fired = null;
+    status.textContent = `loading ${id} ...`;
+    try {
+      const [hmm, him] = await Promise.all([readEntry(pair.hmm), readEntry(pair.him)]);
+      if (token !== loadToken) return;
+      const grid = parseHmm(hmm);
+      // The loader's names: heights from the 65540-byte hmm record (4-byte header, then int16 negated), flags from him.
+      const nextTerrain = loadCollisionTables(hmm, him);
+      if (token !== loadToken) return;
+      picture = new ImageData(levelToRgba(grid), VIEW_SIZE, VIEW_SIZE);
+      terrain = nextTerrain;
+      const fills = grid.textureIds.reduce((n, t, i) => n + (t === 0xcd && grid.orientations[i] === 0xcd ? 1 : 0), 0);
+      status.textContent = `${id}: ${VIEW_SIZE} x ${VIEW_SIZE} cells, ${fills} fill cells, terrain loaded. `
+        + (tables ? 'Shot tables read from your file.' : 'Choose your Ballerburg.exe to fire.');
+      draw();
+    } catch (err) {
+      if (token !== loadToken) return;
+      status.textContent = `No ${id} loaded (${err.message}).`;
+      draw();
+    }
+  }
+
   exeInput.addEventListener('change', async () => {
     const file = exeInput.files[0];
     if (!file) return;
@@ -127,28 +200,10 @@ Mouse: move over the level to aim, click to fire.</p>
       draw();
       return;
     }
-    status.textContent = `Level00 loaded. Shot tables read from your file (type 0x${SHOT_TYPE.toString(16)}, speed ${speed}).`;
+    status.textContent = `Shot tables read from your file (type 0x${SHOT_TYPE.toString(16)}, speed ${speed}).`
+      + (terrain ? '' : ' Choose a level to fire.');
     draw();
   });
-
-  const fetchBytes = async (name) => {
-    const res = await fetch(`levels/${name}`);
-    if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`);
-    return new Uint8Array(await res.arrayBuffer());
-  };
-
-  try {
-    const [hmm, him] = await Promise.all([fetchBytes('Level00.hmm'), fetchBytes('Level00.him')]);
-    const grid = parseHmm(hmm);
-    base = new ImageData(levelToRgba(grid), VIEW_SIZE, VIEW_SIZE);
-    // The loader's names: heights from the 65540-byte hmm record (4-byte header, then int16 negated), flags from him.
-    terrain = loadCollisionTables(hmm, him);
-    const fills = grid.textureIds.reduce((n, t, i) => n + (t === 0xcd && grid.orientations[i] === 0xcd ? 1 : 0), 0);
-    status.textContent = `Level00: ${VIEW_SIZE} x ${VIEW_SIZE} cells, ${fills} fill cells, terrain loaded. Choose your Ballerburg.exe to fire.`;
-    draw();
-  } catch (err) {
-    status.textContent = `No level loaded (${err.message}). Run npm run build with extracted_out/ present, then serve dist/ over HTTP.`;
-  }
 </script>
 </body>
 </html>
