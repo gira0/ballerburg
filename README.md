@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**341 / 443 tasks done (76%)** `███████████████████████░░░░░░░`
+**355 / 446 tasks done (79%)** `████████████████████████░░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -15,13 +15,13 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
 | P1 Static inventory | `███████████████░░░░░` | 60/81 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 50/60 |
-| P3 Program structure | `████████████████░░░░` | 23/28 |
-| P4 Game logic | `████████████████░░░░` | 106/134 |
-| P5 UI & content | `███████████████░░░░░` | 19/25 |
-| P6 Networking & side programs | `███████████████░░░░░` | 17/22 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `█████████████████░░░` | 52/62 |
+| P3 Program structure | `█████████████████░░░` | 24/28 |
+| P4 Game logic | `████████████████░░░░` | 108/134 |
+| P5 UI & content | `████████████████░░░░` | 20/25 |
+| P6 Networking & side programs | `████████████████░░░░` | 18/22 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `██████████████░░░░░░` | 53/77 |
+| P8 Port | `███████████████░░░░░` | 60/78 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -132,6 +132,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P2.2h` Map the second Main.cpr name table at 0x1415C (plateau.102 to plateau.199, not counted by header 0x28)
 - ✅ `P2.2i` Name the Main.cpr records in the page at 0x8489xxx that the directory walk misses (30 WeaponFX names)
 - ✅ `P2.2j` Name Main.cpr WeaponFX entries via the flat name page at 0x8489620 in the extractor
+- ⬜ `P2.2k` Read the CPR header directory in the game's order in read_directory, cpr_dir_map and cpr_extract; recheck Shading and plateau.-1 to 101 names in port assets
+- ⬜ `P2.2l` Main.cpr extractor misses name pages 0x1776400 and 0x2ab9ee0 (180 records, first record kind 1)
 - ✅ `P2.3` Extractor tool (Python) for .cpr archives. Done = every directory entry extracted, manifest of counts/sizes checked against the directory, --selfcheck asserts it
 - ✅ `P2.3b` Locate the 142 MB of Main.cpr outside every LZ/chain entry (0x40F6608, 0x10B05A4, ...) and the 4 directory records that match no entry (Shading27.dat, Lv7_1_2.odn, plateau.-1, plateau.101)
 - ✅ `P2.3c` Resolve the 3 name records that straddle a name page end
@@ -176,8 +178,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P2.11c` Archiver.dll: header unit table at 0x20, BAUM reader, write path
 - ✅ `P2.11cb` Archiver.dll: BAUM reader (vtable slot +8) and write path (tmp_%s, arch_)
 - ✅ `P2.11cc` Archiver.dll: trace arc_Reorg temp file (tmp_%s), commit caller, arch_ default
-- 🟥 `P2.11d` Archiver.dll: callers of the cpr readers, Level jpg path, ReleaseContainer call in FUN_0040d060
-- ⬜ `P2.11da` Archiver.dll: find the indirect caller of the cpr readers FUN_004a9680 and FUN_004a98c0 (no static reference; check dispatch tables)
+- ✅ `P2.11d` Archiver.dll: callers of the cpr readers, Level jpg path, ReleaseContainer call in FUN_0040d060
+- ✅ `P2.11da` Archiver.dll: find the indirect caller of the cpr readers FUN_004a9680 and FUN_004a98c0 (no static reference; check dispatch tables)
 - ✅ `P2.12` Vto.dll, aim.dll and Geometry.dll: exports used by the EXE and their role in the game
 - ✅ `P2.12b` Vto.dll: .sks video container and what SKDN_RenderVideoFrame writes
 - ⬜ `P2.12c` sgl texture lock layout and Vto decode target for .sks frames (SKDN_RenderVideoFrame)
@@ -204,7 +206,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P3.11b` Split the 37 references to state byte 0x23A383B into writers and readers, and name each state value by its writer
 - 🟥 `P3.12` Cluster 0x4b5efe (105 unexplained functions) next to the startup loop and options: name roles
 - ✅ `P3.13` Cluster 0x4b5b93 (36 unexplained functions, no notes neighbour): library or game, name roles
-- ⬜ `P3.13a` Verify oleaut32 ordinals 9, 104, 113, 150 used by COleVariant and COleCurrency helpers
+- ✅ `P3.13a` Verify oleaut32 ordinals 9, 104, 113, 150 used by COleVariant and COleCurrency helpers
 - ✅ `P3.14` Cluster 0x4b8196 (32 unexplained functions, no notes neighbour): library or game, name roles
 - ⬜ `P3.14a` Account for the 2 cluster 0x4b8196 members not in REA name search
 - ✅ `P3.15` Cluster 0x487490 (23 unexplained functions) in the menu and state dispatch path: name roles
@@ -307,7 +309,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P4.12` Four 13-function unexplained clusters (0x4a30d0, 0x4acbf5, 0x4bb6be, 0x4d3916): name roles
 - ✅ `P4.12b` Classify MSVC CRT and MFC library functions in the 13-function clusters (46 functions) as library in mfc_split
 - ✅ `P4.12c` Name 0x4dfa02 (region building with CombineRgn and PatBlt, 8 KB pseudo-code)
-- ⬜ `P4.12d` Find the runtime owner of region frame 0x4dfa02 (no static xref, call or data pointer)
+- ✅ `P4.12d` Find the runtime owner of region frame 0x4dfa02 (no static xref, call or data pointer)
 - 🟥 `P4.13` Freie Spiel modes Action, Schnellspiel, Taktik, Strategie, Frei: weapon sets, build and magic rules, win conditions
 - ✅ `P4.13a` Freie Spiel modes: win conditions per mode, Frei index, allowance meaning
 - 🟥 `P4.13b` Freie Spiel: name the destroy-queue owner (0x23a431c) and the 0xc4 event; confirm winner side
@@ -319,7 +321,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P4.15a` Runtime: impact effects, Zeppelin damage write, weapon ids 39-42/53 [local]
 - ✅ `P4.16` Units and workers: the top-bar 30 (30) counter and what it counts
 - ✅ `P4.16a` Top-bar population counter: name DAT_02378c8a weights and the 30 (30) row label
-- ⬜ `P4.16b` Find the run-time fill of the population weight table DAT_02378c8a
+- ✅ `P4.16b` Find the run-time fill of the population weight table DAT_02378c8a
 - ⬜ `P4.16c` Population weights DAT_02378c8a: capture values with one object per type
 - ✅ `P4.17` Magic: spell ids 0x6e..0x7d (9 normal, 4 queen, not 18), cost, effect code and targets
 - 🟥 `P4.17a` Spell effects open: Regen 0x70, queen spells 0x7a and 0x7d, sound links
@@ -379,7 +381,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P5.7f` Trace the speech base index (callers of FUN_004658b0) and the clip sub name families
 - ✅ `P5.8` Videos: which game events play which video index (intro, campaign, Superwaffe clips)
 - ✅ `P5.8a` Trace the events that enter video state 31 (Superwaffe), the E1 start flag and the chapter-end player flag
-- ⬜ `P5.8b` Find writers of E1 start flag (frame -0x28), chapter-end byte 0x2380a1d, and which menu state holds k=236 (record 56, video state 31)
+- ✅ `P5.8b` Find writers of E1 start flag (frame -0x28), chapter-end byte 0x2380a1d, and which menu state holds k=236 (record 56, video state 31)
 - ✅ `P5.9` Extras menu: high scores, medals, records and best times: storage and screens
 - ✅ `P5.9a` Extras records follow-up: medal category meanings, high score field labels and name index order, sub-modes 7 and 8
 - ⬜ `P5.9b` Extras labels: capture medal, high score and tab words at runtime
@@ -403,7 +405,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P6.3j` Record Start Menu shortcuts and Run keys from the Setup.exe sandbox run
 - ✅ `P6.3k` Observe [Run] entries that need a non-silent install (skipifsilent)
 - ✅ `P6.4` Cluster 0x4b4463 (24 unexplained functions) with the file open helpers: name roles
-- ⬜ `P6.4a` Confirm the 24-member list of cluster 0x4b4463 (0x4b44bb owner) from a fresh mfc_split export
+- ✅ `P6.4a` Confirm the 24-member list of cluster 0x4b4463 (0x4b44bb owner) from a fresh mfc_split export
 - ✅ `P6.5` LAN game messages: meaning of each message type, ghost mode and turn sync
 - ✅ `P6.5a` Find the writer of the ghost-mode (defeated spectator) flag and its wire type
 - ✅ `P6.5b` Find the spectator reader of the defeat flag 0x2380A1D == 0xFF (ghost view, LMB castle switch)
@@ -438,9 +440,9 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.2b` .6do/.7do chunk-format models (131) and 2 unparsed payloads to glTF
 - 🟥 `P8.2c` Decode the chunk face stream (tags 0x80000005/6) of the 131 chunk models
 - 🟥 `P8.2d` Find the consumer of chunk tags 0x80000005/6 in d3d_Dll.dll (draw call or point-only path)
-- 🟥 `P8.2e` Trace obj+0x140 transform buffer 0x506d4d8 to a triangle draw call
+- ✅ `P8.2e` Trace obj+0x140 transform buffer 0x506d4d8 to a triangle draw call
 - ✅ `P8.2f` Decode flush of the triangle command ring or runtime handler for model records
-- ⬜ `P8.2g` Identify the device vtable at 0x5072448 and which opcode path draws triangles (opcodes 3, 5, 0x5027460)
+- ✅ `P8.2g` Identify the device vtable at 0x5072448 and which opcode path draws triangles (opcodes 3, 5, 0x5027460)
 - ⬜ `P8.3` Game logic port; accept only when a headless test script passes: exact match for shot trajectories (tools_src/golden/shots.json) and terrain placement per seed (terrain_seeds.json), computer opponent inside the P7.3b statistical bands (ai_stats.json, no shot-by-shot AI check)
 - ✅ `P8.3a` Port: reimplement the shot collision test 0x4019b0 so the port can decide where a shot lands (docs/spec/flight.md)
 - ⬜ `P8.3ab` Port: check the collision walk (0x4019b0) hit ticks and table load against a local runtime capture
@@ -455,7 +457,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.3ce` Trace DAT_02378ca3 readers 0x477830/0x477840 and rows of levels other than 0 (P8.3cd)
 - ✅ `P8.3cf` Check selector rows for sub-level index 2 and above (DAT_005364c0 counts)
 - ✅ `P8.3cg` Explain 5 k=2 records whose level flag DAT_005364b7 is 0
-- ⬜ `P8.3ch` Check short k=1 records and unused Lv6_1_2 reader
+- ✅ `P8.3ch` Check short k=1 records and unused Lv6_1_2 reader
 - ✅ `P8.3d` Port: cell durability by hit type (direct, area, id decode) with unit tests
 - ✅ `P8.3e` Port turn order and round end (port/src/turns.ts, headless test)
 - ✅ `P8.3g` Port: terrain placement per seed (scatter FUN_004013f0) in TypeScript, checked against the golden seeds
@@ -490,7 +492,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.4ab` Trace the game's CPR name-page parser (Archiver.dll or Ballerburg.exe): does record k's name take offset k-1
 - ✅ `P8.4ac` Trace the archive name-lookup compare (cpr_OpenFile by name) to confirm the record order it uses
 - ✅ `P8.4ad` Find the writer of the Archiver name table at archive+0x28 (buckets +0x44): which record's off/size each name gets
-- ⬜ `P8.4ae` Check installer archiver.dll table writer and record order against root copy
+- ✅ `P8.4ae` Check installer archiver.dll table writer and record order against root copy
 - ⬜ `P8.5` Single-player playable end to end; accept only with golden vectors green plus a headless smoke test that plays a full match
 - ✅ `P8.5a` Port: draw one level in the browser from the user's own converted .hmm data
 - ✅ `P8.5b` Port page: mouse or key input on the drawn level, no game art (follow-up to P8.5a)
@@ -498,9 +500,10 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P8.5d` Check the browser shot's terrain hit against the original game at run time (local)
 - ✅ `P8.5e` Browser match playable: turns, weapon fire, buy menu, round end and restart (placeholder art)
 - ✅ `P8.5ea` Place castles from the level's own layout (castle positions and cell origins from the EXE)
-- 🟥 `P8.5ec` Decode the castle cell layout around each anchor, and the 10 castles not on flat ground
-- 🟥 `P8.5ed` Map start-table castle level to its Lv record and plateau ids, then test the layout frame on the non-flat castles
-- ⬜ `P8.5ee` Find the castle layout offset per level: palace grid to castle centre, with the Lv record mapping still open
+- ✅ `P8.5ec` Decode the castle cell layout around each anchor, and the 10 castles not on flat ground
+- ✅ `P8.5ed` Map start-table castle level to its Lv record and plateau ids, then test the layout frame on the non-flat castles
+- ✅ `P8.5ee` Find the castle layout offset per level: palace grid to castle centre, with the Lv record mapping still open
+- ⬜ `P8.5ef` Place the real castle layouts (plateau lists, 0x100 grid) in the browser match instead of the placeholder pattern
 - ⬜ `P8.6` Multiplayer (WebSocket/WebRTC) if protocol understood
 - ⬜ `P8.7` Web build, input for touch, packaging
 - ✅ `P8.7a` Web build loads the user's own converted assets from a chosen folder
