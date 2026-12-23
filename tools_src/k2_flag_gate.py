@@ -1,4 +1,4 @@
-# Explains the five k=2 campaign records whose level flag is 0 (P8.3cg). Stdlib only, no REA.
+# Explains the six k=2 campaign records the loader never requests (P8.3cg, names corrected by P8.3ch). Stdlib only, no REA.
 #
 # Loader FUN_0040d413 requests the second record Lv<c>_<n>_2.odn only through the format call at
 # 0x40db5c, and only after this gate (objdump, 0x40db2a..0x40db4a):
@@ -24,7 +24,7 @@ import selector_index_range as S  # noqa: E402
 GATE_VA = 0x40DB2A       # mov al, DAT_02378c75 (chapter)
 GATE_LEN = 0x40DB4A - GATE_VA + 1
 K2_NAME_CALL = 0x40DB5C  # push 0x518fa4 ("Data/Kampagne/Lv%d_%d_%d.odn") for the k=2 read
-EXPECTED_FLAG0_K2 = [(1, 4), (2, 3), (2, 8), (3, 3), (6, 1)]
+EXPECTED_FLAG0_K2 = [(1, 4), (2, 3), (2, 8), (3, 3), (6, 1), (7, 1)]
 EXPECTED_FLAG1_K2 = [(2, 1), (2, 4), (2, 5), (2, 6), (3, 2), (3, 5), (4, 1), (4, 5), (4, 6), (5, 1)]
 
 
@@ -49,7 +49,7 @@ def report(root, exe_path):
     flags = S.read_va(exe, S.FLAG_VA, 64)
     parsed = K.load(root)
     k2 = sorted({(p['c'], p['n']) for p in parsed if p['k'] == 2 and not p['raw']})
-    k1_short = sorted({(p['c'], p['n']) for p in parsed if p['k'] == 1 and not p['raw'] and len(p['payload']) != S.REC})
+    short = {k: sorted((p['c'], p['n']) for p in parsed if p['k'] == k and len(p['payload']) != S.REC) for k in (1, 2)}
     reasons = collections.Counter()
     flag0 = []
     for c, n in k2:
@@ -65,8 +65,8 @@ def report(root, exe_path):
         'k2_records': len(k2),
         'k2_reason_counts': dict(sorted(reasons.items())),
         'k2_never_requested': sorted(flag0),
-        'k1_short_levels': k1_short,
-        'k2_with_short_k1': sorted(set(k1_short) & set(k2)),
+        'k1_short_levels': short[1],
+        'k2_short_levels': short[2],
     }
 
 
@@ -74,10 +74,11 @@ def selfcheck(root, exe_path):
     rep = report(root, exe_path)
     for key in sorted(rep):
         print('%s: %s' % (key, rep[key]))
-    assert rep['k2_records'] == 15, rep['k2_records']
+    assert rep['k2_records'] == 16, rep['k2_records']
     assert rep['k2_never_requested'] == EXPECTED_FLAG0_K2, rep['k2_never_requested']
-    assert rep['k2_reason_counts'] == {'chapter outside 1..5': 1, 'flag 0 in chapter 1..5': 4, 'requested (flag 1)': 10}, rep['k2_reason_counts']
-    assert rep['k2_with_short_k1'] == [(1, 4), (2, 3), (2, 8)], rep['k2_with_short_k1']
+    assert rep['k2_reason_counts'] == {'chapter outside 1..5': 2, 'flag 0 in chapter 1..5': 4, 'requested (flag 1)': 10}, rep['k2_reason_counts']
+    assert rep['k1_short_levels'] == [], rep['k1_short_levels']
+    assert rep['k2_short_levels'] == [(1, 4), (2, 3), (2, 8)], rep['k2_short_levels']
     print('selfcheck ok')
     return 0
 

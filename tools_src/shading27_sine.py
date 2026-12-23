@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Check that Main.cpr record Data\\Shading27.dat is a 4096-entry sine table (P2.3d).
+"""Check that Main.cpr record Data\\sinelist.dat (called Shading27.dat before P2.2k) is a 4096-entry sine table (P2.3d).
 
-Reads the raw record (default offset 0xF240, size 8192, from the directory in
-notes/P2.2f-main-cpr-directory.md), decodes it as little-endian signed 16-bit values and compares
+Reads the raw record (default offset 0xF240, size 8192, see
+notes/P2.2k-cpr-header-order.md), decodes it as little-endian signed 16-bit values and compares
 every entry with round(4096 * sin(2*pi*i/4096)). Prints a short summary. No game bytes are
 written anywhere; the output is counts and a few sample values only.
 

@@ -118,7 +118,7 @@ def build(out_dir):
     seeds, fns, calls = mfc_split.load_tsv(tsv)
     seed_info = load_seed_info(out_dir)
     valid = [(va, o) for va, o in seed_info if seeds.get(mfc_split.key(va), ('', ''))[1] == mfc_split.key(va)]
-    part, mfc, shared, game, other = mfc_split.classify(valid, fns, calls)
+    part, mfc, shared, game, other = mfc_split.classify(valid, fns, calls, use_clusters=True)
     names = {a: n for a, (n, _) in fns.items()}
     thunk = {a for a, (_, t) in fns.items() if t}
     cited = notes_index(names)

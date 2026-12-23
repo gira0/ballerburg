@@ -7,9 +7,10 @@
 #         read 0x144 bytes into DAT_023999c4 (= DAT_02399880 + 0x144)
 # This script checks the directory side of that contract on the local media:
 #   - 74 Kampagne names, all matching Lv<c>_<n>_<k>.odn, k in {1,2}
-#   - every k=2 LZ record has a k=1 partner for the same (c, n)
-#   - payload sizes: 70 x 324 bytes (0x144), 3 x 292 bytes (k=1 only)
-#   - the raw stub Lv7_1_2.odn is the only raw record and holds ff ff ff ff
+#   - every k=2 record has a k=1 partner for the same (c, n)
+#   - payload sizes: 71 x 324 bytes (0x144), 3 x 292 bytes (k=2 only)
+#   - all 74 records are LZ. Names follow the game's record order (cpr_header_names.py, P8.3ch);
+#     before P8.3ch every payload carried the name of the record before it.
 # It prints counts and hashes, never game text or payload bytes.
 #
 # Usage:
@@ -89,7 +90,7 @@ SLOT_BLOCKS = 4       # 4 slots x 0x51 = 0x144, the record size (layout hypothes
 
 
 def field_summary(parsed):
-    # k=1 records of 324 bytes: the primary record the loader reads at slot 0
+    # k=1 records of 324 bytes (all 58): the primary record the loader reads at slot 0
     recs = [p['payload'] for p in parsed if not p['raw'] and p['k'] == 1 and len(p['payload']) == REC]
     theme = [r[OFF_THEME] for r in recs]
     plateau = [b for r in recs for b in r[OFF_PLATEAU:OFF_PLATEAU + N_PLATEAU]]
@@ -118,11 +119,11 @@ def selfcheck(root):
     fs = field_summary(load(root))
     for key in sorted(fs):
         print('field %s: %s' % (key, fs[key]))
-    assert fs['k1_324_records'] == 55, fs['k1_324_records']
+    assert fs['k1_324_records'] == 58, fs['k1_324_records']
     # theme byte stays inside the sound-band table (0..0x1b) on every primary record
     assert fs['theme_min_max'][0] == 0 and fs['theme_min_max'][1] <= THEME_MAX, fs['theme_min_max']
     assert fs['theme_distinct'] >= 20
-    assert fs['plateau_min_max'][1] <= 255 and fs['wappen_min_max'][1] <= 127
+    assert fs['plateau_min_max'][1] <= 255 and fs['wappen_min_max'][1] <= 255
     # the flag byte only takes 0..3 locally, so the loader's `== 4` branch never fires here
     assert fs['flag_values'] and max(fs['flag_values']) <= 3, fs['flag_values']
     rep = report(load(root))
@@ -130,15 +131,14 @@ def selfcheck(root):
         print('%s: %s' % (key, rep[key]))
     assert rep['names'] == 74
     assert rep['k_counts'] == {1: 58, 2: 16}, rep['k_counts']
-    assert rep['lz'] == 73 and rep['raw'] == 1
-    assert rep['raw_names'] == ['Lv7_1_2'] and rep['raw_hex'] == 'ffffffff'
-    assert rep['sizes'] == {292: 3, 324: 70}, rep['sizes']
-    assert rep['k2_lz'] == 15 and rep['k2_with_k1_partner'] == 15
+    assert rep['lz'] == 74 and rep['raw'] == 0
+    assert rep['sizes'] == {292: 3, 324: 71}, rep['sizes']
+    assert rep['k2_lz'] == 16 and rep['k2_with_k1_partner'] == 16
     lo, hi = rep['k2_words_differing_min_max']
-    assert 18 <= lo and hi <= 81
-    # every 292-byte payload is a k=1 record (the loader's second read never produces one)
+    assert (lo, hi) == (4, 50), (lo, hi)
+    # every 292-byte payload is a k=2 record (P8.3ch: none of them is requested by the loader)
     lz = [p for p in load(root) if not p['raw']]
-    assert all(p['k'] == 1 for p in lz if len(p['payload']) == 292)
+    assert all(p['k'] == 2 for p in lz if len(p['payload']) == 292)
     print('selfcheck ok')
     return 0
 

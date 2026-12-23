@@ -17,6 +17,19 @@
 - Area hit with zero damage skips the cell (0x405950 `je 0x405bdb`), even at durability 0; direct hit with zero damage removes a cell at durability 0 ([P8.3l](../../notes/P8.3l-area-hit-port.md)).
 - Ported: `port/src/damage.ts` (tables, `applyDirectHit`, `applyAreaHit`, `isBelowHalfDurability`), tests in
   `port/test/damage.test.ts`, table reader `tools_src/cell_damage_tables.py --selfcheck`.
+- Removing a cell also removes every weapon on its footprint. Removing a size-3 weapon (Katapult, Feuerkatapult,
+  Langer Fritz, Heisse Gina, Trebuchet, Arcaballista, Dicke Luise, Hoellenorgel) also removes the platform cell under
+  it, without a ruin. A normal removal leaves a ruin except for type 0x10
+  ([P8.3lca](../../notes/P8.3lca-removal-callees.md), functions emulated, not checked in play).
+- A cell that a hit leaves below half of its full durability stays but loses the weapons on it; platforms (types
+  0x1f..0x21) are removed at that point. A castle keeps at most 30 ruins, the oldest goes first. The removal rules are
+  ported in `port/src/removal.ts` and replay 200 vectors of the emulated original code; the match does not use them yet
+  ([P8.3lcb](../../notes/P8.3lcb-removal-cascade-port.md)).
+- Starting durability of a new cell (0x408100): full if the build time of its type is 0 or the build is queued while the
+  flag 0x2378ca0 is clear, otherwise 0. During the build time (int16 table 0x535090, times 16 ticks) it rises evenly and ends at
+  exactly the full value. LAN build records carry the same tick count
+  ([P8.3ia](../../notes/P8.3ia-new-cell-durability.md), [P8.3ie](../../notes/P8.3ie-lan-build-gate-word.md)).
+  The rise is not ported yet (P8.3if).
 - Hits of other classes use the 10-byte records at 0x5356f0
   ([P4.4d](../../notes/P4.4d-non-cell-hit.md), [P4.4e](../../notes/P4.4e-object-list-loop.md),
   [P4.4h](../../notes/P4.4h-index-t-source.md)).
@@ -24,8 +37,6 @@
   ([P4.4f](../../notes/P4.4f-height-writer-runtime.md)).
 
 ## Unverified or open
-- Starting durability of a new cell: the full-durability table is the likely source (divisor and half test), but the
-  writer that sets a new cell's durability byte is not traced yet (follow-up P8.3ia).
 - Terrain deformation: no runtime writer of the height grid is known on `main`.
   **Pending** (PR 218, branch `rea/P4.4`): the grid did not change in one Action-mode capture.
 - Removing a cell of type 0x1c (Götterstatue) has a special branch

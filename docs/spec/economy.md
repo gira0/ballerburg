@@ -41,7 +41,17 @@
   ([P4.14a](../../notes/P4.14a-wall-aim-counters.md)).
 - Weapon cap: placement is refused when cap (0x237f497) <= WEAPON_ADDED (0x237f496) + WEAPON_REMOVED
   (0x237f495); both counters are per player, stride 0x160c ([P4.14a](../../notes/P4.14a-wall-aim-counters.md)).
+- Placing a weapon (ids 0x22 to 0x35) does not change the people counter (0x237f4a8). The code subtracts a per-type
+  weight, but no code fills that table (0x2378cac to 0x2378cbf), so every weight is 0
+  ([P4.16b](../../notes/P4.16b-weight-table-never-filled.md); static proof, runtime check open in P4.16c).
 - Weapon names for ids from 0x22 up: [P4.6l](../../notes/P4.6l-cost-ids-34-53-names.md).
+
+## Unterstützen: sending gold (verified by code and emulation, [P4.18e](../../notes/P4.18e-unterstuetzen-recipient-credit.md))
+- Needs a finished Schatzkammer. Each player can have one transfer under way at a time; the amount is 1000.
+- The sender pays at once, at most the cash they have. A transporter walks from the sender's Schatzkammer to the
+  recipient's Palast at 40 units per tick (1024 units per cell).
+- On arrival the recipient's cash grows by the full 1000, even if the sender paid less. A transporter destroyed on the
+  way (12 damage points) pays nobody (code reading only).
 
 ## Unverified or open
 - Start value and meaning of WEAPON_REMOVED (0x237f495) at turn start: runtime only (P7).
