@@ -1,19 +1,22 @@
-// The real match behind the lockstep client (P8.6aa; docs/spec/network.md): 2 to 4 players, one castle each, on
-// the same level data. Everything that decides a tick comes from LanData and the relay's seed, so peers that agree
-// on lanDigest(data) and get the same turn packets stay equal. No Node or DOM APIs here.
+// The real match behind the lockstep client (P8.6aa; docs/spec/network.md): 2 to 4 players, one castle each, and
+// computer castles on the free places (P8.6ae), on the same level data. Everything that decides a tick comes from
+// LanData, the room's settings and the relay's seed, so peers that agree on lanDigest(data) and the settings and
+// get the same turn packets stay equal. No Node or DOM APIs here.
 
 import { matchGravity } from '../aim.js';
 import { palaceCell, type CastlePlan, type LayoutDoc } from '../castleLayout.js';
 import type { CollisionTables } from '../collision.js';
 import { Lcg } from '../computerOpponent.js';
-import { MATCH_START, PLAY_CHAPTER, PLAY_LEVEL, announce, describeEvent, hitText, type Game } from '../play.js';
+import { MATCH_START, PLAY_CHAPTER, PLAY_LEVEL, airText, announce, describeEvent, hitText, type Game } from '../play.js';
 import { newMatch, tickMatch } from '../match.js';
 import type { ShotTables } from '../shotPhysics.js';
+import { freePlayRules } from '../sim/cpuState.js';
 import { giveOrder } from '../sim/orders.js';
 import { hashSim } from '../sim/hash.js';
 import { BUILDING_TYPES } from '../sim/faces.js';
 import type { SimEvent } from '../sim/state.js';
 import type { LockstepSim } from './client.js';
+import { DEFAULT_SETUP, type LanSetup } from './setup.js';
 import { loadMatch, saveMatch } from './snapshot.js';
 
 /** What every player of a match must have alike. It comes from each player's own copy of the game. */
@@ -22,7 +25,7 @@ export interface LanData {
   readonly level: string;
   readonly terrain: CollisionTables;
   readonly shots: ShotTables;
-  /** One castle per seat, seat 0 first. */
+  /** One castle per seat, seat 0 first, then one per computer castle. */
   readonly castles: readonly CastlePlan[];
 }
 
@@ -80,27 +83,37 @@ export function lanDigest(data: LanData): string {
   return a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0');
 }
 
-/** A match of `seats` people. Seat i owns castle i. */
+/** A match of `seats` people and the settings' computer castles. Seat i owns castle i. */
 export class LanSim implements LockstepSim {
   /** The match in the page's terms (play.ts), so the page can draw it and preview shots. */
   readonly game: Game;
   /** What happened since the reader last emptied it; bounded, and not part of the state. */
   readonly events: SimEvent[] = [];
 
-  /** `state` is what save() gave on another machine with the same data, seed and seats. */
-  constructor(readonly data: LanData, seed: number, seats: number, state?: string) {
-    if (data.castles.length < seats) throw new RangeError(`${data.level} has no ${seats} castles`);
+  /** `state` is what save() gave on another machine with the same data, seed, seats and settings. */
+  constructor(
+    readonly data: LanData, seed: number, readonly seats: number, state?: string, readonly setup: LanSetup = DEFAULT_SETUP,
+  ) {
+    const total = seats + setup.computers;
+    if (data.castles.length < total) throw new RangeError(`${data.level} has no ${total} castles`);
     const { terrain, shots } = data;
-    const gravity = matchGravity(new Lcg(seed).next());
-    const castles = data.castles.slice(0, seats);
+    const random = new Lcg(seed);
+    const gravity = matchGravity(random.next());
+    const castles = data.castles.slice(0, total);
     this.game = {
       terrain,
       shots,
       gravity,
       anchors: { human: palaceCell(castles[0]!), cpu: palaceCell(castles[1] ?? castles[0]!) },
       match: newMatch({
-        chapter: PLAY_CHAPTER, level: PLAY_LEVEL, terrain, shots, gravity, seed,
-        castles: castles.map((c) => ({ ...c, ...MATCH_START, level: 0, kind: 0 })),
+        chapter: PLAY_CHAPTER, level: PLAY_LEVEL, terrain, shots, gravity, seed, mode: setup.mode,
+        castles: castles.map((c, side) => ({
+          ...c, ...MATCH_START, gold: setup.gold, limitMinutes: setup.minutes,
+          // A computer castle needs the rules and research of its side, and a character drawn from the seed.
+          ...(side < seats
+            ? { level: 0, kind: 0 }
+            : { ...freePlayRules(side, true), level: setup.cpuLevel, kind: random.next() % 3 }),
+        })),
       }),
       waiting: new Set(),
       fired: [0, 0],
@@ -144,10 +157,16 @@ export class LanSim implements LockstepSim {
     return hashSim(this.sim);
   }
 
+  /** What the others call the castle of `side`. */
+  name(side: number): string {
+    return `${side < this.seats ? 'Player' : 'Computer'} ${side + 1}`;
+  }
+
   /** Log text of an event, seen from `seat`. */
   describe(e: SimEvent, seat: number): string | undefined {
-    const who = (side: number): string => (side === seat ? 'You' : `Player ${side + 1}`);
+    const who = (side: number): string => (side === seat ? 'You' : this.name(side));
     if (e.kind === 'landed') {
+      if (e.air) return `${who(e.side)}: ${airText(e.air, seat, who)}.`;
       return `${who(e.side)}: ${hitText(e.hit ? [e.hit, ...e.blast] : e.blast, e.side, seat, who) ?? 'shot missed'}.`;
     }
     if (e.kind === 'explosion') {
