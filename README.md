@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**413 / 496 tasks done (83%)** `█████████████████████████░░░░░`
+**418 / 499 tasks done (83%)** `█████████████████████████░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -21,7 +21,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | P5 UI & content | `███████████████████░` | 25/27 |
 | P6 Networking & side programs | `████████████████░░░░` | 18/22 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `█████████████░░░░░░░` | 83/123 |
+| P8 Port | `██████████████░░░░░░` | 88/126 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -523,15 +523,18 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.4ae` Check installer archiver.dll table writer and record order against root copy
 - ✅ `P8.4b` Port: play the game's sound effects and music in the browser match, from the user's own files
 - ✅ `P8.4c` Port: play the speech clips in the browser match (destruction and hit lines of P5.6c section 4)
-- ⬜ `P8.4d` Port: once-a-second speech lines in the browser match (comparisons C1xx, chatter C203 and F2xx, hints H2xx; P5.6d section 1)
+- ✅ `P8.4d` Port: once-a-second speech lines in the browser match (comparisons C1xx, chatter C203 and F2xx, hints H2xx; P5.6d section 1)
+- ⬜ `P8.4da` Port: campaign hints K*, Genie U101, Magier M101/M107 and the campaign lines of the damage function in the browser match
+- ⬜ `P8.4db` Port: D501/B101 weapon-counter lines and C103/C107 research-spending comparisons in the browser match
 - ⬜ `P8.4e` Port the camera shake: 64 x 64 shake map with its wave step (0x439350, 0x439400, P1.10)
 - ✅ `P8.4f` 3D battle view in the port: terrain, sky, backdrop and castles in WebGL from the user's own files, with a camera, on all 28 levels
 - ⬜ `P8.4fa` Show the 3D battle view in the match page: castles, weapons and shots from the match state (port/web/index.html)
-- ⬜ `P8.4fb` 3D view: trees (images/Trees/Level%.2d_a_b.tga, ids 0x28 to 0x30) and scatter objects on the terrain
-- ⬜ `P8.4fc` 3D view: shadows (table 0x221d950, Schatten.tex) and lit windows at night (0x221d8c8, 0x221d840)
-- ⬜ `P8.4fd` 3D view: damaged and collapsing buildings (_z1 to _z3 models, ruins, rubble ground planes)
-- ⬜ `P8.4fe` 3D view: moving parts (weapon aim and recoil, windmill, flags, drifting clouds)
+- ✅ `P8.4fb` 3D view: trees (images/Trees/Level%.2d_a_b.tga, ids 0x28 to 0x30) and scatter objects on the terrain
+- ✅ `P8.4fc` 3D view: shadows (table 0x221d950, Schatten.tex) and lit windows at night (0x221d8c8, 0x221d840)
+- ✅ `P8.4fd` 3D view: damaged and collapsing buildings (_z1 to _z3 models, ruins, rubble ground planes)
+- ✅ `P8.4fe` 3D view: moving parts (weapon aim and recoil, windmill, flags, drifting clouds)
 - ⬜ `P8.4ff` Compare the 3D view with frames of the running game: mirror direction of shiny parts, backdrop and cloud order, picture handedness
+- ⬜ `P8.4fl` 3D view: smoke, dust and fire-pot particles (FUN_00464490, FUN_0044f2a0), craters (FUN_00430a80), stars at night (0x21d613c)
 - ⬜ `P8.5` Single-player playable end to end; accept only with golden vectors green plus a headless smoke test that plays a full match
 - ✅ `P8.5a` Port: draw one level in the browser from the user's own converted .hmm data
 - ✅ `P8.5b` Port page: mouse or key input on the drawn level, no game art (follow-up to P8.5a)
