@@ -13,7 +13,10 @@ export interface Site { b: number; c: number }
 
 const inGrid = (b: number, c: number): boolean => b >= 0 && b < GRID_ROWS && c >= 0 && c < GRID_COLS;
 
-/** Direction 0..7 to every living opponent in the castle's own frame: 0 is toward smaller c, 2 toward larger b. */
+/**
+ * Direction 0..7 away from every living opponent in the castle's own frame, so the side a wall shelters: 0 is toward
+ * smaller c, 2 toward larger b.
+ */
 function fronts(w: CpuWorld, p: number): number[] {
   const me = self(w, p);
   const out: number[] = [];
