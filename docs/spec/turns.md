@@ -4,7 +4,8 @@
 - Solo matches (Freies Spiel is chapter 8, campaigns are chapters 1 to 4) have no turn advance: all sides play in
   real time ([P4.5k](../../notes/P4.5k-hotseat-turn-advance.md)).
 - HotSeat (chapter 5, level above 8 by the code's gate) alternates the player every 30 * 16 = 480 ticks, about
-  30 s of play; writer 0x41583a ([P4.5k](../../notes/P4.5k-hotseat-turn-advance.md)).
+  30 s of play; writer 0x41583a ([P4.5k](../../notes/P4.5k-hotseat-turn-advance.md)). The game runs 16.13 ticks a second, and
+  the clock stands still while the turn-change box is open ([P8.3ja](../../notes/P8.3ja-time-limit-runtime.md)).
 - Actions are 64-byte records at 0x23a4300, run by tick through handler tables; pump 0x4079a0
   ([P4.6i](../../notes/P4.6i-build-queue-consumer.md), [P4.7d](../../notes/P4.7d-cell-weapon-grid-writer.md)).
 - One tick is: the pump, then the frame pass 0x414010 (reload and turning, every 32 ticks income and round check, computer
@@ -42,10 +43,11 @@
 - Finishing a Superwaffe (building type 0x11) also ends the round by static reading: the builder's team gets the win
   flag, all other sides 0xff (finish handler 0x408620, [P5.8b](../../notes/P5.8b-start-flag-chapter-end-writers.md)).
 - A time limit and goal counts are further ways to lose by static reading
-  ([P4.5l](../../notes/P4.5l-palace-removal-capture.md), section 6). The time limit is confirmed (see below).
-- Time limit unit ([P8.3ja](../../notes/P8.3ja-time-limit-runtime.md), seen at run time): the side on turn loses when
-  `[0x2378c54] >> 4` is above `byte * 60`. The game runs 16.13 ticks a second, so the byte is minutes. The check runs every
-  32 ticks: with limit 1 the flag came at tick 992. The clock stands still while the turn-change box is open.
+  ([P4.5l](../../notes/P4.5l-palace-removal-capture.md), section 6). The time limit is **pending**
+  (branch `rea/P4.5m`, no PR): not confirmed at runtime.
+- Time limit unit ([P8.3j](../../notes/P8.3j-match-end-port.md), static): the code compares the tick block
+  `[0x2378c54] >> 4` with `byte * 60`. The tick is per main-loop pass, so the unit is not seconds until the runtime
+  check (P8.3ja).
 - LAN turn sync is known from static reading only ([P6.5](../../notes/P6.5-lan-messages.md)); no session was captured.
 - Three and four sides in HotSeat are not checked at runtime.
 - No golden vectors for turn order (task P7.7).
