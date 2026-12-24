@@ -12,11 +12,14 @@
 - Target choice: the castle rates one cell of its opponent per tick (0 to 250) and keeps the best twelve. When it plans, it gives every weapon one
   of them, by weapon type and by how many weapons shoot there already. The port equals the original on 940 emulated decisions, the
   income split included ([P8.3qa](../../notes/P8.3qa-cpu-in-match.md)).
+- Choice of the opponent: the strongest castle by the newest sample, plus 10 per computer level; of equals the last. Samples come every 16 ticks at
+  first, half as often after each halving. Before the first one (tick 5) all count as 0, apart from a quirk. From level 6 on the first choice
+  holds for the minutes in the record. The strength adds gold, buildings, weapons, people, research, magic, damage done and hit rate. The port equals the
+  original on 1,149 emulated choices ([P8.3qf](../../notes/P8.3qf-castle-strength.md)).
 - After each impact a CPU castle corrects its aim: a quarter of the heading error and 1/32 of the range error,
   clamped to +-127 ([P4.7c](../../notes/P4.7c-cpu-level-and-aim.md)).
-- A per-player grid of 2-bit cells remembers where walls (1) and towers (2) stood. It is never cleared by design and overlaps
-  sample arrays ([P4.7d](../../notes/P4.7d-cell-weapon-grid-writer.md),
-  [P4.7e](../../notes/P4.7e-ai-grid-reset.md)).
+- A per-player grid of 2-bit cells remembers where walls (1) and towers (2) stood. It is never cleared and ends
+  right before the samples of the strength ([P4.7d](../../notes/P4.7d-cell-weapon-grid-writer.md), [P8.3qf](../../notes/P8.3qf-castle-strength.md)).
 
 ## Upkeep of a CPU castle (P1.10, static)
 - Alarm level 0 to 2 (byte 0x237f49a, set by 0x418130): level 2 means fewer than 3 Bauernhaus, less than 500 gold and the palace

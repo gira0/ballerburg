@@ -24,7 +24,7 @@ function wordBefore(marks: Uint8Array): number {
 /** Strength of a castle as a 16-bit word (0x23807c2 + 2 * number of samples). */
 export function strengthSeen(sim: Sim, owner: number): number {
   const sample = sim.tally.castles[owner]!.samples.at(-1);
-  if (sample !== undefined) return sample.strength & 0xffff;
+  if (sample !== undefined) return sample.strength;
   const castle = sim.castles[owner]!;
   return isComputer(castle) ? wordBefore(castle.cpu.marks) : 0;
 }
