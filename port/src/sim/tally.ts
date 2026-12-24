@@ -1,5 +1,6 @@
 // Counters of a match for its score (P8.5ff; notes/P8.5fe-score-and-transporter.md), and the strength of every castle
-// over time (0x417770, 0x417e30). score.ts makes the score from them. Nothing here decides a later tick.
+// over time (0x417770, 0x417e30). score.ts makes the score from them, and the computer
+// chooses its opponent by the newest sample (strength.ts), so all of this is part of the hashed match state.
 
 import { buildingCost } from '../economy.js';
 import { fullDurability } from '../damage.js';
