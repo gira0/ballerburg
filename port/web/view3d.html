@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ballerburg port: 3D view</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; height: 100dvh; display: flex; flex-direction: column; font-family: system-ui, sans-serif;
+    background: #1b1d22; color: #e6e6e6; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.5rem 0.8rem; }
+  h1 { font-size: 1rem; margin: 0; }
+  header label { display: flex; align-items: center; gap: 0.4rem; }
+  #files { padding: 0 0.8rem 0.5rem; max-width: 60rem; }
+  #files ul { margin: 0.4rem 0; padding-left: 1.2rem; }
+  button, select, input { font: inherit; }
+  header button, header select { min-height: 2.25rem; }
+  code { background: #2a2d34; padding: 0 0.25rem; }
+  #status { padding: 0 0.8rem 0.4rem; min-height: 1.3em; }
+  canvas { flex: 1; width: 100%; min-height: 0; display: block; touch-action: none; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+  canvas:focus-visible { outline: 2px solid #6aa3ff; outline-offset: -2px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ballerburg 3D view</h1>
+  <label>Level <select id="level" disabled></select></label>
+  <label>Time <input type="range" id="hour" min="0" max="255" value="64" disabled></label>
+  <span id="castles"></span>
+</header>
+<details id="files" open>
+  <summary>Game files</summary>
+  <p>The picture comes from your own copy of the game. The files are read in your browser and never uploaded. Choose
+  these one after the other, or one folder that holds them all:</p>
+  <ul>
+    <li><code>extracted_out/port/cpr</code>, written by <code>npm run assets</code></li>
+    <li>the installed game's folder with <code>Graphics</code> in it (<code>extracted/installer/app</code>)</li>
+    <li><code>Ballerburg.exe</code> (<code>extracted/exe</code>)</li>
+  </ul>
+  <p><label>Folder <input type="file" id="folder" webkitdirectory></label></p>
+  <p><label>Single files <input type="file" id="single" multiple></label></p>
+</details>
+<div id="status" role="status">Choose the game files to start.</div>
+<canvas id="view" tabindex="0" aria-label="3D view. Drag to turn, right drag to move, wheel to zoom, arrow keys to move, Q and E to turn, plus and minus to zoom."></canvas>
+<script type="module">
+import { BattleView } from '../src/render/battleView.js';
+import { GameFiles } from '../src/render/gameFiles.js';
+import { castleCentre, levelCastles, loadCastles, loadLevel, ModelCache, textureUses } from '../src/render/levelScene.js';
+
+const $ = (id) => document.getElementById(id);
+const status = (text) => { $('status').textContent = text; };
+const files = new GameFiles();
+const models = new ModelCache(files);
+const LEVELS = 28;
+const CASTLE_VIEW = 220;
+let view = null;
+let loading = 0;
+let frame = 0;
+
+for (let n = 0; n < LEVELS; n++) $('level').add(new Option(String(n).padStart(2, '0'), String(n)));
+
+function redraw() {
+  if (frame || !view) return;
+  frame = requestAnimationFrame(() => { frame = 0; view.draw(); });
+}
+
+/** Pixels of the level's light picture, untouched by colour management. */
+async function decodeLight(jpeg) {
+  const bitmap = await createImageBitmap(new Blob([jpeg]), { colorSpaceConversion: 'none' });
+  const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d', { willReadFrequently: true });
+  context.drawImage(bitmap, 0, 0);
+  return context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+}
+
+async function show(level) {
+  const turn = ++loading;
+  document.body.dataset.shown = '';
+  status(`Loading level ${level}…`);
+  try {
+    view ??= new BattleView($('view'));
+    const scene = await loadLevel(files, models, level);
+    const castles = await levelCastles(files, scene.tables, level);
+    const [group, light] = await Promise.all([loadCastles(models, scene, castles), decodeLight(scene.light)]);
+    if (turn !== loading) return; // another level was chosen meanwhile
+    view.setLevel(scene, light);
+    view.setCastles(group);
+    view.setHour(Number($('hour').value));
+    view.camera.lookAt(0, 0, 1500);
+    $('castles').replaceChildren(...castles.map((castle) => {
+      const button = document.createElement('button');
+      button.textContent = `Castle ${castle.player + 1}`;
+      button.onclick = () => {
+        const { x, z } = castleCentre(castle);
+        view.camera.lookAt(x, z, CASTLE_VIEW);
+        redraw();
+      };
+      return button;
+    }));
+    const lost = textureUses(scene, group).filter((u) => !u.found);
+    status(`Level ${level}: ${castles.length} castles, ${group.placed.length} models, ${scene.textures.size} textures.`
+      + (lost.length ? ` No texture for: ${lost.map((u) => `${u.id ?? 'empty slot'} (${u.by})`).join(', ')}.` : ''));
+    redraw();
+    document.body.dataset.shown = String(level);
+  } catch (error) {
+    if (turn === loading) status(`Level ${level} did not load: ${error.message}`);
+    console.error(error);
+  }
+}
+
+async function pick(input) {
+  // Without a folder path (single files) the name is all there is.
+  await files.add([...input.files].map((f) => ({
+    path: (f.webkitRelativePath || f.name).replace(/^[^/]*\//, ''),
+    read: async () => new Uint8Array(await f.arrayBuffer()),
+  })));
+  const missing = files.missing();
+  if (missing.length) {
+    status(`Still needed: ${missing.join('; ')}.`);
+    return;
+  }
+  $('level').disabled = $('hour').disabled = false;
+  $('files').open = false;
+  await show(Number($('level').value));
+}
+$('folder').onchange = () => pick($('folder'));
+$('single').onchange = () => pick($('single'));
+$('level').onchange = () => show(Number($('level').value));
+$('hour').oninput = () => { view?.setHour(Number($('hour').value)); redraw(); };
+
+const canvas = $('view');
+const pointers = new Map();
+canvas.oncontextmenu = (e) => e.preventDefault();
+canvas.onpointerdown = (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, [e.clientX, e.clientY]);
+};
+canvas.onpointerup = canvas.onpointercancel = (e) => pointers.delete(e.pointerId);
+canvas.onpointermove = (e) => {
+  const before = pointers.get(e.pointerId);
+  if (!before || !view) return;
+  const now = [e.clientX, e.clientY];
+  const height = canvas.clientHeight;
+  const dx = (now[0] - before[0]) / height, dy = (now[1] - before[1]) / height;
+  if (pointers.size === 1) {
+    if (e.buttons & 2 || e.shiftKey) view.camera.pan(-dx, dy);
+    else view.camera.turn(3 * dx, 3 * dy);
+  } else {
+    // Two fingers: each moves the view by half of its own way, and their distance zooms.
+    const [other] = [...pointers].filter(([id]) => id !== e.pointerId).map(([, p]) => p);
+    const gap = (p) => Math.hypot(p[0] - other[0], p[1] - other[1]);
+    view.camera.pan(-dx / 2, dy / 2);
+    view.camera.zoom(Math.max(1, gap(before)) / Math.max(1, gap(now)));
+  }
+  pointers.set(e.pointerId, now);
+  redraw();
+};
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const lines = e.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? e.deltaY / 40 : e.deltaY;
+  view?.camera.zoom(1.05 ** lines);
+  redraw();
+}, { passive: false });
+const KEYS = {
+  ArrowLeft: (c) => c.pan(-0.05, 0), ArrowRight: (c) => c.pan(0.05, 0), ArrowUp: (c) => c.pan(0, 0.05), ArrowDown: (c) => c.pan(0, -0.05),
+  q: (c) => c.turn(-0.1, 0), e: (c) => c.turn(0.1, 0), '+': (c) => c.zoom(0.9), '-': (c) => c.zoom(1.1),
+};
+canvas.onkeydown = (e) => {
+  const act = KEYS[e.key];
+  if (!act || !view || e.ctrlKey || e.metaKey || e.altKey) return;
+  e.preventDefault();
+  act(view.camera);
+  redraw();
+};
+canvas.addEventListener('webglcontextlost', () => status('The browser dropped the 3D picture. Reload the page to go on.'));
+new ResizeObserver(redraw).observe(canvas);
+// For scripts/view3d-check.cjs: a frame on demand, with the camera and time it asks for.
+window.view3d = { draw: () => view.draw(), camera: () => view.camera, setHour: (h) => view.setHour(h) };
+</script>
+</body>
+</html>
