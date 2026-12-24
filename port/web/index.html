@@ -18,6 +18,12 @@
     background: #22252b; border: 1px solid #333; padding: 0.4rem 0.8rem; margin: 0.5rem 0; min-height: 3rem; }
   #log div { margin: 0.1rem 0; }
   .panel { background: #22252b; border: 1px solid #333; padding: 0.5rem 0.8rem; margin: 0.5rem 0; display: inline-block; }
+  #score table { border-collapse: collapse; }
+  #score caption { font-weight: 600; text-align: left; }
+  #score th, #score td { padding: 0.1rem 0.6rem 0.1rem 0; text-align: right; font-variant-numeric: tabular-nums; }
+  #score tr > :first-child { text-align: left; }
+  #score p { margin: 0.4rem 0 0; font-size: 0.9rem; }
+  #score { overflow-x: auto; max-width: 100%; box-sizing: border-box; }
   button { margin-right: 0.3rem; }
   a { color: #6aa3ff; }
   /* Touch bar (P8.7b): shown on touch screens, or once a finger touches the page. The match panel moves into it. */
@@ -123,6 +129,7 @@ Files are read here in your browser and never uploaded.<br>
   <button id="tearBtn">Tear down</button></div>
   <div><button id="magicBtn" aria-controls="magic" hidden>Magic</button> <button id="researchBtn" aria-controls="research" hidden>Research</button></div>
 </div>
+<div class="panel" id="score" hidden></div>
 <div class="panel" id="chosenLevel" hidden></div>
 <div class="panel menu" id="magic" hidden></div>
 <div class="panel menu" id="research" hidden></div>
@@ -170,11 +177,13 @@ buttons to adjust, then tap Fire.</p>
   import { AIM_KEYS, HoldRepeat, clickFires, stepAim } from '../src/touch.js';
   import {
     CPU, HUMAN, MATCH_START, aimAt, buy, cellsOf, currentAim, fireWeapon, freshEvents, isOver, newGame, pieceName, preview,
-    status as matchStatus, tickGame, viewCellOf, weaponAim, weaponsOf,
+    sideName, status as matchStatus, tickGame, viewCellOf, weaponAim, weaponsOf,
   } from '../src/play.js';
   import { WORLD_PER_UNIT } from '../src/render/terrainMesh.js';
   import { mountSounds } from '../src/soundPlayer.js';
   import { mountLevel } from '../src/campaign/page.js';
+  import { mountScore } from '../src/campaign/scorePanel.js';
+  import { airTargets } from '../src/sim/airTargets.js';
   import { keepFiles } from '../src/fileShelf.js';
   import { GameFiles } from '../src/render/gameFiles.js';
   import { BattleStage } from '../src/ui/battleStage.js';
@@ -214,6 +223,7 @@ buttons to adjust, then tap Fire.</p>
   const sounds = mountSounds($('sound'), folderInput, exeInput); // P8.4b
   const chosenLevel = mountLevel($('chosenLevel'), location.search, localStorage, (line) => logLines([line])); // P8.5fa
   $('chosenLevel').hidden = location.search === '';
+  const score = mountScore($('score')); // P8.5ff
   const gameFiles = new GameFiles(); // the 3D picture's files, from all three inputs
   let stage = null; // the 3D picture (battleStage.ts), null until its files are there
   const three = () => document.body.classList.contains('three');
@@ -272,6 +282,7 @@ buttons to adjust, then tap Fire.</p>
     const weapon = game.match.sim.castles[HUMAN].weapons[slot()];
     const below = weapon && cellsOf(game, HUMAN).find((c) => c.b === weapon.b && c.c === weapon.c);
     if (below) square(below.x, below.z, below.size, '#ffd21f');
+    for (const { at, owner } of airTargets(game.match.sim)) square(at[0] - 512, at[2] - 512, 1024, owner === HUMAN ? '#ffd21f' : '#ff9d3c');
     paintMagic(ctx, game);
     const { actions, clock: now } = game.match.sim;
     for (const a of actions) if (isBall(a) && a.start < now) square(a.ball.pos[0] - 256, a.ball.pos[2] - 256, 512, '#fff');
@@ -332,6 +343,7 @@ buttons to adjust, then tap Fire.</p>
       : '';
     $('result').textContent = s?.result ?? '';
     chosenLevel.follow(game);
+    score.follow(game?.match.sim, (castle) => sideName(game, castle));
     menus.refresh();
   }
 
