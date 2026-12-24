@@ -116,6 +116,11 @@ const server = http.createServer((req, res) => {
   assert.ok(s.texts.includes(`${s.golds[1]} (35%)`), `the top bar shows the gold and tax of the second player: ${s.texts.join('; ')}`);
   assert.ok(s.texts.some((t) => /^Bo: \d+ s$/.test(t)), `the info line shows whose turn it is: ${s.texts.join('; ')}`);
   await picture('second');
+  // The original's keys work for the player on turn as well.
+  await page.keyboard.press('NumpadAdd');
+  await page.keyboard.press('Digit1');
+  s = await look();
+  assert.deepEqual([s.taxes, s.view], [[25, 40], 'weapon'], 'the keys act for the second player');
   // The page's own clock runs between two boxes.
   await page.waitForFunction((t) => window.ballerburgPlay.state().tick > t, s.tick);
 
@@ -148,7 +153,8 @@ const server = http.createServer((req, res) => {
     return [records.lists[0].flatMap((e) => e.holders), records.lists[1].flatMap((e) => e.holders.map((h) => h.name)).filter(Boolean)];
   });
   assert.equal(holders[0].length, 0, 'a HotSeat match sets no single player record');
-  assert.deepEqual([...new Set(holders[1])].sort(), ['Ada', 'Bo']);
+  // When the side on turn is beaten nobody has won (P7.7), so no record is set.
+  assert.deepEqual([...new Set(holders[1])].sort(), / has won\.$/.test(end.result) ? ['Ada', 'Bo'] : []);
   assert.ok(end.fired.every((n) => n > 0), 'both sides have fired');
   end.sides.forEach((side, i) => assert.equal(side, i % 2, 'the sides alternate'));
   assert.match(await page.textContent('#score'), /Ada.*Bo|Bo.*Ada/s);

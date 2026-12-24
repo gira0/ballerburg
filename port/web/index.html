@@ -1037,7 +1037,8 @@ buttons to adjust, then tap Fire.</p>
 
   let paused = false;
   const running = () => game !== null && !isOver(game);
-  const chosenWeapon = () => game?.match.sim.castles[HUMAN].weapons[slot()];
+  const ownCastle = () => game?.match.sim.castles[game.me];
+  const chosenWeapon = () => ownCastle()?.weapons[slot()];
   /** The battle screen, when it is shown. */
   const shownHud = () => (hud && !hud.root.hidden ? hud : undefined);
   const keyPage = {
@@ -1063,7 +1064,7 @@ buttons to adjust, then tap Fire.</p>
       draw();
       return true;
     },
-    list: () => game?.match.sim.castles[HUMAN].weaponOrder.filter((at) => game.match.sim.castles[HUMAN].weapons[at]) ?? [],
+    list: () => ownCastle()?.weaponOrder.filter((at) => ownCastle().weapons[at]) ?? [],
     slot,
     choose(at) {
       weaponSelect.value = String(at);
@@ -1079,7 +1080,7 @@ buttons to adjust, then tap Fire.</p>
     setAim,
     weapon() {
       if (zeppelin()) return undefined;
-      return { type: chosenWeapon()?.type ?? 0, mode: game?.match.sim.castles[HUMAN].start.type ?? 0 };
+      return { type: chosenWeapon()?.type ?? 0, mode: ownCastle()?.start.type ?? 0 };
     },
     steer,
     fire,
@@ -1092,7 +1093,7 @@ buttons to adjust, then tap Fire.</p>
       if (stage?.controls?.selection()?.repair !== undefined) answer(stage.controls.repair(), 'Repair ordered.');
     },
     tax(by) {
-      const tax = Math.min(80, Math.max(0, castleOf(game, HUMAN).tax + by));
+      const tax = Math.min(80, Math.max(0, ownCastle().tax + by));
       answer(setTax(game, tax), `Tax ${tax}%.`);
     },
     click(id) {
@@ -1104,7 +1105,7 @@ buttons to adjust, then tap Fire.</p>
       part.scrollIntoView({ block: 'nearest' });
       part.focus({ preventScroll: true });
     },
-    lookAtCastle: () => stage?.lookAtCastle(HUMAN),
+    lookAtCastle: () => stage?.lookAtCastle(game?.me ?? HUMAN),
     pause(on) {
       if (on !== undefined) {
         paused = on;
