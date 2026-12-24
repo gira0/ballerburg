@@ -31,6 +31,11 @@ export function startFire(sim: Sim, x: number, z: number, kind: number): void {
   if (sim.fires.length < MAX_FIRES) sim.fires.unshift({ x, z, kind, left: FIRE_TICKS[kind]! });
 }
 
+/** Rain puts out the fires of kind 0 (0x412f50); Greek fire keeps burning. */
+export function putOutFires(sim: Sim): void {
+  sim.fires = sim.fires.filter((f) => f.kind !== 0);
+}
+
 /** One tick of all fires, newest first. New fires wait for the next tick. */
 export function tickFires(sim: Sim, removals: RemovalEvent[]): void {
   let spreads = false;
