@@ -12,6 +12,7 @@ import { newGame } from '../dist/src/play.js';
 import { castleGround, loadCastleModels, loadLevel, ModelCache, textureUses } from '../dist/src/render/levelScene.js';
 import { LEVELS } from '../dist/src/render/exeTables.js';
 import { campaignCastles, CastlePainter, MATCH_TYPES, modelHeights } from '../dist/src/render/matchScene.js';
+import { STILL } from '../dist/src/render/motion.js';
 import { WORLD_PER_UNIT } from '../dist/src/render/terrainMesh.js';
 import { readShotTables } from '../dist/src/shotPhysics.js';
 import { weaponCentre } from '../dist/src/sim/state.js';
@@ -36,7 +37,8 @@ for (let level = 0; level < LEVELS; level++) {
   const matchModels = await loadCastleModels(models, scene.tables);
   const { sim } = newGame(scene.collision, shots, 1, castlesForLevel(layouts, level)).match;
   const painter = new CastlePainter(sim, matchModels, scene.tables, (c) => castleGround(scene, c), plateaus);
-  const group = painter.update();
+  const still = painter.update();
+  const group = { ...still, placed: [...still.placed, ...painter.swaying(STILL)] };
   if (painter.update() !== null) problems.push(`level ${level}: a second picture of the same state`);
   const heights = modelHeights(matchModels, scene.tables);
   for (const type of MATCH_TYPES) if (!(heights.get(type) > 0)) problems.push(`type ${type}: height ${heights.get(type)}`);
