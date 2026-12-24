@@ -15,7 +15,7 @@ const START_VOLUME = 4;
 
 export interface PageSpeech {
   /** Follows the match through its `onEvent` and `onTick`. */
-  matchStarted(game: Game): void;
+  matchStarted(game: Game, side?: number): void;
   matchLeft(): void;
   /** The clips started so far, newest last (for the headless check). */
   readonly spoken: readonly string[];
@@ -98,11 +98,11 @@ export function mountSpeech(
   });
 
   return {
-    matchStarted(game) {
+    matchStarted(game, side = HUMAN) {
       stop();
       newGate();
       followed = game;
-      const match = new MatchSpeech(HUMAN, () => Math.floor(Math.random() * 100));
+      const match = new MatchSpeech(side, () => Math.floor(Math.random() * 100));
       game.onEvent = (e) => match.event(e, game.match.sim);
       // A match that was left may still be run by the page: it has nothing to say.
       game.onTick = () => {

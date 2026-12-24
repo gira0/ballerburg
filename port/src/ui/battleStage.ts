@@ -28,7 +28,7 @@ interface Level {
   readonly heights: ReadonlyMap<number, number>;
 }
 
-interface Running { readonly game: Game; readonly painter: CastlePainter; readonly shots: ShotMarks }
+interface Running { readonly game: Game; readonly side: number; readonly painter: CastlePainter; readonly shots: ShotMarks }
 
 /** Pixels of a level's light picture, untouched by colour management. */
 async function decodeLight(jpeg: Uint8Array): Promise<Uint8ClampedArray> {
@@ -79,8 +79,8 @@ export class BattleStage {
     return true;
   }
 
-  /** Shows a match on the loaded level. */
-  start(game: Game): void {
+  /** Shows a match on the loaded level. `mine` is the castle of the person at this page. */
+  start(game: Game, mine = HUMAN): void {
     if (!this.level) return;
     const { scene, plateaus, models } = this.level;
     const { sim } = game.match;
@@ -91,10 +91,10 @@ export class BattleStage {
       hear?.(e);
       shots.event(e, performance.now() / 1000);
     };
-    this.running = { game, painter, shots };
-    this.controls = new MatchControls(game);
+    this.running = { game, side: mine, painter, shots };
+    this.controls = new MatchControls(game, mine);
     this.path = undefined;
-    this.lookAtCastle(HUMAN);
+    this.lookAtCastle(mine);
   }
 
   leave(): void {
@@ -114,17 +114,19 @@ export class BattleStage {
 
   /** Turns the camera to a castle, seen from the side away from the other one. */
   lookAtCastle(side: number): void {
-    const game = this.running?.game;
-    if (!game) return;
+    const running = this.running;
+    if (!running) return;
+    const { game, side: mine } = running;
     const spot = (s: number): readonly [number, number] => {
       const palace = palaceOf(game, s);
       return palace ? cellCentre(palace) : cellToWorld(...(s === HUMAN ? game.anchors.human : game.anchors.cpu));
     };
-    const [x, z] = spot(side), [ox, oz] = spot(side === HUMAN ? 1 : HUMAN);
+    const other = side !== mine ? mine : game.match.sim.castles.findIndex((c, i) => i !== mine && !c.lost);
+    const [x, z] = spot(side), [ox, oz] = spot(other < 0 ? (mine === 0 ? 1 : 0) : other);
     const { camera } = this.view;
     camera.lookAt(x / WORLD_PER_UNIT, z / WORLD_PER_UNIT, CASTLE_DISTANCE);
     // From behind your own castle towards the other one, and the same way at the other one.
-    camera.yaw = side === HUMAN ? Math.atan2(ox - x, oz - z) : Math.atan2(x - ox, z - oz);
+    camera.yaw = side === mine ? Math.atan2(ox - x, oz - z) : Math.atan2(x - ox, z - oz);
     camera.pitch = CASTLE_PITCH;
   }
 
@@ -145,7 +147,7 @@ export class BattleStage {
     if (!running) return;
     const { sim } = running.game.match;
     const marks = new Marks(this.view.camera, sim);
-    for (const mark of damageMarks(sim, HUMAN)) marks.square(mark, RIM);
+    for (const mark of damageMarks(sim, running.side)) marks.square(mark, RIM);
     for (const mark of this.controls?.marks() ?? []) marks.square(mark, this.controls?.placing ? 0 : RIM);
     if (this.path) marks.path(this.path);
     running.shots.draw(marks, performance.now() / 1000, part);
