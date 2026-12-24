@@ -54,8 +54,9 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
 <div id="views"><button id="lookMine">My castle</button> <button id="lookEnemy">Next enemy</button></div>
 <canvas id="view" width="512" height="512" tabindex="0"></canvas>
 <div class="panel">
-  <div>Weapon: <select id="weapon" disabled></select> <button id="fire" disabled>Fire (Space)</button></div>
-  <div>Heading and power: click the map to turn, <code>[</code> <code>]</code> power, arrows fine tune. <span id="readout"></span></div>
+  <div>Weapon: <select id="weapon" disabled></select> <button id="fire" disabled>Fire (<span data-keyname="fire">Space</span>)</button></div>
+  <div>Heading and power: click the map to turn, <code data-keyname="weaker">[</code> <code data-keyname="stronger">]</code> power,
+    <span data-keyname="left">&larr;</span> <span data-keyname="right">&rarr;</span> <span data-keyname="up">&uarr;</span> <span data-keyname="down">&darr;</span> fine tune. <span id="readout"></span></div>
   <div>Buy: <select id="buy"></select> <button id="buyBtn" disabled>Buy</button> <button id="repair" disabled>Repair the most damaged</button></div>
 </div>
 <div id="result"></div>
@@ -79,7 +80,9 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   import { fullDurability } from '../src/damage.js';
   import { isBall } from '../src/sim/state.js';
   import { TICK_SECONDS } from '../src/sounds.js';
-  import { AIM_KEYS, stepAim } from '../src/touch.js';
+  import { AIM_STEPS, stepAim } from '../src/touch.js';
+  import { actionFor, keyName, settings } from '../src/settings.js';
+  import { mountOptionsButton } from '../src/ui/optionsPanel.js';
   import { aimAt, buildChoices, currentAim, preview, weaponsOf } from '../src/play.js';
   import { mountScore } from '../src/campaign/scorePanel.js';
   import { airTargets } from '../src/sim/airTargets.js';
@@ -102,6 +105,10 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   let aim = { heading: 2048, elevation: 418, power: 40 };
   let clock = 0, shownStatus = '';
   const sounds = mountSounds($('sound'), $('folder'), $('exe'));
+  mountOptionsButton($('sound')); // P8.5i
+  settings.follow((s) => {
+    for (const e of document.querySelectorAll('[data-keyname]')) e.textContent = keyName(s.keys[e.dataset.keyname]);
+  });
   const gameFiles = new GameFiles(); // the 3D picture's files, from all three inputs
   let stage = null, stageLevel = null, stageStarted = false;
   let listening = false; // sounds and speech follow this match
@@ -467,12 +474,15 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   });
   window.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement) return;
-    if (e.key === ' ') {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Enter' && e.target.closest?.('button, select')) return; // the keyboard works the panel
+    const action = actionFor(settings.current.keys, e.key);
+    if (action === 'fire') {
       e.preventDefault();
       fire();
-    } else if (AIM_KEYS[e.key]) {
+    } else if (AIM_STEPS[action]) {
       e.preventDefault();
-      setAim(stepAim(aim, AIM_KEYS[e.key]));
+      setAim(stepAim(aim, action));
     }
   });
 

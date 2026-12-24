@@ -218,7 +218,10 @@ research, the left edge your weapons, and the two maps choose a building of your
 button switches back to the plain panel.</p>
 <p>Magic: with a Magierturm your magician can learn new spells and cast those it knows. The game draws which spell it learns.
 Research: a Universalgenie makes weapons and walls better, one research at a time. Cancelling gives half the price back.</p>
-<p>Keys: &larr; &rarr; heading, &uarr; &darr; elevation, <code>[</code> <code>]</code> power, Space or Enter fires.
+<p>Keys: <span data-keyname="left">&larr;</span> <span data-keyname="right">&rarr;</span> heading,
+<span data-keyname="up">&uarr;</span> <span data-keyname="down">&darr;</span> elevation,
+<code data-keyname="weaker">[</code> <code data-keyname="stronger">]</code> power, <span data-keyname="fire">Space</span> or Enter fires.
+The Options button below changes them, the volumes and the picture detail.
 Without the 3D picture, move the mouse over the map to aim and click to fire, or drag a finger on the map to aim, hold the
 buttons to adjust, then tap Fire.</p>
 <div id="touch">
@@ -245,7 +248,9 @@ buttons to adjust, then tap Fire.</p>
   import { PALACE_TYPE } from '../src/match.js';
   import { isBall, weaponCentre } from '../src/sim/state.js';
   import { TICK_SECONDS } from '../src/sounds.js';
-  import { AIM_KEYS, HoldRepeat, clickFires, stepAim } from '../src/touch.js';
+  import { AIM_STEPS, HoldRepeat, clickFires, stepAim } from '../src/touch.js';
+  import { actionFor, keyName, settings } from '../src/settings.js';
+  import { mountOptionsButton } from '../src/ui/optionsPanel.js';
   import {
     CPU, HUMAN, MATCH_START, aimAt, buy, cellsOf, currentAim, fireWeapon, freshEvents, isOver, newGame, pieceName, preview,
     sideName, status as matchStatus, tickGame, viewCellOf, weaponAim, weaponsOf,
@@ -301,6 +306,10 @@ buttons to adjust, then tap Fire.</p>
   const buySelect = $('buy');
   const sounds = mountSounds($('sound'), folderInput, exeInput); // P8.4b
   const videos = mountVideos($('videos')); // P8.4g
+  const options = mountOptionsButton($('sound')); // P8.5i
+  settings.follow((s) => {
+    for (const e of document.querySelectorAll('[data-keyname]')) e.textContent = keyName(s.keys[e.dataset.keyname]);
+  });
   const chosenLevel = mountLevel($('chosenLevel'), location.search, localStorage, (line) => logLines([line]), (choice) => { // P8.5fa
     const clip = choice.kind === 'mission' ? chapterEndClip(choice.mission) : undefined;
     if (clip === undefined) return;
@@ -615,7 +624,8 @@ buttons to adjust, then tap Fire.</p>
     clock = Math.max(clock, performance.now() - 1000);
     const due = Math.floor((performance.now() - clock) / step);
     clock += due * step;
-    if (due > 0 && !tutorial.paused) run(due);
+    // The match waits while the options are over it.
+    if (due > 0 && !tutorial.paused && !options.open) run(due);
   }, 30);
 
   function fireMatch() {
@@ -798,9 +808,9 @@ buttons to adjust, then tap Fire.</p>
     askTear(false);
   });
 
-  const CAMERA_KEYS = {
-    q: (c) => c.turn(-0.1, 0), e: (c) => c.turn(0.1, 0), w: (c) => c.pan(0, 0.05), s: (c) => c.pan(0, -0.05),
-    a: (c) => c.pan(-0.05, 0), d: (c) => c.pan(0.05, 0), '+': (c) => c.zoom(0.9), '-': (c) => c.zoom(1.1),
+  const CAMERA_MOVES = {
+    turnLeft: (c) => c.turn(-0.1, 0), turnRight: (c) => c.turn(0.1, 0), forward: (c) => c.pan(0, 0.05), back: (c) => c.pan(0, -0.05),
+    moveLeft: (c) => c.pan(-0.05, 0), moveRight: (c) => c.pan(0.05, 0), zoomIn: (c) => c.zoom(0.9), zoomOut: (c) => c.zoom(1.1),
   };
 
   let live = true; // the headless check draws its own frames
@@ -839,22 +849,22 @@ buttons to adjust, then tap Fire.</p>
 
   window.addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const action = actionFor(settings.current.keys, event.key); // the keys of the options (P8.5i)
     if (three()) {
-      const move = CAMERA_KEYS[event.key];
+      const move = CAMERA_MOVES[action];
       if (event.key === 'Escape') stopPlacing();
-      else if (event.key === 'r') stage.controls?.turnPlacing();
+      else if (action === 'turnPiece') stage.controls?.turnPlacing();
       else if (move && stage.camera && !event.target.closest('select, input')) move(stage.camera);
     }
-    if (event.key === ' ' || event.key === 'Enter') {
+    if (action === 'fire') {
       if (event.target.closest('.panel button, select, input')) return; // the keyboard works the panel
       event.preventDefault();
       fire();
       return;
     }
-    const step = AIM_KEYS[event.key];
-    if (!step) return;
+    if (!AIM_STEPS[action]) return;
     event.preventDefault();
-    setAim(stepAim(aim, step));
+    setAim(stepAim(aim, action));
   });
 
   folderInput.addEventListener('change', async () => {

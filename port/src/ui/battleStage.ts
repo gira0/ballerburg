@@ -1,5 +1,6 @@
 // The 3D picture of the match page (P8.4fa; notes/P8.4fa-3d-match.md): one level, and the match on it when one runs.
 // Draws whatever the match state holds; the player's orders go through matchControls.ts.
+import { settings } from '../settings.js';
 import type { Vec3 } from '../shotPhysics.js';
 import { HUMAN, palaceOf, type Game } from '../play.js';
 import { cellToWorld } from '../aim.js';
@@ -61,6 +62,7 @@ export class BattleStage {
   /** Throws when the browser has no WebGL 2. */
   constructor(private readonly canvas: HTMLCanvasElement, private readonly files: GameFiles) {
     this.view = new BattleView(canvas);
+    settings.follow((s) => this.view.setDetail(s.detail));
     this.marks = new MarkLayer(canvas);
     this.layer = effectsFor(this.view, canvas);
     this.models = new ModelCache(files);
