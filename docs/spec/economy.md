@@ -26,10 +26,12 @@
 - Ids 14 and 23 (cost 1200) have no building model and are not named
   ([P4.6g](../../notes/P4.6g-building-types-14-23.md)).
 
-## Repair (verified by decompile, [P8.3ca](../../notes/P8.3ca-repair-income.md))
+## Repair (order and pace checked in an emulator, [P8.3p](../../notes/P8.3p-real-time-match-core.md); price by decompile, [P8.3ca](../../notes/P8.3ca-repair-income.md))
 - FUN_00486db0 (0x486db0) repairs a cell. Durability is the cell byte at +4, the maximum is `0x53516c + type`.
   Missing share times cost times 75 % is the price. Money is taken from cash first, then the Girokonto, and the
   whole spendable sum goes when it is short. The port rule is `port/src/repair.ts` (tested in `port/test/repair.test.ts`).
+- A repair is paid at once and gives one point per 16 ticks, the Palast one per 8 ticks (0x406af0, 0x40a0f0). A building site
+  and a cell under repair refuse it.
 - The build menu stores the id and the buy handler queues it
   ([P4.6j](../../notes/P4.6j-menu-to-placement.md)).
 - Research (Waffenausbau) uses cost ids 106 to 109, not 14 and 23 (108 from
@@ -59,10 +61,16 @@
 - A destroyed Bauernhaus costs `people / n` people (one byte). Each finished Bauernhaus gives room for 10 people.
 - Nothing is lost with a building under construction or one its owner tears down.
 
+## Income and gold limit in a match (read from the code, [P8.3p](../../notes/P8.3p-real-time-match-core.md))
+- Every 32 ticks a castle with a finished Palast gets `base / 2 + people * base * tax / 800` gold (0x414f0b).
+- Without a finished Schatzkammer gold is held at 2000 on every tick (0x4150ac, computer castles 0x415203); 100,000 is the most.
+- A shot costs the int16 at 0x534fc4 + 2 * type, half as much again without a finished Munitionsfabrik; it is free in Action
+  (0x4241f0).
+
 ## Unverified or open
 - Start value and meaning of WEAPON_REMOVED (0x237f495) at turn start: runtime only (P7).
-- Gold cap 2000 without a Schatzkammer: found only for the start gold on the Freies Spiel options page. 0x46cf40 clamps it when the
-  start building Schatzkammer (+0x14d) is switched off ([P4.13](../../notes/P4.13-mode-start-sets.md)). No in-match cap was found.
+- The Freies Spiel options page also clamps the start gold to 2000 when the start building Schatzkammer (+0x14d) is switched off
+  (0x46cf40, [P4.13](../../notes/P4.13-mode-start-sets.md)).
 - Start gold, build, weapon and magic permissions per Freies Spiel mode come from the records Lv8_1 to Lv8_4 (static reading,
   [P4.13](../../notes/P4.13-mode-start-sets.md)).
 - Tax 40 %: manual only, no constant found ([P4.22a](../../notes/P4.22a-hit-types-caps.md), [P0.4](../../notes/P0.4-manual-readme.md)).

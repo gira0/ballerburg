@@ -71,9 +71,12 @@ async function expectations() {
     const shot = aim.flight(tables, terrain, { heading: 2048, elevation: 300, power: 20 });
     const game = play.newGame(terrain, tables, 1, castleLayout.castlesForLevel(layoutDoc, castles.levelNumber(id)));
     // the centre of every building in canvas pixels (4 per view cell, 256 world units each)
-    const castleCells = game.match.sides.map((s) => s.cells.map((x) => ({
-      palace: x.type === 29, at: [x.x, x.z].map((v) => (v + x.size / 2) / 256 + 256).map(Math.floor),
-    })));
+    // the building under the chosen weapon is marked in yellow, so it is left out
+    const [marked] = play.weaponsOf(game);
+    const under = marked && game.match.sim.castles[0].weapons[marked.slot];
+    const castleCells = [0, 1].map((side) => play.cellsOf(game, side)
+      .filter((x) => !(side === 0 && under && x.b === under.b && x.c === under.c))
+      .map((x) => ({ palace: x.type === 29, at: [x.x, x.z].map((v) => (v + x.size / 2) / 256 + 256).map(Math.floor) })));
     return { id, gridFile, flagsFile, fills, pixels, shot, castleCells };
   });
 }

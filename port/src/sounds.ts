@@ -5,7 +5,7 @@
 import { CELL } from './collision.js';
 import type { CprRecord } from './assetFolder.js';
 import type { FiredShot } from './play.js';
-import { VIEW_CENTRE } from './match.js';
+import { VIEW_CENTRE } from './castles.js';
 
 /** Sound key of each sound index (table built by FUN_004a8550, notes/P5.6-sound-music-triggers.md). '' = empty slot. */
 export const SOUND_KEYS: readonly string[] = [
@@ -110,13 +110,11 @@ export const EXPLODING_TYPE = 0x15;
 
 /** Seconds per game tick: a turn of 480 ticks took 31.35 s in the original (notes/P4.5k-hotseat-turn-advance.md). */
 export const TICK_SECONDS = 31.35 / 480;
-/** Placeholder: pause between one shot's impact and the next side's launch. The page resolves both at once. */
-export const SHOT_GAP_SECONDS = 1;
 /** `pfeifen_short` starts only this close to the impact point (0x4a7df3, 0x4a7e7e), the others at the launch. */
 const SHORT_WHISTLE = 0x19;
 const SHORT_WHISTLE_CELLS = 0x1e14 / CELL;
 
-/** One sound on the time line, in seconds from the first launch. */
+/** One sound, `at` seconds from now. */
 export interface Cue {
   index: number;
   at: number;
@@ -129,53 +127,39 @@ export interface Cue {
 const panOf = (cell: readonly [number, number]): number =>
   Math.max(-1, Math.min(1, (cell[0] - VIEW_CENTRE) / VIEW_CENTRE));
 
-/** Launch and impact of one shot on the time line of its turn, in seconds. `end`: index of the path's last cell. */
-export interface ShotTime { start: number; until: number; end: number }
-
-/** Times of the shots of one turn, one shot after the other. */
-export function shotTimes(shots: readonly FiredShot[]): ShotTime[] {
-  let start = 0;
-  return shots.map(({ flight, struck }) => {
-    // The cells are passed at nearly constant speed, so a castle hit is timed by its place on the path.
-    const last = flight.cells.length - 1;
-    const end = struck ? flight.cells.findIndex(([c, r]) => c === struck.cell[0] && r === struck.cell[1]) : last;
-    const seconds = flight.ticks * TICK_SECONDS;
-    const time = { start, until: start + (last > 0 ? (seconds * end) / last : seconds), end };
-    start = time.until + SHOT_GAP_SECONDS;
-    return time;
-  });
-}
-
-/** The sounds of the shots of one turn, one shot after the other. `roll` returns 0..3 (impact variants). */
-export function shotCues(shots: readonly FiredShot[], tables: SoundTables, roll: () => number): Cue[] {
+/**
+ * The sounds of a stage of a shot: a launch with the flight that is expected to follow, an impact, or for a shot
+ * without a stage both. `roll` returns 0..3 (impact variants).
+ */
+export function shotCues(shot: FiredShot, tables: SoundTables, roll: () => number): Cue[] {
   const cues: Cue[] = [];
-  const times = shotTimes(shots);
-  shots.forEach((shot, i) => {
-    const { flight, report, struck } = shot;
-    const { start, until, end } = times[i]!;
-    const sounds = tables(shot.weapon);
-    const last = flight.cells.length - 1;
-    const seconds = flight.ticks * TICK_SECONDS;
-    const from = panOf(flight.cells[0]!);
-    const to = panOf(flight.cells[end]!);
+  const { flight, report, stage, struck } = shot;
+  const sounds = tables(shot.weapon);
+  const seconds = flight.ticks * TICK_SECONDS;
+  const until = stage === 'impact' ? 0 : seconds;
+  const from = panOf(flight.cells[0]!);
+  const to = panOf(flight.cells.at(-1)!);
 
-    if (sounds.launch !== undefined) cues.push({ index: sounds.launch, at: start, pan: from });
+  if (stage !== 'impact') {
+    if (sounds.launch !== undefined) cues.push({ index: sounds.launch, at: 0, pan: from });
     if (sounds.flight === SHORT_WHISTLE) {
+      const last = flight.cells.length - 1;
       const near = last > 0 ? (seconds * SHORT_WHISTLE_CELLS) / last : 0;
-      cues.push({ index: SHORT_WHISTLE, at: Math.max(start, until - near), until, pan: to });
+      cues.push({ index: SHORT_WHISTLE, at: Math.max(0, until - near), until, pan: to });
     } else if (sounds.flight !== undefined) {
-      cues.push({ index: sounds.flight, at: start, until, pan: from });
+      cues.push({ index: sounds.flight, at: 0, until, pan: from });
     }
+  }
+  if (stage === 'launch') return cues;
 
-    const kind = report ? 'castle' : flight.end !== 'hit' ? null : flight.flagged ? 'flagged' : 'ground';
-    const impact = kind === null ? undefined : sounds[kind];
-    if (kind !== null && impact !== undefined) {
-      cues.push({ index: impactVariant(kind, impact, roll()), at: until, pan: to });
-    }
-    if (struck && report?.removed) {
-      cues.push({ index: struck.type === EXPLODING_TYPE ? SOUND.bomb : SOUND.collapse, at: until, pan: to });
-    }
-  });
+  const kind = report ? 'castle' : flight.end !== 'hit' ? null : flight.flagged ? 'flagged' : 'ground';
+  const impact = kind === null ? undefined : sounds[kind];
+  if (kind !== null && impact !== undefined) {
+    cues.push({ index: impactVariant(kind, impact, roll()), at: until, pan: to });
+  }
+  if (struck && report?.removed) {
+    cues.push({ index: struck.type === EXPLODING_TYPE ? SOUND.bomb : SOUND.collapse, at: until, pan: to });
+  }
   return cues;
 }
 

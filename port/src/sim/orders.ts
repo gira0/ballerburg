@@ -1,0 +1,249 @@
+// Orders of a player or a computer castle (P8.3p): 0x406730 build and buy, 0x406af0 repair (price 0x486db0),
+// 0x4070c0 tear down, 0x4241f0 fire. An order is checked and paid at once and joins the action queue for the next tick.
+// Orders can come from another machine (docs/spec/network.md), so nothing here trusts their fields.
+
+import { buildTicks } from '../construction.js';
+import { fullDurability } from '../damage.js';
+import { buildingCost } from '../economy.js';
+import { HEADING_STEPS } from '../cpuAim.js';
+import { GRID_COLS, GRID_EMPTY, GRID_ROWS, RUIN_BASE, footprint, footprintTiles } from '../removal.js';
+import { repairOrder } from '../repair.js';
+import { STATE } from './queue.js';
+import {
+  CELL_BUILDING, CELL_REPAIRING, LAST_BLOCK, TILE_RESERVED, TYPE_PALACE, TYPE_POWDER_MILL, TYPE_SUPERWEAPON,
+  WEAPON_STATE, barrel, clearRuins, count, enqueue, isComputer, muzzle, platformFor,
+  type OrderRecord, type Sim, type SimAction, type SimCastle, type SimWeapon,
+} from './state.js';
+import { BALL_DELAY, ELEVATION_RANGE, RELOAD, SHOT_COST, SHOT_GOLD_SHARE, WEAPON_COST, isWeapon, of } from './tables.js';
+
+export type Order =
+  /** A building or weapon with its grid corner at (b, c). */
+  | { k: 'build'; type: number; b: number; c: number; turn?: number }
+  | { k: 'repair'; cell: number }
+  | { k: 'demolish'; cell: number }
+  | { k: 'dismiss'; slot: number }
+  /** Turn a weapon: heading in half degrees, elevation in steps, power 1..255. */
+  | { k: 'aim'; slot: number; heading: number; elevation: number; power: number }
+  | { k: 'fire'; slot: number };
+
+/** Why an order was refused. */
+export type Refusal =
+  | 'over' | 'lost' | 'malformed' | 'mode' | 'unknown type' | 'limit' | 'no place' | 'gold' | 'missing' | 'busy'
+  | 'intact' | 'reloading' | 'turning' | 'power';
+
+/** Queue records with this bit in the key survive the removal of their cell (0x4077d0). */
+export const KEY_PROTECTED = 0x40;
+/** Set in the key of everything that is not a shot. */
+export const KEY_ORDER = 8;
+
+/** Price of a building or weapon, or undefined when it cannot be bought. */
+export function price(type: number): number | undefined {
+  if (!isWeapon(type)) return type === TYPE_PALACE ? undefined : buildingCost(type) || undefined;
+  return of(WEAPON_COST, type) || undefined;
+}
+
+/** Gold a castle can spend. A computer castle spends from its pots; `gold` is their sum. */
+export const spendable = (castle: SimCastle): number => castle.wealth.gold;
+
+/** Takes gold for a purchase or repair. A computer castle takes it from pot 1 (0x4088c0). */
+function pay(castle: SimCastle, gold: number): void {
+  castle.wealth.gold -= gold;
+  if (castle.wealth.usesPots) castle.wealth.pots[0] -= gold;
+}
+
+const countsAsBuilding = (type: number): boolean => type <= TYPE_PALACE && type !== 0x10 && type !== TYPE_SUPERWEAPON;
+const countsAsWeapon = (type: number): boolean => isWeapon(type) || type === TYPE_SUPERWEAPON;
+
+/** Pieces ordered but not on the grid yet that `counts` accepts (0x237f48f, 0x237f496). */
+function pending(sim: Sim, owner: number, counts: (type: number) => boolean): number {
+  return sim.actions.filter((a) => a.owner === owner && a.index === GRID_EMPTY
+    && (a.state === STATE.build || a.state === STATE.weapon) && counts(a.type)).length;
+}
+
+/** Tiles of a piece, or undefined when it does not fit on the grid. */
+function tilesAt(type: number, b: number, c: number): number[] | undefined {
+  const n = footprint(type);
+  if (n < 1 || b < 0 || c < 0 || b + n > GRID_ROWS || c + n > GRID_COLS) return undefined;
+  return footprintTiles(type, b, c);
+}
+
+/**
+ * True when `type` may stand at (b, c): free tiles (a ruin gives way), or for a small weapon a finished wall, tower or
+ * gate without a weapon. The rule for the ground is the game's; which blocks carry a weapon is read from the castle lists.
+ */
+export function fits(castle: SimCastle, type: number, b: number, c: number): boolean {
+  const tiles = tilesAt(type, b, c);
+  if (tiles === undefined) return false;
+  const noWeapon = tiles.every((t) => castle.weaponGrid[t]! >= RUIN_BASE && castle.weaponGrid[t] !== TILE_RESERVED);
+  if (!noWeapon) return false;
+  if (!isWeapon(type) || platformFor(type) !== undefined) return tiles.every((t) => castle.cellGrid[t] === GRID_EMPTY);
+  const below = castle.cells[castle.cellGrid[tiles[0]!]!];
+  return below !== undefined && below.type <= LAST_BLOCK && (below.flags & CELL_REPAIRING) !== CELL_BUILDING;
+}
+
+function order(sim: Sim, owner: number, state: number, fields: Partial<OrderRecord> & { type: number }, ticks = 0): void {
+  const start = sim.clock + 1;
+  enqueue(sim, {
+    state, owner, key: owner | KEY_ORDER, index: GRID_EMPTY, start, end: start + ticks, b: 0, c: 0, turn: 0, count: 0, ...fields,
+  });
+}
+
+function build(sim: Sim, owner: number, o: Extract<Order, { k: 'build' }>): Refusal | undefined {
+  const castle = sim.castles[owner]!;
+  const { type, b, c } = o;
+  const cost = price(type);
+  if (cost === undefined) return 'unknown type';
+  if (sim.inputs.rules.action) return 'mode';
+  const weapon = isWeapon(type);
+  if (weapon) {
+    if (castle.liveWeapons + pending(sim, owner, countsAsWeapon) >= castle.weaponCap) return 'limit';
+  } else if (countsAsBuilding(type)
+    && castle.liveBuildings + pending(sim, owner, countsAsBuilding) >= sim.inputs.rules.buildingLimit - 2) {
+    return 'limit';
+  }
+  if (!fits(castle, type, b, c)) return 'no place';
+  if (spendable(castle) < cost) return 'gold';
+  pay(castle, cost);
+  const platform = platformFor(type);
+  const tiles = footprintTiles(type, b, c);
+  if (!weapon || platform !== undefined) {
+    clearRuins(castle, tiles);
+    for (const t of tiles) castle.cellGrid[t] = TILE_RESERVED;
+  }
+  if (weapon) for (const t of tiles) castle.weaponGrid[t] = TILE_RESERVED;
+  const turn = (o.turn ?? 0) & 3;
+  if (platform !== undefined) order(sim, owner, STATE.build, { type: platform, b, c, turn });
+  order(sim, owner, weapon ? STATE.weapon : STATE.build, { type, b, c, turn }, weapon ? 0 : buildTicks(type));
+  return undefined;
+}
+
+/** Ticks per durability point of a repair (0x40a0f0). */
+export const repairPace = (type: number): number => (type === TYPE_PALACE ? 8 : 16);
+
+/** Price and points of repairing a cell now, or undefined when nothing can be repaired there. */
+export function repairOffer(castle: SimCastle, index: number): { units: number; spend: number } | undefined {
+  const cell = castle.cells[index];
+  if (cell === undefined || (cell.flags & CELL_BUILDING) !== 0) return undefined;
+  const slot = castle.weaponGrid[cell.b * GRID_COLS + cell.c]!;
+  const above = castle.weapons[slot];
+  const cost = above && footprint(above.type) === 3 ? of(WEAPON_COST, above.type) : buildingCost(cell.type) ?? 0;
+  return repairOrder(cell.type, fullDurability(cell.type), cell.durability, spendable(castle), cost);
+}
+
+function repair(sim: Sim, owner: number, index: number): Refusal | undefined {
+  const castle = sim.castles[owner]!;
+  const cell = castle.cells[index];
+  if (cell === undefined) return 'missing';
+  if (sim.inputs.rules.action) return 'mode';
+  if (cell.durability >= fullDurability(cell.type) && (cell.flags & CELL_BUILDING) === 0) return 'intact';
+  const offer = repairOffer(castle, index);
+  if (offer === undefined || cell.demolished) return 'busy';
+  if (offer.units <= 0) return 'gold';
+  pay(castle, offer.spend);
+  cell.flags |= CELL_REPAIRING;
+  order(sim, owner, STATE.repair, { type: cell.type, index }, offer.units * repairPace(cell.type));
+  return undefined;
+}
+
+function tearDown(sim: Sim, owner: number, piece: { type: number; demolished?: boolean } | undefined, index: number): Refusal | undefined {
+  if (piece === undefined) return 'missing';
+  if (piece.demolished) return 'busy';
+  piece.demolished = true;
+  order(sim, owner, STATE.remove, { type: piece.type, index, key: owner | KEY_ORDER | KEY_PROTECTED });
+  return undefined;
+}
+
+function aim(sim: Sim, owner: number, o: Extract<Order, { k: 'aim' }>): Refusal | undefined {
+  const w = sim.castles[owner]!.weapons[o.slot];
+  if (w === undefined) return 'missing';
+  const [low, high] = of(ELEVATION_RANGE, w.type);
+  if (o.heading < 0 || o.heading >= HEADING_STEPS || o.elevation < low || o.elevation > high) return 'malformed';
+  if (o.power < 1 || o.power > 255) return 'power';
+  w.wantHeading = o.heading;
+  w.wantElevation = o.elevation;
+  w.power = o.power;
+  return undefined;
+}
+
+/** Gold for one shot. Without a finished Munitionsfabrik it is half as much again; in Action it is free. */
+export function shotCost(sim: Sim, castle: SimCastle, type: number): number {
+  if (sim.inputs.rules.action) return 0;
+  // The part that would depend on the power is multiplied by 0 in the EXE (0x53508c).
+  const cost = of(SHOT_COST, type);
+  return count(castle, TYPE_POWDER_MILL) === 0 ? Math.trunc((cost * 15) / 10) : cost;
+}
+
+export const isAimed = (w: SimWeapon): boolean => w.heading === w.wantHeading && w.elevation === w.wantElevation;
+
+/** What keeps a weapon from firing now, or undefined. */
+export function fireRefusal(sim: Sim, owner: number, slot: number): Refusal | undefined {
+  const castle = sim.castles[owner]!;
+  const w = castle.weapons[slot];
+  if (w === undefined) return 'missing';
+  if (w.state !== WEAPON_STATE.ready || w.countdown !== 0) return 'reloading';
+  if (w.power === 0) return 'power';
+  if (!isAimed(w)) return 'turning';
+  const { gold } = castle.wealth;
+  const limit = isComputer(castle) ? Math.trunc((gold * SHOT_GOLD_SHARE[castle.kind]!) / 100) : gold;
+  return shotCost(sim, castle, w.type) > limit ? 'gold' : undefined;
+}
+
+function fire(sim: Sim, owner: number, slot: number): Refusal | undefined {
+  const refusal = fireRefusal(sim, owner, slot);
+  if (refusal !== undefined) return refusal;
+  const castle = sim.castles[owner]!;
+  const w = castle.weapons[slot]!;
+  const cost = shotCost(sim, castle, w.type);
+  const { wealth } = castle;
+  if (wealth.usesPots) {
+    // Half from pot 1, a quarter each from pots 3 and 4 (0x424f94).
+    const quarter = cost >> 2;
+    wealth.gold -= 4 * quarter;
+    wealth.pots[0] -= 2 * quarter;
+    wealth.pots[2] -= quarter;
+    wealth.pots[3] -= quarter;
+  } else {
+    wealth.gold -= cost;
+  }
+  w.state = WEAPON_STATE.firing;
+  w.countdown = 0;
+  const start = sim.clock + 1;
+  const shot = sim.nextShot;
+  sim.nextShot += 1;
+  enqueue(sim, {
+    state: STATE.launch, owner, key: owner, index: slot, type: w.type, start,
+    end: start + of(RELOAD, w.type) * 16 + of(BALL_DELAY, w.type),
+    from: muzzle(castle, w), ...barrel(castle, w), power: w.power, shot,
+  } satisfies SimAction);
+  return undefined;
+}
+
+const NUMBERS: Readonly<Record<Order['k'], readonly string[]>> = {
+  build: ['type', 'b', 'c'], repair: ['cell'], demolish: ['cell'], dismiss: ['slot'],
+  aim: ['slot', 'heading', 'elevation', 'power'], fire: ['slot'],
+};
+
+function isOrder(o: unknown): o is Order {
+  if (typeof o !== 'object' || o === null) return false;
+  const fields = o as Record<string, unknown>;
+  if (typeof fields.k !== 'string' || !Object.hasOwn(NUMBERS, fields.k)) return false;
+  return NUMBERS[fields.k as Order['k']].every((name) => Number.isInteger(fields[name]))
+    && (fields.turn === undefined || Number.isInteger(fields.turn));
+}
+
+/** Gives an order for `owner`. Returns why it was refused, or undefined when it was taken. */
+export function giveOrder(sim: Sim, owner: number, o: unknown): Refusal | undefined {
+  if (!isOrder(o)) return 'malformed';
+  if (sim.over) return 'over';
+  const castle = sim.castles[owner];
+  if (castle === undefined || castle.lost) return 'lost';
+  switch (o.k) {
+    case 'build': return build(sim, owner, o);
+    case 'repair': return repair(sim, owner, o.cell);
+    case 'demolish': return tearDown(sim, owner, castle.cells[o.cell], o.cell);
+    case 'dismiss': return tearDown(sim, owner, castle.weapons[o.slot], o.slot);
+    case 'aim': return aim(sim, owner, o);
+    case 'fire': return fire(sim, owner, o.slot);
+  }
+}
+

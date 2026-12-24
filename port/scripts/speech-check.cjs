@@ -1,5 +1,5 @@
-// Headless check of the shot comments (P8.4c): every clip the page can ask for is on the disc and decodes, its length
-// fits the game's table, and a match on the page says lines at the impacts. Usage (after `npm run build`):
+// Headless check of the match speech (P8.4c, P8.4d): every clip the page can ask for is on the disc and decodes, its length
+// fits the game's table, and matches on the page say comparisons, chatter, hints and lines on hits and losses. Usage (after `npm run build`):
 //   node scripts/speech-check.cjs <extracted_out/port/cpr> <Ballerburg.exe> <Sound folder of the disc>
 // Prints counts and clip names only; no audio is written.
 const http = require('node:http');
@@ -34,11 +34,7 @@ server.listen(0, '127.0.0.1', async () => {
     const page = await browser.newPage();
     page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(`${m.type()}: ${m.text()}`); });
     page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
-    // The check moves the page's clock forward instead of waiting for the quiet time between two lines.
     await page.addInitScript(() => {
-      const now = performance.now.bind(performance);
-      window.skipped = 0;
-      performance.now = () => now() + window.skipped;
       window.playing = [];
       const play = HTMLMediaElement.prototype.play;
       HTMLMediaElement.prototype.play = function () {
@@ -84,38 +80,69 @@ server.listen(0, '127.0.0.1', async () => {
     check(clips.lengthFits === clips.wanted, 'a clip is longer than the game table says, or much shorter');
 
     const spoken = () => page.evaluate(() => [...window.ballerburgPlay.sounds.speech.spoken]);
-    const weapons = await page.evaluate(() => window.ballerburgPlay.weapons.map((w) => w.type));
-    const fire = (w) => page.evaluate((type) => { window.ballerburgPlay.aimAtCpu(type); return window.ballerburgPlay.fire(type); }, w);
     const setSlider = (name, value) => page.$eval(`[data-speech="${name}"]`, (el, v) => {
       el.value = v;
       el.dispatchEvent(new Event('input', { bubbles: true }));
     }, value);
     const start = async () => {
       await page.click((await page.isVisible('#restart')) && !(await page.isDisabled('#restart')) ? '#restart' : '#start');
-      await page.evaluate(() => { window.skipped += 60000; });
     };
+    // Runs the match 16 ticks (one second of the game) at a time, much faster than real time, and notes the second in
+    // which each line began. With `shoot` the player fires every loaded weapon at the computer's castle.
+    const play = (seconds, shoot) => page.evaluate(([n, fire]) => {
+      const p = window.ballerburgPlay;
+      const { spoken: said } = p.sounds.speech;
+      const heard = [];
+      for (let i = 0; i < n && !p.state().over; i++) {
+        if (fire) {
+          for (const w of p.weapons()) {
+            if (w.refusal !== undefined) continue;
+            p.aimAtCpu(w.slot);
+            p.fire(w.slot);
+          }
+        }
+        const before = said.length;
+        p.run(16);
+        for (const path of said.slice(before)) {
+          heard.push({ second: Math.floor(p.state().tick / 16), clip: path.split('/').pop().replace(/\.mp3$/, '') });
+        }
+      }
+      return { heard };
+    }, [seconds, shoot]);
 
-    // Speech volume 0: a turn without a word.
+    // Speech volume 0: not a word in two minutes.
     await setSlider('volume', '0');
     await start();
-    await fire(weapons[0]);
-    await page.waitForTimeout(9000);
+    await play(120, false);
     check((await spoken()).length === 0, 'a line at speech volume 0');
 
-    // Turns at the pace of a listener: the lines come at the impacts.
+    // A player who only watches: hints at once, then one line after 80 s of quiet or more.
     await setSlider('volume', '4');
-    let state;
-    for (let i = 0; i < 4 && !state?.over; i += 1) {
-      await page.evaluate(() => { window.skipped += 60000; });
-      state = await fire(weapons[0]);
-      await page.waitForTimeout(9000);
+    await start();
+    const watching = await play(600, false);
+    const chatter = watching.heard.filter((l) => /^(c|f)/.test(l.clip));
+    check(chatter.length >= 2, 'fewer than two comparison or chatter lines');
+    check(watching.heard.some((l) => /^f20/.test(l.clip)), 'no idle line');
+    let last = 0;
+    for (const line of watching.heard) {
+      if (/^(c|f)/.test(line.clip)) check(line.second - last >= 80, `${line.clip} only ${line.second - last} s after a line`);
+      last = line.second;
     }
-    const lines = await spoken();
-    check(lines.length > 0, 'no line in four turns');
+
+    // A player who fires: comments on hits and losses, over some matches.
+    const fighting = [];
+    for (let i = 0; i < 4; i++) {
+      await start();
+      fighting.push((await play(600, true)).heard.map((l) => `${l.second} ${l.clip}`));
+    }
+    const clipsOf = fighting.flat().map((l) => l.split(' ')[1]);
+    check(clipsOf.some((c) => /^d[2-5]/.test(c)), 'no line about an enemy building or weapon');
+    // Let one clip play.
+    await page.waitForTimeout(1500);
     check(await page.evaluate(() => window.playing.includes('speech')), 'no speech clip played');
     check(errors.length === 0, 'console errors');
     console.log(JSON.stringify({
-      status: await page.textContent('[data-speech="status"]'), clips, lines, errors, failures,
+      status: await page.textContent('[data-speech="status"]'), clips, watching: watching.heard, fighting, errors, failures,
     }, null, 2));
   } catch (err) {
     console.error(err.stack || String(err));

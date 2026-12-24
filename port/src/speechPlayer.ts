@@ -1,26 +1,22 @@
 // Plays the user's own speech clips on the browser page (P8.4c). mountSpeech() adds its controls below the sound
 // panel and reads the clips from the Sound folder and the tables from the EXE that the page's pickers already get.
-// soundPlayer.ts reports each shot of a match with the time of its impact. Without the files everything is silent.
+// It follows the match's events and ticks (speechMatch.ts). Without the files everything is silent.
 
 import { relativeKey } from './assetFolder.js';
-import type { FiredShot, Game } from './play.js';
-import { TICK_SECONDS, VOLUME_STEPS, effectGain } from './sounds.js';
+import { HUMAN, type Game } from './play.js';
+import { VOLUME_STEPS, effectGain } from './sounds.js';
+import { MatchSpeech } from './speechMatch.js';
 import {
-  MAX_COMMENT_LEVEL, SpeechGate, readSpeechTables, shotSpeech, type SpeechEvent, type SpeechTables,
+  MAX_COMMENT_LEVEL, SpeechGate, readSpeechTables, type SpeechEvent, type SpeechTables,
 } from './speech.js';
 
 /** Placeholder: slider position at the start, as for the other volumes. */
 const START_VOLUME = 4;
 
 export interface PageSpeech {
-  matchStarted(): void;
+  /** Follows the match through its `onEvent` and `onTick`. */
+  matchStarted(game: Game): void;
   matchLeft(): void;
-  /** The lines for one shot. Call it right after the shot, while the castle is as the shot left it. */
-  linesFor(game: Game, shot: FiredShot): SpeechEvent[];
-  /** Asks for the lines `seconds` from now, at the impact. */
-  later(lines: readonly SpeechEvent[], seconds: number): void;
-  /** Drops the lines whose impact has not come yet. A line that is being said goes on. */
-  cancelPending(): void;
   /** The clips started so far, newest last (for the headless check). */
   readonly spoken: readonly string[];
 }
@@ -31,8 +27,7 @@ export function mountSpeech(
   let clips = new Map<string, File>();
   let tables: SpeechTables | null = null;
   let gate: SpeechGate | null = null;
-  let begun: number | null = null; // performance.now() at the start of the match, null outside a match
-  let timers: number[] = [];
+  let followed: Game | null = null; // the running match
   const spoken: string[] = [];
   const voice = new Audio();
   voice.addEventListener('ended', release);
@@ -65,10 +60,10 @@ export function mountSpeech(
     gate = tables && new SpeechGate(tables, () => Math.floor(Math.random() * 0x8000));
   }
 
-  function say(lines: readonly SpeechEvent[]): void {
+  /** `now` is the match's tick. */
+  function say(lines: readonly SpeechEvent[], now: number): void {
     // Speech volume 0 stops the request before it counts (0x42bcf0).
-    if (gate === null || begun === null || clips.size === 0 || Number(volume.value) === 0) return;
-    const now = Math.floor((performance.now() - begun) / 1000 / TICK_SECONDS);
+    if (gate === null || clips.size === 0 || Number(volume.value) === 0) return;
     for (const event of lines) {
       const path = gate.request(event, now, Number(level.value));
       const file = path === null ? undefined : clips.get(path);
@@ -82,11 +77,6 @@ export function mountSpeech(
         if (e.name !== 'AbortError') console.warn(`speech ${file.name}: ${e.message}`);
       });
     }
-  }
-
-  function cancelPending(): void {
-    timers.forEach((t) => window.clearTimeout(t));
-    timers = [];
   }
 
   soundFolder.addEventListener('change', () => {
@@ -108,27 +98,22 @@ export function mountSpeech(
   });
 
   return {
-    matchStarted() {
-      cancelPending();
+    matchStarted(game) {
       stop();
-      begun = performance.now();
       newGate();
+      followed = game;
+      const match = new MatchSpeech(HUMAN, () => Math.floor(Math.random() * 100));
+      game.onEvent = (e) => match.event(e, game.match.sim);
+      // A match that was left may still be run by the page: it has nothing to say.
+      game.onTick = () => {
+        const lines = match.tick(game.match.sim);
+        if (followed === game) say(lines, game.match.sim.clock);
+      };
     },
     matchLeft() {
-      cancelPending();
       stop();
-      begun = null;
+      followed = null;
     },
-    linesFor(game, shot) {
-      const { report, struck } = shot;
-      if (report === null || struck === undefined) return [];
-      const left = game.match.sides[report.target]!.cells.filter((c) => c.alive && c.type === struck.type).length;
-      return shotSpeech(shot, left);
-    },
-    later(lines, seconds) {
-      if (lines.length > 0) timers.push(window.setTimeout(() => say(lines), seconds * 1000));
-    },
-    cancelPending,
     spoken,
   };
 }

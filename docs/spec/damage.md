@@ -25,7 +25,7 @@
   ([P8.3lca](../../notes/P8.3lca-removal-callees.md), functions emulated, not checked in play).
 - A cell that a hit leaves below half of its full durability stays but loses the weapons on it; platforms (types
   0x1f..0x21) are removed at that point. A castle keeps at most 30 ruins, the oldest goes first. The removal rules are
-  ported in `port/src/removal.ts` and replay 200 vectors of the emulated original code; the match does not use them yet
+  ported in `port/src/removal.ts` and replay 200 vectors of the emulated original code; the match uses them
   ([P8.3lcb](../../notes/P8.3lcb-removal-cascade-port.md)).
 - Removing a wall, a tower or a type 14 cell gives the walls next to it a new shape and turn; their size and durability
   stay. A lost Schatzkammer costs gold and a lost Bauernhaus costs people, see [economy.md](economy.md). Ported in

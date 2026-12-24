@@ -7,6 +7,13 @@
   31 s; writer 0x41583a ([P4.5k](../../notes/P4.5k-hotseat-turn-advance.md)).
 - Actions are 64-byte records at 0x23a4300, run by tick through handler tables; pump 0x4079a0
   ([P4.6i](../../notes/P4.6i-build-queue-consumer.md), [P4.7d](../../notes/P4.7d-cell-weapon-grid-writer.md)).
+- One tick is: the pump, then the frame pass 0x414010 (reload and turning, every 32 ticks income and round check, computer
+  castles), then the tick counter goes up. The list is sorted by start tick and keeps the order of equal starts. An order starts
+  on the next tick. Building, buying, repair (one point per 16 ticks, Palast 8), tearing down, launches and balls are all
+  records of this one list ([P8.3p](../../notes/P8.3p-real-time-match-core.md); queue, weapons, balls, repair and removal checked in an emulator,
+  the order inside the frame pass read from the code).
+- Ported: `port/src/sim/` is the match core with a state hash, `port/src/match.ts` adds the modes and the HotSeat gate. The same
+  seed and orders give the same hash on every tick, and scripted matches end on all 28 levels.
 - Removing a player's palace (cell type 0x1d) ends the round with that player as loser; the win/lose check is
   0x4163f0 (seen in one clean runtime case, [P4.5l](../../notes/P4.5l-palace-removal-capture.md)).
 - LAN ghost mode (static reading): a defeated player gets screen 0x10, which only watches. The defeat check

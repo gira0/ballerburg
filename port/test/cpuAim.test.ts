@@ -6,7 +6,7 @@ import {
   aimError, aimShot, direction, drawError, impactCorrection, newTrack, rangeEntry, rememberShot, stepHeading,
 } from '../src/cpuAim.js';
 import { Lcg } from '../src/computerOpponent.js';
-import { UNMODELLED_TYPES, readShotTables, type Vec3, type Wind } from '../src/shotPhysics.js';
+import { readShotTables, type Vec3, type Wind } from '../src/shotPhysics.js';
 
 // Results of the original functions, run in an emulator on made-up inputs (tools_src/cpu_aim_vectors.py).
 const root = fileURLToPath(new URL('../../../', import.meta.url)); // dist/test/ -> repository root
@@ -64,12 +64,11 @@ test('the range tables equal the original for every gravity', { skip: !existsSyn
   let checked = 0;
   for (const [gravity, [powers, drifts]] of Object.entries(golden.ranges)) {
     golden.types.forEach((type, i) => {
-      if (UNMODELLED_TYPES.has(type)) return;
       assert.deepEqual(rangeEntry(tables, type, Number(gravity)), { power: powers[i], drift: drifts[i] }, `type ${type}, gravity ${gravity}`);
       checked++;
     });
   }
-  assert.equal(checked, 8 * 16);
+  assert.equal(checked, 8 * golden.types.length);
 });
 
 test('the error shrinks with the level and grows at night and in fog', () => {

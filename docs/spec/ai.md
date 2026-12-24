@@ -1,12 +1,14 @@
 # Computer opponent
 
 ## Verified (static)
-- The planner runs per CPU player on its own tick slot: `tick % (T[v] << 4) == 2p + 1`, then 0x415880 picks an
-  order of the steps weapon (0x41a300), wall (0x41c6a0), economy building (0x41aff0) and research (0x418e80)
-  ([P4.7](../../notes/P4.7-ai-turn-aim.md), names corrected by [P8.3q](../../notes/P8.3q-cpu-planner.md)).
-- `v` is the CPU level 1 to 10 during play ([P4.7c](../../notes/P4.7c-cpu-level-and-aim.md)). With the table in
-  [P4.7](../../notes/P4.7-ai-turn-aim.md) the period falls from 128 ticks (level 1) to 16 (level 10); this
-  combination of the two notes is **unverified** at runtime.
+- Per CPU player two passes run on their own tick slots: `tick % (A[v] << 4) == 2p + 1` starts the planner (0x415880), then upkeep;
+  `tick % (B[v] << 4) == 2p` does repair, then the split of the income. The planner picks an order of the steps weapon (0x41a300),
+  wall (0x41c6a0), economy building (0x41aff0) and research (0x418e80) ([P4.7](../../notes/P4.7-ai-turn-aim.md), names corrected by
+  [P8.3q](../../notes/P8.3q-cpu-planner.md), the second slot also in [P8.3p](../../notes/P8.3p-real-time-match-core.md)).
+- `v` is the CPU level 1 to 10 during play ([P4.7c](../../notes/P4.7c-cpu-level-and-aim.md)). The byte pairs (A, B) at 0x519292 + 2v fall from (8, 15) at level 1
+  to (1, 5) at level 10, so planning goes from 128 to 16 ticks and repair and income split from 240 to 80; **unverified** at runtime.
+- Every 16 ticks a computer castle with at least three Bauernhäuser aims all loaded weapons anew, each with a new random error, and
+  fires those that already point there (0x41553d, [P8.3p](../../notes/P8.3p-real-time-match-core.md)).
 - Target choice scores the opponent's cells on a 24 x 32 grid and uses the game's own random generator
   ([P4.7](../../notes/P4.7-ai-turn-aim.md)).
 - After each impact a CPU castle corrects its aim: a quarter of the heading error and 1/32 of the range error,
@@ -32,7 +34,7 @@ All rules here are ported (`port/src/cpuPlanner.ts`) and equal the original func
   stands only where no wall is within 5 tiles in a straight line.
 - Economy: a wish list per personality, at the best covered place. Low levels choose a random place more often (40 percent at level 1, 0 at level 9).
 - Upkeep: one repair per call by score, tax rate and alarm level (0x419af0, 0x418130).
-- The port decides but does not act yet: the match does not carry out these orders (P8.3qa) and the target choice is open (P8.3qb).
+- The port decides but does not act yet: the match (`port/src/sim/sim.ts`) does not carry out these orders (P8.3qa) and the target choice is open (P8.3qb).
 
 ## Aim (P8.3md)
 - FUN_00422960 sets power and heading right before a weapon fires. First shot: power from the distance and a range table per weapon
@@ -44,7 +46,7 @@ All rules here are ported (`port/src/cpuPlanner.ts`) and equal the original func
 
 ## Port
 - `port/src/computerOpponent.ts` plays one CPU castle with this rule (`port/src/cpuAim.ts`, identical to the original on all test vectors).
-  Target choice, weapon list, timing, salvo rate and the spread of each ball are not ported.
+  In a match `port/src/sim/sim.ts` aims and fires every weapon of the castle at the game's pace; the target is the Palast, in Action a weapon.
 - Checked from castle to castle on all 28 level maps: the heading change is in the game's band for nearly all pairs, power depends on the castle
   distance ([P8.3mb](../../notes/P8.3mb-castle-cell-band.md)), the landing shift is **below the band** on most pairs (P8.3mf).
 - Power limit, start height, gravity and elevation follow the game; the port's power equals the game's within 1 unit on all 16
