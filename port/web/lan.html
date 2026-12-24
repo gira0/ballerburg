@@ -177,9 +177,9 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     if (ready() && client === null) say('Create a room, or list the waiting rooms.');
   };
 
-  // This tab's seat in a running match, so that a reload does not lose it. The files must be chosen again.
+  // This browser's seat in a running match, so that a reload or a closed tab does not lose it. The files must be chosen again.
   const SAVED = 'ballerburg-lan-seat';
-  const saved = () => JSON.parse(sessionStorage.getItem(SAVED) ?? 'null');
+  const saved = () => JSON.parse(localStorage.getItem(SAVED) ?? 'null');
 
   buttons();
 
@@ -328,12 +328,12 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     }
     if (client.refused) {
       say(`Refused: ${client.refused}.`);
-      sessionStorage.removeItem(SAVED);
+      localStorage.removeItem(SAVED);
       link.close();
       return;
     }
     if (client.sim !== before) {
-      sessionStorage.setItem(SAVED, JSON.stringify({ relay: link.relay, seats: client.seats, setup: encodeSetup(client.sim.setup), ticket: client.ticket }));
+      localStorage.setItem(SAVED, JSON.stringify({ relay: link.relay, seats: client.seats, setup: encodeSetup(client.sim.setup), ticket: client.ticket }));
       clock = performance.now();
       sounds.matchStarted(client.sim.game, levelNumber(client.sim.data.level), client.seat);
       listening = true;
@@ -460,7 +460,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     score.follow(lan.sim, (castle) => (castle === client.seat ? 'You' : `Player ${castle + 1}`));
     if (lan.sim.over) {
       if (saved()) client.over();
-      sessionStorage.removeItem(SAVED);
+      localStorage.removeItem(SAVED);
       $('result').textContent = (!mine().lost ? 'Your castle is standing: you win.'
         : lan.sim.castles.every((c) => c.lost) ? 'No castle is left: a draw.' : 'Your castle fell: you lose.')
         + ' Reload the page to play again.';
