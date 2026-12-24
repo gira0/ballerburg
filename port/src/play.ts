@@ -139,14 +139,14 @@ export interface WeaponView {
 }
 
 /** The player's weapons in slot order. */
-export function weaponsOf(g: Game): WeaponView[] {
-  const castle = castleOf(g, HUMAN);
+export function weaponsOf(g: Game, side = HUMAN): WeaponView[] {
+  const castle = castleOf(g, side);
   return castle.weapons.flatMap((w, slot) => (w === undefined ? [] : [{
     slot,
     type: w.type,
     name: WEAPON_NAMES[w.type] ?? `Weapon 0x${w.type.toString(16)}`,
     cell: worldToCell(...weaponCentre(castle, w)),
-    refusal: g.waiting.has(slot) ? 'turning' as const : fireRefusal(g.match.sim, HUMAN, slot),
+    refusal: g.waiting.has(slot) ? 'turning' as const : fireRefusal(g.match.sim, side, slot),
     reload: w.state === WEAPON_STATE.reloading ? w.countdown : 0,
   }]));
 }
@@ -163,8 +163,8 @@ function stepsOf(castle: SimCastle, w: SimWeapon, aim: Aim): { heading: number; 
 }
 
 /** Aim that a weapon really takes for the page's aim: whole steps, elevation within its limits. */
-export function weaponAim(g: Game, slot: number, aim: Aim): Aim {
-  const castle = castleOf(g, HUMAN);
+export function weaponAim(g: Game, slot: number, aim: Aim, side = HUMAN): Aim {
+  const castle = castleOf(g, side);
   const w = castle.weapons[slot];
   if (w === undefined) return clampAim(aim);
   const { heading, elevation, power } = stepsOf(castle, w, aim);
@@ -172,8 +172,8 @@ export function weaponAim(g: Game, slot: number, aim: Aim): Aim {
 }
 
 /** Where a weapon points at the moment. */
-export function currentAim(g: Game, slot: number): Aim | undefined {
-  const castle = castleOf(g, HUMAN);
+export function currentAim(g: Game, slot: number, side = HUMAN): Aim | undefined {
+  const castle = castleOf(g, side);
   const w = castle.weapons[slot];
   return w && { ...barrel(castle, w), power: w.power };
 }
@@ -206,8 +206,8 @@ export function preview(g: Game, side: number, slot: number, aim?: Aim): ShotPat
 }
 
 /** Aim that brings a weapon's shot down nearest to a view cell, by trying powers (for scripted play). */
-export function aimAt(g: Game, slot: number, target: readonly [number, number]): Aim {
-  const castle = castleOf(g, HUMAN);
+export function aimAt(g: Game, slot: number, target: readonly [number, number], side = HUMAN): Aim {
+  const castle = castleOf(g, side);
   const w = castle.weapons[slot];
   if (w === undefined) throw new RangeError(`no weapon in slot ${slot}`);
   const [x, z] = weaponCentre(castle, w);
@@ -218,7 +218,7 @@ export function aimAt(g: Game, slot: number, target: readonly [number, number]):
   let bestMiss = Infinity;
   const attempt = (power: number): void => {
     const aim = { heading, elevation, power };
-    const path = preview(g, HUMAN, slot, aim)!;
+    const path = preview(g, side, slot, aim)!;
     const [col, row] = path.cells.at(-1)!;
     const miss = path.end === 'left-view' ? 1e6 : Math.hypot(col - target[0], row - target[1]);
     if (miss < bestMiss) [best, bestMiss] = [aim, miss];

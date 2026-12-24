@@ -4,7 +4,7 @@
 // port the sequencer is a relay server, not one of the players. The bytes are the port's own, not the EXE's.
 // Used by the server (port/server/) and by clients; no Node or DOM APIs here.
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 /** Ticks covered by one turn packet (DAT_0052F078 = 8, P6.5 section 4). */
 export const NET_TURN_TICKS = 8;
 /** Clients report a state hash every this many ticks (the original sends castle status every 0x20 ticks). */
@@ -20,8 +20,22 @@ export const MAX_TURN_BYTES = 0xff00;
 /** Most bytes in one client message. Orders are small (the original records are 12 to 28 bytes). */
 export const MAX_CLIENT_BYTES = 1024;
 
+export interface RoomInfo {
+  room: string;
+  level?: string;
+  seats: number;
+  taken: number;
+  running: boolean;
+}
+
+/** Longest room name, level id and data fingerprint. */
+export const MAX_NAME = 32;
+
 export type ClientMsg =
-  | { t: 'join'; v: number; room: string; seats: number }
+  /** `level` and `data` (a fingerprint of the player's files) must equal those of the room's first player. */
+  | { t: 'join'; v: number; room: string; seats: number; level?: string; data?: string }
+  /** Ask for the rooms of the relay. */
+  | { t: 'list' }
   | { t: 'order'; o: unknown }
   /** Turn `n` has been simulated. `hash` is required when the turn ends on a HASH_TICKS boundary. */
   | { t: 'ack'; n: number; hash?: number }
@@ -30,6 +44,9 @@ export type ClientMsg =
 
 export type ServerMsg =
   | { t: 'joined'; seat: number; seats: number }
+  /** Sent to a waiting room when somebody comes or goes. */
+  | { t: 'lobby'; taken: number; seats: number }
+  | { t: 'rooms'; rooms: RoomInfo[] }
   | { t: 'refused'; why: string }
   | { t: 'start'; seat: number; seats: number; seed: number }
   /** Turn `n` starts at tick n * 8. Apply `drops`, then `orders` in this order, then run 8 ticks. */
