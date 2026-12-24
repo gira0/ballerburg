@@ -7,10 +7,12 @@ import { fullDurability } from '../damage.js';
 import { buildingCost } from '../economy.js';
 import { HEADING_STEPS } from '../cpuAim.js';
 import { GRID_COLS, GRID_EMPTY, GRID_ROWS, RUIN_BASE, footprint, footprintTiles } from '../removal.js';
+import { FIRST_RESEARCH, RESEARCH_COST } from '../cpuPlannerTables.js';
 import { repairOrder } from '../repair.js';
 import { blockedByRain } from '../spells.js';
 import { cast, learn, type MagicRefusal } from './magic.js';
 import { STATE } from './queue.js';
+import { KEY_RESEARCH, researchRefusal, researchTicks } from './research.js';
 import {
   CELL_BUILDING, CELL_REPAIRING, LAST_BLOCK, TILE_RESERVED, TYPE_PALACE, TYPE_POWDER_MILL, TYPE_SUPERWEAPON,
   WEAPON_STATE, barrel, clearRuins, count, enqueue, isComputer, muzzle, platformFor,
@@ -30,12 +32,14 @@ export type Order =
   /** Research a spell; the game draws it, `spell` can only name one it could draw (magic.ts learn). */
   | { k: 'learn'; spell?: number }
   /** Cast a learnt spell; `target` is the enemy castle of a directed spell. */
-  | { k: 'cast'; spell: number; target: number };
+  | { k: 'cast'; spell: number; target: number }
+  /** Research id 0x5a..0x6d (cpuPlannerTables.ts). */
+  | { k: 'research'; id: number };
 
 /** Why an order was refused. */
 export type Refusal =
   | 'over' | 'lost' | 'malformed' | 'mode' | 'unknown type' | 'limit' | 'no place' | 'gold' | 'missing' | 'busy'
-  | 'intact' | 'reloading' | 'turning' | 'power' | 'rain' | MagicRefusal;
+  | 'intact' | 'reloading' | 'turning' | 'power' | 'known' | 'rain' | MagicRefusal;
 
 /** Queue records with this bit in the key survive the removal of their cell (0x4077d0). */
 export const KEY_PROTECTED = 0x40;
@@ -51,17 +55,22 @@ export function price(type: number): number | undefined {
 /** Gold a castle can spend. A computer castle spends from its pots; `gold` is their sum. */
 export const spendable = (castle: SimCastle): number => castle.wealth.gold;
 
-/** Takes gold for a purchase or repair. A computer castle takes it from pot 1 (0x4088c0). */
-function pay(castle: SimCastle, gold: number): void {
+/** Places of a computer castle's pots in `wealth.pots`, in the order of the income split (income.ts). */
+export const POT = { weapons: 0, walls: 1, research: 2, economy: 3 } as const;
+const potFor = (type: number): number => (countsAsWeapon(type) && type !== TYPE_SUPERWEAPON ? POT.weapons
+  : type <= LAST_BLOCK ? POT.walls : POT.economy);
+
+/** Takes gold for a purchase or repair. A computer castle also takes it from the pot for such things (0x408100, 0x4088c0). */
+function pay(castle: SimCastle, gold: number, pot: number): void {
   castle.wealth.gold -= gold;
-  if (castle.wealth.usesPots) castle.wealth.pots[0] -= gold;
+  if (castle.wealth.usesPots) castle.wealth.pots[pot as 0 | 1 | 2 | 3] -= gold;
 }
 
-const countsAsBuilding = (type: number): boolean => type <= TYPE_PALACE && type !== 0x10 && type !== TYPE_SUPERWEAPON;
-const countsAsWeapon = (type: number): boolean => isWeapon(type) || type === TYPE_SUPERWEAPON;
+export const countsAsBuilding = (type: number): boolean => type <= TYPE_PALACE && type !== 0x10 && type !== TYPE_SUPERWEAPON;
+export const countsAsWeapon = (type: number): boolean => isWeapon(type) || type === TYPE_SUPERWEAPON;
 
 /** Pieces ordered but not on the grid yet that `counts` accepts (0x237f48f, 0x237f496). */
-function pending(sim: Sim, owner: number, counts: (type: number) => boolean): number {
+export function pending(sim: Sim, owner: number, counts: (type: number) => boolean): number {
   return sim.actions.filter((a) => a.owner === owner && a.index === GRID_EMPTY
     && (a.state === STATE.build || a.state === STATE.weapon) && counts(a.type)).length;
 }
@@ -109,7 +118,7 @@ function build(sim: Sim, owner: number, o: Extract<Order, { k: 'build' }>): Refu
   }
   if (!fits(castle, type, b, c)) return 'no place';
   if (spendable(castle) < cost) return 'gold';
-  pay(castle, cost);
+  pay(castle, cost, potFor(type));
   const platform = platformFor(type);
   const tiles = footprintTiles(type, b, c);
   if (!weapon || platform !== undefined) {
@@ -145,9 +154,28 @@ function repair(sim: Sim, owner: number, index: number): Refusal | undefined {
   const offer = repairOffer(castle, index);
   if (offer === undefined || cell.demolished) return 'busy';
   if (offer.units <= 0) return 'gold';
-  pay(castle, offer.spend);
+  pay(castle, offer.spend, POT.walls);
+  orderRepair(sim, owner, index, offer.units);
+  return undefined;
+}
+
+/** Repairs `points` of a finished cell; the price is paid already (0x406af0). */
+export function orderRepair(sim: Sim, owner: number, index: number, points: number): void {
+  const cell = sim.castles[owner]!.cells[index]!;
   cell.flags |= CELL_REPAIRING;
-  order(sim, owner, STATE.repair, { type: cell.type, index }, offer.units * repairPace(cell.type));
+  order(sim, owner, STATE.repair, { type: cell.type, index }, points * repairPace(cell.type));
+}
+
+function research(sim: Sim, owner: number, id: number): Refusal | undefined {
+  const castle = sim.castles[owner]!;
+  if (sim.inputs.rules.action) return 'mode';
+  const refusal = researchRefusal(castle, id);
+  if (refusal !== undefined) return refusal;
+  const cost = RESEARCH_COST[id - FIRST_RESEARCH]!;
+  if (spendable(castle) < cost) return 'gold';
+  pay(castle, cost, POT.research);
+  castle.researching = id;
+  order(sim, owner, STATE.research, { type: id, key: owner | KEY_RESEARCH }, researchTicks(id));
   return undefined;
 }
 
@@ -227,7 +255,7 @@ function fire(sim: Sim, owner: number, slot: number): Refusal | undefined {
 
 const NUMBERS: Readonly<Record<Order['k'], readonly string[]>> = {
   build: ['type', 'b', 'c'], repair: ['cell'], demolish: ['cell'], dismiss: ['slot'],
-  aim: ['slot', 'heading', 'elevation', 'power'], fire: ['slot'], learn: [], cast: ['spell', 'target'],
+  aim: ['slot', 'heading', 'elevation', 'power'], fire: ['slot'], learn: [], cast: ['spell', 'target'], research: ['id'],
 };
 
 function isOrder(o: unknown): o is Order {
@@ -254,6 +282,7 @@ export function giveOrder(sim: Sim, owner: number, o: unknown): Refusal | undefi
     case 'fire': return fire(sim, owner, o.slot);
     case 'learn': return learn(sim, owner, o.spell);
     case 'cast': return cast(sim, owner, o.spell, o.target);
+    case 'research': return research(sim, owner, o.id);
   }
 }
 
