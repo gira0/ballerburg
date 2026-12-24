@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**448 / 526 tasks done (85%)** `██████████████████████████░░░░`
+**453 / 527 tasks done (85%)** `██████████████████████████░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -21,7 +21,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | P5 UI & content | `███████████████████░` | 26/27 |
 | P6 Networking & side programs | `████████████████░░░░` | 18/22 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `██████████████░░░░░░` | 110/152 |
+| P8 Port | `███████████████░░░░░` | 115/153 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -508,7 +508,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.3pc` Wind in the match core: wind table and base wind for every ball and for the aim of the computer castles
 - ✅ `P8.3pd` Page controls: choose the place of a purchase, repair and tear down single buildings (orders exist in port/src/sim/orders.ts)
 - ⬜ `P8.3pe` Capture one solo match to compare gold, reload and repair ticks with the match core
-- ⬜ `P8.3pf` Research in a match enters the walls again with their new type (0x409610, 0x4097de, 0x409812): faces and heights after Mauerausbau
+- ✅ `P8.3pf` Research in a match enters the walls again with their new type (0x409610, 0x4097de, 0x409812): faces and heights after Mauerausbau
 - ⬜ `P8.3pg` Hits on flying weapons in the match (class 0 of 0x403820, 0x403f74; faces of types 0x1e and 0x21)
 - ⬜ `P8.3ph` Compare impacts, fires and explosions of the port with one captured match of the running game
 - ⬜ `P8.3pi` Take wind strength and change of a campaign level from its level record (0x2399970, 0x2399971) instead of the page
@@ -520,7 +520,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.3qe` Port: a computer castle at alarm level 2 does double blast damage to a palace (0x404385), after the splash damage P8.3pa
 - ⬜ `P8.3qf` Port: castle strength with the terms for research, damage and past hits (0x417770, 0x417e30) for matches of three and four castles
 - ✅ `P8.3qg` Port: research on the match page, and cancelling it with half the price back (0x409f60)
-- ⬜ `P8.3qh` Emulator vectors for the end of a research and the upgrade of standing walls and weapons (0x409bf0, 0x409610)
+- ✅ `P8.3qh` Emulator vectors for the end of a research and the upgrade of standing walls and weapons (0x409bf0, 0x409610)
 - ✅ `P8.3r` Port the 13 spells: cost, rest, targets, start, tick and end (port/src/spells.ts)
 - ⬜ `P8.3ra` Check spell effects against the original in play (durability after Erdbeben, Blitz, Gewitter; rain, fog, craters)
 - ✅ `P8.3rb` Wire spells into the browser match: magic menu, shields in the flight loop, rain lock, Eishauch area hits, sand gold
@@ -540,8 +540,9 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.4b` Port: play the game's sound effects and music in the browser match, from the user's own files
 - ✅ `P8.4c` Port: play the speech clips in the browser match (destruction and hit lines of P5.6c section 4)
 - ✅ `P8.4d` Port: once-a-second speech lines in the browser match (comparisons C1xx, chatter C203 and F2xx, hints H2xx; P5.6d section 1)
-- ⬜ `P8.4da` Port: campaign hints K*, Genie U101, Magier M101/M107 and the campaign lines of the damage function in the browser match
-- ⬜ `P8.4db` Port: D501/B101 weapon-counter lines and C103/C107 research-spending comparisons in the browser match
+- ✅ `P8.4da` Port: campaign hints K*, Genie U101, Magier M101/M107 and the campaign lines of the damage function in the browser match
+- ✅ `P8.4db` Port: D501/B101 weapon-counter lines and C103/C107 research-spending comparisons in the browser match
+- ⬜ `P8.4dc` Port: the remaining 87 speech lines (mission starts, buttons and refusals, finished buildings and research, shields, U102-U104, M102-M106)
 - ✅ `P8.4e` Port the camera shake: 64 x 64 shake map with its wave step (0x439350, 0x439400, P1.10)
 - ⬜ `P8.4ea` Connect the camera shake (port/src/cameraShake.ts) to the match and the 3D view
 - ✅ `P8.4f` 3D battle view in the port: terrain, sky, backdrop and castles in WebGL from the user's own files, with a camera, on all 28 levels
@@ -580,7 +581,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.6a` Multiplayer base: WebSocket relay and lockstep clients with a test simulation
 - ✅ `P8.6aa` Multiplayer: connect the real-time match core (P8.3p) through LockstepSim
 - ✅ `P8.6ab` Multiplayer: lobby and match in the browser page
-- ⬜ `P8.6ac` Multiplayer: rejoin after a drop (state snapshot)
+- ✅ `P8.6ac` Multiplayer: rejoin after a drop (state snapshot)
 - ⬜ `P8.6ad` Multiplayer: test a match between two machines on a real network
 - ⬜ `P8.6ae` Multiplayer: mode, time limit and start values of a network match, computer players
 - ⬜ `P8.6af` Multiplayer: 3D view and sound in the network match
