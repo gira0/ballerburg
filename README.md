@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**479 / 529 tasks done (90%)** `███████████████████████████░░░`
+**480 / 529 tasks done (90%)** `███████████████████████████░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -21,7 +21,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | P5 UI & content | `████████████████████` | 27/27 |
 | P6 Networking & side programs | `████████████████░░░░` | 18/22 |
 | P7 Dynamic verification | `████████████████████` | 11/11 |
-| P8 Port | `█████████████████░░░` | 130/155 |
+| P8 Port | `█████████████████░░░` | 131/155 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -586,7 +586,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.6ac` Multiplayer: rejoin after a drop (state snapshot)
 - ⬜ `P8.6ad` Multiplayer: test a match between two machines on a real network
 - ✅ `P8.6ae` Multiplayer: mode, time limit and start values of a network match, computer players
-- ⬜ `P8.6af` Multiplayer: 3D view and sound in the network match
+- ✅ `P8.6af` Multiplayer: 3D view and sound in the network match
 - ⬜ `P8.7` Web build, input for touch, packaging
 - ✅ `P8.7a` Web build loads the user's own converted assets from a chosen folder
 - ✅ `P8.7aa` Level picker uses the loader's names (one-step shift, P2.4e) in the web page
