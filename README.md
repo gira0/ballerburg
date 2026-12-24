@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**402 / 484 tasks done (83%)** `█████████████████████████░░░░░`
+**408 / 490 tasks done (83%)** `█████████████████████████░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -18,10 +18,10 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | P2 Data formats (extracted/Data, Sound, Videos) | `██████████████████░░` | 58/63 |
 | P3 Program structure | `███████████████████░` | 27/29 |
 | P4 Game logic | `█████████████████░░░` | 115/135 |
-| P5 UI & content | `██████████████████░░` | 24/27 |
+| P5 UI & content | `███████████████████░` | 25/27 |
 | P6 Networking & side programs | `████████████████░░░░` | 18/22 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `█████████████░░░░░░░` | 73/111 |
+| P8 Port | `█████████████░░░░░░░` | 78/117 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -364,7 +364,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 <details><summary><b>P5 UI & content</b></summary>
 
 - ✅ `P5.1` Menus, dialogs, layout per resolution
-- ⬜ `P5.1a` Battle screen paint positions: gauges, numbers and minimap drawn by the functions at 0x451310 to 0x45b8c0, per resolution
+- ✅ `P5.1a` Battle screen paint positions: gauges, numbers and minimap drawn by the functions at 0x451310 to 0x45b8c0, per resolution
 - ✅ `P5.2` Text/localisation tables
 - ✅ `P5.3` Animations and effects, intro videos
 - ✅ `P5.3b` Find the writer of the video index DAT_023a3839 (campaign, scene or event that picks the intro or campaign clip)
@@ -476,7 +476,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.3ic` Trace the other writers of slot word +0x1e (0x40a5xx load path, 0x406ddc, 0x407d31, 0x40c39f)
 - ✅ `P8.3id` Trace which build paths reach the cell durability reader with a copied slot
 - ✅ `P8.3ie` Find what the LAN packet writes in record +0x12 (gate word) for copied build records
-- ⬜ `P8.3if` Port the build-up of cell durability over the build time (0x408570, 0x408620)
+- ✅ `P8.3if` Port the build-up of cell durability over the build time (0x408570, 0x408620)
+- ⬜ `P8.3ig` Port the repair over time (order kind 3: 0x406af0, 0x40a0f0, 0x40a180) in place of the instant repair in match.ts
 - ✅ `P8.3j` Check 3-4 side turn order and time-limit unit at runtime (P8.3e open points)
 - ⬜ `P8.3ja` Runtime check: time-limit unit (tick >> 4) and three-side turn order
 - ✅ `P8.3k` Port: match loop tying turns, economy, income, repair, damage and collision (port/src/match.ts, headless test)
@@ -487,13 +488,15 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.3lc` Decode removal 0x405c20 type bodies (0x10, 0x15, 0x1c) and tail 0x405fd2; footprint callees 0x42c220, 0x406220
 - ✅ `P8.3lca` Decode removal callees 0x42c220 (type switch, assert 0x42bc60), 0x406220 (footprint hit), tail 0x4077d0/0x44a490 and jump table 0x40620c
 - ✅ `P8.3lcb` Port the removal cascade (weapons on a cell, platform under a size-3 weapon, ruin, live counts) to port/src from notes/P8.3lca-removal-callees.md
-- ⬜ `P8.3lcc` Port what else a removal changes: gold lost with a Schatzkammer and people lost with a Bauernhaus (0x4185d0), new wall shapes (0x42cff0, table 0x519274)
+- ✅ `P8.3lcc` Port what else a removal changes: gold lost with a Schatzkammer and people lost with a Bauernhaus (0x4185d0), new wall shapes (0x42cff0, table 0x519274)
 - ⬜ `P8.3lcd` Use port/src/removal.ts in match.ts: castle cells with footprints, weapons standing on cells, ruins
 - ✅ `P8.3m` Computer opponent picks aim and weapon with port aim code; band test
 - ✅ `P8.3ma` Check port computer opponent bands on real level terrain (local-only needs game media)
 - ✅ `P8.3mb` Start and target from castle cells for the band check; refit only if bands fail
 - ✅ `P8.3mc` Port shot inputs from the measured shots: power limit above 60, start height per weapon type, gravity per player, elevation 242 for type 47
-- ⬜ `P8.3md` Port the CPU aim routine FUN_00422960 (power from distance, error by level, correction from the last impact) in place of the fitted noise and the vertical lob
+- ✅ `P8.3md` Port the CPU aim routine FUN_00422960 (power from distance, error by level, correction from the last impact) in place of the fitted noise and the vertical lob
+- ⬜ `P8.3me` Port the spread of each ball at launch (0x407dbd: base spread 0x5352b2, halved by Zielgenauigkeit) and the balls per salvo (0x5351ee) for both sides
+- ⬜ `P8.3mf` Capture CPU target cells and aim corrections per salvo to explain why the port's landing shift is below the game's band
 - ✅ `P8.3n` Port: Freie Spiel mode gates (Action, Schnellspiel, Taktik, Strategie) in match.ts, with a test per gate
 - ⬜ `P8.3na` Runtime check: Action win rule, Schnell weapon factor on Taktik/Strategie, allowance 0x25/0x29 meaning
 - ⬜ `P8.3nb` Port: Freies Spiel start castles, Action weapon win rule, gold and income factor, score par time (notes/P4.13-mode-start-sets.md)
@@ -513,7 +516,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.4ad` Find the writer of the Archiver name table at archive+0x28 (buckets +0x44): which record's off/size each name gets
 - ✅ `P8.4ae` Check installer archiver.dll table writer and record order against root copy
 - ✅ `P8.4b` Port: play the game's sound effects and music in the browser match, from the user's own files
-- ⬜ `P8.4c` Port: play the speech clips in the browser match (destruction and hit lines of P5.6c section 4)
+- ✅ `P8.4c` Port: play the speech clips in the browser match (destruction and hit lines of P5.6c section 4)
+- ⬜ `P8.4d` Port: once-a-second speech lines in the browser match (comparisons C1xx, chatter C203 and F2xx, hints H2xx; P5.6d section 1)
 - ⬜ `P8.4e` Port the camera shake: 64 x 64 shake map with its wave step (0x439350, 0x439400, P1.10)
 - ✅ `P8.4f` 3D battle view in the port: terrain, sky, backdrop and castles in WebGL from the user's own files, with a camera, on all 28 levels
 - ⬜ `P8.4fa` Show the 3D battle view in the match page: castles, weapons and shots from the match state (port/web/index.html)
@@ -532,7 +536,9 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.5ec` Decode the castle cell layout around each anchor, and the 10 castles not on flat ground
 - ✅ `P8.5ed` Map start-table castle level to its Lv record and plateau ids, then test the layout frame on the non-flat castles
 - ✅ `P8.5ee` Find the castle layout offset per level: palace grid to castle centre, with the Lv record mapping still open
-- ⬜ `P8.5ef` Place the real castle layouts (plateau lists, 0x100 grid) in the browser match instead of the placeholder pattern
+- ✅ `P8.5ef` Place the real castle layouts (plateau lists, 0x100 grid) in the browser match instead of the placeholder pattern
+- ⬜ `P8.5eg` Port the building collision faces (FUN_00402b40) so shots strike buildings at their real height
+- ⬜ `P8.5eh` Fire from the weapons of the castle layout (plateau types 0x22 and up) instead of the palace cell
 - ✅ `P8.5f` Port: menus for the 32 campaign missions and free-play modes, unlocks and profiles, mission goals from the level records
 - ⬜ `P8.5fa` Port: start the chosen mission or mode on the battle page: judge it, record the win, use the P8.5f free-play rules in match.ts (finishes P8.3nb)
 - ⬜ `P8.5fb` Port: Freies Spiel options page (Frei: own settings) and the options it changes
