@@ -4,7 +4,7 @@
 import type { Sim } from './state.js';
 
 /** Not state: inputs, values computed from them, and what only the page reads. */
-const SKIPPED: ReadonlySet<string> = new Set(['inputs', 'ranges', 'events', 'trail']);
+export const SKIPPED: ReadonlySet<string> = new Set(['inputs', 'ranges', 'events', 'trail']);
 
 const mix = (h: number, v: number): number => {
   const x = Math.imul(h ^ v, 0x01000193);
