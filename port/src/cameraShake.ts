@@ -2,7 +2,7 @@
  * Camera shake (P8.4e, notes/P8.4e-camera-shake.md). Shocks go into a map of 64 x 64 cells, spread there as waves, and
  * shake the camera while it is above a moving cell. Results equal the original's 0x439350, 0x439400 and 0x4395a0.
  *
- * Not connected to the match or the 3D view yet. Per game tick: `step()` first, then the shocks of that tick. Per frame:
+ * render/matchShake.ts connects it to a match. Per game tick: `step()` first, then the shocks of that tick. Per frame:
  * `shakeCamera` on the camera's resting position, so the offsets do not add up.
  */
 import { s16 } from './shotPhysics.js';
@@ -107,11 +107,13 @@ const IMAGE_BASE = 0x400000;
 const FLIGHT_DIVISOR = 0x535210;
 const IMPACT = 0x535290;
 const ZEPPELIN = 0x12;
+/** The balls that a rocket sheds. */
+const LAST_SHOT_TYPE = 0x18;
 
 /** Reads the shocks per shot type (weapon id - 0x22) from the bytes of the user's Ballerburg.exe. */
 export function readShotShocks(exe: Uint8Array): ShotShocks {
   const at = (table: number, type: number): number => {
-    if (!Number.isInteger(type) || type < 0 || type > 0x13) throw new RangeError(`no shot type ${type}`);
+    if (!Number.isInteger(type) || type < 0 || type > LAST_SHOT_TYPE) throw new RangeError(`no shot type ${type}`);
     return exe[table - IMAGE_BASE + type]!;
   };
   return {

@@ -13,8 +13,6 @@ import {
   type Rival, type TargetCastle, type TargetMemory, type TargetRules, type TargetWorld,
 } from '../cpuTargets.js';
 import { applyIncome } from '../income.js';
-import { CALM } from '../shotPhysics.js';
-import { fogAim } from '../spells.js';
 import { castPlanned, magicRules, magicianView } from './cpuMagic.js';
 import { castleBox, type CastleRules } from './cpuState.js';
 import { POT, countsAsBuilding, countsAsWeapon, giveOrder, orderRepair, pending } from './orders.js';
@@ -23,7 +21,7 @@ import {
 } from './state.js';
 import { strengthSeen } from './strength.js';
 import { ELEVATION_RANGE, of } from './tables.js';
-import { windAt, windSeen } from './wind.js';
+import { windSeen } from './wind.js';
 import { flightTarget, type Flight } from './zeppelin.js';
 
 /** A computer castle fires every 16 ticks, once it has three farms (0x415449). */
@@ -109,8 +107,8 @@ const viewOf = (sim: Sim): TargetWorld => ({
   castles: sim.castles.map((_, owner) => new CastleView(sim, owner)),
   tick: sim.clock,
   night: sim.day.night,
-  // The computer does not see the fires.
-  fires: [],
+  // Its magician lets it rain when the castle burns (P8.3rf).
+  fires: sim.fires.map(({ x, z }) => [x, z]),
   weaponsDecide: sim.inputs.rules.action,
   rand: () => sim.rng.next(),
   centre: (owner, index) => {
@@ -211,12 +209,11 @@ const flightAt = (sim: Sim, ref: number): Flight | undefined =>
 
 /** Exported for the test against the original. */
 export function aimAtFlight(sim: Sim, castle: SimCastle, w: SimWeapon, flight: Flight): void {
-  const sight = fogAim(sim.magic.weather, castle.level);
   const error = aimErrorOf(sim, castle);
   const [x, z] = weaponCentre(castle, w);
   const shot = aimBallista({
     from: [x, muzzle(castle, w)[1], z], target: flightTarget(sim.inputs.terrain, flight), drift: rangeOf(sim, w.type).drift, limits: of(ELEVATION_RANGE, w.type), error,
-    wind: sight.seesWind ? windAt(sim, sim.clock) : CALM, mode: castle.start.type,
+    wind: windSeen(sim), mode: castle.start.type,
   });
   w.power = shot.power;
   w.wantHeading = shot.step;
