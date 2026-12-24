@@ -16,13 +16,14 @@ import { castleBox, enterMap } from './impacts.js';
 import { STATE, type QueueRecord } from './queue.js';
 import { count, enqueue, isComputer, squareAt, type CastleSetup, type ImpactRecord, type Sim, type SimCastle } from './state.js';
 import { TYPE_ROCKET_BALL } from './tables.js';
+import { endTruce } from './truce.js';
 
 export interface Magic {
   /** One per castle. Gold, people and income rate are copied from the castle before the rules of spells.ts run. */
   readonly players: SpellPlayer[];
   /** Spells the level allows each player (0x239995c). */
   readonly allowed: number[];
-  /** Seconds before which a player cannot cast (byte 0x2399980 times 10). */
+  /** Seconds before which a player can neither fire (truce.ts) nor cast (byte 0x2399980 times 10). */
   readonly delay: number[];
   readonly weather: Weather;
 }
@@ -230,6 +231,7 @@ function apply(sim: Sim, events: readonly SpellEvent[], report: Report): void {
 export function runSpellRecord(sim: Sim, record: SpellRecord, phase: 'start' | 'tick' | 'end', report: Report): void {
   const { spell } = record;
   sim.attacker = spell.caster;
+  if (phase === 'start') endTruce(sim);
   const world = load(sim);
   const events = phase === 'start' ? startSpell(world, spell)
     : phase === 'tick' ? tickSpell(world, spell)

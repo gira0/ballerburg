@@ -54,6 +54,8 @@
 import { FULL_DURABILITY } from '../src/damage.js';
 import { BattleView } from '../src/render/battleView.js';
 import { FIRST_WEAPON } from '../src/render/castleModels.js';
+import { loadEffects } from '../src/render/effectFiles.js';
+import { effectsFor } from '../src/render/effectLayer.js';
 import { GameFiles } from '../src/render/gameFiles.js';
 import { castleCentre, castleGroup, levelCastles, loadCastleModels, loadLevel, ModelCache, textureUses }
   from '../src/render/levelScene.js';
@@ -129,7 +131,11 @@ async function show(level) {
   document.body.dataset.shown = '';
   status(`Loading level ${level}…`);
   try {
-    view ??= new BattleView($('view'));
+    if (!view) {
+      view = new BattleView($('view'));
+      const layer = effectsFor(view, $('view'));
+      layer.setPictures((await loadEffects(files, models)).pictures);
+    }
     const scene = await loadLevel(files, models, level);
     const castles = await levelCastles(files, scene.tables, level);
     const [castleModels, light] = await Promise.all([loadCastleModels(models, scene.tables), decodeLight(scene.light)]);
@@ -235,8 +241,11 @@ canvas.onkeydown = (e) => {
 canvas.addEventListener('webglcontextlost', () => status('The browser dropped the 3D picture. Reload the page to go on.'));
 new ResizeObserver(redraw).observe(canvas);
 // For scripts/view3d-check.cjs: a frame on demand, with the camera, time and state it asks for.
+let stars;
 window.view3d = {
   draw: () => view.draw(), camera: () => view.camera, setHour: (h) => view.setHour(h),
+  /** Shows or hides the stars. */
+  stars: (on) => { [view.drawSky, stars] = on ? [stars, undefined] : [undefined, view.drawSky]; },
   /** Castle entries as shown, by castle. */
   castles: () => shown.castles,
   set: ({ damage = 0, aim = 0, trees = 0, shot = null, seconds = 0 }) => {

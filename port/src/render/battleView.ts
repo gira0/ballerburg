@@ -4,7 +4,7 @@
 import { OrbitCamera } from './camera.js';
 import { type Layer, type PlacedModel } from './castleModels.js';
 import { DAY, lightAt, type Rgb } from './exeTables.js';
-import { WINDOW_TEXTURE, type CastleGroup, type LevelScene } from './levelScene.js';
+import { WINDOW_TEXTURE, type CastleGroup, type CastleModels, type LevelScene } from './levelScene.js';
 import { type MeshPart } from './models.js';
 import { STILL, type MotionState } from './motion.js';
 import { type Tree } from './scenery.js';
@@ -282,6 +282,10 @@ export class BattleView {
   private readonly uploaded = new Map<string, UploadedModel>();
   private readonly kept: Owned;
   private shown: readonly Shown[] = [];
+  /** Models that move in the open, such as shots. */
+  private moving: readonly Shown[] = [];
+  /** Draws behind clouds and land, right after the sky (stars). Leaves the state of WebGL as it was. */
+  drawSky: ((view: Float32Array, hour: number) => void) | undefined;
   private trees: readonly Tree[] = [];
   /** Light at each grid corner, four bytes in one number. */
   private cornerLight: Uint32Array = new Uint32Array(GRID * GRID);
@@ -309,6 +313,7 @@ export class BattleView {
   /** Shows a level without castles. `light` is its decoded light picture (2048 x 2048 RGBA, top row first). */
   setLevel(scene: LevelScene, light: ArrayLike<number>): void {
     this.setCastles(null);
+    this.setMoving([], new Map());
     this.level?.own.free();
     this.level = null;
     const gl = this.gl, own = new Owned(gl);
@@ -352,16 +357,26 @@ export class BattleView {
 
   /** Castles in their present state. Models already on the graphics card are used again, so call it as often as needed. */
   setCastles(group: CastleGroup | null): void {
+    this.shown = group ? this.place(group.placed, group.models, '') : [];
+  }
+
+  /** Moving models in their present places. They have buffers of their own, as castles show some of them too. */
+  setMoving(placed: readonly PlacedModel[], models: CastleModels): void { this.moving = this.place(placed, models, 'moving '); }
+
+  /** Light on the ground now, four bytes per grid corner. */
+  get groundLight(): Uint8Array { return new Uint8Array(this.cornerLight.buffer, this.cornerLight.byteOffset, this.cornerLight.byteLength); }
+
+  private place(placed: readonly PlacedModel[], models: CastleModels, set: string): Shown[] {
     const places = new Map<string, PlacedModel[]>();
-    for (const p of group?.placed ?? []) {
+    for (const p of placed) {
       const list = places.get(p.model);
       if (list) list.push(p);
       else places.set(p.model, [p]);
     }
-    this.shown = [...places].map(([name, list]) => {
-      const parts = group!.models.get(name) ?? [];
-      let model = this.uploaded.get(name);
-      if (!model || model.parts !== parts) this.uploaded.set(name, (model = this.upload(this.kept, parts)));
+    return [...places].map(([name, list]) => {
+      const parts = models.get(name) ?? [], key = set + name;
+      let model = this.uploaded.get(key);
+      if (!model || model.parts !== parts) this.uploaded.set(key, (model = this.upload(this.kept, parts)));
       this.put(model, list, this.gl.DYNAMIC_DRAW);
       return { model, layer: list[0]!.layer, count: list.length };
     });
@@ -414,6 +429,7 @@ export class BattleView {
     this.use(this.skyProgram, view);
     gl.bindVertexArray(level.sky);
     gl.drawElements(gl.TRIANGLES, level.skyCount, gl.UNSIGNED_SHORT, 0);
+    this.drawSky?.(view, this.hour);
     gl.enable(gl.BLEND);
     this.use(this.modelProgram, view);
     this.faceViewer(this.modelProgram);
@@ -471,7 +487,7 @@ export class BattleView {
   }
 
   private drawLayer(level: LevelDraw, layer: Layer, wanted: (d: ModelDraw) => boolean): void {
-    for (const { model, layer: own, count } of this.shown) {
+    for (const { model, layer: own, count } of [...this.shown, ...this.moving]) {
       if (own === layer) for (const d of model.draws) if (wanted(d)) this.drawModel(level, d, count);
     }
   }
