@@ -12,7 +12,7 @@ import {
   type ActiveSpell, type CastRefusal, type SpellEvent, type SpellId, type SpellPlayer, type SpellWorld, type Weather,
 } from '../spells.js';
 import { putOutFires } from './fires.js';
-import { castleBox, raiseSquares } from './impacts.js';
+import { castleBox, enterMap } from './impacts.js';
 import { STATE, type QueueRecord } from './queue.js';
 import { count, enqueue, isComputer, squareAt, type CastleSetup, type ImpactRecord, type Sim, type SimCastle } from './state.js';
 import { TYPE_ROCKET_BALL } from './tables.js';
@@ -213,7 +213,7 @@ function apply(sim: Sim, events: readonly SpellEvent[], report: Report): void {
         Object.assign(cell, squareAt(castle.start, footprint(TYPE_CRATER), e.b, e.c), {
           shape: { type: TYPE_CRATER, turn: (castle.start.type + (cell.flags >> 12)) & 3 },
         });
-        raiseSquares(castle.tops, cell);
+        enterMap(castle, e.cell);
         break;
       }
       case 'extinguish':

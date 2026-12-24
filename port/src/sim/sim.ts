@@ -119,9 +119,10 @@ function tickOrder(sim: Sim, a: OrderRecord): void {
     stepConstruction(cell, sim.clock, castleOf(sim, a.owner).research);
   } else if (a.state === STATE.repair) {
     a.count += 1;
-    if (a.count >= repairPace(cell.type)) {
+    // By the type at the time of the order: a wall that Mauerausbau made better meanwhile loses its gain again (0x40a0f0).
+    if (a.count >= repairPace(a.type)) {
       a.count = 0;
-      cell.durability = Math.min(fullDurability(cell.type), cell.durability + 1);
+      cell.durability = Math.min(fullDurability(a.type), cell.durability + 1);
     }
   }
 }
@@ -164,7 +165,7 @@ function launchShot(sim: Sim, a: LaunchRecord): void {
   const { research, weapons, cellGrid } = castleOf(sim, a.owner);
   const w = weapons[a.index]!;
   const under = cellGrid[w.b * GRID_COLS + w.c]!;
-  for (const { wait, ball } of launchBalls(sim.inputs.shots, { type, from, heading, elevation, power }, research, sim.rng)) {
+  for (const { wait, ball } of launchBalls(sim.inputs.shots, { type, from, heading, elevation, power }, research, sim.rng, w.type)) {
     enqueue(sim, ballRecord({ ...a, under }, ball, sim.clock + wait));
   }
   sim.events.push({ kind: 'launch', side: a.owner, type, slot: a.index, shot: a.shot });

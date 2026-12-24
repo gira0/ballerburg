@@ -1,6 +1,7 @@
-// Research in a match (P8.3qa; notes/P8.3qa-cpu-in-match.md): order 0x4072d0 with its handlers 0x409a80 (start), 0x409b90
-// (every tick) and 0x409bf0 (end), and 0x409610, which gives finished walls, towers and weapons their better version.
-// The same for a person and a computer castle.
+// Research in a match (P8.3qa, P8.3qh; notes/P8.3pf-research-end.md): order 0x4072d0 with its handlers 0x409a80 (start),
+// 0x409b90 (every tick) and 0x409bf0 (end), and 0x409610, which gives walls, towers and weapons that stand their better
+// version. The same for a person and a computer castle. Checked against the original functions in an emulator
+// (tools_src/research_vectors.py).
 
 import { FIRST_RESEARCH, RESEARCH_COST } from '../cpuPlannerTables.js';
 import { fullDurability } from '../damage.js';
@@ -11,6 +12,7 @@ import {
   WEAPON_STATE, count, enqueue, isComputer, type OrderRecord, type Sim, type SimCastle,
 } from './state.js';
 import { RELOAD, of } from './tables.js';
+import { enterMap } from './impacts.js';
 
 /** Research time per id in units of 16 ticks: int16 at 0x535090 + 2 * id. */
 export const RESEARCH_TIME: readonly number[] = [
@@ -21,9 +23,9 @@ const TYPE_INVENTOR = 0x1a;
 /** Set in the key of a research order: neither a cell nor a weapon can cancel it. */
 export const KEY_RESEARCH = 0x30;
 
-/** Better versions by research id: every type from `from` to `to` becomes `by` higher. */
+/** Better versions by research id, in the game's order: every type from `from` to `to` becomes `by` higher. */
 const UPGRADES: Readonly<Record<number, readonly { from: number; to: number; by: number }[]>> = {
-  0x5b: [{ from: 0, to: 5, by: 6 }, { from: 12, to: 12, by: 1 }],
+  0x5b: [{ from: 12, to: 12, by: 1 }, { from: 0, to: 5, by: 6 }],
   0x5d: [{ from: 0x2e, to: 0x2e, by: 1 }],
   0x62: [{ from: 0x2b, to: 0x2b, by: 1 }],
   0x63: [{ from: 0x33, to: 0x33, by: -3 }],
@@ -95,17 +97,23 @@ export function endResearch(sim: Sim, a: OrderRecord): void {
 }
 
 /**
- * Turns the old versions into the new ones (0x409610). A wall or tower gains the difference in durability; a weapon has
- * to load from the start. The game also clears the "in construction" mark of a site here, which would upset the counters;
- * this keeps it.
+ * Turns the old versions into the new ones (0x409610). A wall or tower gains the difference in durability and enters the
+ * map of buildings again, so shots meet its new faces and height; a weapon has to load from the start.
  */
 export function upgradePieces(sim: Sim, a: OrderRecord): void {
   const castle = sim.castles[a.owner]!;
   for (const { from, to, by } of UPGRADES[a.type] ?? []) {
-    for (const cell of castle.cells) {
-      if (cell === undefined || cell.type < from || cell.type > to) continue;
+    for (const index of castle.cellOrder) {
+      const cell = castle.cells[index]!;
+      if (cell.type < from || cell.type > to) continue;
+      // A site keeps its order for the old version; the end of the work goes by that one (construction.ts finish).
+      if (cell.construction) cell.construction.ordered = cell.type;
       cell.type += by;
       cell.durability += fullDurability(from + by) - fullDurability(from);
+      // The game also takes the marks of a site or a repair off. A site that falls now counts as a finished building.
+      cell.flags &= 0x3fff;
+      cell.shape = { type: cell.type, turn: (castle.start.type + (cell.flags >> 12)) & 3 };
+      enterMap(castle, index);
     }
     for (const weapon of castle.weapons) {
       if (weapon === undefined || weapon.type < from || weapon.type > to) continue;

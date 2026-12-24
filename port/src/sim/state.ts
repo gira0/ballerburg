@@ -21,7 +21,7 @@ import { reshapeWalls } from '../walls.js';
 import type { Ball } from './balls.js';
 import { freePlayRules, markFortification, newCpuMemory, type CastleRules, type CpuMemory } from './cpuState.js';
 import type { Fire } from './fires.js';
-import { raiseSquares } from './impacts.js';
+import { enterMap } from './impacts.js';
 import type { Magic, SpellRecord } from './magic.js';
 import { insert, STATE, type QueueRecord } from './queue.js';
 import {
@@ -53,8 +53,11 @@ export interface SimCell extends CastleCell {
   readonly x: number;
   readonly z: number;
   readonly size: number;
-  /** Type as ordered and turn on the map: what shots, blasts and fires go by. A new wall shape does not change it. */
-  readonly shape: { type: number; turn: number };
+  /**
+   * Type and turn on the map: what shots, blasts and fires go by. As ordered; a new wall shape does not change it, but
+   * Mauerausbau does (research.ts).
+   */
+  shape: { type: number; turn: number };
   /** Set while the cell is being built (construction.ts). */
   construction?: Construction;
 }
@@ -88,6 +91,8 @@ export interface SimCastle extends Castle {
   readonly start: CastleStart;
   /** Height that shots must be below on each square of the map before its buildings are tested (impacts.ts). */
   readonly tops: Record<number, number>;
+  /** Buildings in the order of that map, newest first (impacts.ts enterMap). */
+  mapOrder: number[];
   /** Ground height of the castle, y down (word +2 at 0x237f478). */
   readonly ground: number;
   /** 0 for a person, else the level 1..10 of the computer (0x237f498). */
@@ -343,7 +348,7 @@ export function addCell(
     ...(construction && { construction }),
   };
   castle.cells[index] = cell;
-  raiseSquares(castle.tops, cell);
+  enterMap(castle, index);
   castle.cellOrder.unshift(index);
   markFortification(castle.cpu.marks, type, b, c);
   for (const t of footprintTiles(type, b, c)) castle.cellGrid[t] = index;
@@ -392,6 +397,7 @@ function newCastle(setup: CastleSetup, owner: number, inputs: SimInputs, rangePo
     weaponOrder: [],
     start: setup.start,
     tops: {},
+    mapOrder: [],
     ground: surfaceAt(inputs.terrain, gx, gz),
     level: setup.level,
     kind: setup.kind,
