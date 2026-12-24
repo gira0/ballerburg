@@ -1,6 +1,7 @@
 // Draws a level in WebGL2 (P8.4f, P8.4fb): sky, clouds, backdrop, terrain, then the castles with their shadows and lit
 // windows, and the trees. Takes its own input types only (LevelScene, CastleGroup, trees, an hour); the match page
 // hands its state over through them.
+import type { Detail } from '../settings.js';
 import { OrbitCamera } from './camera.js';
 import { type Layer, type PlacedModel } from './castleModels.js';
 import { DAY, lightAt, type Rgb } from './exeTables.js';
@@ -175,6 +176,13 @@ interface Shown {
 }
 
 /** WebGL objects that live and die together (a level, a set of castles). */
+/** `drop` is the game's TextureDetail value (HIGH 0, MEDIUM 1, LOW 2), `ratio` the most canvas pixels per CSS pixel. */
+export const DETAIL: Readonly<Record<Detail, { readonly drop: number; readonly ratio: number }>> = {
+  high: { drop: 0, ratio: Infinity },
+  medium: { drop: 1, ratio: 1 },
+  low: { drop: 2, ratio: 0.75 },
+};
+
 class Owned {
   private readonly frees: (() => void)[] = [];
   constructor(private readonly gl: WebGL2RenderingContext) {}
@@ -201,8 +209,12 @@ class Owned {
     gl.vertexAttribPointer(slot, size, gl.FLOAT, false, 0, 0);
   }
 
+  /** The textures made so far, with the number of the smallest of their reduced pictures. */
+  readonly pictured: { readonly kind: GLenum; readonly texture: WebGLTexture; readonly levels: number }[] = [];
+
   texture(width: number, height: number, rgba: Uint8Array, wrap: GLenum): WebGLTexture {
     const gl = this.gl, t = gl.createTexture();
+    this.pictured.push({ kind: gl.TEXTURE_2D, texture: t, levels: Math.floor(Math.log2(Math.max(width, height))) });
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
     gl.generateMipmap(gl.TEXTURE_2D);
@@ -220,6 +232,7 @@ class Owned {
   pictures(images: readonly TextureImage[]): WebGLTexture {
     const gl = this.gl, t = gl.createTexture(), kind = gl.TEXTURE_2D_ARRAY;
     const { width, height } = images[0]!;
+    this.pictured.push({ kind, texture: t, levels: Math.floor(Math.log2(Math.max(width, height))) });
     gl.bindTexture(kind, t);
     gl.texImage3D(kind, 0, gl.RGBA, width, height, images.length, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     images.forEach((image, i) => gl.texSubImage3D(kind, 0, 0, 0, i, width, height, 1, gl.RGBA, gl.UNSIGNED_BYTE,
@@ -290,6 +303,7 @@ export class BattleView {
   /** Light at each grid corner, four bytes in one number. */
   private cornerLight: Uint32Array = new Uint32Array(GRID * GRID);
   private hour = 0x40;
+  private detail: Detail = 'high';
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, stencil: true });
@@ -349,10 +363,27 @@ export class BattleView {
     this.level = { scene, own, textures, terrain, terrainColours: terrainColourBuffer, sky, skyColours: skyColourBuffer,
       skyCount: dome.indices.length, backdrop, clouds: scene.clouds.map((parts) => this.upload(own, parts)), light,
       trees, treeBuffer, treePictures: own.pictures(scene.treePictures) };
+    this.applyDetail();
     this.setMotion(STILL);
     this.setTrees(scene.trees);
     this.camera = new OrbitCamera((x, z) => groundAt(scene.collision, x, z));
     this.setHour(this.hour);
+  }
+
+  /** Picture detail of the options (P8.5i): smaller textures, and fewer pixels on fine screens. */
+  setDetail(detail: Detail): void {
+    this.detail = detail;
+    this.applyDetail();
+  }
+
+  private applyDetail(): void {
+    const gl = this.gl, drop = DETAIL[this.detail].drop;
+    for (const owned of [this.kept, this.level?.own]) {
+      for (const { kind, texture, levels } of owned?.pictured ?? []) {
+        gl.bindTexture(kind, texture);
+        gl.texParameteri(kind, gl.TEXTURE_BASE_LEVEL, Math.min(drop, levels));
+      }
+    }
   }
 
   /** Castles in their present state. Models already on the graphics card are used again, so call it as often as needed. */
@@ -409,8 +440,9 @@ export class BattleView {
 
   draw(): void {
     const gl = this.gl, level = this.level;
-    const width = Math.max(1, Math.round(this.canvas.clientWidth * devicePixelRatio));
-    const height = Math.max(1, Math.round(this.canvas.clientHeight * devicePixelRatio));
+    const ratio = Math.min(devicePixelRatio, DETAIL[this.detail].ratio);
+    const width = Math.max(1, Math.round(this.canvas.clientWidth * ratio));
+    const height = Math.max(1, Math.round(this.canvas.clientHeight * ratio));
     if (this.canvas.width !== width || this.canvas.height !== height) {
       this.canvas.width = width;
       this.canvas.height = height;
