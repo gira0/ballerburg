@@ -155,7 +155,6 @@ export class BattleStage {
     for (let i = 0; i < ticks; i++) {
       step();
       running?.effects.tick();
-      running?.nature.tick();
       running?.shake.tick();
     }
   }
