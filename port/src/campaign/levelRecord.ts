@@ -14,6 +14,9 @@ export const FIRST_BUILDING = 0x12;
 export const BUILDING_BITS = 12;
 export const PALACE_BIT = 1 << 11; // type 0x1d
 
+/** Crest number of the human in a free match; the others follow (0x42a1d9). */
+export const FREE_CREST = 0xd;
+
 export interface LevelRecord {
   /** +0x00: number of the landscape, Level00..Level27. */
   map: number;
@@ -49,6 +52,9 @@ export interface LevelRecord {
   research: number[];
   /** +0x0a: the queen each side serves, which also names its big weapon. */
   queen: number[];
+  /** +0x0e, the computer's name (from phrase 144 on), and +0xc8, its crest and colour (ui/hudNames.ts). */
+  name: number[];
+  crest: number[];
   /** +0x44, +0x48: per side, the sides a computer castle attacks and the ones its walls face (bit per side). */
   attack: number[];
   enemies: number[];
@@ -107,6 +113,8 @@ export function parseLevelRecord(bytes: Uint8Array): LevelRecord {
     farmPeople: u8(0xf9),
     research: u32s(0x124),
     queen: four((i) => u8(0x0a + i)),
+    name: four((i) => u8(0x0e + i)),
+    crest: four((i) => u8(0xc8 + i)),
     attack: four((i) => u8(0x44 + i)),
     enemies: four((i) => u8(0x48 + i)),
     nightWork: u8(0xf7) !== 0,
