@@ -18,6 +18,8 @@
 - Castle layouts (`Data\Plateaus`): u32 words with a building type and a cell
   ([P4.1](../../notes/P4.1-plateau-reader.md), [P4.5h](../../notes/P4.5h-palace-cell-writer.md)). 145 lists: 128 packed,
   17 raw ([P2.2k](../../notes/P2.2k-cpr-header-order.md)).
+- Byte 1 of a campaign record is the human's castle slot, bytes 2..5 are the computer levels per slot (0 = human or
+  empty). The browser match takes castles and slot from the record ([P8.5ef](../../notes/P8.5ef-real-castle-layouts.md)).
 - Campaign: four campaigns of eight levels, goals listed in [P2.9](../../notes/P2.9-campaign-goals.md).
 - Campaign records `Lv<chapter>_<level>_<k>.odn`: 58 with k=1, all 324 bytes. A second stage (k=2) is loaded for ten
   levels only; six more k=2 records are never requested, three of them short (292 bytes). Header directory names are
