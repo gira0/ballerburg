@@ -149,6 +149,8 @@ def trace():
     cap = int(os.environ.get("TRACE_HITS", "50"))
     st = {"frames": 0, "game_s": 0.0, "t0": time.time(), "loaded": False}
 
+    probe_poll = probe_totals = None
+
     def mem(a, f):
         v = struct.unpack("<" + f, bytes(inf.read_memory(a, struct.calcsize("<" + f))))
         return v[0] if len(v) == 1 else list(v)
@@ -273,6 +275,8 @@ def trace():
                     if state_s and st["game_s"] >= st.get("next_state", 0):
                         st["next_state"] = st["game_s"] + state_s
                         log_state()
+                    if probe_poll:
+                        probe_poll()
                     if grid_s and st["game_s"] >= st.get("next_grid", 0):
                         st["next_grid"] = st["game_s"] + grid_s
                         snap_grid("t")
@@ -411,12 +415,18 @@ def trace():
         Watch(va, size, mode)
     for va in breaks:
         Extra(va)
+    if os.environ.get("TRACE_PROBES"):                      # conditional probes and polls, see gdb_probe.py
+        sys.path.insert(0, "/tool")
+        import gdb_probe
+        probe_poll, probe_totals = gdb_probe.install(os.environ["TRACE_PROBES"], log, inf, st)
     log("armed", level_bytes=levels(), seed_option=seed, watch=[[hex(v), z, m] for v, z, m in watches],
         extra=[hex(v) for v in breaks])
     gdb.execute("continue", to_string=True)
     try:
         # P4.7c: byte v = [0x2399882 + side*0x144] with its neighbours, for side 0..3, and the current player index
         log("probe_counts", hits=dict(hits))
+        if probe_totals:
+            probe_totals()
         log("records", rows=[[hex(va), hex(ptr), a, b, n] for (va, ptr), (a, b, n) in sorted(seen_rec.items(), key=lambda kv: kv[1][0])])
         if bucket_s:
             log("buckets", bucket_s=bucket_s, rows=[[n, e, b, c] for (n, e, b), c in sorted(buckets.items())])
