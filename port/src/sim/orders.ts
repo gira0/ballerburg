@@ -13,6 +13,7 @@ import { repairOrder } from '../repair.js';
 import { blockedByRain } from '../spells.js';
 import { allowed, isAutoRepair, isTax, sendGold } from './economy.js';
 import { cancelLearning, cast, learn, type MagicRefusal } from './magic.js';
+import { buildersSleep, peaceAtNight } from './daytime.js';
 import { STATE } from './queue.js';
 import { KEY_RESEARCH, cancelResearch, researchRefusal, researchTicks } from './research.js';
 import { readyFor } from './researchMenu.js';
@@ -58,7 +59,7 @@ export type Order =
 export type Refusal =
   | 'too late'
   | 'over' | 'lost' | 'malformed' | 'mode' | 'unknown type' | 'limit' | 'no place' | 'gold' | 'missing' | 'busy'
-  | 'intact' | 'reloading' | 'turning' | 'power' | 'known' | 'not ready' | 'rain' | 'flying' | 'no bomb' | MagicRefusal;
+  | 'intact' | 'reloading' | 'turning' | 'power' | 'known' | 'not ready' | 'rain' | 'night' | 'flying' | 'no bomb' | MagicRefusal;
 
 /** Queue records with this bit in the key survive the removal of their cell (0x4077d0). */
 export const KEY_PROTECTED = 0x40;
@@ -141,6 +142,7 @@ function build(sim: Sim, owner: number, o: Extract<Order, { k: 'build' }>): Refu
   const cost = price(type);
   if (cost === undefined) return 'unknown type';
   if (sim.inputs.rules.action || !allowed(sim, castle, type)) return 'mode';
+  if (buildersSleep(sim, owner)) return 'night';
   const weapon = isWeapon(type);
   if (weapon) {
     if (castle.liveWeapons + pending(sim, owner, countsAsWeapon) >= castle.weaponCap) return 'limit';
@@ -183,6 +185,7 @@ function repair(sim: Sim, owner: number, index: number): Refusal | undefined {
   const cell = castle.cells[index];
   if (cell === undefined) return 'missing';
   if (sim.inputs.rules.action) return 'mode';
+  if (buildersSleep(sim, owner)) return 'night';
   if (cell.durability >= fullDurability(cell.type) && (cell.flags & CELL_BUILDING) === 0) return 'intact';
   if (tooLateToRepair(sim, castle)) return 'too late';
   const offer = repairOffer(castle, index);
@@ -255,6 +258,7 @@ export function fireRefusal(sim: Sim, owner: number, slot: number): Refusal | un
   if (w.power === 0) return 'power';
   if (blockedByRain(sim.magic.weather, w.type)) return 'rain';
   if (!isAimed(w)) return 'turning';
+  if (peaceAtNight(sim)) return 'night';
   if (tooEarlyToFire(sim, owner)) return 'too early';
   const gold = spendable(castle);
   const limit = isComputer(castle) ? Math.trunc((gold * SHOT_GOLD_SHARE[castle.kind]!) / 100) : gold;
@@ -338,7 +342,7 @@ export function giveOrder(sim: Sim, owner: number, o: unknown): Refusal | undefi
   switch (o.k) {
     case 'build': return build(sim, owner, o);
     case 'repair': return repair(sim, owner, o.cell);
-    case 'demolish': return tearDown(sim, owner, castle.cells[o.cell], o.cell);
+    case 'demolish': return buildersSleep(sim, owner) ? 'night' : tearDown(sim, owner, castle.cells[o.cell], o.cell);
     case 'dismiss': return tearDown(sim, owner, castle.weapons[o.slot], o.slot);
     case 'aim': return aim(sim, owner, o);
     case 'fire': return fire(sim, owner, o.slot);
