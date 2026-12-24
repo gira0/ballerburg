@@ -42,6 +42,8 @@ async function open(browser, options, errors) {
   assert(await page.evaluate(() => document.body.classList.contains('three')), await page.textContent('#status'));
   await page.evaluate(() => window.ballerburgPlay.hold());
   await page.click('#start');
+  // This check works the plain panel; the game's battle screen has battle-hud-check.cjs.
+  if (await page.evaluate(() => document.body.classList.contains('hud'))) await page.click('#hudBtn');
   return page;
 }
 
