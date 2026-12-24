@@ -58,6 +58,8 @@ export interface LevelRecord {
   /** +0x44, +0x48: per side, the sides a computer castle attacks and the ones its walls face (bit per side). */
   attack: number[];
   enemies: number[];
+  /** +0xf6: nobody may fire at night. */
+  peaceAtNight: boolean;
   /** +0xf7: building at night; +0xfb: most Bauernhäuser of a computer castle. */
   nightWork: boolean;
   maxFarms: number;
@@ -67,6 +69,8 @@ export interface LevelRecord {
   repairMinutes: number;
   /** +0xee, +0xf0, +0xf1: direction the wind starts with, its strength 0..8 and how often it turns 0..5 (0x411f20). */
   wind: WindSetting;
+  /** +0xf5: time of day, sim/daytime.ts DAY_TIME. */
+  dayTime: number;
   /** +0x100, per side in units of ten seconds: no shot and no spell before. */
   attackStart: number[];
   /** +0x104: minutes in which computer castles neither fire nor use magic, unless somebody attacks first (sim/truce.ts). */
@@ -117,12 +121,14 @@ export function parseLevelRecord(bytes: Uint8Array): LevelRecord {
     crest: four((i) => u8(0xc8 + i)),
     attack: four((i) => u8(0x44 + i)),
     enemies: four((i) => u8(0x48 + i)),
+    peaceAtNight: u8(0xf6) === 1,
     nightWork: u8(0xf7) !== 0,
     maxFarms: u8(0xfb),
     wallMinutes: u8(0xfc),
     buildMinutes: u8(0xfd),
     repairMinutes: u8(0xfe),
     wind: { angle: v.getInt16(0xee, true), strength: u8(0xf0), change: u8(0xf1) },
+    dayTime: u8(0xf5),
     attackStart: four((i) => u8(0x100 + i)),
     truceMinutes: u8(0x104),
     chooseMinutes: u8(0x105),

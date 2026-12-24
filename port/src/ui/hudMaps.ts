@@ -148,7 +148,8 @@ const apart = (a: number, b: number): number => {
  */
 export function facedCastle(
   starts: readonly (CastleStart | undefined)[], me: number,
-  { heading, from, target }: { heading: number; from?: readonly [number, number]; target?: readonly [number, number] },
+  { heading, from, target, always = false }:
+    { heading: number; from?: readonly [number, number]; target?: readonly [number, number]; always?: boolean },
 ): number | undefined {
   const [x, z] = from ?? centre(starts[me]!);
   const seen = new Map<number, number>();
@@ -157,8 +158,8 @@ export function facedCastle(
     if (i === me || !spot) continue;
     const dx = spot[0] - x, dz = spot[1] - z;
     const far = (dx >> 2) ** 2 + (dz >> 2) ** 2 - HALF_WIDTH;
-    if (far < 0) continue;
-    const width = apart(direction(Math.trunc(Math.sqrt(far)), HALF_WIDTH), 0);
+    if (far < 0 && !always) continue;
+    const width = always ? Infinity : apart(direction(Math.trunc(Math.sqrt(far)), HALF_WIDTH), 0);
     const off = apart((direction(dx, dz) + 0x400) & 0xfff, heading & 0xfff);
     if (off <= width) seen.set(i, off);
   }
