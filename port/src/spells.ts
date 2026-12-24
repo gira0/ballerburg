@@ -5,7 +5,7 @@
 
 import {
   COUNTER_GROUP, GRID_COLS, GRID_EMPTY, GRID_ROWS, RUIN_BASE,
-  clearRuin, removeCell, removeWeapon, statuePick,
+  clearRuin, removeCell, removeWeapon, statuePick, takeIndex,
   type Castle, type CastleWorld, type RemovalEvent,
 } from './removal.js';
 import { SPELL_CHARGE_NONE } from './cpuPlannerTables.js';
@@ -420,9 +420,8 @@ function openSprings(w: SpellWorld, spell: ActiveSpell, events: SpellEvent[]): v
  * order without build time (FUN_00406730); here it is finished at once, at the head of the cell list.
  */
 function placeCrater(castle: Castle, caster: number, b: number, c: number): number | undefined {
-  let index = 0;
-  while (index < 200 && castle.cells[index] !== undefined) index++;
-  if (index === 200) return undefined;
+  const index = takeIndex(castle.cells, castle.freedCells, 200);
+  if (index === undefined) return undefined;
   const t = b * GRID_COLS + c;
   const ruin = castle.weaponGrid[t]!;
   if (ruin >= RUIN_BASE && ruin < 0xfe) clearRuin(castle, ruin - RUIN_BASE);

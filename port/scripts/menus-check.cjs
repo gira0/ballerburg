@@ -56,6 +56,8 @@ async function play(browser, name, options, touch, errors) {
   if (graphics) await page.evaluate(() => window.ballerburgPlay.hold());
   assert(!(await page.isVisible('#magicBtn')), 'the menus show before the match');
   await press('#start');
+  // The menus of the plain panel; with the game's battle screen up, switch to it first.
+  if (await page.evaluate(() => document.body.classList.contains('hud'))) await press('#hudBtn');
 
   await quiet(page);
   await press('#magicBtn');

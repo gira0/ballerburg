@@ -9,6 +9,7 @@ import { worldToCell } from '../aim.js';
 import { FLAG_HIT, FLAG_HIT_BIT, FLAG_OUT_OF_WORLD, collide, type ShotRecord } from '../collision.js';
 import { Lcg } from '../computerOpponent.js';
 import { buildTicks, orderConstruction, stepConstruction } from '../construction.js';
+import { FIRST_RESEARCH, RESEARCH_COST } from '../cpuPlannerTables.js';
 import { impactCorrection, rangeEntry, rememberShot } from '../cpuAim.js';
 import { forgetTarget, ownerOf } from '../cpuTargets.js';
 import { areaDamageForType, fullDurability } from '../damage.js';
@@ -18,23 +19,25 @@ import {
 import { SAFE_GOLD } from '../removalLosses.js';
 import { cdiv, type Vec3 } from '../shotPhysics.js';
 import { reshapeWalls } from '../walls.js';
+import { autoRepair } from './autoRepair.js';
 import { rangeOf, setDirections, shareIncome, targetPoint, tickComputer } from './cpu.js';
 import { applyLevel, farmFinished, tickGift, tickPeople } from './economy.js';
 import { hitType, launchBalls, moveBall, movePredicted, shedBalls, straightBall } from './balls.js';
 import { FIRE_KIND, startFire, tickFires } from './fires.js';
-import { applyImpact, strikeBuildings, struckCell, type ImpactResult } from './impacts.js';
+import { applyImpact, strikeBuildings, struckAir, struckCell, type ImpactResult } from './impacts.js';
 import { magicSeconds, newMagic, runSpellRecord, shieldHit, type SpellRecord } from './magic.js';
-import { KEY_PROTECTED, repairPace } from './orders.js';
+import { KEY_PROTECTED, price, repairPace, settle } from './orders.js';
 import { STATE, pump } from './queue.js';
 import { endResearch, stopResearch, tickResearch, upgradePieces } from './research.js';
 import { checkRound, palaceFell, superweaponFinished } from './round.js';
 import {
   CELL_REPAIRING, LAST_BLOCK, TYPE_FARM, TYPE_PALACE, TYPE_POWDER_MILL, TYPE_SUPERWEAPON, TYPE_TREASURY, WEAPON_STATE, addCell, addWeapon,
-  barrel, cellCentre, count, enqueue, isComputer, muzzle, newSim, squareAt, weaponCentre,
+  barrel, cellCentre, count, enqueue, isComputer, muzzle, newSim, squareAt, startAutoRepair, weaponCentre,
   type BallRecord, type CastleSetup, type ImpactRecord, type LaunchRecord, type OrderRecord, type Sim, type SimAction,
   type SimCastle, type SimInputs, type SimWeapon,
 } from './state.js';
 import { RELOAD, isWeapon, of } from './tables.js';
+import { tickTally } from './tally.js';
 import { windAt } from './wind.js';
 
 /** Income, people and the round check run every 32 ticks (0x414eae). */
@@ -49,6 +52,7 @@ export function createSim(setups: readonly CastleSetup[], inputs: SimInputs, see
   setDirections(sim.castles);
   const match: Sim = Object.assign(sim, { magic: newMagic(sim, setups) });
   applyLevel(match);
+  for (const castle of match.castles) castle.autoRepair = startAutoRepair(inputs.rules.action);
   return match;
 }
 
@@ -79,9 +83,11 @@ function startOrder(sim: Sim, a: OrderRecord): void {
   const castle = castleOf(sim, a.owner);
   switch (a.state) {
     case STATE.build:
+      settle(castle, price(a.type) ?? 0);
       a.index = addCell(castle, a.type, a.b, a.c, a.turn, orderConstruction(a.type, sim.clock - 1).construction);
       break;
     case STATE.weapon: {
+      settle(castle, price(a.type) ?? 0);
       const below = castle.cells[castle.cellGrid[a.b * GRID_COLS + a.c]!];
       if (below === undefined) {
         // The tower fell between the order and now. The game does not test this; here the gold is lost with it.
@@ -93,6 +99,9 @@ function startOrder(sim: Sim, a: OrderRecord): void {
     }
     case STATE.repair:
       a.count = 1;
+      break;
+    case STATE.research:
+      settle(castle, RESEARCH_COST[a.type - FIRST_RESEARCH] ?? 0);
       break;
     case STATE.upgrade:
       upgradePieces(sim, a);
@@ -222,6 +231,7 @@ function queueExplosion(sim: Sim, { owner, type, b, c }: Extract<RemovalEvent, {
 /** Whether a fire starts where a shot hit (0x40acaf): on the ground always, on a building only if its type can burn. */
 function burns(sim: Sim, flag: number): boolean {
   const struck = struckCell(flag);
+  if (struckAir(flag)) return true;
   // The shot may have torn the building down by now. The record of a cell that is gone counts as type 0, a wall.
   if (struck) return areaDamageForType(sim.castles[struck.owner]!.cells[struck.cell]?.type ?? 0) > 0;
   return (flag & FLAG_HIT) !== 0;
@@ -283,7 +293,7 @@ function tickBall(sim: Sim, a: BallRecord): void {
   a.end = sim.clock;
   sim.events.push({
     kind: 'landed', side: a.owner, type: a.type, shot: a.shot, trail: a.trail, ticks: sim.clock - a.start,
-    end: shielded ? 'shield' : impact.hit ? 'castle' : left ? 'left' : 'ground',
+    end: shielded ? 'shield' : impact.air ? 'air' : impact.hit ? 'castle' : left ? 'left' : 'ground',
     flagged: !shielded && (flag & FLAG_HIT_BIT) !== 0, at, ...impact,
   });
 }
@@ -332,10 +342,12 @@ export function incomeOf(castle: SimCastle): number {
   return (castle.income >> 1) + Math.trunc((castle.wealth.people * castle.income * castle.tax) / 800);
 }
 
-function payIncome(sim: Sim, castle: SimCastle): void {
+function payIncome(sim: Sim, castle: SimCastle, owner: number): void {
   if (sim.inputs.rules.action || castle.lost || count(castle, TYPE_PALACE) === 0) return;
-  if (castle.wealth.usesPots) castle.wealth.unassigned += incomeOf(castle);
-  else castle.wealth.gold += incomeOf(castle);
+  const income = incomeOf(castle);
+  sim.tally.castles[owner]!.income += income;
+  if (castle.wealth.usesPots) castle.wealth.unassigned += income;
+  else castle.wealth.gold += income;
 }
 
 /** Without a finished Schatzkammer a castle keeps 2000 gold (0x4150ac, 0x415203); 100000 is the most. */
@@ -356,8 +368,8 @@ function clampGold(sim: Sim, owner: number): void {
   if (kept > 0) shareIncome(sim, owner);
 }
 
-/** Advances the match by one tick. Does nothing once the round is over. */
-export function tickSim(sim: Sim): void {
+/** Advances the match by one tick; `onTurn` is the side on turn in a HotSeat match. Does nothing once the round is over. */
+export function tickSim(sim: Sim, onTurn?: number): void {
   if (sim.over) return;
   const report = (events: readonly RemovalEvent[]): void => reportRemoval(sim, events);
   pump<SimAction>(sim, sim.clock, {
@@ -386,8 +398,8 @@ export function tickSim(sim: Sim): void {
   magicSeconds(sim);
   const slow = sim.clock & SLOW_MASK;
   if (slow === 0) {
-    for (const castle of sim.castles) payIncome(sim, castle);
-    checkRound(sim);
+    for (const [owner, castle] of sim.castles.entries()) payIncome(sim, castle, owner);
+    checkRound(sim, onTurn);
   }
   for (const [owner, castle] of sim.castles.entries()) {
     tickPeople(sim, castle);
@@ -395,5 +407,7 @@ export function tickSim(sim: Sim): void {
     if (!sim.inputs.rules.action) clampGold(sim, owner);
     if (isComputer(castle) && !castle.lost && !sim.over) tickComputer(sim, owner);
   }
+  autoRepair(sim);
+  tickTally(sim);
   sim.clock += 1;
 }
