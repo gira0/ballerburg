@@ -43,12 +43,16 @@
   own weapons. That player loses and the other one wins at the next round check, on both peers at the same tick
   ([P4.13c](../../notes/P4.13c-aufgeben-lan-both-peers.md), three matches).
 
+- Score at the end of a match (0x4283b0, emulated original code, [P8.5ff](../../notes/P8.5fe-score-and-transporter.md)): strength of the castle times
+  a bonus in percent. The bonus is 150, plus 5 for each of 13 values in which the castle is the best, plus 10 per level and 25 per castle
+  that the enemies are ahead, plus up to 50 for a win before the par time. The par time is 10 / 15 / 45 / 60 minutes for Action /
+  Schnellspiel / Taktik / Strategie, and 45 in every other match. Ported in `port/src/sim/score.ts` and `tally.ts`.
+
 ## Unverified or open
 - Freies Spiel modes (static reading, [P4.13](../../notes/P4.13-mode-start-sets.md), start castles and rules per mode there):
   Action is won by removing all enemy weapons, and whoever destroys a palace there loses. Schnellspiel, Taktik, Strategie and
   Frei are won when no other team has a palace left. Frei is mode 2 or 3 (preset Taktik or Strategie), not a mode of its own.
-- The 10 / 15 / 45 / 60 minutes per mode are a par time for score points, not a time limit
-  ([P4.13](../../notes/P4.13-mode-start-sets.md)). The loss limit in the four mode records is 240.
+- The 10 / 15 / 45 / 60 minutes per mode are the par time of the score, not a time limit. The loss limit in the four mode records is 240.
 - Finishing a Superwaffe (building type 0x11) also ends the round by static reading: the builder's team gets the win
   flag, all other sides 0xff (finish handler 0x408620, [P5.8b](../../notes/P5.8b-start-flag-chapter-end-writers.md)).
 - Goal counts are a further way to lose by static reading

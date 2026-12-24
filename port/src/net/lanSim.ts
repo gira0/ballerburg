@@ -7,7 +7,7 @@ import { matchGravity } from '../aim.js';
 import { palaceCell, type CastlePlan, type LayoutDoc } from '../castleLayout.js';
 import type { CollisionTables } from '../collision.js';
 import { Lcg } from '../computerOpponent.js';
-import { MATCH_START, PLAY_CHAPTER, PLAY_LEVEL, describeEvent, hitText, type Game } from '../play.js';
+import { MATCH_START, PLAY_CHAPTER, PLAY_LEVEL, airText, describeEvent, hitText, type Game } from '../play.js';
 import { newMatch, tickMatch } from '../match.js';
 import type { ShotTables } from '../shotPhysics.js';
 import { freePlayRules } from '../sim/cpuState.js';
@@ -162,6 +162,7 @@ export class LanSim implements LockstepSim {
   describe(e: SimEvent, seat: number): string | undefined {
     const who = (side: number): string => (side === seat ? 'You' : this.name(side));
     if (e.kind === 'landed') {
+      if (e.air) return `${who(e.side)}: ${airText(e.air, seat, who)}.`;
       return `${who(e.side)}: ${hitText(e.hit ? [e.hit, ...e.blast] : e.blast, e.side, seat, who) ?? 'shot missed'}.`;
     }
     if (e.kind === 'explosion') {

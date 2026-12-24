@@ -7,10 +7,12 @@ import { FIRST_BUILDING, BUILDING_BITS } from '../campaign/levelRecord.js';
 import { TICK_SHIFT } from '../turns.js';
 import { applyLevel, levelNow } from './economy.js';
 import { TYPE_PALACE, count, type Sim, type SimCastle } from './state.js';
+import { stampTime, stands } from './tally.js';
 
 function lose(sim: Sim, side: number): void {
   const castle = sim.castles[side]!;
   if (castle.lost) return;
+  stampTime(sim, side);
   castle.lost = true;
   sim.events.push({ kind: 'lost', side });
 }
@@ -37,6 +39,7 @@ function teamWins(sim: Sim, team: number): void {
     return;
   }
   for (const [i, castle] of sim.castles.entries()) if (castle.team !== team) lose(sim, i);
+  sim.tally.winners = team;
   endRound(sim);
 }
 
@@ -90,6 +93,7 @@ function judgeLevel(sim: Sim): Verdict {
 /** Round check, every 32 ticks. */
 export function checkRound(sim: Sim): void {
   if (sim.over) return;
+  for (const [i, castle] of sim.castles.entries()) if (stands(sim, castle)) stampTime(sim, i);
   if (sim.inputs.rules.goals) {
     const { outcome } = judgeLevel(sim);
     if (outcome === 'won') teamWins(sim, sim.castles[humanOf(sim)]!.team);
@@ -103,5 +107,8 @@ export function checkRound(sim: Sim): void {
     if (beaten || (castle.limitMinutes > 0 && units > castle.limitMinutes * 60)) lose(sim, i);
   }
   const left = sim.castles.filter((c) => !c.lost);
-  if (left.length < sim.castles.length && new Set(left.map((c) => c.team)).size <= 1) endRound(sim);
+  if (left.length < sim.castles.length && new Set(left.map((c) => c.team)).size <= 1) {
+    if (left[0]) sim.tally.winners = left[0].team;
+    endRound(sim);
+  }
 }
