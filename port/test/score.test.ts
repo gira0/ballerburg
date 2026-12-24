@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { parMinutes, scoresOf, timeText, type ScoreField } from '../src/sim/score.js';
+import { scoreTable } from '../src/campaign/scorePanel.js';
 import { createSim } from '../src/sim/sim.js';
 import { TYPE_PALACE, addCell, addWeapon, type CastleSetup, type Sim, type SimRules } from '../src/sim/state.js';
 import { tickTally } from '../src/sim/tally.js';
@@ -91,5 +92,27 @@ test('par times and the text of a time', () => {
   assert.deepEqual([0, 1, 2, 3].map((mode) => parMinutes(rulesOf(8, mode))), [10, 15, 45, 60]);
   assert.deepEqual([0, 1, 2, 3].map((mode) => parMinutes(rulesOf(2, mode))), [45, 45, 45, 45]);
   assert.equal(timeText(3725), '1h 02m 05s');
-  assert.equal(TYPE_PALACE, 0x1d);
+});
+
+test('the table shows the best castle first with its bonus for a win before the par time', () => {
+  const sim = scene([{ level: 0, team: 0 }, { level: 5, team: 1 }]);
+  for (const [owner, castle] of sim.castles.entries()) {
+    castle.cells[addCell(castle, TYPE_PALACE, 4, 4, 0)]!.durability = 100;
+    Object.assign(castle.wealth, { gold: 400 + 100 * owner, people: 20 });
+  }
+  sim.clock = 5;
+  tickTally(sim);
+  sim.clock = 45 * 60 * 16 / 2;
+  sim.tally.castles[0]!.time = sim.clock >> 4;
+  sim.tally.winners = 0;
+  const { rows, notes } = scoreTable(sim, (castle) => ['You', 'CPU'][castle]!);
+  const row = (name: string) => rows.find(({ cells }) => cells[0] === name)!;
+  assert.deepEqual(rows[0]!.cells, ['', 'You', 'CPU']);
+  assert.deepEqual(row('Gold left').cells, ['Gold left', '400', '500']);
+  assert.deepEqual(row('Gold left').best, [false, false, true]);
+  // 150 percent, 25 for half of the par time left, and 5 each for the castle, the people, the losses and the time.
+  assert.deepEqual(row('Bonus').cells, ['Bonus', '195%', '170%']);
+  // 20 from the gold, 10 from the palace, 20 people.
+  assert.deepEqual(row('Score').cells, ['Score', '97', '88']);
+  assert.match(notes[1]!, /^Par time: 45 minutes\. The win before it adds 25%\.$/);
 });

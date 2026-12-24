@@ -13,6 +13,8 @@ import type { Sim, SimCastle } from './state.js';
 const FLIGHT_HEIGHT = 0xe00;
 /** Shape of a gold transporter in the tables of the buildings (0x4149f8). */
 export const SHAPE_TRANSPORTER = 0x1e;
+/** Its weapon type. */
+export const TYPE_TRANSPORTER = 0x35;
 /** Damage by hit type: Ballista and Feuerballista (0x403fa8..0x403fc7). No other shot harms it. */
 const AIR_DAMAGE: Readonly<Record<number, number>> = { 9: 4, 10: 12 };
 /** Damage at which it is gone (0x403fcf). */

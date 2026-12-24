@@ -30,12 +30,16 @@
   send gold are in [P1.10j](../../notes/P1.10j-open-functions.md), packets and the 8-tick turn in
   [P6.5](../../notes/P6.5-lan-messages.md).
 
+- Score at the end of a match (0x4283b0, emulated original code, [P8.5ff](../../notes/P8.5fe-score-and-transporter.md)): strength of the castle times
+  a bonus in percent. The bonus is 150, plus 5 for each of 13 values in which the castle is the best, plus 10 per level and 25 per castle
+  that the enemies are ahead, plus up to 50 for a win before the par time. The par time is 10 / 15 / 45 / 60 minutes for Action /
+  Schnellspiel / Taktik / Strategie, and 45 in every other match. Ported in `port/src/sim/score.ts` and `tally.ts`.
+
 ## Unverified or open
 - Freies Spiel modes (static reading, [P4.13](../../notes/P4.13-mode-start-sets.md), start castles and rules per mode there):
   Action is won by removing all enemy weapons, and whoever destroys a palace there loses. Schnellspiel, Taktik, Strategie and
   Frei are won when no other team has a palace left. Frei is mode 2 or 3 (preset Taktik or Strategie), not a mode of its own.
-- The 10 / 15 / 45 / 60 minutes per mode are a par time for score points, not a time limit
-  ([P4.13](../../notes/P4.13-mode-start-sets.md)). The loss limit in the four mode records is 240.
+- The 10 / 15 / 45 / 60 minutes per mode are the par time of the score, not a time limit. The loss limit in the four mode records is 240.
 - Options menu, "Aufgeben" (event 0xc4), by static reading: outside Action it removes the player's own palace, in Action all
   own weapons, and that player loses. Solo play marks no winner; in LAN play the last team left wins
   ([P4.13b](../../notes/P4.13b-destroy-tag4-handler.md)).

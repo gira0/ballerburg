@@ -51,10 +51,10 @@
 
 ## Unterstützen: sending gold (verified by code and emulation, [P4.18e](../../notes/P4.18e-unterstuetzen-recipient-credit.md))
 - Needs a finished Schatzkammer. Each player can have one transfer under way at a time; the amount is 1000.
-- The sender pays at once, at most the cash they have. A transporter walks from the sender's Schatzkammer to the
-  recipient's Palast at 40 units per tick (1024 units per cell).
+- The sender pays at once, at most the cash they have. A transporter flies from the sender's Schatzkammer to the
+  recipient's Palast at 40 units per tick (1024 units per cell), 3584 units above the ground. The goal is fixed at the start.
 - On arrival the recipient's cash grows by the full 1000, even if the sender paid less. A transporter destroyed on the
-  way (12 damage points) pays nobody (code reading only).
+  way pays nobody, see [damage.md](damage.md).
 
 ## Losses with a building (0x4185d0, emulated original code, [P8.3lcc](../../notes/P8.3lcc-removal-losses.md))
 - `n` = finished buildings of the type before the removal. A destroyed Schatzkammer costs `(gold - 2000) / n` gold if
