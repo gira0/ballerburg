@@ -4,6 +4,7 @@
 // The comment level and length of each clip are read from the user's own EXE, the clips from their Sound folder.
 
 import { fullDurability } from './damage.js';
+import { FIRST_EVENT_RECORD } from './talkingHead.js';
 
 /** One speech event of the game: `variants` clips that follow each other, `id` is the id of the first. */
 export interface SpeechEvent {
@@ -161,8 +162,6 @@ const EVENT_COUNT = 499;
 const LEVEL_TABLE = 0x536a58;
 /** Sound records of 8 bytes; word 0 is the clip length in ticks (notes/P5.7f-speech-base-index.md). */
 const RECORD_TABLE = 0x51a9d0;
-const FIRST_EVENT_RECORD = 0x84;
-
 export interface SpeechTables {
   level(id: number): number;
   /** Length in ticks of the clip `id` (event id + variant). */
@@ -228,6 +227,8 @@ export class SpeechGate {
   /** Priority of the running line, 0 for silence (0x239790f). */
   private talking = 0;
   private chatter = 0;
+  /** Record number of the last clip that request() returned (the talking head's, P8.4j). */
+  said = 0;
 
   /** `random` returns 0..32767, like the game's generator (FUN_00411ef0). */
   constructor(private readonly tables: SpeechTables, private readonly random: () => number) {}
@@ -252,6 +253,7 @@ export class SpeechGate {
     if (this.tables.level(event.id) > commentLevel) return null;
     const variant = this.random() % event.variants;
     this.end = now + this.tables.length(event.id + variant);
+    this.said = FIRST_EVENT_RECORD + event.id + variant;
     return clipFile(event, variant);
   }
 }

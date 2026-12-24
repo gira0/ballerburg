@@ -162,6 +162,9 @@ Files are read here in your browser and never uploaded.<br>
 <p>For the film at the end of a campaign: the <code>videos</code> folder that <code>npm run assets</code> wrote
 (<code>extracted_out/port/videos</code>):<br>
 <input type="file" id="videos" webkitdirectory></p>
+<p>For the advisors who talk in the compass of the battle screen: the <code>Videos</code> folder of the installed game
+(<code>extracted/installer/app/Videos</code>):<br>
+<input type="file" id="heads" webkitdirectory></p>
 <p id="kept"></p>
 <div id="status">Choose the cpr folder to load a level.</div>
 <p>Wind: <label>strength <input type="number" id="windStrength" min="0" max="8" value="0"></label>
@@ -267,6 +270,7 @@ buttons to adjust, then tap Fire.</p>
   import { WORLD_PER_UNIT } from '../src/render/terrainMesh.js';
   import { mountSounds } from '../src/soundPlayer.js';
   import { mountVideos } from '../src/videoPlayer.js';
+  import { mountHeads } from '../src/ui/headView.js';
   import { chapterEndClip } from '../src/videos.js';
   import { mountLevel } from '../src/campaign/page.js';
   import { mountTutorial } from '../src/campaign/tutorialPage.js';
@@ -335,6 +339,8 @@ buttons to adjust, then tap Fire.</p>
   });
   const score = mountScore($('score')); // P8.5ff
   const gameFiles = new GameFiles(); // the 3D picture's files, from all three inputs
+  const heads = mountHeads($('heads'), exeInput, gameFiles); // P8.4j
+  sounds.speech.onLine = (record) => heads.line(record);
   let stage = null; // the 3D picture (battleStage.ts), null until its files are there
   const three = () => document.body.classList.contains('three');
 
@@ -575,6 +581,7 @@ buttons to adjust, then tap Fire.</p>
     goal: () => ($('chosenLevel').hidden ? '' : $('chosenLevel').textContent.trim()),
     news: () => $('news').textContent,
     restart: () => startMatch(),
+    head: (compass, disc) => heads.attach(compass, disc),
     usePanel() {
       plain = true;
       draw();
@@ -1113,7 +1120,7 @@ buttons to adjust, then tap Fire.</p>
 
   const shelf = keepFiles({ // P8.5fd
     folder: folderInput, exe: exeInput, graphics: $('graphics'), sound: $('sound').querySelector('[data-sound="folder"]'),
-    videos: $('videos'),
+    videos: $('videos'), heads: $('heads'),
   }, $('kept'));
 </script>
 </body>
