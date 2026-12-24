@@ -84,6 +84,28 @@ def seed_list(sig):
     return seed_info + [(a, LIB_OWNERS) for a in lib_rows if a not in have]
 
 
+def library_row_effects(sig, seeds):
+    """What the library rows (P1.12) add to the 625 MFC seeds: (rows on an MFC seed, rows that made a function).
+    A row on a seed address is the same function named twice, so it adds no seed. A row whose function Ghidra did
+    not find by itself adds one function to the export (seeds: the seed lines of load_tsv, MFC seeds run first)."""
+    mfc_seeds = {s['va'] for s in sig['seeds']}
+    rows = library_codes.library_codes()
+    on_seed = sorted(a for a in rows if a in mfc_seeds)
+    made = sorted(a for a in rows if a not in mfc_seeds
+                  and seeds.get(key(a), ('', ''))[0] in ('created', 'disasm-created'))
+    return on_seed, made
+
+
+def follows_code_end(exe, va):
+    """True when the bytes before va end a function: ret, ret imm16, int3/nop padding or a jmp. Ghidra makes a
+    function at any address it is given, also in the middle of one, so a wrong notes row would pass without this.
+    Image base 0x400000; .text has file offset == RVA in this exe."""
+    with open(exe, 'rb') as fh:
+        fh.seek(va - 0x400000 - 5)
+        b = fh.read(5)
+    return b[4] in (0xc3, 0xcc, 0x90) or b[2] == 0xc2 or b[0] == 0xe9 or b[3] == 0xeb
+
+
 def key(a):
     """Ghidra prints addresses as 00401000; the JSON uses 0x401000. One form for both."""
     try:
@@ -223,8 +245,11 @@ def main(argv):
     valid = [(va, o) for va, o in seed_info if seeds.get(key(va), ('', ''))[1] == key(va)]
     part, mfc, shared, game, other = classify(valid, fns, calls, use_clusters=True)
 
+    on_seed, made = library_row_effects(sig, seeds)
     summary = {
         'seeds': len(seed_info),
+        'library_rows_on_mfc_seeds': on_seed,
+        'library_rows_created': made,
         'seed_status': status_count,
         'seeds_created': created,
         'seed_function_starts': len(valid),
@@ -245,19 +270,27 @@ def selfcheck():
     p = summary['partition']
     # The library rows grow with the notes, so their number is read from library_codes, not hard-coded.
     rows = len(library_codes.library_codes())
+    # Two effects of new rows are counted too (notes/P1.12a-selfcheck-counts.md): a row on an MFC seed address adds no seed, and a
+    # row whose function Ghidra did not find adds one function. The fixed numbers are those of the 625 MFC seeds alone.
+    on_seed, made = summary['library_rows_on_mfc_seeds'], summary['library_rows_created']
     n = summary['seeds']
-    assert n == 625 + rows, (n, rows)  # 625 MFC seeds + library rows (P1.12)
+    assert n == 625 + rows - len(on_seed), (n, rows, on_seed)  # 625 MFC seeds + library rows (P1.12)
     assert summary['seed_status'].get('failed', 0) == 0, summary['seed_status']
     assert sum(summary['seed_status'].values()) == n, summary['seed_status']
     assert summary['seed_function_starts'] == n
     assert p['mfc_seed_functions'] == 622 and p['game_seed_functions'] == 3, p
-    assert p['library_row_functions'] == rows, p['library_row_functions']
-    assert p['functions'] == 3764, p['functions']
+    assert p['library_row_functions'] == rows - len(on_seed), p['library_row_functions']
+    assert p['functions'] == 3764 + len(made), (p['functions'], made)
+    exe = os.path.join(ROOT, 'extracted', 'exe', 'Ballerburg.exe')
+    inside = [a for a in made if not follows_code_end(exe, int(a, 16))]
+    assert not inside, 'library rows in notes/ that are not a function start: %s' % inside
     assert p['mfc'] + p['shared_mfc_callees'] + p['game'] + p['other'] == p['functions']
     # P1.10g, P1.11i: block sizes, and the evidence that the blocks are library: they call nothing outside the
     # blocks except import thunks and the four CLUSTER_GAME_CALLEES.
-    assert p['cluster_functions'] == {'crt': 450, 'ctl3d': 45, 'mfc1': 509, 'stl': 15,
-                                      'mfc2': 1257}, p['cluster_functions']
+    sizes = {'crt': 450, 'ctl3d': 45, 'mfc1': 509, 'stl': 15, 'mfc2': 1257}
+    for name, (first, last, _) in LIB_CLUSTERS.items():
+        sizes[name] += sum(first <= int(a, 16) <= last for a in made)
+    assert p['cluster_functions'] == sizes, (p['cluster_functions'], made)
     blocks = set().union(*cluster_functions(fns).values())
     calls = load_tsv(os.path.join(ROOT, 'extracted_out', 'mfc-split-selfcheck', 'functions.tsv'))[2]
     out = {b for a, b in calls if a in blocks and b not in blocks and b in fns and not fns[b][1]}
