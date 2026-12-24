@@ -22,6 +22,9 @@
   ([P8.3pa](../../notes/P8.3pa-shot-impacts.md)).
 - Fire: Feuerkatapult, Heisse Gina, Feuerballista and weapon 0x31 start a fire that damages buildings within 460 units every
   64 ticks and can spread. A powder mill or crater that falls explodes one tick later ([P8.3pa](../../notes/P8.3pa-shot-impacts.md)).
+- Gold transporter: any ball that meets it ends there. A Ballista takes 4 of its 12 points, a Feuerballista all 12, other shots none.
+  No blast, no counted hit, and the gold is lost (emulated original code,
+  [P8.5fe](../../notes/P8.5fe-score-and-transporter.md)). Ported in `port/src/sim/airTargets.ts`.
 - Ported in `port/src/sim/impacts.ts` and `port/src/sim/fires.ts`: 4000 hits and 4500 battle ticks equal the emulated original.
 - Area hit with zero damage skips the cell (0x405950 `je 0x405bdb`), even at durability 0; direct hit with zero damage removes a cell at durability 0 ([P8.3l](../../notes/P8.3l-area-hit-port.md)).
 - Ported: `port/src/damage.ts` (tables, `applyDirectHit`, `applyAreaHit`, `isBelowHalfDurability`), tests in
