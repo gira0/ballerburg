@@ -7,6 +7,7 @@ import { DEFAULT_SETUP, encodeSetup, parseSetup } from '../src/net/setup.js';
 import { box } from './boxFaces.js';
 import { testData } from './lanData.js';
 import { matchScript } from './lanScript.js';
+import { weaponsOf } from '../src/play.js';
 import { World } from './netWorld.js';
 
 const data = testData();
@@ -95,6 +96,28 @@ test('castles of a level: the human slot of the record first, none when the leve
   assert.deepEqual(castles.map((c) => c.start.col), [2, 0, 1]);
   assert.equal(lanCastles(doc as unknown as LayoutDoc, 7, 4), undefined);
   assert.equal(lanCastles(doc as unknown as LayoutDoc, 8, 2), undefined);
+});
+
+test('the page listeners (sounds, speech, 3D picture) hear every peer\'s match and change nothing in it (P8.6af)', () => {
+  const heard = new LanSim(data, 7, 2), silent = new LanSim(data, 7, 2);
+  const counts = { launch: 0, impact: 0, event: 0, tick: 0 };
+  heard.game.onShot = (shot) => { counts[shot.stage === 'launch' ? 'launch' : 'impact'] += 1; };
+  heard.game.onEvent = () => { counts.event += 1; };
+  heard.game.onTick = () => { counts.tick += 1; };
+  const { slot } = weaponsOf(heard.game, 1)[0]!;
+  let events = 0;
+  for (let t = 0; t < 3000; t++) {
+    for (const lan of [heard, silent]) {
+      if (t % 200 === 0) lan.applyOrder(1, { k: 'fire', slot });
+      lan.tick();
+    }
+    events += heard.events.splice(0).length;
+  }
+  assert.equal(heard.hash(), silent.hash());
+  assert.equal(counts.tick, 3000);
+  assert.equal(counts.event, events);
+  assert.ok(counts.launch > 0 && counts.impact > 0, JSON.stringify(counts));
+  assert.equal(heard.game.fired[1], counts.launch);
 });
 
 test('match settings: canonical wire form, bad values refused', () => {

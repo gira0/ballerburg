@@ -6,7 +6,7 @@
 <title>Ballerburg port: network match</title>
 <style>
   body { font-family: system-ui, sans-serif; margin: 1rem; background: #1b1d22; color: #e6e6e6; }
-  canvas { image-rendering: pixelated; width: 512px; max-width: 100%; aspect-ratio: 1; border: 1px solid #444; cursor: crosshair; }
+  #view { image-rendering: pixelated; width: 512px; max-width: 100%; aspect-ratio: 1; border: 1px solid #444; cursor: crosshair; }
   .panel { background: #22252b; border: 1px solid #333; padding: 0.5rem 0.8rem; margin: 0.5rem 0; max-width: 34rem; }
   .panel > div { margin: 0.3rem 0; }
   button:disabled, select:disabled { opacity: 0.5; }
@@ -20,6 +20,10 @@
   #result { color: #ffd21f; font-weight: 600; min-height: 1.2em; }
   #log { font-family: ui-monospace, monospace; font-size: 0.9rem; max-height: 12rem; overflow-y: auto; }
   input[type=text] { width: 10rem; }
+  #battle, #views { display: none; }
+  body.three #battle { display: block; width: 100%; height: 70dvh; min-height: 16rem; touch-action: none; user-select: none; }
+  body.three #views { display: flex; gap: 0.3rem; margin: 0.3rem 0; }
+  body.three #view { width: 16rem; }
 </style>
 </head>
 <body>
@@ -29,6 +33,9 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
 <div class="panel" id="setup">
   <div>1. The folder <code>extracted_out/port/cpr</code> from <code>npm run assets</code>: <input type="file" id="folder" webkitdirectory></div>
   <div>2. Your <code>Ballerburg.exe</code>: <input type="file" id="exe" accept=".exe"></div>
+  <div>For the 3D picture, optional: the <code>Graphics</code> folder of the installed game:
+    <input type="file" id="graphics" webkitdirectory></div>
+  <div id="graphicsNote"></div>
   <div>Relay: <input type="text" id="relay"></div>
   <div>3. New room <input type="text" id="room" value="castle" maxlength="32"> on level <select id="level" disabled></select>
     for <select id="seats"><option>2</option><option>3</option><option>4</option></select> players
@@ -43,6 +50,8 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
 </div>
 <div id="status">Choose the cpr folder and Ballerburg.exe.</div>
 <div id="hud"></div>
+<canvas id="battle" tabindex="0" aria-label="3D view of the match. Drag to turn, right drag to move, wheel to zoom. Click your weapon, then a target."></canvas>
+<div id="views"><button id="lookMine">My castle</button> <button id="lookEnemy">Next enemy</button></div>
 <canvas id="view" width="512" height="512" tabindex="0"></canvas>
 <div class="panel">
   <div>Weapon: <select id="weapon" disabled></select> <button id="fire" disabled>Fire (Space)</button></div>
@@ -50,11 +59,16 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   <div>Buy: <select id="buy"></select> <button id="buyBtn" disabled>Buy</button> <button id="repair" disabled>Repair the most damaged</button></div>
 </div>
 <div id="result"></div>
+<div class="panel" id="sound"></div>
 <div class="panel" id="score" hidden></div>
 <div class="panel" id="log"></div>
 <script type="module">
   import { parseHmm } from '../src/levelFiles.js';
   import { levelToRgba, VIEW_SIZE } from '../src/levelView.js';
+  import { mountSounds } from '../src/soundPlayer.js';
+  import { GameFiles } from '../src/render/gameFiles.js';
+  import { BattleStage } from '../src/ui/battleStage.js';
+  import { mountGestures } from '../src/ui/viewGestures.js';
   import { readShotTables } from '../src/shotPhysics.js';
   import { CELL, loadCollisionTables } from '../src/collision.js';
   import { clampAim, headingToward } from '../src/aim.js';
@@ -87,6 +101,11 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   let link = null, client = null, player = null, picture = null;
   let aim = { heading: 2048, elevation: 418, power: 40 };
   let clock = 0, shownStatus = '';
+  const sounds = mountSounds($('sound'), $('folder'), $('exe'));
+  const gameFiles = new GameFiles(); // the 3D picture's files, from all three inputs
+  let stage = null, stageLevel = null, stageStarted = false;
+  let listening = false; // sounds and speech follow this match
+  let enemy = 0;
 
   $('relay').value = location.protocol.startsWith('http') ? `ws://${location.host}` : 'ws://127.0.0.1:8787';
   for (let l = 1; l <= 10; l++) $('cpuLevel').add(new Option(l, l, l === DEFAULT_SETUP.cpuLevel, l === DEFAULT_SETUP.cpuLevel));
@@ -97,6 +116,45 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
 
   const say = (text) => { $('status').textContent = text; };
   const ready = () => tables !== null && layoutDoc !== null && levels.length > 0;
+  const addGameFiles = (list) => gameFiles.add(list.map((f) => ({
+    path: relativeKey(f.webkitRelativePath || f.name),
+    read: async () => new Uint8Array(await f.arrayBuffer()),
+  })));
+
+  /** Loads the 3D picture of the match's level, when its files are all there. The map stays without them. */
+  async function loadThree(level) {
+    document.body.classList.remove('three');
+    stageLevel = null;
+    stageStarted = false;
+    stage?.leave();
+    if (gameFiles.missing().length > 0) return;
+    try {
+      stage ??= new BattleStage($('battle'), gameFiles);
+      if (!await stage.load(levelNumber(level))) return;
+      stageLevel = level;
+      document.body.classList.add('three');
+      startThree();
+    } catch (err) {
+      $('graphicsNote').textContent = `No 3D picture (${err.message}). The map still works.`;
+      console.warn(err);
+    }
+  }
+
+  /** Puts the running match on the loaded level; either of the two can be first. */
+  function startThree() {
+    if (stageStarted || stageLevel === null || stageLevel !== client?.sim?.data.level) return;
+    stageStarted = true;
+    stage.start(client.sim.game, client.seat);
+    draw();
+  }
+
+  $('graphics').addEventListener('change', async () => {
+    await addGameFiles([...$('graphics').files]);
+    const missing = gameFiles.missing();
+    $('graphicsNote').textContent = missing.length > 0 ? `For the 3D picture, still choose: ${missing.join('; ')}.` : '3D picture ready.';
+    if (client?.sim) await loadThree(client.sim.data.level);
+  });
+
   const buttons = () => {
     $('create').disabled = !ready() || client !== null;
     $('backRow').hidden = saved() === null || client !== null;
@@ -122,6 +180,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   $('folder').addEventListener('change', async () => {
     const picked = [...$('folder').files];
     if (picked.length === 0) return;
+    await addGameFiles(picked);
     files = new Map(picked.map((f) => [relativeKey(f.webkitRelativePath), f]));
     const manifests = new Map();
     for (const [key, f] of files) {
@@ -146,6 +205,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   $('exe').addEventListener('change', async () => {
     const f = $('exe').files[0];
     if (!f) return;
+    await addGameFiles([f]);
     const bytes = new Uint8Array(await f.arrayBuffer());
     tables = bytes[0] === 0x4d && bytes[1] === 0x5a ? readShotTables(bytes) : null;
     if (!tables) say('That file is not Ballerburg.exe.');
@@ -200,6 +260,9 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     picture.getContext('2d').putImageData(new ImageData(levelToRgba(parseHmm(gridBytes)), VIEW_SIZE, VIEW_SIZE), 0, 0);
     $('log').innerHTML = '';
     $('result').textContent = '';
+    listening = false;
+    sounds.matchLeft();
+    void loadThree(level);
     say('Connecting ...');
     const relay = $('relay').value;
     client = new NetClient({ send: (d) => link.send(d) }, (seed, n, state) => new LanSim(data, seed, n, state, setup));
@@ -219,6 +282,9 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
         if (!client.sim?.sim.over && !client.refused && !client.desync) say('Connection to the relay lost.');
         client = null;
         player = null;
+        stageStarted = false;
+        stage?.leave();
+        sounds.matchLeft();
         buttons(); // the status keeps saying why the connection ended
       },
     });
@@ -255,6 +321,10 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     if (client.sim !== before) {
       sessionStorage.setItem(SAVED, JSON.stringify({ relay: link.relay, seats: client.seats, setup: encodeSetup(client.sim.setup), ticket: client.ticket }));
       clock = performance.now();
+      sounds.matchStarted(client.sim.game, levelNumber(client.sim.data.level), client.seat);
+      listening = true;
+      stageStarted = false; // after a rejoin the match is a new object
+      startThree();
       if (!before) aim = currentAim(client.sim.game, weaponsOf(client.sim.game, client.seat)[0]?.slot, client.seat) ?? aim;
     }
     // Only when it changes, so that the answer to a button stays readable.
@@ -269,6 +339,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     if (!client?.sim) return;
     let stepped = false;
     while (more() && client.step()) {
+      stage?.run(1, () => {}); // the shot marks follow every tick
       player.update();
       stepped = true;
     }
@@ -282,6 +353,10 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
       $('log').prepend(div);
     }
     while ($('log').childElementCount > 60) $('log').lastElementChild.remove();
+    if (lan.sim.over && listening) {
+      listening = false;
+      sounds.matchOver();
+    }
     draw();
   }
 
@@ -316,8 +391,10 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     const weapon = list.find((w) => w.slot === slot());
     if (weapon && playing()) {
       ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
-      for (const [c, r] of preview(game, client.seat, weapon.slot, aim).cells) ctx.fillRect(c, r, 1, 1);
-    }
+      const path = preview(game, client.seat, weapon.slot, aim);
+      for (const [c, r] of path.cells) ctx.fillRect(c, r, 1, 1);
+      if (stage) stage.path = path.track;
+    } else if (stage) stage.path = undefined;
     const square = (x, z, size, colour) => {
       ctx.fillStyle = colour;
       ctx.fillRect(x / CELL + VIEW_CENTRE, z / CELL + VIEW_CENTRE, size / CELL, size / CELL);
@@ -354,7 +431,11 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     }
   }
 
-  const complain = (why) => { if (why) say(`Cannot do that: ${why}.`); };
+  const complain = (why) => {
+    if (!why) return;
+    sounds.error();
+    say(`Cannot do that: ${why}.`);
+  };
   const fire = () => { if (playing()) complain(player.fire(slot(), aim)); };
   function setAim(next) {
     aim = clampAim(next);
@@ -395,8 +476,43 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     }
   });
 
+  // ---- the 3D picture: choose a weapon or a target. Buying and repairing stay with the buttons. ----
+
+  mountGestures($('battle'), {
+    camera: () => stage?.camera,
+    hover() {},
+    tap(x, y) {
+      const { controls } = stage;
+      const hit = controls && stage.pickAt(x, y);
+      if (!hit || !playing()) return;
+      const tap = controls.tap(hit, slot());
+      if (tap.kind === 'weapon') {
+        $('weapon').value = String(tap.slot);
+        setAim(currentAim(client.sim.game, tap.slot, client.seat) ?? aim);
+      } else if (tap.kind === 'target') {
+        setAim(tap.aim);
+      }
+      draw();
+    },
+  });
+  $('lookMine').addEventListener('click', () => { if (stageStarted) stage.lookAtCastle(client.seat); });
+  $('lookEnemy').addEventListener('click', () => {
+    if (!stageStarted) return;
+    const others = client.sim.sim.castles.map((c, i) => i).filter((i) => i !== client.seat);
+    stage.lookAtCastle(others[enemy++ % others.length]);
+  });
+
+  let live = true; // the headless check draws its own frames
+  function frame() {
+    if (live && stageLevel !== null) stage.draw(Math.min(1, (performance.now() - clock) / (TICK_SECONDS * 1000)));
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
   // Scripted play for scripts/lan-smoke.cjs: the same calls the buttons make.
   window.ballerburgLan = {
+    three: () => (stageStarted ? { ...stage.counts(), track: sounds.track(), played: sounds.played.length } : null),
+    hold() { live = false; },
     state: () => (client?.sim
       ? { seat: client.seat, tick: client.ticks, over: client.sim.sim.over, hash: client.sim.hash(),
         lost: client.sim.sim.castles.map((c) => c.lost), desync: client.desync !== undefined }
