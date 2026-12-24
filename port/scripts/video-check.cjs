@@ -33,7 +33,7 @@ const server = http.createServer((req, res) => {
   };
   const gone = () => page.waitForSelector('#videoBox', { state: 'detached' });
 
-  await page.goto(`${origin}/web/menu.html`);
+  await page.goto(`${origin}/web/menu.html?plain`);
   await page.setInputFiles('#videos', videos);
   const intro = await playing();
   assert.deepEqual(intro, { width: 640, height: 360, seconds: 171 });
@@ -55,7 +55,7 @@ const server = http.createServer((req, res) => {
   await page.click('#start');
   const weapon = await playing();
   assert.equal(weapon.seconds, 8);
-  assert.ok(page.url().endsWith('menu.html'), 'the battle page opens after the clip');
+  assert.ok(new URL(page.url()).pathname.endsWith('menu.html'), 'the battle page opens after the clip');
   await page.click('#videoSkip');
   await page.waitForURL(/index\.html\?/);
   await page.waitForFunction(() => /videos folder/.test(document.getElementById('kept').textContent));

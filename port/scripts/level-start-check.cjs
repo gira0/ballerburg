@@ -31,7 +31,7 @@ const server = http.createServer((req, res) => {
     return tab;
   }
   const page = await newTab();
-  const menu = `http://127.0.0.1:${server.address().port}/web/menu.html`;
+  const menu = `http://127.0.0.1:${server.address().port}/web/menu.html?plain`;
   const missionsOf = (tab) => tab.locator('#campaigns button');
   const missions = missionsOf(page);
 

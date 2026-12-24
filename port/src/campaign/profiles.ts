@@ -13,6 +13,8 @@ export interface Profile {
   mask: number;
   /** Best time in units per mission index; lower is better. */
   best: Record<number, number>;
+  /** Number of the coat of arms, 0..15; the first one where it is missing (P8.4h). */
+  emblem?: number;
 }
 
 export interface Profiles {
@@ -46,10 +48,10 @@ export function saveProfiles(store: KeyValue, p: Profiles): void {
 }
 
 /** Adds a profile and selects it. */
-export function addProfile(p: Profiles, name: string): Profiles {
+export function addProfile(p: Profiles, name: string, emblem?: number): Profiles {
   if (p.list.length >= PROFILE_SLOTS) throw new Error('All ten profile slots are in use.');
   const trimmed = name.trim().slice(0, NAME_LENGTH) || 'Player';
-  return { list: [...p.list, { name: trimmed, mask: 0, best: {} }], active: p.list.length };
+  return { list: [...p.list, { name: trimmed, mask: 0, best: {}, ...(emblem === undefined ? {} : { emblem }) }], active: p.list.length };
 }
 
 export function selectProfile(p: Profiles, i: number): Profiles {
