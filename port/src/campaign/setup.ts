@@ -6,11 +6,12 @@
 import type { CastleDoc, CastleStart } from '../castles.js';
 import { matchGravity } from '../aim.js';
 import { START_TAX } from '../sim/economy.js';
-import type { CastleSetup, SimRules } from '../sim/state.js';
+import { TYPE_FARM, type CastleSetup, type SimRules } from '../sim/state.js';
 import { isWeapon } from '../sim/tables.js';
-import { allowance, moneyFactor, msvcRand, plateauIndex, plateauWords, thinPlateau, type Mode, type Slot } from './freePlay.js';
+import { allowance, limitBits, moneyFactor, msvcRand, plateauIndex, plateauWords, thinPlateau, type Mode, type Slot } from './freePlay.js';
 import { hotSeatPlan, hotSeatQuery, parseHotSeat, type HotSeatChoice } from './hotSeat.js';
 import { FREE_CHAPTER, TUTORIAL_CHAPTER } from './goals.js';
+import { ownAllowance, ownMode, ownQuery, ownRecord, parseOwn, type OwnRules } from './ownRules.js';
 import { NO_PLATEAU, PALACE_BIT, SIDES, parseLevelRecord, type LevelRecord } from './levelRecord.js';
 import { recordName, stageCount, type Mission } from './missions.js';
 import { freeRecordFile, missionFiles, plateauFile } from './userRecords.js';
@@ -33,6 +34,8 @@ export type Choice =
     readonly queen?: number;
     /** The queen of the first opponent, undefined for a random one. */
     readonly rivalQueen?: number;
+    /** The rules of the tab Frei; they decide mode, enemies, level and queen as well (ownRules.ts). */
+    readonly own?: OwnRules;
   };
 
 /** The user's own files that a level needs. */
@@ -157,20 +160,12 @@ function shuffledSlots(draw: number): number[] {
   return out;
 }
 
-/** Research bits of the weapon limit (0x42a490): fixed in Action and Schnellspiel, else by the computer's level. */
-function limitBits(mode: Mode, level: number, startWeapons: number): number {
-  if (mode < 2) return 0x40000;
-  const byLevel = level < 3 ? 2 : level < 5 ? 3 : level < 7 ? 4 : level < 8 ? 6 : 8;
-  const n = Math.max(byLevel, startWeapons);
-  return (n > 2 ? 0x10000 : 0) | (n > 3 ? 0x20000 : 0) | (n > 4 ? 0x40000 : 0) | (n > 6 ? 0x80000 : 0);
-}
-
 /** The landscape of a free-play match: the chosen one or a random one. */
 export const freeMap = (choice: Extract<Choice, { kind: 'free' }>, draw: number): number =>
   choice.map ?? RANDOM_MAPS[draw % RANDOM_MAPS.length]!;
 
 async function planFree(choice: Extract<Choice, { kind: 'free' }>, source: LevelSource, seed: number): Promise<LevelPlan> {
-  const { mode, enemies, cpuLevel } = choice;
+  const { mode, enemies, cpuLevel, own } = choice;
   const rand = msvcRand(seed);
   const path = freeRecordFile(source.files, mode);
   if (path === undefined) throw new Error('The level record of this mode is not in the folder.');
@@ -179,21 +174,22 @@ async function planFree(choice: Extract<Choice, { kind: 'free' }>, source: Level
   const slots = shuffledSlots(rand()).slice(0, enemies + 1);
   const human = slots[0]!;
   const last = enemies > 1 ? slots.at(-1)! : -1;
-  const factor = moneyFactor(mode, enemies);
+  const factor = own ? 1 : moneyFactor(mode, enemies);
   const per = <T>(f: (side: number) => T): T[] => Array.from({ length: SIDES }, (_, side) => f(side));
   const present = per((side) => slots.includes(side));
-  const queens = per((side) => (side === human ? choice.queen : side === slots[1] ? choice.rivalQueen : undefined) ?? rand() & 3);
+  const wanted = own ? own.players.map((p) => p.queen) : [choice.queen, choice.rivalQueen];
+  const queens = per((side) => wanted[slots.indexOf(side)] ?? rand() & 3);
   const lists = per((side) => (present[side] ? plateauIndex(mode, rand()) : NO_PLATEAU));
   const kinds = per(() => rand() % 3);
   const gravity = matchGravity(rand());
   const pieces: Piece[][] = [];
   for (const side of slots) {
-    pieces[side] = piecesOf(thinPlateau(await plateau(source, lists[side]!), mode, allowance(mode, enemies, side !== human), rand, queens[side]));
+    pieces[side] = piecesOf(thinPlateau(await plateau(source, lists[side]!), mode, own ? ownAllowance(own) : allowance(mode, enemies, side !== human), rand, queens[side]));
   }
   // The game writes its choices into the record and starts the level from there; so does the port.
   const money = (values: readonly number[]) => per((side) => Math.trunc(values[side]! * (side === human ? factor : 1)));
   const foes = per((side) => slots.reduce((mask, other) => ((side === human) === (other === human) ? mask : mask | (1 << other)), 0));
-  const rec: LevelRecord = {
+  const byMode: LevelRecord = {
     ...base,
     map, human, gravity, present, plateau: lists,
     queen: queens,
@@ -213,6 +209,8 @@ async function planFree(choice: Extract<Choice, { kind: 'free' }>, source: Level
     research: per((side) => (base.research[queens[side]!]!
       | limitBits(mode, side === human ? 0 : cpuLevel, pieces[side]?.filter(([type]) => isWeapon(type)).length ?? 0)) >>> 0),
   };
+  const farms = per((side) => pieces[side]?.filter(([type]) => type === TYPE_FARM).length ?? 0);
+  const rec = own ? ownRecord(own, byMode, slots, farms) : byMode;
   return {
     choice, map, gravity,
     castles: withHumanFirst(human, present).map((side) => setupOf(rec, side, startOf(source.castles, map, side), pieces[side]!, kinds[side]!)),
@@ -229,6 +227,11 @@ export const planLevel = (choice: Choice, source: LevelSource, seed: number): Pr
     : choice.kind === 'tutorial' ? planTutorial(choice, source)
     : choice.kind === 'hotseat' ? hotSeatPlan(choice, (free) => planFree(free, source, seed)) : planFree(choice, source, seed));
 
+/** The choice of a match by own rules. */
+export const ownChoice = (own: OwnRules, map?: number): Choice => ({
+  kind: 'free', mode: ownMode(own), enemies: own.players.length - 1, cpuLevel: own.players[1]!.level, own, ...(map !== undefined && { map }),
+});
+
 // ---- the choice in a link ----
 
 /** Query of the battle page for a choice, for example `mission=1_3` or `mode=2&enemies=3&cpu=5`. */
@@ -236,6 +239,7 @@ export function choiceQuery(c: Choice): string {
   if (c.kind === 'mission') return `mission=${c.mission.chapter}_${c.mission.level}`;
   if (c.kind === 'tutorial') return `tutorial=${c.tutorial}`;
   if (c.kind === 'hotseat') return hotSeatQuery(c);
+  if (c.own) return new URLSearchParams({ ...ownQuery(c.own), ...(c.map !== undefined && { map: String(c.map) }) }).toString();
   const q = new URLSearchParams({ mode: String(c.mode), enemies: String(c.enemies), cpu: String(c.cpuLevel) });
   if (c.map !== undefined) q.set('map', String(c.map));
   if (c.queen !== undefined) q.set('queen', String(c.queen));
@@ -255,9 +259,14 @@ export function parseChoice(search: string): Choice | undefined {
     const n = Number(text);
     return /^\d+$/.test(text) && n >= low && n <= high ? n : undefined;
   };
+  const chosenMap = within('map', 0, FREE_MAPS.length - 1);
+  if (q.has('rules')) {
+    const own = parseOwn(q.get('rules')!, q.get('players') ?? '');
+    return own && ownChoice(own, chosenMap);
+  }
   const mode = within('mode', 0, 3), enemies = within('enemies', 1, 3), cpuLevel = within('cpu', 1, CPU_LEVELS);
   if (mode === undefined || enemies === undefined || cpuLevel === undefined) return undefined;
-  const map = within('map', 0, FREE_MAPS.length - 1), queen = within('queen', 0, 3);
+  const map = chosenMap, queen = within('queen', 0, 3);
   return {
     kind: 'free', mode: mode as Mode, enemies, cpuLevel,
     ...(map !== undefined && { map }), ...(queen !== undefined && { queen }),

@@ -6,12 +6,12 @@ import type { CollisionTables } from '../collision.js';
 import { giveGold, isOver, newLevelGame, setTax, sideName, status, type Game, type OrderResult } from '../play.js';
 import type { ShotTables } from '../shotPhysics.js';
 import { TAX_STEP, levelNow } from '../sim/economy.js';
-import { TICK_SHIFT } from '../turns.js';
 import { FREE_CHAPTER_LEVELS } from './freePlay.js';
 import { describeGoals } from './goals.js';
 import { CAMPAIGNS, LEVELS, isUnlocked } from './missions.js';
 import { hotSeatGoals, playerNames } from './hotSeat.js';
 import { loadProfiles, recordWin, saveProfiles, type KeyValue } from './profiles.js';
+import { keepRecords } from './records.js';
 import { parseChoice, planLevel, type Choice, type LevelPlan, type LevelSource } from './setup.js';
 import { entryFiles } from './userRecords.js';
 
@@ -31,6 +31,7 @@ export function choiceName(c: Choice): string {
   if (c.kind === 'mission') return `${CAMPAIGNS[c.mission.chapter - 1]}, mission ${c.mission.level}`;
   if (c.kind === 'tutorial') return `Tutorial ${c.tutorial}`;
   if (c.kind === 'hotseat') return `HotSeat, ${FREE_CHAPTER_LEVELS[c.mode].name}`;
+  if (c.own) return `Your own rules (${FREE_CHAPTER_LEVELS[c.mode].name}) against ${c.enemies}`;
   return `${FREE_CHAPTER_LEVELS[c.mode].name} against ${c.enemies} (level ${c.cpuLevel})`;
 }
 
@@ -114,7 +115,7 @@ export function mountLevel(
       shownStage = -1;
       return;
     }
-    const { people, tax: percent, tick } = status(game);
+    const { people, tax: percent } = status(game);
     tax.textContent = `People ${people} of ${sim.castles[game.me]!.wealth.peopleRoom}, tax ${percent}%. `;
     if (fresh) {
       shownStage = sim.stage;
@@ -139,8 +140,11 @@ export function mountLevel(
     }
     if (rec && choice && isOver(game) && saved !== game) {
       saved = game;
-      outcome.textContent = sim.castles[game.me]!.lost ? '' : keepWin(store, choice, tick >> TICK_SHIFT);
-      if (!sim.castles[game.me]!.lost) won?.(choice);
+      const { me } = game, victory = !sim.castles[me]!.lost;
+      outcome.textContent = victory ? keepWin(store, choice, sim.tally.castles[me]!.time) : '';
+      // The records (P8.5fh). In HotSeat the medals go to the player on turn, who is the one the round is judged for.
+      keepRecords(store, sim, me, (i) => sideName(game, i), choice.kind === 'hotseat' ? choice.players[me] : undefined);
+      if (victory) won?.(choice);
     }
   }
 

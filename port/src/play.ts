@@ -235,6 +235,14 @@ function stepsOf(castle: SimCastle, w: SimWeapon, aim: Aim): { heading: number; 
   };
 }
 
+/** Heading (1/4096 turns) and elevation steps a weapon will turn to for the page's aim. */
+export function weaponSteps(g: Game, slot: number, aim: Aim, side = g.me): { heading: number; elevation: number } | undefined {
+  const castle = castleOf(g, side), w = castle.weapons[slot];
+  if (!w || w.flight) return undefined;
+  const { heading, elevation } = stepsOf(castle, w, aim);
+  return { heading: stepHeading(heading, castle.start.type), elevation };
+}
+
 /** Aim that a weapon really takes for the page's aim: whole steps, elevation within its limits. */
 export function weaponAim(g: Game, slot: number, aim: Aim, side = g.me): Aim {
   const castle = castleOf(g, side);
@@ -338,9 +346,10 @@ const REASONS: Readonly<Record<Refusal | 'turn', string>> = {
   intact: 'It is not damaged.', reloading: 'The weapon is reloading.', turning: 'The weapon is turning.',
   power: 'The power must be 1 to 255.', known: 'That is known already.', rain: 'Gunpowder does not fire in the rain.',
   flying: 'The zeppelin is still on its way.', 'no bomb': 'The zeppelin has no bomb on board.',
+  night: 'Not at night.',
   'no tower': 'You need a Magierturm.', resting: 'Your magician is resting.', researching: 'Your magician is researching.',
   unlearnt: 'Your magician has not learnt that spell.', 'wrong queen': 'Only another queen grants that spell.',
-  'bad target': 'Choose an enemy castle.', 'too early': 'It is too early to attack.',
+  'bad target': 'Choose an enemy castle.', 'too early': 'It is too early to attack.', 'too late': 'The time for that is over in this match.',
   'not ready': 'Another research has to come first.', 'nothing to cancel': 'No research is running.',
   'not offered': 'The magician cannot learn that now.', 'nothing to learn': 'There is nothing left to learn.',
 };

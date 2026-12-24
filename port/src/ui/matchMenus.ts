@@ -1,6 +1,7 @@
 // The magic and research menus as panels of the match page (P8.3rd, P8.3qg). What they show is in magicMenu.ts and researchMenu.ts.
 import { isOver, type Game, type OrderResult } from '../play.js';
 import { magicView, pressMagic } from './magicMenu.js';
+import { SPELLS } from '../spells.js';
 import { MenuRows } from './menuRows.js';
 import { pressResearch, researchView } from './researchMenu.js';
 
@@ -8,6 +9,8 @@ export interface MenuPage {
   game(): Game | null;
   /** Shows the player why an order was refused, or what was done. */
   answer(result: OrderResult, done: string): void;
+  /** The menu offers a spell for a castle to choose: the look from the magic tower goes there (P8.4i). Undefined: no more. */
+  aimMagic?(rival: number | undefined): void;
 }
 
 export interface MatchMenus {
@@ -25,13 +28,16 @@ class Panel {
   readonly rows: MenuRows;
   readonly extra: HTMLElement;
 
-  constructor(readonly box: HTMLElement, readonly toggle: HTMLButtonElement, title: string, press: (key: string) => void) {
+  constructor(readonly box: HTMLElement, readonly toggle: HTMLButtonElement, title: string, press: (key: string) => void, closed: () => void) {
     const head = element('div', box);
     head.className = 'head';
     element('strong', head).textContent = title;
     const close = element('button', head);
     close.textContent = 'Close';
-    close.addEventListener('click', () => this.open(false));
+    close.addEventListener('click', () => {
+      this.open(false);
+      closed();
+    });
     this.state = element('div', box);
     this.extra = element('div', box);
     this.extra.hidden = true;
@@ -68,8 +74,8 @@ export function mountMenus(
   };
   const goal = document.createElement('select');
   const target = (): number | undefined => (goal.value === '' ? undefined : Number(goal.value));
-  const magic = new Panel(boxes.magic, boxes.magicButton, 'Magic', (key) => act((g) => pressMagic(g, key, target())));
-  const research = new Panel(boxes.research, boxes.researchButton, 'Research', (key) => act((g) => pressResearch(g, key)));
+  const magic = new Panel(boxes.magic, boxes.magicButton, 'Magic', (key) => act((g) => pressMagic(g, key, target())), () => refresh());
+  const research = new Panel(boxes.research, boxes.researchButton, 'Research', (key) => act((g) => pressResearch(g, key)), () => refresh());
   const label = element('label', magic.extra);
   label.append('Target: ', goal);
   goal.addEventListener('change', refresh);
@@ -86,6 +92,13 @@ export function mountMenus(
     magic.extra.hidden = targets.length < 2;
   }
 
+  let looking: number | undefined;
+  function look(rival: number | undefined): void {
+    if (rival === looking) return;
+    looking = rival;
+    page.aimMagic?.(rival);
+  }
+
   function refresh(): void {
     const game = page.game();
     const playing = game !== null && !isOver(game) && !game.match.sim.castles[game.me]!.lost ? game : undefined;
@@ -97,6 +110,8 @@ export function mountMenus(
     }
     magic.show(view);
     research.show(playing && researchView(playing));
+    const directed = view?.rows.some((r) => SPELLS.some((s) => s.target === 'directed' && String(s.id) === r.key));
+    look(magic.isOpen && directed ? target() : undefined);
   }
 
   for (const [panel, other] of [[magic, research], [research, magic]] as const) {
@@ -106,5 +121,10 @@ export function mountMenus(
       refresh();
     });
   }
-  return { refresh, close: () => { magic.open(false); research.open(false); } };
+  const close = (): void => {
+    magic.open(false);
+    research.open(false);
+    look(undefined);
+  };
+  return { refresh, close };
 }
