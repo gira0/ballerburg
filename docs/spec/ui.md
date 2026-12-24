@@ -23,7 +23,7 @@ Evidence: [notes/P5.1-ui-layout.md](../../notes/P5.1-ui-layout.md). Numbers: `py
 ([notes/P8.5f](../../notes/P8.5f-menus-campaign-modes.md)).
 
 - With the user's cpr folder and `Ballerburg.exe` the page shows the game's own menus: every drawing call and hit area equals the
-  emulated original's in 195 scenes, for mouse, touch and keys ([notes/P8.4h](../../notes/P8.4h-original-menus.md); numbers:
+  emulated original's in 200 scenes, for mouse, touch and keys ([notes/P8.4h](../../notes/P8.4h-original-menus.md); numbers:
   `python3 -I tools_src/menu_paint.py`). HotSeat, medals, records, best times, credits, own rules and option values are off (P8.4ha).
   Without the files, or with `menu.html?plain`, the plain page stays.
 - Level 1 of each campaign is open; winning level n opens n + 1. Locked levels are left out of the list
