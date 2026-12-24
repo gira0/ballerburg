@@ -64,5 +64,6 @@ All rules here are ported (`port/src/cpuPlanner.ts`) and equal the original func
 ## Unverified or open
 - The doubled blast damage to the palace at alarm level 2 and the planner's period are ported from the disassembly only.
 - The time gate (side byte times 60 against tick >> 4) has no unit confirmed at runtime.
-- Why the landing shift of the port is smaller than the game's (P8.3mf), and the source of the steep shots in the statistics.
+- The source of the steep shots in the statistics. The large landing shift of the game comes from target cell changes between salvos
+  ([P8.3mf](../../notes/P8.3mf-cpu-target-changes.md)); with the same target it is 240 to 370 units at levels 5 and 10.
 - Levels 2 to 4 and 6 to 9 have no statistics.
