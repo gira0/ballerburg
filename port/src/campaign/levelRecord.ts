@@ -61,6 +61,8 @@ export interface LevelRecord {
   repairMinutes: number;
   /** +0xee, +0xf0, +0xf1: direction the wind starts with, its strength 0..8 and how often it turns 0..5 (0x411f20). */
   wind: WindSetting;
+  /** +0xf5: time of day, dayTime.ts DAY_TIME. */
+  dayTime: number;
   /** +0x100, per side in units of ten seconds: no shot and no spell before. */
   attackStart: number[];
   /** +0x104: minutes in which computer castles neither fire nor use magic, unless somebody attacks first (sim/truce.ts). */
@@ -115,6 +117,7 @@ export function parseLevelRecord(bytes: Uint8Array): LevelRecord {
     buildMinutes: u8(0xfd),
     repairMinutes: u8(0xfe),
     wind: { angle: v.getInt16(0xee, true), strength: u8(0xf0), change: u8(0xf1) },
+    dayTime: u8(0xf5),
     attackStart: four((i) => u8(0x100 + i)),
     truceMinutes: u8(0x104),
     chooseMinutes: u8(0x105),
