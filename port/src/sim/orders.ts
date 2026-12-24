@@ -24,6 +24,7 @@ import {
 import { BALL_DELAY, ELEVATION_RANGE, RELOAD, SHOT_COST, SHOT_GOLD_SHARE, WEAPON_COST, isWeapon, of } from './tables.js';
 import { countShot } from './tally.js';
 import { endTruce, tooEarlyToFire } from './truce.js';
+import { tooLateToBuild, tooLateToRepair } from './workTimes.js';
 
 export type Order =
   /** A building or weapon with its grid corner at (b, c). */
@@ -53,7 +54,7 @@ export type Order =
 /** Why an order was refused. */
 export type Refusal =
   | 'over' | 'lost' | 'malformed' | 'mode' | 'unknown type' | 'limit' | 'no place' | 'gold' | 'missing' | 'busy'
-  | 'intact' | 'reloading' | 'turning' | 'power' | 'known' | 'not ready' | 'rain' | MagicRefusal;
+  | 'intact' | 'reloading' | 'turning' | 'power' | 'known' | 'not ready' | 'rain' | 'too late' | MagicRefusal;
 
 /** Queue records with this bit in the key survive the removal of their cell (0x4077d0). */
 export const KEY_PROTECTED = 0x40;
@@ -136,6 +137,7 @@ function build(sim: Sim, owner: number, o: Extract<Order, { k: 'build' }>): Refu
   const cost = price(type);
   if (cost === undefined) return 'unknown type';
   if (sim.inputs.rules.action || !allowed(sim, castle, type)) return 'mode';
+  if (tooLateToBuild(sim, castle)) return 'too late';
   const weapon = isWeapon(type);
   if (weapon) {
     if (castle.liveWeapons + pending(sim, owner, countsAsWeapon) >= castle.weaponCap) return 'limit';
@@ -177,6 +179,7 @@ function repair(sim: Sim, owner: number, index: number): Refusal | undefined {
   const cell = castle.cells[index];
   if (cell === undefined) return 'missing';
   if (sim.inputs.rules.action) return 'mode';
+  if (tooLateToRepair(sim, castle)) return 'too late';
   if (cell.durability >= fullDurability(cell.type) && (cell.flags & CELL_BUILDING) === 0) return 'intact';
   const offer = repairOffer(castle, index);
   if (offer === undefined || cell.demolished) return 'busy';

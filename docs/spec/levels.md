@@ -33,6 +33,11 @@
   a step says at most four hints, the last one opens the help card, and the card's button after step 0x0a leads to the next tutorial. No
   round check and no comments. Static reading, playable in the port ([P8.5g](../../notes/P8.5g-tutorials.md)).
 
+- Freies Spiel with own rules ("Frei"): the options page fills the record of Taktik or Strategie (0x49d9f0), with the same rights for all
+  sides, and money and team per player. Static reading, playable in the port ([P8.5fb](../../notes/P8.5fb-own-rules-page.md)).
+- The minutes +0xfd and +0xfe of a record end building and repairs for the person as well as for computer castles
+  ([P8.5fb](../../notes/P8.5fb-own-rules-page.md)). Static reading.
+
 ## Unverified or open
 - The height lookup is not part of the golden vectors ([P7.3b](../../notes/P7.3b-terrain-seeds-ai-stats.md)).
 - Start values, goals and permissions of the 324-byte level records are decoded

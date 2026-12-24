@@ -29,6 +29,7 @@ export interface LevelPage {
 export function choiceName(c: Choice): string {
   if (c.kind === 'mission') return `${CAMPAIGNS[c.mission.chapter - 1]}, mission ${c.mission.level}`;
   if (c.kind === 'tutorial') return `Tutorial ${c.tutorial}`;
+  if (c.own) return `Your own rules (${FREE_CHAPTER_LEVELS[c.mode].name}) against ${c.enemies}`;
   return `${FREE_CHAPTER_LEVELS[c.mode].name} against ${c.enemies} (level ${c.cpuLevel})`;
 }
 
