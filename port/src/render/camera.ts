@@ -1,0 +1,98 @@
+// Camera of the 3D view (P8.4f): circles a point on the ground. Render units, y down; free of the DOM.
+import { HALF } from './terrainMesh.js';
+
+type V3 = readonly [number, number, number];
+/** Ground height (y, down) at x, z. */
+export type Ground = (x: number, z: number) => number;
+
+const FIELD_OF_VIEW = Math.PI / 4;
+const NEAR = 2, FAR = 14000;
+const MIN_PITCH = 0.03, MAX_PITCH = 1.5;
+const MIN_DISTANCE = 25, MAX_DISTANCE = 2600;
+/** The eye stays this far above the ground. */
+const CLEARANCE = 6;
+
+const clamp = (v: number, low: number, high: number): number => Math.min(high, Math.max(low, v));
+
+export class OrbitCamera {
+  x = 0;
+  z = 0;
+  /** 0 looks along +z. */
+  yaw = 0;
+  /** Angle below the horizon. */
+  pitch = 0.45;
+  distance = 1500;
+
+  constructor(private readonly ground: Ground) {}
+
+  lookAt(x: number, z: number, distance = this.distance): void {
+    this.x = clamp(x, -HALF, HALF);
+    this.z = clamp(z, -HALF, HALF);
+    this.distance = clamp(distance, MIN_DISTANCE, MAX_DISTANCE);
+  }
+
+  turn(yaw: number, pitch: number): void {
+    this.yaw = (this.yaw + yaw) % (2 * Math.PI);
+    this.pitch = clamp(this.pitch + pitch, MIN_PITCH, MAX_PITCH);
+  }
+
+  /** Factor below 1 goes nearer. */
+  zoom(factor: number): void { this.lookAt(this.x, this.z, this.distance * factor); }
+
+  /** Moves the point looked at, as a share of the visible height: right and forward along the ground. */
+  pan(right: number, forward: number): void {
+    const step = 2 * Math.tan(FIELD_OF_VIEW / 2) * this.distance;
+    const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
+    this.lookAt(this.x + step * (right * c + forward * s), this.z + step * (forward * c - right * s));
+  }
+
+  private forward(): V3 {
+    const c = Math.cos(this.pitch);
+    return [c * Math.sin(this.yaw), Math.sin(this.pitch), c * Math.cos(this.yaw)];
+  }
+
+  eye(): V3 {
+    const f = this.forward();
+    const x = this.x - f[0] * this.distance, z = this.z - f[2] * this.distance;
+    const y = this.ground(this.x, this.z) - f[1] * this.distance;
+    // Off the map there is no ground, only the backdrop.
+    const inside = Math.abs(x) <= HALF && Math.abs(z) <= HALF;
+    return [x, inside ? Math.min(y, this.ground(x, z) - CLEARANCE) : y, z];
+  }
+
+  /** Directions of the picture's right and lower edge in the world, for the eye's real direction of view. */
+  private frame(eye: V3): { forward: V3; right: V3; down: V3 } {
+    const d: V3 = [this.x - eye[0], this.ground(this.x, this.z) - eye[1], this.z - eye[2]];
+    const n = Math.hypot(...d);
+    const f: V3 = [d[0] / n, d[1] / n, d[2] / n];
+    const right: V3 = [Math.cos(this.yaw), 0, -Math.sin(this.yaw)];
+    const down: V3 = [f[1] * right[2] - f[2] * right[1], f[2] * right[0] - f[0] * right[2], f[0] * right[1] - f[1] * right[0]];
+    return { forward: f, right, down };
+  }
+
+  axes(): { right: V3; down: V3 } { return this.frame(this.eye()); }
+
+  /**
+   * Column-major clip matrix. The game's axes (x right, y down, z forward) turn into WebGL's (y up, z back) without
+   * mirroring.
+   */
+  matrix(aspect: number): Float32Array {
+    const eye = this.eye();
+    const { forward: f, right, down } = this.frame(eye);
+    const dot = (a: V3): number => a[0] * eye[0] + a[1] * eye[1] + a[2] * eye[2];
+    const sy = 1 / Math.tan(FIELD_OF_VIEW / 2), sx = sy / aspect;
+    const a = (FAR + NEAR) / (FAR - NEAR), b = (-2 * FAR * NEAR) / (FAR - NEAR);
+    const out = new Float32Array(16);
+    for (let k = 0; k < 3; k++) {
+      out[4 * k] = sx * right[k]!;
+      out[4 * k + 1] = -sy * down[k]!;
+      out[4 * k + 2] = a * f[k]!;
+      out[4 * k + 3] = f[k]!;
+    }
+    out[12] = -sx * dot(right);
+    out[13] = sy * dot(down);
+    out[14] = b - a * dot(f);
+    out[15] = -dot(f);
+    return out;
+  }
+}
