@@ -51,6 +51,10 @@ Evidence, addresses and commands: [P8.4f](../../notes/P8.4f-battle-view-3d.md) (
   ([P8.4fn](../../notes/P8.4fn-spell-clouds.md)).
 - Night sky: 1023 stars that fade with the hour, and the moon.
 
+- Camera: each screen has a view of its own (castle, placing, weapon, impact, zeppelin, magic tower), with a glide of one second
+  between them. Half the picture is .5 wide and .375 high at distance 1. Places, limits and speeds:
+  [P8.4i](../../notes/P8.4i-camera.md). Emulated, and equal in the port.
+
 ## Port
 - `GameFiles` finds the three inputs in the folders the user picks. `loadLevel`, `levelCastles` and `loadCastles` give
   plain data, `BattleView` draws it. None of them knows the match code; a match is turned into models by
@@ -61,10 +65,12 @@ Evidence, addresses and commands: [P8.4f](../../notes/P8.4f-battle-view-3d.md) (
 - `MatchEffects` turns match events and ticks into particles, flashes and craters; `EffectLayer` draws them. It has random
   numbers of its own and never changes the match.
 - `MatchNature` turns the match into hour, wind, clouds and burnt trees; `DayClock` (`dayTime.ts`) counts the day.
-- Checks: `port/scripts/render-texture-check.mjs` (texture ids) and `port/scripts/view3d-check.cjs` (28 levels drawn),
+- `gameCamera.ts` holds the game's camera views, `ui/gameViews.ts` chooses among them and the port's free view (`OrbitCamera`).
+- Checks: `port/scripts/camera-view-check.cjs` (views on the match page), `port/scripts/render-texture-check.mjs` (texture ids) and `port/scripts/view3d-check.cjs` (28 levels drawn),
   `port/scripts/match-day-check.cjs` (a day and a night mission in the match).
 
 ## Open
+- The camera views were not compared with the running game (P8.4ia).
 - Only exception of the texture check: id 0 on some faces of the zeppelin's gondola. It is drawn untextured.
 - Unverified against the running game (P8.4ff): the mirror direction of shiny parts, the drawing order of clouds and
   backdrop, and that the picture is not mirrored left to right.
