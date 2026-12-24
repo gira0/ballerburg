@@ -40,6 +40,9 @@ What exists:
 - `web/menu.html`, `src/campaign/`: players, the 32 missions and the free play. Start opens the battle page with the chosen level;
   a won mission opens the next one (`notes/P8.5fa-play-missions-and-modes.md`). `scripts/level-start-check.cjs` starts every
   mission and mode from the menu headless. Same arguments as `play-smoke.cjs`.
+- `src/campaign/tutorial.ts`, `src/campaign/tutorialPage.ts`: the three tutorials, from the menu, with the tasks, help cards and hints of
+  your own files (`notes/P8.5g-tutorials.md`). `node scripts/tutorial-check.cjs <cpr folder> <Graphics folder> <Ballerburg.exe> <Sound folder>`
+  plays all three headless to their end cards.
 - `src/videos.ts`, `src/videoPlayer.ts`: the intro, the weapon clips at the start of a mission and the film at the end of a
   campaign, from `extracted_out/port/videos`, which `npm run assets` writes with ffmpeg (`notes/P8.4g-videos.md`).
   `node scripts/video-check.cjs ../extracted_out/port/videos` checks them headless.

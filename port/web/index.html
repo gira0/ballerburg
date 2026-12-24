@@ -81,6 +81,22 @@
   body.touch .menu button, body.touch .menu select { min-height: 44px; font-size: 1rem; touch-action: manipulation; }
   @media (orientation: landscape) and (max-height: 500px) { body.touch .menu { right: 19.5rem; bottom: 0.5rem; width: 18rem; max-height: calc(100dvh - 1rem); } }
   body.touch .key { display: none; }
+  /* Tutorials (P8.5g): the task of the step and its help card. */
+  #tutorial { display: flex; gap: 0.6rem; align-items: center; margin: 0.5rem 0; max-width: 40rem; }
+  body.three #tutorial { position: absolute; top: 3.2rem; left: 0.5rem; right: 11rem; margin: 0; padding: 0.4rem 0.6rem; background: #22252bd9;
+    border: 1px solid #555; border-radius: 4px; }
+  body.three.touch #tutorial { top: 7rem; right: 0.5rem; }
+  #tutorialHere { font-size: 0.9rem; color: #c3c7cf; }
+  #tutorialHelp { flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; margin: 0; font-size: 1.4rem; font-weight: 700; }
+  #tutorialHelp.flash { background: #ffd21f; color: #1b1d22; animation: flash 1s steps(2, jump-none) infinite alternate; }
+  @keyframes flash { to { background: #8a7420; } }
+  @media (prefers-reduced-motion: reduce) { #tutorialHelp.flash { animation: none; } }
+  #tutorialCard { background: #22252b; color: inherit; border: 1px solid #555; border-radius: 6px; width: min(44rem, calc(100vw - 4rem));
+    max-height: calc(100dvh - 4rem); box-sizing: border-box; overflow-y: auto; }
+  #tutorialCard h2 { font-size: 1.2rem; margin-top: 0; }
+  #tutorialCard button { min-height: 44px; font-size: 1rem; }
+  #tutorialPicture { max-width: 100%; }
+  #tutorialText { white-space: pre-line; }
   body.touch #fire { background: #b3261e; color: #fff; border: 1px solid #e0524c; border-radius: 4px; }
   /* The game's battle screen (P8.4fh), over the 3D picture on screens with a mouse that are large enough. */
   #hudBtn { display: none; }
@@ -163,6 +179,7 @@ Files are read here in your browser and never uploaded.<br>
     <button id="toTop">Menu</button>
     <button id="hudBtn">Game screen</button>
   </div>
+  <div id="tutorial" hidden></div>
   <div id="news" role="status"></div>
 </div>
 <div id="hud"></div>
@@ -226,7 +243,7 @@ buttons to adjust, then tap Fire.</p>
   import { CELL } from '../src/collision.js';
   import { VIEW_CENTRE } from '../src/castles.js';
   import { PALACE_TYPE } from '../src/match.js';
-  import { isBall } from '../src/sim/state.js';
+  import { isBall, weaponCentre } from '../src/sim/state.js';
   import { TICK_SECONDS } from '../src/sounds.js';
   import { AIM_KEYS, HoldRepeat, clickFires, stepAim } from '../src/touch.js';
   import {
@@ -238,6 +255,7 @@ buttons to adjust, then tap Fire.</p>
   import { mountVideos } from '../src/videoPlayer.js';
   import { chapterEndClip } from '../src/videos.js';
   import { mountLevel } from '../src/campaign/page.js';
+  import { mountTutorial } from '../src/campaign/tutorialPage.js';
   import { mountScore } from '../src/campaign/scorePanel.js';
   import { airTargets } from '../src/sim/airTargets.js';
   import { keepFiles } from '../src/fileShelf.js';
@@ -290,6 +308,12 @@ buttons to adjust, then tap Fire.</p>
     setTimeout(async () => { sounds.film(true); await videos.play(clip); sounds.film(false); });
   });
   $('chosenLevel').hidden = location.search === '';
+  const degrees = (turns) => (((turns * 360) % 360) + 360) % 360;
+  const tutorial = mountTutorial({ // P8.5g
+    panel: $('tutorial'), exeInput, search: location.search, slot: () => slot(), aim: () => degrees(aim.heading / 4096),
+    look: () => (three() && stage?.camera ? degrees(stage.camera.yaw / (2 * Math.PI)) : undefined),
+    say: (clip) => sounds.speech.say(clip), open: (href) => shelf.open(href),
+  });
   const score = mountScore($('score')); // P8.5ff
   const gameFiles = new GameFiles(); // the 3D picture's files, from all three inputs
   let stage = null; // the 3D picture (battleStage.ts), null until its files are there
@@ -487,8 +511,10 @@ buttons to adjust, then tap Fire.</p>
 
   /** Shows the battle screen while a match is on, on a screen that has room for it. */
   function updateHud() {
-    const wanted = game !== null && three() && hudArt !== null && !plain && hudFits();
-    document.body.classList.toggle('playing', game !== null && hudArt !== null);
+    // A tutorial follows the page's own buttons, so it keeps the panel view.
+    const offered = game !== null && hudArt !== null && !tutorial.state();
+    const wanted = offered && three() && !plain && hudFits();
+    document.body.classList.toggle('playing', offered);
     document.body.classList.toggle('hud', wanted);
     if (!wanted) {
       if (hud) hud.root.hidden = true;
@@ -559,6 +585,9 @@ buttons to adjust, then tap Fire.</p>
     ]);
     status.textContent = `Match on ${levelSelect.value}. Choose a weapon, aim, and fire.`;
     if (three()) stage.start(game);
+    tutorial.start(game);
+    // The first tutorial asks the player to find the enemy.
+    if (three() && tutorial.state()?.tutorial === 1) stage.camera.turn(Math.PI / 2, 0);
     delete weaponSelect.dataset.key;
     listWeapons();
     draw();
@@ -586,15 +615,18 @@ buttons to adjust, then tap Fire.</p>
     clock = Math.max(clock, performance.now() - 1000);
     const due = Math.floor((performance.now() - clock) / step);
     clock += due * step;
-    if (due > 0) run(due);
+    if (due > 0 && !tutorial.paused) run(due);
   }, 30);
 
   function fireMatch() {
     if (game === null || isOver(game)) return { ok: false };
+    tutorial.did('weapon view');
     const r = fireWeapon(game, slot(), aim);
     if (!r.ok) {
       sounds.error();
       logLines([r.reason]);
+    } else if (!three()) {
+      tutorial.did('hit view'); // the map always shows both castles
     }
     draw();
     return r;
@@ -630,7 +662,13 @@ buttons to adjust, then tap Fire.</p>
 
   function aimAtPointer(event) {
     pointer = cellAt(event);
-    const h = headingToward(origin(), pointer);
+    // From the middle of the weapon to the very point: on a phone a cell is three pixels wide, too coarse for a small target.
+    const weapon = game?.match.sim.castles[HUMAN].weapons[slot()];
+    const rect = canvas.getBoundingClientRect();
+    const at = [(event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height].map((v) => v * VIEW_SIZE);
+    const h = weapon
+      ? headingToward(weaponCentre(game.match.sim.castles[HUMAN], weapon).map((v) => v / CELL + VIEW_CENTRE), at)
+      : headingToward(origin(), pointer);
     if (h !== undefined) setAim({ ...aim, heading: h });
   }
 
@@ -638,6 +676,8 @@ buttons to adjust, then tap Fire.</p>
   let pointerType = 'mouse';
   canvas.addEventListener('pointerdown', (event) => {
     pointerType = event.pointerType;
+    if (event.isPrimary) tutorial.did('map');
+    if (event.isPrimary && !three()) tutorial.did('building'); // the map is the only picture
     if (event.isPrimary && three()) lookFromMap(event);
     else if (event.isPrimary) aimAtPointer(event);
   });
@@ -707,7 +747,11 @@ buttons to adjust, then tap Fire.</p>
     if (tap.kind === 'weapon') {
       weaponSelect.value = String(tap.slot);
       chooseWeapon();
+      tutorial.did('building');
+      tutorial.did('weapon');
       if (hud) hud.screen = 'weapon';
+    } else if (tap.kind === 'building') {
+      tutorial.did('building');
     } else if (tap.kind === 'target') {
       setAim(tap.aim);
     } else if (tap.kind === 'place' && clickFires(pointer)) {
@@ -724,7 +768,11 @@ buttons to adjust, then tap Fire.</p>
     },
   });
   for (const button of document.querySelectorAll('[data-look]')) {
-    button.addEventListener('click', () => stage?.lookAtCastle(Number(button.dataset.look)));
+    button.addEventListener('click', () => {
+      const look = Number(button.dataset.look);
+      stage?.lookAtCastle(look);
+      tutorial.did(look === HUMAN ? 'castle' : 'hit view');
+    });
   }
   $('toTop').addEventListener('click', () => window.scrollTo(0, 0));
   $('placeBtn').addEventListener('click', () => {
@@ -844,7 +892,10 @@ buttons to adjust, then tap Fire.</p>
     for (const l of levels) levelSelect.add(new Option(l.id, l.id));
     levelSelect.disabled = false;
     let wanted, problem;
-    try { wanted = await chosenLevel.load(files, folderBase, castleDoc); } catch (e) { problem = e.message; }
+    try {
+      wanted = await chosenLevel.load(files, folderBase, castleDoc);
+      await tutorial.load(files, folderBase);
+    } catch (e) { problem = e.message; }
     levelSelect.value = [wanted, 'Level00'].find((id) => levels.some((l) => l.id === id)) ?? levels[0].id;
     await loadLevel(levelSelect.value);
     if (problem) status.textContent = `The chosen level cannot start: ${problem}`;
@@ -865,7 +916,9 @@ buttons to adjust, then tap Fire.</p>
   });
 
   listBuys();
-  weaponSelect.addEventListener('change', () => { chooseWeapon(); draw(); });
+  weaponSelect.addEventListener('change', () => { chooseWeapon(); tutorial.did('weapon'); draw(); });
+  weaponSelect.addEventListener('focus', () => tutorial.did('weapon view'));
+  for (const kind of ['focus', 'pointerdown', 'change']) buySelect.addEventListener(kind, () => tutorial.buying(Number(buySelect.value)));
   $('start').addEventListener('click', startMatch);
   $('restart').addEventListener('click', startMatch);
   $('fire').addEventListener('click', fire);
@@ -896,6 +949,7 @@ buttons to adjust, then tap Fire.</p>
     game: () => game,
     hold() { live = false; },
     sounds,
+    tutorial,
     log: () => [...$('log').children].map((d) => d.textContent),
   };
 
@@ -964,7 +1018,7 @@ buttons to adjust, then tap Fire.</p>
     await loadThree();
   });
 
-  keepFiles({ // P8.5fd
+  const shelf = keepFiles({ // P8.5fd
     folder: folderInput, exe: exeInput, graphics: $('graphics'), sound: $('sound').querySelector('[data-sound="folder"]'),
     videos: $('videos'),
   }, $('kept'));
