@@ -21,13 +21,15 @@ import { SHAPE_TRANSPORTER, type AirHit } from './sim/airTargets.js';
 import { movePredicted, straightBall } from './sim/balls.js';
 import { freePlayRules } from './sim/cpuState.js';
 import { START_TAX, allowed, levelNow } from './sim/economy.js';
-import { fireRefusal, price, type Refusal } from './sim/orders.js';
+import { fireRefusal, price, type Order, type Refusal } from './sim/orders.js';
 import {
   TYPE_FARM, WEAPON_STATE, barrel, cellCentre, muzzle, weaponCentre, type CastleSetup, type LandedHit, type SimCastle, type SimCell,
   type SimEvent, type SimWeapon,
 } from './sim/state.js';
+import { researchName } from './sim/researchMenu.js';
 import { ELEVATION_RANGE, WEAPON_COST, of } from './sim/tables.js';
 import { windAt, windTable, type WindSetting } from './sim/wind.js';
+import { spellInfo } from './spells.js';
 
 /** Solo chapter: no turns, the match runs in real time (turns.ts). */
 export const PLAY_CHAPTER = 8;
@@ -47,11 +49,11 @@ export const CPU_LEVEL = 5;
 export const CPU_ANCHOR: readonly [number, number] = [88, 80];
 export const HUMAN_ANCHOR: readonly [number, number] = START_CELL;
 
-/** Weapon names of the game (notes/P4.6l, P4.15). 0x31 is not named there. */
+/** Weapon names of the game (notes/P4.6l, P4.15). */
 export const WEAPON_NAMES: Readonly<Record<number, string>> = {
   0x22: 'Katapult', 0x23: 'Feuerkatapult', 0x24: 'Langer Fritz', 0x25: 'Heiße Gina', 0x26: 'Trebuchet', 0x2b: 'Ballista',
   0x2c: 'Feuerballista', 0x2d: 'Arcaballista', 0x2e: 'Kanone', 0x2f: 'Doppelkanone', 0x30: 'Raketenwerfer II',
-  0x31: 'Weapon 0x31', 0x32: 'Höllenorgel', 0x33: 'Raketenwerfer',
+  0x31: 'Dicke Luise', 0x32: 'Höllenorgel', 0x33: 'Raketenwerfer',
 };
 
 /** Building names of the manual (docs/spec/economy.md). The twelve wall types are shapes of two sizes. */
@@ -311,8 +313,11 @@ const REASONS: Readonly<Record<Refusal | 'turn', string>> = {
   'no tower': 'You need a Magierturm.', resting: 'Your magician is resting.', researching: 'Your magician is researching.',
   unlearnt: 'Your magician has not learnt that spell.', 'wrong queen': 'Only another queen grants that spell.',
   'bad target': 'Choose an enemy castle.', 'too early': 'It is too early for magic.',
+  'not ready': 'Another research has to come first.', 'nothing to cancel': 'No research is running.',
   'not offered': 'The magician cannot learn that now.', 'nothing to learn': 'There is nothing left to learn.',
 };
+
+export const reasonText = (refusal: Refusal | 'turn'): string => REASONS[refusal];
 
 const result = (refusal: Refusal | 'turn' | undefined): OrderResult =>
   (refusal === undefined ? { ok: true } : { ok: false, reason: REASONS[refusal] });
@@ -335,6 +340,9 @@ export function buy(g: Game, type: number): OrderResult {
   if (place === undefined) return result('no place');
   return result(orderInMatch(g.match, HUMAN, { k: 'build', type, b: place[0], c: place[1] }));
 }
+
+/** Any other order of the player. */
+export const orderFor = (g: Game, order: Order): OrderResult => result(orderInMatch(g.match, HUMAN, order));
 
 /** Sets the player's tax: 0..80 percent in steps of 5. */
 export const setTax = (g: Game, tax: number): OrderResult => result(orderInMatch(g.match, HUMAN, { k: 'tax', tax }));
@@ -439,7 +447,10 @@ export function describeEvent(
     case 'built':
       return e.side === HUMAN ? `${pieceName(e.type)} is ready.` : undefined;
     case 'researched':
-      return e.side === HUMAN ? `Research ${e.id} is done.` : undefined;
+      return e.side === HUMAN ? `${researchName(e.id)}: research done.` : undefined;
+    case 'magic':
+      if (e.what === 'cast') return `${who(e.side)} cast ${spellInfo(e.spell).name}.`;
+      return e.what === 'learnt' && e.side === HUMAN ? `Your magician has learnt ${spellInfo(e.spell).name}.` : undefined;
     case 'lost':
       return e.side === HUMAN ? undefined : `${who(e.side)} is beaten.`;
     case 'stage':

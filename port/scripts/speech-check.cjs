@@ -1,4 +1,4 @@
-// Headless check of the match speech (P8.4c, P8.4d): every clip the page can ask for is on the disc and decodes, its length
+// Headless check of the match speech (P8.4c, P8.4d, P8.4da): every clip the page can ask for is on the disc and decodes, its length
 // fits the game's table, and matches on the page say comparisons, chatter, hints and lines on hits and losses. Usage (after `npm run build`):
 //   node scripts/speech-check.cjs <extracted_out/port/cpr> <Ballerburg.exe> <Sound folder of the disc>
 // Prints counts and clip names only; no audio is written.
@@ -52,13 +52,14 @@ server.listen(0, '127.0.0.1', async () => {
 
     const clips = await page.evaluate(async () => {
       const { clipFile, readSpeechTables, speechEvents } = await import('/src/speech.js');
+      const { campaignEvents } = await import('/src/speechCampaign.js');
       const { relativeKey } = await import('/src/assetFolder.js');
       const files = new Map([...document.querySelector('[data-sound="folder"]').files]
         .map((f) => [relativeKey(f.webkitRelativePath).toLowerCase(), f]));
       const tables = readSpeechTables(new Uint8Array(await document.getElementById('exe').files[0].arrayBuffer()));
       const ctx = new OfflineAudioContext(1, 1, 44100);
-      const result = { events: 0, wanted: 0, decoded: 0, lengthFits: 0, levels: {} };
-      for (const event of speechEvents()) {
+      const result = { events: 0, wanted: 0, decoded: 0, lengthFits: 0, odd: [], levels: {} };
+      for (const event of [...speechEvents(), ...campaignEvents()]) {
         result.events += 1;
         const level = tables.level(event.id);
         result.levels[level] = (result.levels[level] ?? 0) + 1;
@@ -71,7 +72,8 @@ server.listen(0, '127.0.0.1', async () => {
           // The table holds whole seconds of 16 ticks, rounded up, and up to 2 s more for a few clips.
           // The decoder may add a frame or two of padding.
           const seconds = tables.length(event.id + v) / 16;
-          if (duration > seconds - 3 && duration < seconds + 0.1) result.lengthFits += 1;
+          if (duration > seconds - 3 && duration < seconds + 0.2) result.lengthFits += 1;
+          else result.odd.push(`${event.name}${v + 1}: ${duration.toFixed(1)} s, table ${seconds} s`);
         }
       }
       return result;

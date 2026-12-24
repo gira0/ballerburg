@@ -9,7 +9,7 @@ import { PEOPLE_PER_FARM } from '../removalLosses.js';
 import { SINE } from '../shotPhysics.js';
 import { enterGift } from './airTargets.js';
 import { withoutZeppelin, type CastleRules } from './cpuState.js';
-import { TYPE_FARM, TYPE_PALACE, TYPE_TREASURY, count, type Sim, type SimCastle } from './state.js';
+import { TYPE_FARM, TYPE_PALACE, TYPE_SUPERWEAPON, TYPE_TREASURY, count, type Sim, type SimCastle } from './state.js';
 import { FIRST_WEAPON, isWeapon } from './tables.js';
 
 export const TYPE_WINDMILL = 0x19;
@@ -71,10 +71,13 @@ export const isTax = (tax: number): boolean => tax >= 0 && tax <= MAX_TAX && tax
 
 // ---- what a level allows ----
 
+/** Bit of the Superwaffe in the weapon mask (0x483460 case 0xb, row 15). */
+const SUPERWEAPON_BIT = 19;
+
 /** True when the level lets this side buy the type (menu masks 0x23999b4 and 0x239994c). */
 export function allowed(sim: Sim, { rules }: SimCastle, type: number): boolean {
   if (levelNow(sim) === undefined) return true;
-  const [mask, bit] = isWeapon(type) ? [rules.weapons, type - FIRST_WEAPON] : [rules.buildings, type];
+  const [mask, bit] = type === TYPE_SUPERWEAPON ? [rules.weapons, SUPERWEAPON_BIT] : isWeapon(type) ? [rules.weapons, type - FIRST_WEAPON] : [rules.buildings, type];
   return ((mask >>> bit) & 1) === 1;
 }
 
