@@ -6,7 +6,7 @@
  "watches": [{"at": "0x237f49a", "size": 1, "mode": "w", "name": "alarm", "max": 50, "log": {}}],
  "polls":  [{"name": "gold", "every": 1.0, "changes": true, "log": {"g0": "*(int*)0x237f428"}}]}
 
-at: code address. if: gdb expression evaluated by gdb itself. log: gdb integer expressions, or "hex:<addr expr>:<n>" for n bytes.
+at: code address. if: gdb expression, the hit is dropped unless it is 1. log: gdb integer expressions, or "hex:<addr expr>:<n>" for n bytes.
 polls: read every N game seconds from the frame hook; with "changes" only when a value differs from the last one.
 Events: "probe" / "poll" in trace.jsonl, "probe_totals" at the end. Reads only: nothing in the game is written.
 `--selfcheck` checks the parser without gdb.
@@ -66,10 +66,10 @@ def install(path, log, inf, st):
         def __init__(self, p):
             super().__init__("*%#x" % p["va"], internal=True)
             self.silent, self.p = True, p
-            if p.get("if"):
-                self.condition = p["if"]
 
         def stop(self):
+            if self.p.get("if") and value(self.p["if"]) != 1:   # gdb ignores .condition on a class with stop()
+                return False
             fire(self.p, "break")
             return False
 
