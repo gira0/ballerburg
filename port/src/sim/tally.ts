@@ -1,6 +1,7 @@
 // Counters of a match for its score (P8.5ff; notes/P8.5fe-score-and-transporter.md), and the strength of every castle
-// over time (0x417770, 0x417e30). score.ts makes the score from them. Part of the
-// match state, so a player who comes back to a network match gets it with the snapshot.
+// over time (0x417770, 0x417e30). score.ts makes the score from them, and the computer chooses its opponent by the newest
+// sample (strength.ts). Part of the hashed match state, so a player who comes back to a network match gets it with the
+// snapshot.
 
 import { buildingCost } from '../economy.js';
 import { fullDurability } from '../damage.js';

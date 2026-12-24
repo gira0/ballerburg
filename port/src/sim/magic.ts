@@ -77,7 +77,7 @@ export function newMagic(sim: Pick<Sim, 'castles'>, setups: readonly CastleSetup
 function castleSide(castle: SimCastle): Pick<SpellPlayer, 'inPlay' | 'team' | 'cash' | 'account' | 'pots' | 'people' | 'incomeRate'> {
   const { wealth } = castle;
   return {
-    inPlay: !castle.lost, team: castle.team, cash: wealth.gold, account: 0, pots: [...wealth.pots], people: wealth.people,
+    inPlay: !castle.lost, team: castle.team, cash: wealth.gold, account: wealth.account, pots: [...wealth.pots], people: wealth.people,
     incomeRate: castle.income,
   };
 }
@@ -91,7 +91,8 @@ function store(sim: Sim): void {
   for (const [i, p] of sim.magic.players.entries()) {
     const castle = sim.castles[i]!;
     const { wealth } = castle;
-    wealth.gold = p.cash + p.account;
+    wealth.gold = p.cash;
+    wealth.account = p.account;
     wealth.pots = [...p.pots];
     wealth.people = p.people;
     castle.income = p.incomeRate;

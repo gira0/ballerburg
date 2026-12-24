@@ -6,7 +6,7 @@ import { freePlace } from '../castleLayout.js';
 import { headingStep } from '../cpuAim.js';
 import { Helm } from '../flightControls.js';
 import { weaponAim } from '../play.js';
-import { fireRefusal, price, type Refusal } from '../sim/orders.js';
+import { fireRefusal, price, spendable, type Refusal } from '../sim/orders.js';
 import { TYPE_ZEPPELIN } from '../sim/zeppelin.js';
 import type { AimStep } from '../touch.js';
 import type { NetClient } from './client.js';
@@ -66,7 +66,7 @@ export class LanPlayer {
     if (price(type) === undefined) return 'unknown type';
     const place = type === TYPE_ZEPPELIN ? [0, 0] as const : freePlace(castle, type);
     if (!place) return 'no place';
-    if (castle.wealth.gold < price(type)!) return 'gold';
+    if (spendable(castle) < price(type)!) return 'gold';
     this.client.order({ k: 'build', type, b: place[0], c: place[1] });
     return undefined;
   }

@@ -11,7 +11,7 @@ import { HEADING_STEPS, newTrack, type AimTrack, type RangeEntry } from '../cpuA
 import { fullDurability } from '../damage.js';
 import { direction } from '../direction.js';
 import {
-  COUNTER_GROUP, GRID_COLS, GRID_EMPTY, GRID_ROWS, RUIN_BASE, clearRuin, emptyCastle, footprint, footprintTiles,
+  COUNTER_GROUP, GRID_COLS, GRID_EMPTY, GRID_ROWS, RUIN_BASE, clearRuin, emptyCastle, footprint, footprintTiles, takeIndex,
   type Castle, type CastleCell, type CastleWeapon, type CastleWorld, type RemovalEvent,
 } from '../removal.js';
 import { PEOPLE_PER_FARM } from '../removalLosses.js';
@@ -88,6 +88,26 @@ export interface SimWeapon extends CastleWeapon {
   flight?: Flight;
 }
 
+/** What a player sets for the automatic repair (0x237f434..0x237f441). */
+export interface AutoRepair {
+  /** Two bits per building type, 16 types to a word: 0 never, 3 first. */
+  priority: [number, number, number];
+  /** Repairs from 100 minus this percentage of damage on. */
+  threshold: number;
+  /** Hundreds of gold that stay untouched. */
+  keep: number;
+}
+
+/** Nothing is repaired: a HotSeat match, where every castle has only its own turn. */
+export const noAutoRepair = (): AutoRepair => ({ priority: [0, 0, 0], threshold: 100, keep: 5 });
+
+/** Settings a match starts with (0x4a0510): everything alike, except for some types. */
+export function startAutoRepair(action: boolean): AutoRepair {
+  return action
+    ? { priority: [0x15555555, 0x40000000, 1], threshold: 100, keep: 0 }
+    : { priority: [0x55555555, 0x44551554, 1], threshold: 100, keep: 5 };
+}
+
 /** A gold transporter: where it is and where it goes (x, z), the castle it goes to, and the damage it has taken. */
 export interface Gift { to: number; x: number; z: number; goalX: number; goalZ: number; damage: number }
 
@@ -127,6 +147,8 @@ export interface SimCastle extends Castle {
   tax: number;
   /** Growth of the people (0x237f4aa, economy.ts). */
   growth: number;
+  /** What the Steinmetz repairs by himself (autoRepair.ts); off until createSim sets the start values. */
+  autoRepair: AutoRepair;
   /** The gold transporter on its way to another castle. */
   gift?: Gift;
   /** Minutes until the castle loses, 0 for none (turns.ts). */
@@ -336,9 +358,10 @@ export function platformFor(type: number): number | undefined {
   return type < 0x26 ? PLATFORM_CATAPULT : PLATFORM_LARGE;
 }
 
-function firstFree(list: readonly unknown[], size: number): number {
-  for (let i = 0; i < size; i++) if (list[i] === undefined) return i;
-  throw new RangeError('castle is full');
+function newIndex(list: readonly unknown[], freed: number[], size: number): number {
+  const index = takeIndex(list, freed, size);
+  if (index === undefined) throw new RangeError('castle is full');
+  return index;
 }
 
 export const MAX_CELLS = 200;
@@ -356,7 +379,7 @@ export function clearRuins(castle: Castle, tiles: readonly number[]): void {
 export function addCell(
   castle: SimCastle, type: number, b: number, c: number, turn: number, construction?: Construction,
 ): number {
-  const index = firstFree(castle.cells, MAX_CELLS);
+  const index = newIndex(castle.cells, castle.freedCells, MAX_CELLS);
   const cell: SimCell = {
     type, b, c,
     flags: (construction ? CELL_BUILDING : 0) | ((turn & 3) << 12),
@@ -389,7 +412,7 @@ const FIRST_POWER: Readonly<Record<number, number>> = { 0x22: 38, 0x23: 40, 0x2b
 
 /** Adds a zeppelin over the palace. The tile it was ordered for does not matter. */
 export function addZeppelin(castle: SimCastle, terrain: CollisionTables): number {
-  const slot = firstFree(castle.weapons, MAX_WEAPONS);
+  const slot = newIndex(castle.weapons, castle.freedWeapons, MAX_WEAPONS);
   castle.weapons[slot] = {
     type: TYPE_ZEPPELIN, b: 0, c: 0, state: WEAPON_STATE.ready, countdown: 0, heading: 0, wantHeading: 0, elevation: 0,
     wantElevation: 0, power: 0, demolished: false, track: newTrack(), target: NO_TARGET, lastTarget: NO_TARGET,
@@ -401,7 +424,7 @@ export function addZeppelin(castle: SimCastle, terrain: CollisionTables): number
 }
 
 export function addWeapon(castle: SimCastle, type: number, b: number, c: number, rangePower: () => number): number {
-  const slot = firstFree(castle.weapons, MAX_WEAPONS);
+  const slot = newIndex(castle.weapons, castle.freedWeapons, MAX_WEAPONS);
   const elevation = firstElevation(type);
   // It looks from its place at the middle of the map (0x409133..0x409181).
   const [x, z] = weaponCentre(castle, { type, b, c });
@@ -442,6 +465,7 @@ function newCastle(setup: CastleSetup, owner: number, inputs: SimInputs, rangePo
     income: setup.income,
     tax: setup.tax,
     growth: 0,
+    autoRepair: noAutoRepair(),
     limitMinutes: setup.limitMinutes ?? 0,
     lost: false,
   };

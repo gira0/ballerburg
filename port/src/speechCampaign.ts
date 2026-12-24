@@ -2,7 +2,7 @@
 // notes/P8.4da-campaign-and-comparison-lines.md): the once-a-second conditions of FUN_0042a6a0 and the lines in the
 // damage function FUN_00403820. No DOM and no audio. Player numbers are slots of the level record (SimCastle.side).
 
-import { FREE_CHAPTER } from './campaign/goals.js';
+import { FREE_CHAPTER, TUTORIAL_CHAPTER } from './campaign/goals.js';
 import { fullDurability } from './damage.js';
 import { buildingCost } from './economy.js';
 import {
@@ -20,7 +20,6 @@ const RESEARCH_LANGER_FRITZ = 0x400;
 /** Research bits of 0x237f42c: weapons that have their own hint, and those of the queens. */
 const UPGRADES = 0x8 | 0x100 | 0x200 | 0x400 | 0x1000;
 const QUEEN_RESEARCH = 0x800 | 0x2000 | 0x4000 | 0x8000;
-const TUTORIAL = 6;
 
 export const hasUpgrade = (castle: SimCastle): boolean => (castle.research & UPGRADES) !== 0;
 /** Something is left to research: the level's mask differs from what is known. */
@@ -63,7 +62,7 @@ export function adviserLines(sim: Sim, side: number, last: AdviserClock): Speech
   const tower = count(me, MAGIC_TOWER) > 0;
   const lines: SpeechEvent[] = [];
   if (sim.clock - last.genie > 0x12c0 && count(me, GENIE, true) > 0 && gold > 1000
-    && sim.inputs.rules.goals?.chapter !== TUTORIAL && !hasUpgrade(me) && me.researching === 0 && researchOpen(me)) lines.push(U101);
+    && sim.inputs.rules.goals?.chapter !== TUTORIAL_CHAPTER && !hasUpgrade(me) && me.researching === 0 && researchOpen(me)) lines.push(U101);
   if (sim.clock - last.magic > 0xf00 && magician.research === 0 && gold > 2000 && tower) lines.push(M101);
   if (tower && magician.rest === READY && burningValue(sim, me) > 900) lines.push(M107);
   return lines;

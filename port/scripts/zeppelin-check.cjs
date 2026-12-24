@@ -1,6 +1,6 @@
 // Headless check of the player's zeppelin on the page (P8.3qd): real mouse or touch input buys one, loads it, sends it to the
 // enemy palace, stops it there and drops the bomb; a ballista then aims at an enemy zeppelin by a click on it. Once on the 3D
-// picture and once on the flat map.
+// picture and once on the flat map, and the same orders by the buttons of the game's battle screen.
 // Usage (after `npm run build`):
 //   node scripts/zeppelin-check.cjs <cpr folder> <Graphics folder> <Ballerburg.exe> [folder for pictures]
 // The pictures show game art: they are only written when a folder is given; never commit or share them.
@@ -84,6 +84,7 @@ async function play(browser, name, options, three, touch, errors) {
     if (pictures) await page.screenshot({ path: path.join(pictures, `zeppelin-${name}-${part}.png`) });
   };
   await run(page, 1);
+  if (await page.evaluate(() => document.body.classList.contains('hud'))) await page.click('#hudBtn'); // the plain panel
   await page.selectOption('#buy', String(ZEPPELIN));
   assert(!(await page.isVisible('#placeBtn')), 'a zeppelin needs no place');
   await button('#buyBtn');
@@ -155,6 +156,55 @@ async function play(browser, name, options, three, touch, errors) {
   console.log(`${name}: bought, loaded, flown ${born.far.toFixed(0)} cells, dropped ${now.far.toFixed(2)} cells from the middle; palace ${now.hp} -> ${after.hp}`);
 }
 
+/** Buys, loads and steers a zeppelin with the battle screen (P8.4fh). */
+async function battleScreen(browser) {
+  const errors = [];
+  const page = await open(browser, { viewport: { width: 1280, height: 900 } }, true, errors);
+  const hud = (id) => `[data-hud="${id}"]`;
+  const panel = async (id) => {
+    const edge = await page.locator(hud('castleView')).boundingBox();
+    await page.mouse.move(edge.x + 5, edge.y + edge.height / 2);
+    await page.waitForTimeout(500);
+    await page.click(hud(id));
+  };
+  const entry = '.gamehud .left button:not([hidden]):has-text("Zeppelin")';
+  await page.evaluate(() => document.getElementById('stage').scrollIntoView());
+  await run(page, 1);
+  await panel('weapons');
+  await page.mouse.move(400, 300);
+  await page.click(entry);
+  await run(page, 3);
+  assert((await state(page)).slot >= 0, `no zeppelin from the battle screen: ${await page.textContent('#news')}`);
+  await panel('castleView');
+  await page.locator(entry).focus(); // slides the list in
+  await page.waitForTimeout(500);
+  await page.click(entry);
+  await page.click(hud('fire'));
+  await run(page, 3);
+  const before = await state(page);
+  assert(before.loaded, 'the fire button loads no bomb');
+  await page.click(hud('left'));
+  await run(page, 3);
+  assert((await state(page)).want === ((before.want + 64) & 0xfff), 'the left arrow does not turn it');
+  await page.click(hud('up'));
+  await run(page, 3);
+  assert((await state(page)).moving, 'the up arrow does not start it');
+  await page.click(hud('down'));
+  await run(page, 3);
+  assert(!(await state(page)).moving, 'the down arrow does not stop it');
+  await page.click(hud('enemyMap'), { position: { x: 80, y: 60 } });
+  await run(page, 40);
+  const flying = await state(page);
+  assert(flying.moving && flying.far < before.far, 'a press on the enemy map sets no course');
+  if (pictures) {
+    await page.evaluate(() => window.ballerburgPlay.stage().draw(1));
+    await page.screenshot({ path: path.join(pictures, 'zeppelin-battle-screen.png') });
+  }
+  assert(errors.length === 0, errors.join(' | '));
+  await page.context().close();
+  console.log('battle screen: bought, loaded, turned, started, stopped and sent to the enemy castle');
+}
+
 (async () => {
   await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -164,6 +214,7 @@ async function play(browser, name, options, three, touch, errors) {
       ['mouse 3D', { viewport: { width: 1000, height: 700 } }, true, false], ['touch 3D', small, true, true],
       ['mouse map', { viewport: { width: 1000, height: 1400 } }, false, false], ['touch map', small, false, true],
     ]) await play(browser, name.replace(' ', '-'), options, three, touch, []);
+    await battleScreen(browser);
     console.log('no page or WebGL error');
   } finally {
     await browser.close();

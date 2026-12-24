@@ -72,6 +72,13 @@ export const DEFAULT_FARM_PEOPLE = 5;
 
 export const isTax = (tax: number): boolean => tax >= 0 && tax <= MAX_TAX && tax % TAX_STEP === 0;
 
+/** Steps and ends of the menu buttons: threshold by 5 (0x45ef57, 0x45ef97), gold by 100 (0x45efd7, 0x45f017). */
+const THRESHOLD_STEP = 5, MAX_THRESHOLD = 100, MAX_KEEP = 99;
+
+/** Whether the menu can set these two values. */
+export const isAutoRepair = (threshold: number, keep: number): boolean =>
+  threshold >= 0 && threshold <= MAX_THRESHOLD && threshold % THRESHOLD_STEP === 0 && keep >= 0 && keep <= MAX_KEEP;
+
 // ---- what a level allows ----
 
 /** Bit of the Superwaffe in the weapon mask (0x483460 case 0xb, row 15). */

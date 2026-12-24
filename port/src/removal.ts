@@ -90,6 +90,9 @@ export interface Castle {
   ruinOrder: number[];
   /** Free ruin indices, next one first. */
   ruinFree: number[];
+  /** Indices of removed cells and weapons; the last one is the next to be used (lists 0x237f48d, 0x237f494). */
+  readonly freedCells: number[];
+  readonly freedWeapons: number[];
   readonly cellGrid: Uint8Array;
   readonly weaponGrid: Uint8Array;
   /** 0x237f48e: buildings finished or under construction, without types 0x10, 0x11 and above 0x1d. */
@@ -160,6 +163,8 @@ export function emptyCastle(): Castle {
     ruins: [],
     ruinOrder: [],
     ruinFree: Array.from({ length: RUIN_SLOTS }, (_, i) => i),
+    freedCells: [],
+    freedWeapons: [],
     cellGrid: new Uint8Array(GRID_ROWS * GRID_COLS).fill(GRID_EMPTY),
     weaponGrid: new Uint8Array(GRID_ROWS * GRID_COLS).fill(GRID_EMPTY),
     liveBuildings: 0,
@@ -170,6 +175,14 @@ export function emptyCastle(): Castle {
     timer: 0,
     wealth: NO_WEALTH(),
   };
+}
+
+/** Index for a new cell or weapon: the one that was freed last, else the first unused one. Undefined when all are taken. */
+export function takeIndex(list: readonly unknown[], freed: number[], size: number): number | undefined {
+  const last = freed.pop();
+  if (last !== undefined) return last;
+  for (let i = 0; i < size; i++) if (list[i] === undefined) return i;
+  return undefined;
 }
 
 const dec = (v: number): number => (v - 1) & 0xff;
@@ -291,6 +304,7 @@ export function removeCell(
   }
   loseWithBuilding(w, owner, cell, events);
   castle.cells[index] = undefined;
+  castle.freedCells.push(index);
   castle.cellOrder = castle.cellOrder.filter((i) => i !== index);
   if (isCountedBuilding(type)) castle.liveBuildings = dec(castle.liveBuildings);
   else if (type === TYPE_SUPERWEAPON) castle.liveWeapons = dec(castle.liveWeapons);
@@ -316,6 +330,7 @@ export function removeWeapon(
   const flying = type === TYPE_ZEPPELIN || type === TYPE_TRANSPORTER;
   if (!flying) for (const t of footprintTiles(type, b, c)) castle.weaponGrid[t] = GRID_EMPTY;
   castle.weapons[slot] = undefined;
+  castle.freedWeapons.push(slot);
   if (type === TYPE_TRANSPORTER) castle.transporter = false;
   else castle.liveWeapons = dec(castle.liveWeapons);
   events.push({ kind: 'weapon', owner, slot, type, left, ...(weapon.demolished && { demolished: true }) });

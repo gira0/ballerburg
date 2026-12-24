@@ -10,9 +10,11 @@ import { readShotTables, type ShotTables } from '../src/shotPhysics.js';
 import { SHAPE_ZEPPELIN, airTargets, enterAir } from '../src/sim/airTargets.js';
 import { aimAtFlight } from '../src/sim/cpu.js';
 import { applyImpact, strikeBuildings } from '../src/sim/impacts.js';
-import { giveOrder } from '../src/sim/orders.js';
+import { giveOrder, price } from '../src/sim/orders.js';
 import { createSim, tickSim } from '../src/sim/sim.js';
-import { addCell, addWeapon, addZeppelin, cellCentre, isBall, type CastleSetup, type Sim, type SimCastle, type SimWeapon } from '../src/sim/state.js';
+import {
+  addCell, addWeapon, addZeppelin, cellCentre, isBall, noAutoRepair, type CastleSetup, type Sim, type SimCastle, type SimWeapon,
+} from '../src/sim/state.js';
 import { NO_GOAL, flightHeight, tickFlight } from '../src/sim/zeppelin.js';
 
 // The original code run in an emulator (tools_src/zeppelin_vectors.py) against the port.
@@ -43,7 +45,7 @@ function scene(shots: ShotTables, { terrain: seed, cells }: Scene): Sim {
     start: { col, row, type }, pieces: [], level: 0, kind: 0, gold: 0, income: 0, tax: 0, people: 0, weaponCap: 20,
   })), { terrain, shots, gravity: 34, rules: { action: false, buildingLimit: 200 } }, 1);
   for (const [owner, castle] of sim.castles.entries()) {
-    Object.assign(castle, { ground: 40 });
+    Object.assign(castle, { ground: 40, autoRepair: noAutoRepair() }); // the original's run has none
     for (const [i, [type, b, c]] of layout.entries()) {
       const [turn, durability] = cells[owner]![i]!;
       castle.cells[addCell(castle, type, b, c, turn)]!.durability = durability;
@@ -88,7 +90,8 @@ for (const [n, run] of golden.flights.entries()) {
     let last: number[] | null = null;
     for (let i = 1; i <= ticks; i++) {
       sim.clock = START + i;
-      if (i === 1) castle.wealth.gold = 5000;
+      // The original's run starts with the zeppelin paid for: 5000 gold are left once it stands.
+      if (i === 1) Object.assign(castle.wealth, { gold: 5000 + price(0x34)!, account: -price(0x34)! });
       tickSim(sim);
       sim.over = false;
       for (const c of sim.castles) c.lost = false;

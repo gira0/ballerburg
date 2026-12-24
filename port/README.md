@@ -7,14 +7,14 @@ No game data is committed; assets come from your own copy of the game.
 cd port
 npm ci
 npm test          # needs no game files: replays tools_src/golden/shots.json
-npm run assets    # needs extracted/ (./setup.sh) and Python with Pillow; writes ../extracted_out/port/
+npm run assets    # needs extracted/ (./setup.sh), Python with Pillow and, for the videos, ffmpeg; writes ../extracted_out/port/
 ```
 
 What exists:
 
-- `src/shotPhysics.ts`: the integer flight model of `notes/P7.2-shot-physics.md`. The collision test
-  (0x4019b0) is not ported, so the caller supplies the number of ticks. Types 0x30, 0x33 and the spiral
-  motion are not covered.
+- `src/shotPhysics.ts`: the integer flight model of `notes/P7.2-shot-physics.md`. `src/collision.ts` is the collision test
+  (0x4019b0, `notes/P8.3ab-collision-walk-capture.md`) that ends a flight, `src/sim/balls.ts` flies all balls of a match,
+  with the thrust and spiral of the rockets (types 0x30 and 0x33), and `src/sim/impacts.ts` does the damage.
 - `src/levelView.ts` and `web/index.html`: draw one level (`notes/P8.5a-browser-level-view.md`). `npm run build` writes `dist/web/`; serve `dist/` over HTTP. Colours are placeholders, no game art.
 - `src/play.ts` and the match panel of `web/index.html`: a match against a CPU castle with turns, weapons, buy menu,
   round end and restart (placeholder economy; `notes/P8.5e-browser-match.md`). `node scripts/play-smoke.cjs`
@@ -36,15 +36,32 @@ What exists:
 - `src/sim/zeppelin.ts`, `src/flightControls.ts`: the zeppelin in the match and on the page
   (`notes/P8.3pg-zeppelin-and-flying-hits.md`). `scripts/zeppelin-check.cjs` flies and bombs with one headless, with mouse and
   touch, in 3D and on the map. Same arguments as `match3d-check.cjs`.
+- `scripts/speed-report.mjs`: time per tick, scene build time, draw calls and triangles on a small and a large level with
+  2 and 4 castles, with limits on the counts (`notes/P8.7d-speed.md`).
+- `src/settings.ts`, `src/ui/optionsPanel.ts`, `web/options.html`: volumes, picture detail and keys, kept in the browser, also as a box
+  over the match pages (`notes/P8.5i-options-page.md`). `node scripts/options-check.cjs <cpr folder> <Graphics folder> <Ballerburg.exe>`
+  checks them headless.
 - `src/touch.ts` and the touch bar of the page: aim, fire and buy on a phone (`notes/P8.7b-touch-controls.md`).
   `scripts/touch-check.cjs` plays with emulated touch input. Same arguments as `play-smoke.cjs`.
 - `web/menu.html`, `src/campaign/`: players, the 32 missions and the free play. Start opens the battle page with the chosen level;
   a won mission opens the next one (`notes/P8.5fa-play-missions-and-modes.md`). `scripts/level-start-check.cjs` starts every
   mission and mode from the menu headless. Same arguments as `play-smoke.cjs`.
+- `test/scriptedPlayer.ts`, `scripts/play-levels-check.mjs`: a scripted player that plays the missions and the free-play modes
+  to their end, each twice with equal states (`notes/P8.5j-scripted-player.md`). `--part 0/4` splits the work.
+- `src/campaign/tutorial.ts`, `src/campaign/tutorialPage.ts`: the three tutorials, from the menu, with the tasks, help cards and hints of
+  your own files (`notes/P8.5g-tutorials.md`). `node scripts/tutorial-check.cjs <cpr folder> <Graphics folder> <Ballerburg.exe> <Sound folder>`
+  plays all three headless to their end cards.
+- `src/videos.ts`, `src/videoPlayer.ts`: the intro, the weapon clips at the start of a mission and the film at the end of a
+  campaign, from `extracted_out/port/videos`, which `npm run assets` writes with ffmpeg (`notes/P8.4g-videos.md`).
+  `node scripts/video-check.cjs ../extracted_out/port/videos` checks them headless.
 - `src/fileShelf.ts`: the menu and the battle page keep the chosen game files in the browser's own storage, so they are chosen
   once (`notes/P8.5fd-keep-picked-files.md`). `scripts/keep-files-check.cjs` checks it headless.
 - `src/assetIndex.ts`, `src/assetsCli.ts`: run our Python extractors and write `assets.json`, an index
   of the decoded images by archive name. Level file names are shifted by one step (`notes/P2.4e-pln-tre-size-mismatch.md`).
+- `web/sw.js`, `web/app.webmanifest`: the pages can be installed and start without network after one visit (localhost or
+  https; `notes/P8.7c-offline-package.md`, `scripts/offline-check.cjs`). `npm run package` writes `dist/ballerburg-port.zip`
+  with the page, the relay and start commands and no game data; `scripts/package-check.mjs ../extracted` proves that.
 - `server/`, `src/net/` and `web/lan.html`: a network match of 2 to 4 players in lockstep over a relay that also serves
-  the page (`docs/spec/network.md`). `node dist/server/main.js` after `npm run build`. `scripts/lan-match-check.mjs`
+  the page (`docs/spec/network.md`), with chat; running matches are kept over a relay restart. `node dist/server/main.js`
+  after `npm run build`. `scripts/lan-match-check.mjs`
   checks all levels, `scripts/lan-smoke.cjs <cpr folder> <Ballerburg.exe>` plays a match in two browser tabs.

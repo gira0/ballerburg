@@ -368,6 +368,10 @@ export function place(g: Game, type: number, b: number, c: number, turn = 0): Or
 /** The player repairs a building as far as the gold goes. */
 export const repairCell = (g: Game, cell: number): OrderResult => result(orderInMatch(g.match, HUMAN, { k: 'repair', cell }));
 
+/** What the Steinmetz repairs by himself: damage from 100 - `threshold` percent on, down to `keep` hundreds of gold. */
+export const setAutoRepair = (g: Game, threshold: number, keep: number): OrderResult =>
+  result(orderInMatch(g.match, HUMAN, { k: 'autoRepair', threshold, keep }));
+
 /** The player tears down a building, with the weapons on it. */
 export const tearDownCell = (g: Game, cell: number): OrderResult => result(orderInMatch(g.match, HUMAN, { k: 'demolish', cell }));
 
@@ -480,9 +484,10 @@ export function describeEvent(
   }
 }
 
-function report(g: Game, e: SimEvent): void {
+/** Tells the page's listeners (sounds, speech, 3D picture) about one event of the match. Changes nothing in the sim. */
+export function announce(g: Game, e: SimEvent): void {
   if (e.kind === 'launch') {
-    g.fired[e.side]! += 1;
+    g.fired[e.side] = (g.fired[e.side] ?? 0) + 1;
     const flight = g.onShot && preview(g, e.side, e.slot);
     if (flight) g.onShot!({ weapon: e.type, flight, stage: 'launch', id: e.shot, side: e.side, report: null });
   } else if (e.kind === 'landed') {
@@ -498,6 +503,7 @@ function report(g: Game, e: SimEvent): void {
       ...(hit && { struck: { cell: cells.at(-1)!, type: hit.type } }),
     });
   }
+  g.onEvent?.(e);
 }
 
 /** Runs the match for some ticks. The page calls it as time passes (sounds.ts TICK_SECONDS). */
@@ -509,8 +515,7 @@ export function tickGame(g: Game, ticks = 1): void {
     for (const e of sim.events.splice(0)) {
       const line = describeEvent(e, (side) => sideName(g, side));
       if (line !== undefined) g.lines.push(line);
-      report(g, e);
-      g.onEvent?.(e);
+      announce(g, e);
     }
     g.onTick?.();
   }
@@ -553,7 +558,7 @@ export function status(g: Game): Status {
     tick: g.match.sim.clock,
     over: isOver(g),
     result: resultText(g),
-    cash: wealth.gold,
+    cash: wealth.gold + wealth.account,
     tax,
     people: wealth.people,
     stage: g.match.sim.stage,
