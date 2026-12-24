@@ -126,7 +126,7 @@ export interface OrderRecord extends QueueRecord {
   b: number;
   c: number;
   turn: number;
-  /** Repair: ticks since the last durability point. */
+  /** Repair: ticks since the last durability point. Cancelling a research: 1 when half the price comes back. */
   count: number;
 }
 export interface LaunchRecord extends QueueRecord { from: Vec3; heading: number; elevation: number; power: number; shot: number }
