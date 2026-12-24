@@ -4,7 +4,7 @@
 // port the sequencer is a relay server, not one of the players. The bytes are the port's own, not the EXE's.
 // Used by the server (port/server/) and by clients; no Node or DOM APIs here.
 
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 /** Ticks covered by one turn packet (DAT_0052F078 = 8, P6.5 section 4). */
 export const NET_TURN_TICKS = 8;
 /** Clients report a state hash every this many ticks (the original sends castle status every 0x20 ticks). */
@@ -23,6 +23,7 @@ export const MAX_CLIENT_BYTES = 1024;
 export interface RoomInfo {
   room: string;
   level?: string;
+  setup?: string;
   seats: number;
   taken: number;
   running: boolean;
@@ -32,8 +33,8 @@ export interface RoomInfo {
 export const MAX_NAME = 32;
 
 export type ClientMsg =
-  /** `level` and `data` (a fingerprint of the player's files) must equal those of the room's first player. */
-  | { t: 'join'; v: number; room: string; seats: number; level?: string; data?: string }
+  /** `level`, `data` (a fingerprint of the player's files) and `setup` (net/setup.ts) must equal the room's. */
+  | { t: 'join'; v: number; room: string; seats: number; level?: string; data?: string; setup?: string }
   /** Ask for the rooms of the relay. */
   | { t: 'list' }
   | { t: 'order'; o: unknown }

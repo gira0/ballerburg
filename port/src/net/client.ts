@@ -43,8 +43,8 @@ export class NetClient<S extends LockstepSim> {
     private readonly makeSim: SimFactory<S>,
   ) {}
 
-  join(room: string, seats: number, level?: string, data?: string): void {
-    this.post({ t: 'join', v: PROTOCOL_VERSION, room, seats, level, data });
+  join(room: string, seats: number, level?: string, data?: string, setup?: string): void {
+    this.post({ t: 'join', v: PROTOCOL_VERSION, room, seats, level, data, setup });
   }
 
   /** Ask for the relay's rooms; they arrive in `rooms`. */

@@ -55,6 +55,7 @@ interface Room {
   readonly name: string;
   readonly level: string | undefined;
   readonly data: string | undefined;
+  readonly setup: string | undefined;
   readonly seats: (Session | undefined)[];
   started: boolean;
   /** A desync stops the room for good. */
@@ -168,7 +169,7 @@ export class Relay {
     send(s, {
       t: 'rooms',
       rooms: [...this.rooms.values()].map((r) => ({
-        room: r.name, level: r.level, seats: r.seats.length, taken: live(r).length, running: r.started,
+        room: r.name, level: r.level, setup: r.setup, seats: r.seats.length, taken: live(r).length, running: r.started,
       })),
     });
   }
@@ -180,6 +181,7 @@ export class Relay {
     if (typeof m.room !== 'string' || m.room.length < 1 || m.room.length > MAX_NAME) return refuse('room name');
     const short = (v: unknown): boolean => v === undefined || (typeof v === 'string' && v.length <= MAX_NAME);
     if (!short(m.level) || !short(m.data)) return refuse('level');
+    if (!short(m.setup)) return refuse('settings');
     let room = this.rooms.get(m.room);
     if (room === undefined) {
       if (!Number.isInteger(m.seats) || m.seats < MIN_SEATS || m.seats > MAX_SEATS) return refuse('seat count');
@@ -188,6 +190,7 @@ export class Relay {
         name: m.room,
         level: m.level,
         data: m.data,
+        setup: m.setup,
         seats: new Array<Session | undefined>(m.seats).fill(undefined),
         started: false,
         halted: false,
@@ -203,6 +206,7 @@ export class Relay {
     if (room.started) return refuse('match running');
     if (m.level !== room.level) return refuse(`the room plays ${room.level ?? 'no level'}`);
     if (m.data !== room.data) return refuse('level data differs');
+    if (m.setup !== room.setup) return refuse('match settings differ');
     const seat = room.seats.indexOf(undefined);
     room.seats[seat] = s;
     s.room = room;
