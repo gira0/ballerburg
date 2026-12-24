@@ -453,7 +453,7 @@ export function upkeep(w: CpuWorld, p: number): void {
 }
 
 /** Blast damage to a cell: twice as much for the palace of a CPU castle at alarm level 2 (0x404385). */
-export function blastDamage(me: CpuCastle, type: number, damage: number): number {
+export function blastDamage(me: Pick<CpuCastle, 'level' | 'alarm'>, type: number, damage: number): number {
   return me.level !== 0 && me.alarm === 2 && type === T.PALACE ? damage * 2 : damage;
 }
 
