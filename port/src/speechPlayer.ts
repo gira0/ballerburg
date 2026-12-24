@@ -1,0 +1,119 @@
+// Plays the user's own speech clips on the browser page (P8.4c). mountSpeech() adds its controls below the sound
+// panel and reads the clips from the Sound folder and the tables from the EXE that the page's pickers already get.
+// It follows the match's events and ticks (speechMatch.ts). Without the files everything is silent.
+
+import { relativeKey } from './assetFolder.js';
+import { HUMAN, type Game } from './play.js';
+import { VOLUME_STEPS, effectGain } from './sounds.js';
+import { MatchSpeech } from './speechMatch.js';
+import {
+  MAX_COMMENT_LEVEL, SpeechGate, readSpeechTables, type SpeechEvent, type SpeechTables,
+} from './speech.js';
+
+/** Placeholder: slider position at the start, as for the other volumes. */
+const START_VOLUME = 4;
+
+export interface PageSpeech {
+  /** Follows the match through its `onEvent` and `onTick`. */
+  matchStarted(game: Game): void;
+  matchLeft(): void;
+  /** The clips started so far, newest last (for the headless check). */
+  readonly spoken: readonly string[];
+}
+
+export function mountSpeech(
+  panel: HTMLElement, soundFolder: HTMLInputElement, exeInput: HTMLInputElement,
+): PageSpeech {
+  let clips = new Map<string, File>();
+  let tables: SpeechTables | null = null;
+  let gate: SpeechGate | null = null;
+  let followed: Game | null = null; // the running match
+  const spoken: string[] = [];
+  const voice = new Audio();
+  voice.addEventListener('ended', release);
+
+  const box = document.createElement('div');
+  box.innerHTML = `
+    <label>Speech <input type="range" data-speech="volume" min="0" max="${VOLUME_STEPS}" step="1" value="${START_VOLUME}"></label>
+    <label>Comments <input type="range" data-speech="level" min="0" max="${MAX_COMMENT_LEVEL}" step="1" value="${MAX_COMMENT_LEVEL}"></label>
+    <span data-speech="status"></span>`;
+  panel.append(box);
+  const part = <T extends HTMLElement>(name: string): T => box.querySelector<T>(`[data-speech="${name}"]`)!;
+  const volume = part<HTMLInputElement>('volume');
+  const level = part<HTMLInputElement>('level');
+
+  function release(): void {
+    if (voice.src) URL.revokeObjectURL(voice.src);
+    voice.removeAttribute('src');
+  }
+
+  function stop(): void {
+    voice.pause();
+    release();
+  }
+
+  const setVolume = (): void => { voice.volume = effectGain(Number(volume.value)); };
+  volume.addEventListener('input', setVolume);
+  setVolume();
+
+  function newGate(): void {
+    gate = tables && new SpeechGate(tables, () => Math.floor(Math.random() * 0x8000));
+  }
+
+  /** `now` is the match's tick. */
+  function say(lines: readonly SpeechEvent[], now: number): void {
+    // Speech volume 0 stops the request before it counts (0x42bcf0).
+    if (gate === null || clips.size === 0 || Number(volume.value) === 0) return;
+    for (const event of lines) {
+      const path = gate.request(event, now, Number(level.value));
+      const file = path === null ? undefined : clips.get(path);
+      if (path === null || file === undefined) continue;
+      release();
+      voice.src = URL.createObjectURL(file);
+      spoken.push(path);
+      if (spoken.length > 200) spoken.shift();
+      voice.play().catch((e: Error) => {
+        // AbortError: the match was left while the clip was loading.
+        if (e.name !== 'AbortError') console.warn(`speech ${file.name}: ${e.message}`);
+      });
+    }
+  }
+
+  soundFolder.addEventListener('change', () => {
+    clips = new Map();
+    for (const f of soundFolder.files ?? []) {
+      const key = relativeKey(f.webkitRelativePath).toLowerCase();
+      if (/^speech\/.+\.mp3$/.test(key)) clips.set(key, f);
+    }
+    part('status').textContent = clips.size > 0 ? `${clips.size} speech clips found.` : 'No speech clips in that folder.';
+  });
+
+  exeInput.addEventListener('change', async () => {
+    const file = exeInput.files?.[0];
+    if (!file) return;
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (bytes[0] !== 0x4d || bytes[1] !== 0x5a) return; // the page itself reports the wrong file
+    tables = readSpeechTables(bytes);
+    newGate();
+  });
+
+  return {
+    matchStarted(game) {
+      stop();
+      newGate();
+      followed = game;
+      const match = new MatchSpeech(HUMAN, () => Math.floor(Math.random() * 100));
+      game.onEvent = (e) => match.event(e, game.match.sim);
+      // A match that was left may still be run by the page: it has nothing to say.
+      game.onTick = () => {
+        const lines = match.tick(game.match.sim);
+        if (followed === game) say(lines, game.match.sim.clock);
+      };
+    },
+    matchLeft() {
+      stop();
+      followed = null;
+    },
+    spoken,
+  };
+}

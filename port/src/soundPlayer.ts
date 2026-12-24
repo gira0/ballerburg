@@ -8,6 +8,7 @@ import {
   MENU_TRACK, SOUND, VOLUME_STEPS, effectGain, readSoundTables, shotCues, soundFiles, streamGain, trackFile,
   type Cue, type SoundTables,
 } from './sounds.js';
+import { mountSpeech, type PageSpeech } from './speechPlayer.js';
 
 /** Placeholder: slider positions at the start (the game keeps its own in the options file). */
 const START_VOLUME = 4;
@@ -23,6 +24,7 @@ export interface PageSounds {
   shot(shot: FiredShot): void;
   /** The game's input error sound. */
   error(): void;
+  readonly speech: PageSpeech;
   /** What was started so far, newest last (for the headless check). */
   readonly played: readonly { index: number; at: number; seconds: number }[];
   /** File name of the running track, or null. */
@@ -58,6 +60,7 @@ export function mountSounds(
   const effectSlider = part<HTMLInputElement>('effects');
   const musicSlider = part<HTMLInputElement>('music');
   const musicInput = part<HTMLInputElement>('folder');
+  const speech = mountSpeech(panel, musicInput, exeInput);
   effectSlider.value = musicSlider.value = String(START_VOLUME);
 
   function showStatus(): void {
@@ -247,6 +250,7 @@ export function mountSounds(
       track = level ?? MENU_TRACK;
       updateStream();
       game.onShot = (fired) => void shot(fired);
+      speech.matchStarted(game);
     },
     matchOver() {
       track = MENU_TRACK;
@@ -254,12 +258,14 @@ export function mountSounds(
     },
     matchLeft() {
       silenceShots();
+      speech.matchLeft();
       track = MENU_TRACK;
       updateStream();
     },
     shot: (fired) => void shot(fired),
     error: () => play(SOUND.error),
     played,
+    speech,
     track: () => (stream.paused ? null : streamFile?.name ?? null),
   };
 }
