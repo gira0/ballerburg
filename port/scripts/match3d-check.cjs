@@ -2,8 +2,8 @@
 // aiming, firing, placing, repairing and tearing down, then lets a script fire every weapon until a castle falls.
 // Usage (after `npm run build`):
 //   node scripts/match3d-check.cjs <cpr folder> <Graphics folder> <Ballerburg.exe> [folder for pictures]
-// Checks on the way: every drawn castle equals the match state, balls show while they fly, the picture changes, and no
-// page or WebGL error. The pictures show game art: they are only written when a folder is given; never commit or share them.
+// Checks on the way: every drawn castle equals the match state, balls show while they fly, impacts, smoke and craters
+// too (P8.4fg), the picture changes, and no page or WebGL error. The pictures show game art: they are only written when a folder is given; never commit or share them.
 // Needs Playwright (see play-smoke.cjs).
 const http = require('node:http');
 const fs = require('node:fs');
@@ -202,8 +202,9 @@ async function shoot(page, touch) {
 
 /** The last picture holds exactly the buildings and weapons of the match. */
 async function checkShown(page) {
+  // Drawn in the same step: the page's own clock keeps the match running between two calls.
   const { shown, wanted } = await page.evaluate(() => ({
-    shown: [...window.ballerburgPlay.stage().counts().shown].sort(),
+    shown: (window.ballerburgPlay.stage().draw(1), [...window.ballerburgPlay.stage().counts().shown].sort()),
     wanted: window.ballerburgPlay.game().match.sim.castles.flatMap((castle, side) => [
       // types 0x1f to 0x21 are the platforms that weapons bring along
       ...castle.cells.filter((x) => x && !(x.type >= 0x1f && x.type <= 0x21)).map((x) => `c${side} ${x.type} ${x.b} ${x.c}`),
@@ -216,6 +217,7 @@ async function checkShown(page) {
 /** Every weapon fires at the enemy palace until the round is over. Draws some frames on the way. */
 async function toTheEnd(page) {
   let frames = 0, last = null, changed = 0;
+  const most = { impacts: 0, smoke: 0, craters: 0 };
   for (let i = 0; i < 400 && !(await state(page)).over; i++) {
     await page.evaluate(() => {
       const play = window.ballerburgPlay;
@@ -231,11 +233,14 @@ async function toTheEnd(page) {
     const frame = await page.evaluate(look);
     assert(frame.error === 0, `WebGL error ${frame.error}`);
     await checkShown(page);
+    const { counts } = await state(page);
+    assert(counts.missing.length === 0, `not found: ${counts.missing.join(', ')}`);
+    for (const key of Object.keys(most)) most[key] = Math.max(most[key], counts[key]);
     if (last && differ(last, frame.fields) > 0.05) changed++;
     last = frame.fields;
     frames++;
   }
-  return { ...(await state(page)), frames, changed };
+  return { ...(await state(page)), frames, changed, most };
 }
 
 (async () => {
@@ -263,10 +268,11 @@ async function toTheEnd(page) {
     await picture(page, `${name}-end`);
     assert(end.over, 'the match does not end');
     assert(end.changed > 0, 'the picture never changes');
+    for (const [key, n] of Object.entries(end.most)) assert(n > 0, `no ${key} in the picture`);
     assert(errors.length === 0, errors.join(' | '));
     await page.context().close();
     console.log(`${name}: placed, repaired, tore down, bought a Katapult; aim ${miss.toFixed(1)} cells from the palace; `
-      + `${end.fired.join('/')} shots, ${end.tick} ticks, palace ${end.palaceHp.join('/')}, ${end.frames} frames. ${end.result}`);
+      + `${end.fired.join('/')} shots, ${end.tick} ticks, palace ${end.palaceHp.join('/')}, ${end.frames} frames, up to ${end.most.impacts} impacts, ${end.most.smoke} puffs of smoke, ${end.most.craters} craters. ${end.result}`);
   };
   try {
     await play('mouse', { viewport: { width: 1000, height: 700 } }, false);

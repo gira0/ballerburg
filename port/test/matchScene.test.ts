@@ -10,7 +10,8 @@ import {
 import { FOOTPRINT } from '../src/removal.js';
 import { OrbitCamera } from '../src/render/camera.js';
 import type { MeshPart } from '../src/render/models.js';
-import { CastlePainter, MATCH_TYPES, Marks, ShotMarks, builtShare, damageMarks, modelHeights, pick, pointerRay } from '../src/render/matchScene.js';
+import { CastlePainter, MATCH_TYPES, Marks, builtShare, damageMarks, modelHeights, pick, pointerRay } from '../src/render/matchScene.js';
+import { MatchEffects } from '../src/render/matchEffects.js';
 import { castleScene, type PlacedModel } from '../src/render/castleModels.js';
 import type { ShotTables } from '../src/shotPhysics.js';
 import { WEAPON_STATE, barrel, weaponCentre } from '../src/sim/state.js';
@@ -177,10 +178,12 @@ test('a chosen building can be repaired and torn down, a chosen weapon only itse
 
 test('a whole match by pointer: choose a weapon, choose the palace, fire, until a castle falls', () => {
   const g = newGame(flat(), shots);
-  const controls = new MatchControls(g), painter = painterOf(g), marks = new ShotMarks(g.match.sim);
-  let flying = 0, impacts = 0;
+  const controls = new MatchControls(g), painter = painterOf(g);
+  const effects = new MatchEffects(g.match.sim, { level: 0, recorded: Array.from({ length: 11 }, () => [Float32Array.of(0, 1, 0, 1, 1, 255, 0)]),
+    damageStages: tables.damageStages, weaponModels: (side, w) => painter.weaponModels(side, w), sinceShot: (side, w) => painter.sinceShot(side, w) });
+  let flying = 0, impacts = 0, shown = 0, smoke = 0;
   g.onEvent = (e) => {
-    marks.event(e, status(g).tick / 1000);
+    effects.event(e);
     if (e.kind === 'landed') impacts++;
   };
   while (!isOver(g) && status(g).tick < 100_000) {
@@ -191,17 +194,20 @@ test('a whole match by pointer: choose a weapon, choose the palace, fire, until 
       if (tap.kind === 'target') assert.equal(fireWeapon(g, slot, tap.aim).ok, true);
     }
     tickGame(g);
-    marks.tick();
-    flying = Math.max(flying, marks.balls);
+    effects.tick();
+    flying = Math.max(flying, effects.balls);
+    shown = Math.max(shown, effects.impacts);
+    smoke = Math.max(smoke, effects.smoke);
+    assert.equal(effects.ballModels(0.5).length, effects.balls);
     if (status(g).tick % 64 > 0) continue;
     painter.update();
     const standing = [HUMAN, CPU].map((s) => cellsOf(g, s).filter((c) => c.type < 0x1f).length);
     assert.deepEqual([0, 1].map((s) => painter.shown.filter((k) => k.startsWith(`c${s}`)).length), standing);
   }
   assert.equal(status(g).result, 'Your castle is standing: you win.');
-  assert.ok(flying > 0 && impacts > 0);
+  assert.ok(flying > 0 && impacts > 0 && shown > 0 && smoke > 0 && effects.craters.list.length > 0);
   assert.deepEqual(controls.tap(cellPoint(g, HUMAN, 29), 0), { kind: 'none' }, 'no orders after the end');
   const out = new Marks(new OrbitCamera(() => 0), g.match.sim);
-  marks.draw(out, status(g).tick / 1000, 0.5);
+  out.path([[0, 0, 0], [5000, -4000, 5000], [9000, 0, 9000]]);
   assert.ok(out.corners.length > 0 && out.corners.length % 21 === 0 && out.corners.every(Number.isFinite));
 });

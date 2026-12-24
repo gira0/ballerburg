@@ -2,7 +2,7 @@
 // levels and looks at the drawn pixels. Usage (after `npm run build`):
 //   node scripts/view3d-check.cjs <cpr folder> <installed game folder> <Ballerburg.exe> [folder for pictures]
 // Per level: no page error, no WebGL error, every texture found, and pictures that change with the castle in view, the
-// time of day, damage, ruins, aim, a shot, burnt trees and the wind. The pictures show game art: they are only written
+// time of day, damage, ruins, aim, a shot, burnt trees, the wind and the stars. The pictures show game art: they are only written
 // when a folder is given; never commit or share them.
 // Needs Playwright (see play-smoke.cjs).
 const http = require('node:http');
@@ -90,11 +90,16 @@ async function showLevels(browser, first) {
     await page.evaluate(look, { hour: 0x40, place: { pitch: 0.03 } });
     const wind = await page.evaluate(look, { hour: 0x40, place: null, state: { seconds: 60 } });
     assert(wind.changed > 20, `level ${level}: wind changes nothing`);
+    await page.evaluate(look, { hour: 0xc0, place: null });
+    await page.evaluate(() => window.view3d.stars(false));
+    const starless = await page.evaluate(look, { hour: 0xc0, place: null, state: {} });
+    await page.evaluate(() => window.view3d.stars(true));
+    assert(starless.changed > 20, `level ${level}: no stars at night`);
     await page.click('#castles button');
     const near = await page.evaluate(look, { hour: 0x40, place: { yaw: 0.6, pitch: 0.35 } });
     await picture(`${level}-near`);
     // Changed pixels against the picture before, for each thing that can happen to a castle.
-    const changes = { burnt: burnt.changed, wind: wind.changed };
+    const changes = { burnt: burnt.changed, wind: wind.changed, stars: starless.changed };
     const armed = await page.evaluate((first) => window.view3d.castles()[0].items.some((i) => i.type >= first), FIRST_WEAPON);
     for (const [name, state] of Object.entries(STATES)) {
       const p = await page.evaluate(look, { hour: 0x40, place: null, state });
