@@ -48,6 +48,8 @@ const FARMS_TO_FIRE = 3;
 const WEAPONS = [0x22, 0x23, 0x24, 0x25, 0x26, 0x2d, 0x2e, 0x2f, 0x30, 0x31, 0x32, 0x33] as const;
 /** Weapon limit, Langer Fritz (it turns Katapulte that stand into better ones), Doppelkanone, the queens' weapons, the rest. */
 const LEARN_ZEPPELIN = 0x5a;
+/** The Doppelkanone and the two big guns that follow it, with the weapons they lead to. */
+const SIEGE_RESEARCH = [0x5d, 0x69, 0x68] as const, SIEGE_GUNS = [0x31, 0x32] as const;
 const RESEARCH = [0x6a, 0x64, 0x5d, 0x69, 0x68, 0x67, 0x6b, 0x6c, 0x5c, 0x6d] as const;
 /** Headings of a weapon in a full turn, how many beside an aim its random turn can reach, and how far a fan of aims passes a castle. */
 const HEADINGS = 720, SPREAD_STEPS = 2, MARGIN = 1024;
@@ -99,10 +101,12 @@ export interface Style {
   research: boolean;
   /** Zeppelins wanted where the level allows them, with their research. Where nothing else can hit a castle, all weapons are zeppelins. */
   zeppelins: number;
+  /** Researches the big weapon of its queen once at most one enemy gun is left, and then puts guns in the place of the zeppelins. */
+  siege: boolean;
 }
 export const STYLE: Style = {
   opening: 3, farms: 5, hold: 3, thrift: [1.5, 0.5], farm: 4, weapon: 3, mason: 3, goal: 3, hurry: 0, swap: 0, palace: 0.5, keep: 5, reserve: 0, magic: 'shields', research: true,
-  zeppelins: 0,
+  zeppelins: 0, siege: false,
 };
 
 export class ScriptedPlayer {
@@ -292,11 +296,11 @@ export class ScriptedPlayer {
       if (!f || f.busy) continue;
       if (!f.loaded) {
         this.trips.delete(slot);
-        if (sim.clock % SECOND === 0 && spendable(me) >= bombCost(me)) orderFor(g, { k: 'fire', slot });
+        if (sim.clock % SECOND === 0 && spendable(me) >= bombCost(me) + this.rebuild) orderFor(g, { k: 'fire', slot });
         continue;
       }
       if (sim.clock % SECOND === 0 && !this.nearGoal(slot, f)) {
-        const goal = this.bombGoal();
+        const goal = this.bombGoal(slot);
         if (goal) this.trips.set(slot, { goal, far: Infinity });
         else this.trips.delete(slot);
       }
@@ -325,7 +329,7 @@ export class ScriptedPlayer {
   }
 
   /** The middle of the building over which a bomb does the most harm. */
-  private bombGoal(): readonly [number, number] | undefined {
+  private bombGoal(slot: number): readonly [number, number] | undefined {
     const { g, me } = this;
     this.shapes = this.look();
     let best: readonly [number, number] | undefined, most = 0;
@@ -334,6 +338,9 @@ export class ScriptedPlayer {
       for (const cell of castle.cells) {
         if (cell === undefined) continue;
         const x = Math.round(cell.x + cell.size / 2), z = Math.round(cell.z + cell.size / 2);
+        // One bomb is enough for most buildings.
+        const taken = [...this.trips].some(([other, { goal }]) => other !== slot && goal[0] === x && goal[1] === z);
+        if (taken && cell.durability <= directDamage(TYPE_BOMB - FIRST_WEAPON)) continue;
         const value = this.hits(TYPE_BOMB, this.bombPath(x, z)).reduce((sum, hit) => sum + this.harm(hit), 0);
         if (value > most) [best, most] = [[x, z], value];
       }
@@ -350,9 +357,24 @@ export class ScriptedPlayer {
     return path;
   }
 
+  private get enemyGuns(): number {
+    return this.g.match.sim.castles.reduce((sum, c) => sum + (c.team === this.me.team || c.lost ? 0 : c.liveWeapons), 0);
+  }
+
+  /** Gold kept back from bombs: while no enemy can shoot, farms, the mason and the siege come first. */
+  private get rebuild(): number {
+    if (this.enemyGuns > 0) return 0;
+    if (this.have(TYPE_FARM) < this.style.farms) return price(TYPE_FARM)!;
+    if (this.have(MASON) === 0 && this.can(MASON)) return price(MASON)!;
+    if (!this.style.siege) return 0;
+    // Then the gold is for the big guns.
+    return SIEGE_GUNS.some((type) => this.can(type)) ? price(SIEGE_GUNS[0])! : RESEARCH_COST[SIEGE_RESEARCH[0] - FIRST_RESEARCH]!;
+  }
+
   /** Zeppelins that the castle should have now. */
   private get fleet(): number {
     if (!allowed(this.g.match.sim, this.me, TYPE_ZEPPELIN)) return 0;
+    if (this.style.siege && SIEGE_GUNS.some((type) => this.can(type))) return 0;
     return this.unarmed ? this.me.weaponCap : Math.min(this.style.zeppelins, this.me.weaponCap);
   }
 
@@ -432,7 +454,8 @@ export class ScriptedPlayer {
     const { me } = this;
     this.shapes = this.look();
     let best: Mount | undefined, most = 0;
-    for (const type of WEAPONS.filter((t) => this.can(t))) {
+    const big = this.style.siege ? SIEGE_GUNS.filter((t) => this.can(t)) : [];
+    for (const type of big.length > 0 ? big : WEAPONS.filter((t) => this.can(t))) {
       const places: Mount[] = [];
       for (let b = 0; b < GRID_ROWS; b++) for (let c = 0; c < GRID_COLS; c++) if (fits(me, type, b, c)) places.push({ type, b, c });
       // High places first; a few of them, spread over the castle.
@@ -487,6 +510,16 @@ export class ScriptedPlayer {
     const [worst] = weaponsOf(this.g).filter(({ type }) => type !== TYPE_ZEPPELIN)
       .map(({ slot }) => ({ slot, merit: this.merit(this.me.weapons[slot]!) })).sort((a, b) => a.merit - b.merit);
     return worst !== undefined && dismissWeapon(this.g, worst.slot).ok;
+  }
+
+  /** Takes down a zeppelin once there is gold for the gun that follows it. Returns true when the rest has to wait. */
+  private landZeppelin(): boolean {
+    const { g, me } = this;
+    if (me.weapons.filter(Boolean).length < me.weaponCap) return this.arm(0);
+    const gun = SIEGE_GUNS.find((type) => this.can(type))!;
+    if (this.gold < price(gun)! + shotCost(g.match.sim, me, gun)) return true;
+    const slot = me.weapons.findIndex((w) => w?.flight && !w.flight.loaded);
+    return slot >= 0 && dismissWeapon(g, slot).ok;
   }
 
   private get calm(): boolean {
@@ -613,6 +646,8 @@ export class ScriptedPlayer {
       else if (me.gift === undefined && me.wealth.gold >= 1000) giveGold(g, sim.castles.findIndex((c) => c.side === debt));
       if (this.have(TYPE_TREASURY) > 0) return;
     }
+    // Bombs eat the gold as it comes in, so a castle of zeppelins first makes sure that some comes in.
+    if (this.fleet > 0 && this.have(TYPE_FARM) < FARMS_TO_FIRE && this.want(TYPE_FARM)) return;
     if (this.have(MASON) === 0 && this.want(MASON)) return;
     if (this.have(TYPE_FARM) < 3 && this.want(TYPE_FARM)) return;
     if (g.match.chapter === 1 && g.match.level === 2 && (me.research & WALD2_RESEARCH_BIT) === 0 && this.research(0x64)) return;
@@ -621,6 +656,11 @@ export class ScriptedPlayer {
     const shot = 200;
     const weapons = me.weapons.filter(Boolean).length;
     const airships = this.have(TYPE_ZEPPELIN);
+    if (this.style.siege) {
+      if (airships > 0 && this.fleet === 0) {
+        if (this.landZeppelin()) return;
+      } else if (this.have(TYPE_FARM) >= farms && this.have(INVENTOR) > 0 && this.enemyGuns <= 1 && SIEGE_RESEARCH.some((id) => this.research(id))) return;
+    }
     if (airships < this.fleet) {
       if (!unlocked(me, TYPE_ZEPPELIN)) {
         if (this.have(INVENTOR) === 0 && this.want(INVENTOR)) return;
