@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { FLAG_COUNT, HEIGHT_COUNT, type CollisionTables } from '../src/collision.js';
 import { fullDurability } from '../src/damage.js';
 import { CPU, HUMAN, isOver, newGame, tickGame } from '../src/play.js';
-import { COUNTER_GROUP, COUNTER_GROUPS } from '../src/removal.js';
+import { COUNTER_GROUP, COUNTER_GROUPS, removeCell, removeWeapon, type RemovalEvent } from '../src/removal.js';
+import { ResearchSpending } from '../src/researchSpending.js';
 import type { ShotTables } from '../src/shotPhysics.js';
 import type { Sim, SimCastle, SimEvent } from '../src/sim/state.js';
 import { MatchSpeech } from '../src/speechMatch.js';
@@ -16,19 +17,24 @@ const flat = (): CollisionTables => ({ heights: new Int16Array(HEIGHT_COUNT), fl
 /** Only the fields that the speech reads. */
 function castle(level: number, over: Partial<SimCastle['wealth']> = {}, weapons: number[] = [0x25]): SimCastle {
   const finished = new Uint8Array(COUNTER_GROUPS);
-  for (const type of [0x14, 0x18]) finished[COUNTER_GROUP[type]!] = 1;
+  for (const type of [0x14, 0x18, 0x1d]) finished[COUNTER_GROUP[type]!] = 1;
   return {
-    level, research: 0, liveWeapons: weapons.length, weapons: weapons.map((type) => ({ type })), finished,
+    level, team: level === 0 ? 0 : 1, research: 0, researching: 0, rules: { buildings: 0x1100000, buildMinutes: 240, research: 0xffff }, liveWeapons: weapons.length, weapons: weapons.map((type) => ({ type })), finished,
     building: new Uint8Array(COUNTER_GROUPS), wealth: { gold: 1500, people: 40, ...over },
   } as unknown as SimCastle;
 }
 const world = (clock: number, me = castle(0), cpu = castle(5)): Sim =>
-  ({ clock, over: false, castles: [me, cpu], inputs: { rules: { action: false } } }) as unknown as Sim;
+  ({
+    clock, over: false, stage: 0, fires: [], castles: [me, cpu],
+    // Chapter 3, level 1 has no hint of its own.
+    inputs: { rules: { action: false, goals: { chapter: 3, level: 1, records: [] } } },
+    magic: { players: [0, 1].map(() => ({ queen: 0, losses: 0, magician: { rest: 0xff, research: 0 } })) },
+  }) as unknown as Sim;
 const names = (speech: MatchSpeech, sim: Sim): string[] => speech.tick(sim).map((e) => e.name);
 const landed = (side: number, target: number, type: number, damage: number, removed: boolean): SimEvent =>
-  ({ kind: 'landed', side, hit: { target, type, damage, removed } }) as unknown as SimEvent;
-const removal = (kind: 'cell' | 'weapon', owner: number, type: number): SimEvent =>
-  ({ kind: 'removal', what: { kind, owner, type } }) as unknown as SimEvent;
+  ({ kind: 'landed', side, hit: { target, type, damage, removed }, blast: [] }) as unknown as SimEvent;
+const removal = (kind: 'cell' | 'weapon', owner: number, type: number, by = 0, more: object = {}, fire = false): SimEvent =>
+  ({ kind: 'removal', by, fire, what: { kind, owner, type, ...(kind === 'weapon' && { left: 1 }), ...more } }) as unknown as SimEvent;
 
 test('once a second from tick 0x30: a chatter line, the roll picks which', () => {
   const calm = new MatchSpeech(0, () => 0);
@@ -80,6 +86,10 @@ test('hints are one chain', () => {
   assert.equal(hint(bare), 'H207');
   assert.equal(hint(castle(0, { gold: 100000 })), 'H203');
   assert.equal(hint(castle(0), castle(5, {}, [0x34])), 'H206');
+  const forbidden = castle(0, { gold: 1901 });
+  forbidden.finished.fill(0);
+  forbidden.rules.buildings = 0;
+  assert.equal(hint(forbidden), undefined);
   const upgraded = castle(5, {}, [0x26]);
   upgraded.research = 0x400;
   assert.equal(hint(castle(0), upgraded), 'H208');
@@ -100,6 +110,81 @@ test('a hit comes before the loss it causes; the counter counts down through the
   speech.event(landed(0, 1, 0x12, fullDurability(0x12), true), sim);
   assert.deepEqual(names(speech, sim), ['D203', 'D401', 'D502', 'D301', 'B209']);
   assert.deepEqual(names(speech, sim), []);
+});
+
+test('no line for what the owner tears down, or for a loss of an enemy that is not the player\'s work', () => {
+  const speech = new MatchSpeech(0, () => 0);
+  const sim = world(0x11);
+  speech.event(removal('cell', 0, 0x12, 0, { demolished: true }), sim);
+  speech.event(removal('weapon', 0, 0x2e, 0, { demolished: true }), sim);
+  speech.event(removal('cell', 1, 0x13, 1), sim);
+  speech.event(removal('weapon', 1, 0x31, 1), sim);
+  assert.deepEqual(names(speech, sim), []);
+  speech.event(removal('weapon', 1, 0x31, 1, {}, true), sim); // a fire counts as the player's
+  assert.deepEqual(names(speech, sim), ['D301']);
+});
+
+test('D501 and B101: the counter of weapons was empty before the loss', () => {
+  const speech = new MatchSpeech(0, () => 0);
+  const sim = world(0x11);
+  speech.event(removal('weapon', 1, 0x31, 0, { left: 0 }), sim);
+  speech.event(removal('weapon', 0, 0x31, 1, { left: 0 }), sim);
+  assert.deepEqual(names(speech, sim), ['D501', 'D301', 'B101', 'B201']);
+  speech.event(removal('weapon', 1, 0x35, 0, { left: 0 }), sim); // the gold transporter has no line of its own
+  assert.deepEqual(names(speech, sim), ['D501']);
+});
+
+test('B101 in the match core: a cancelled weapon order has lowered the counter once too often', () => {
+  const { sim } = newGame(flat(), shots).match;
+  const me = sim.castles[HUMAN]!;
+  const slots = (): number[] => me.weapons.flatMap((w, slot) => (w ? [slot] : []));
+  while (slots().length > 1) removeWeapon(sim, HUMAN, slots()[0]!);
+  // An order for a weapon in slot `cell` goes with the building of the same number.
+  const cell = me.cells.findIndex((c) => c?.type === 0x12);
+  sim.actions.push({ state: 1, key: HUMAN | 8, index: cell, type: 0x24, owner: HUMAN });
+  removeCell(sim, HUMAN, cell);
+  const said = (events: RemovalEvent[]): string[] => {
+    const speech = new MatchSpeech(HUMAN, () => 0);
+    for (const what of events) speech.event({ kind: 'removal', what, by: CPU }, sim);
+    return names(speech, sim);
+  };
+  assert.equal(me.liveWeapons, 0);
+  assert.equal(said(removeWeapon(sim, HUMAN, slots()[0]!))[0], 'B101');
+});
+
+test('research spending: the last sample counts, more than twice as much', () => {
+  const speech = new MatchSpeech(0, () => 0);
+  const done = (side: number, id: number): SimEvent => ({ kind: 'researched', side, id });
+  assert.deepEqual(names(speech, world(0x25)), []);
+  speech.event(done(1, 0x5a), world(0x26)); // 400 gold
+  assert.deepEqual(names(speech, world(0x30)), ['C203']); // not sampled yet
+  names(speech, world(0x35));
+  assert.deepEqual(names(speech, world(0x40)), ['C103', 'C203']);
+  speech.event(done(0, 0x5c), world(0x41)); // 500 gold
+  names(speech, world(0x45));
+  assert.deepEqual(names(speech, world(0x50)), ['C203']);
+  speech.event(done(0, 0x5d), world(0x51)); // 1300 in all
+  names(speech, world(0x55));
+  assert.deepEqual(names(speech, world(0x60)), ['C107', 'C203']);
+});
+
+test('the curve of research spending: halved when it is full, then half as many samples', () => {
+  const spending = new ResearchSpending();
+  const at = (sample: number, step = 16): void => spending.tick(world(5 + sample * step));
+  for (let i = 0; i < 49; i++) at(i);
+  spending.finished(0, 0x5e); // 4000 gold
+  at(49);
+  assert.equal(spending.of(0), 20); // the mean of the last two
+  at(51);
+  assert.equal(spending.of(0), 20);
+  at(52);
+  assert.equal(spending.of(0), 40);
+});
+
+test('allies are not compared with and not warned about', () => {
+  const ally = castle(5, { people: 200 }, [0x34]);
+  ally.team = 0;
+  assert.deepEqual(names(new MatchSpeech(0, () => 0), world(0x30, castle(0), ally)), ['C203']);
 });
 
 test('in a real match the removal events reach both sides: an own loss for one, an enemy loss for the other', () => {

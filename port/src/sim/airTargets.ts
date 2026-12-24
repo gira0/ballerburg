@@ -63,7 +63,7 @@ export function* airTargets(sim: Sim): Generator<AirTarget> {
       remove: (removals) => {
         delete castle.gift;
         // Sound and speech treat it as a weapon that is lost (0x403ffa).
-        removals.push({ kind: 'weapon', owner, slot: GIFT_SLOT, type: TYPE_TRANSPORTER });
+        removals.push({ kind: 'weapon', owner, slot: GIFT_SLOT, type: TYPE_TRANSPORTER, left: castle.liveWeapons });
       },
     };
   }

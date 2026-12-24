@@ -22,7 +22,8 @@
 - Alarm level 0 to 2 (byte 0x237f49a, set by 0x418130): level 2 means fewer than 3 Bauernhaus, less than 500 gold and the palace
   below 80 percent. At level 2 blast damage to its palace counts twice ([P1.10](../../notes/P1.10-open-functions.md), section 2).
 - Tax rate 30 percent below 10 people per Bauernhaus, else 40. Repair budget 50, 40 or 60 percent of the gold by personality;
-  one cell per call, chosen by a score (same section). Not ported (P8.3o).
+  one cell per call, chosen by a score (same section). All of it runs in the match
+  ([P8.3qe](../../notes/P8.3qe-alarm-blast.md)).
 
 ## Turn decisions (P4.20)
 All rules here are ported (`port/src/cpuPlanner.ts`) and equal the original functions on 1,320 emulated decisions
@@ -64,7 +65,9 @@ All rules here are ported (`port/src/cpuPlanner.ts`) and equal the original func
   in `tools_src/golden/ai_stats.json` ([P7.3b](../../notes/P7.3b-terrain-seeds-ai-stats.md)).
 
 ## Unverified or open
-- The doubled blast damage to the palace at alarm level 2 and the planner's period are ported from the disassembly only.
+- The planner's period is ported from the disassembly only. The alarm level and the doubled blast damage were seen in play
+  ([P4.20d](../../notes/P4.20d-alarm-level-runtime.md)).
 - The time gate (side byte times 60 against tick >> 4) has no unit confirmed at runtime.
-- Why the landing shift of the port is smaller than the game's (P8.3mf), and the source of the steep shots in the statistics.
+- The source of the steep shots in the statistics. The large landing shift of the game comes from target cell changes between salvos
+  ([P8.3mf](../../notes/P8.3mf-cpu-target-changes.md)); with the same target it is 240 to 370 units at levels 5 and 10.
 - Levels 2 to 4 and 6 to 9 have no statistics.
