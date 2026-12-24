@@ -15,6 +15,8 @@ const FLIGHT_HEIGHT = 0xe00;
 export const SHAPE_TRANSPORTER = 0x1e;
 /** Shape of a zeppelin (0x414697). */
 export const SHAPE_ZEPPELIN = 0x21;
+/** Its weapon type. */
+export const TYPE_TRANSPORTER = 0x35;
 /** Damage by hit type: Ballista and Feuerballista (0x403fa8..0x403fc7). No other shot harms it. */
 const AIR_DAMAGE: Readonly<Record<number, number>> = { 9: 4, 10: 12 };
 /** Damage at which it is gone (0x403fcf). */
@@ -58,7 +60,11 @@ export function* airTargets(sim: Sim): Generator<AirTarget> {
     // The game takes the turn from the bits of the amount: 1000 gold gives 0 (0x4149ea).
     yield {
       owner, slot: GIFT_SLOT, shape: SHAPE_TRANSPORTER, turn: 0, at: flyingAt(sim, gift.x, gift.z), body: gift,
-      remove: () => { delete castle.gift; },
+      remove: (removals) => {
+        delete castle.gift;
+        // Sound and speech treat it as a weapon that is lost (0x403ffa).
+        removals.push({ kind: 'weapon', owner, slot: GIFT_SLOT, type: TYPE_TRANSPORTER });
+      },
     };
   }
 }
