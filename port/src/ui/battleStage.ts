@@ -3,12 +3,13 @@
 import type { Vec3 } from '../shotPhysics.js';
 import { HUMAN, palaceOf, type Game } from '../play.js';
 import { cellToWorld } from '../aim.js';
+import { airTargets } from '../sim/airTargets.js';
 import { cellCentre } from '../sim/state.js';
 import { BattleView } from '../render/battleView.js';
 import type { GameFiles } from '../render/gameFiles.js';
 import { castleGround, castleGroup, levelCastles, loadCastleModels, loadLevel, ModelCache, type LevelScene } from '../render/levelScene.js';
 import {
-  CastlePainter, MarkLayer, Marks, campaignCastles, damageMarks, modelHeights, pick, pointerRay, type PickedPlace,
+  CastlePainter, MarkLayer, Marks, campaignCastles, damageMarks, modelHeights, pick, pointerRay, toUnits, type PickedPlace,
 } from '../render/matchScene.js';
 import type { CastleInput } from '../render/castleModels.js';
 import { loadEffects, type EffectFiles } from '../render/effectFiles.js';
@@ -18,6 +19,7 @@ import { MatchEffects } from '../render/matchEffects.js';
 import { WORLD_PER_UNIT } from '../render/terrainMesh.js';
 import { MatchControls } from './matchControls.js';
 
+const OWN_FLYER = [1, 0.82, 0.12, 1] as const, FLYER = [1, 0.62, 0.24, 1] as const;
 const NOON = 0x40;
 /** Camera distance that shows one castle, and the whole map. */
 const CASTLE_DISTANCE = 220, MAP_DISTANCE = 1500;
@@ -33,7 +35,7 @@ interface Level {
   readonly heights: ReadonlyMap<number, number>;
 }
 
-interface Running { readonly game: Game; readonly painter: CastlePainter; readonly effects: MatchEffects }
+interface Running { readonly game: Game; readonly side: number; readonly painter: CastlePainter; readonly effects: MatchEffects }
 
 /** Pixels of a level's light picture, untouched by colour management. */
 async function decodeLight(jpeg: Uint8Array): Promise<Uint8ClampedArray> {
@@ -96,8 +98,8 @@ export class BattleStage {
     return this.effects!;
   }
 
-  /** Shows a match on the loaded level. */
-  start(game: Game): void {
+  /** Shows a match on the loaded level. `mine` is the castle of the person at this page. */
+  start(game: Game, mine = HUMAN): void {
     if (!this.level) return;
     const { scene, plateaus, models, effects: { recorded } } = this.level;
     const { sim } = game.match;
@@ -109,10 +111,10 @@ export class BattleStage {
       hear?.(e);
       effects.event(e);
     };
-    this.running = { game, painter, effects };
-    this.controls = new MatchControls(game);
+    this.running = { game, side: mine, painter, effects };
+    this.controls = new MatchControls(game, mine);
     this.path = undefined;
-    this.lookAtCastle(HUMAN);
+    this.lookAtCastle(mine);
   }
 
   leave(): void {
@@ -132,17 +134,19 @@ export class BattleStage {
 
   /** Turns the camera to a castle, seen from the side away from the other one. */
   lookAtCastle(side: number): void {
-    const game = this.running?.game;
-    if (!game) return;
+    const running = this.running;
+    if (!running) return;
+    const { game, side: mine } = running;
     const spot = (s: number): readonly [number, number] => {
       const palace = palaceOf(game, s);
       return palace ? cellCentre(palace) : cellToWorld(...(s === HUMAN ? game.anchors.human : game.anchors.cpu));
     };
-    const [x, z] = spot(side), [ox, oz] = spot(side === HUMAN ? 1 : HUMAN);
+    const other = side !== mine ? mine : game.match.sim.castles.findIndex((c, i) => i !== mine && !c.lost);
+    const [x, z] = spot(side), [ox, oz] = spot(other < 0 ? (mine === 0 ? 1 : 0) : other);
     const { camera } = this.view;
     camera.lookAt(x / WORLD_PER_UNIT, z / WORLD_PER_UNIT, CASTLE_DISTANCE);
     // From behind your own castle towards the other one, and the same way at the other one.
-    camera.yaw = side === HUMAN ? Math.atan2(ox - x, oz - z) : Math.atan2(x - ox, z - oz);
+    camera.yaw = side === mine ? Math.atan2(ox - x, oz - z) : Math.atan2(x - ox, z - oz);
     camera.pitch = CASTLE_PITCH;
   }
 
@@ -165,9 +169,10 @@ export class BattleStage {
     this.drawEffects(running, this.level.effects);
     const { sim } = running.game.match;
     const marks = new Marks(this.view.camera, sim);
-    for (const mark of damageMarks(sim, HUMAN)) marks.square(mark, RIM);
+    for (const mark of damageMarks(sim, running.side)) marks.square(mark, RIM);
     for (const mark of this.controls?.marks() ?? []) marks.square(mark, this.controls?.placing ? 0 : RIM);
     if (this.path) marks.path(this.path);
+    for (const { at, owner } of airTargets(sim)) marks.disc(toUnits(at), 4, 0.01, owner === HUMAN ? OWN_FLYER : FLYER);
     this.marks.draw(this.view.camera, marks);
   }
 

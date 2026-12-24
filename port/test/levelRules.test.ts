@@ -172,7 +172,7 @@ test('new state is part of the hash', () => {
   const base = hashSim(sim(level([record()])));
   const changes: ((s: Sim) => void)[] = [
     (s) => { s.stage = 1; }, (s) => { s.owed[0]![1] = 3; }, (s) => { s.castles[0]!.growth = 8; }, (s) => { s.castles[0]!.team = 2; },
-    (s) => { s.castles[0]!.tax = 45; }, (s) => { s.castles[0]!.gift = { to: 1, x: 0, z: 0 }; }, (s) => { s.castles[0]!.rules.buildings = 7; },
+    (s) => { s.castles[0]!.tax = 45; }, (s) => { s.castles[0]!.gift = { to: 1, x: 0, z: 0, goalX: 0, goalZ: 0, damage: 0 }; }, (s) => { s.castles[0]!.rules.buildings = 7; },
   ];
   for (const change of changes) {
     const s = sim(level([record()]));
