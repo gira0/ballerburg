@@ -112,7 +112,7 @@
   body.hud #weaponLook, body.hud #hitLook { display: none; }
   body.hud .menu { bottom: 16rem; max-height: calc(100dvh - 18rem); right: 15rem; }
   .gamehud { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; z-index: 1; user-select: none; -webkit-user-select: none;
-    font: 600 15px system-ui, sans-serif; color: #ffeb9b; text-shadow: 1px 1px 0 #000, 0 0 3px #000; }
+    color: #ffeb9b; }
   .gamehud div, .gamehud canvas, .gamehud button { position: absolute; }
   .gamehud .group { left: 0; top: 0; width: 0; height: 0; }
   .gamehud .top { left: calc(50% - 512px); }
@@ -120,35 +120,25 @@
   .gamehud .compass { left: calc(100% - 1024px); }
   .gamehud .right { left: calc(100% - 26px); width: 207px; transition: left 0.4s; pointer-events: auto; top: calc(100% - 768px); }
   .gamehud .right:hover, .gamehud .right:focus-within { left: calc(100% - 208px); }
-  .gamehud .right:not(:hover, :focus-within) button { color: transparent; text-shadow: none; }
+  .gamehud .right:not(:hover, :focus-within) canvas, .gamehud .right button:disabled canvas { visibility: hidden; }
   .gamehud .left { left: -182px; top: calc(100% - 768px); transition: left 0.4s; pointer-events: auto; }
   .gamehud .left:hover, .gamehud .left:focus-within, .gamehud .left.open { left: 0; }
   .gamehud .stone { left: 0; top: calc(100% - 224px); width: 100%; height: 224px; background-position: center 0; pointer-events: auto; }
   .gamehud .bottom > div, .gamehud .bottom > div > div { pointer-events: none; }
-  .gamehud .text { white-space: nowrap; line-height: 20px; }
-  .gamehud .text.centre { transform: translateX(-50%); }
-  .gamehud button { margin: 0; padding: 0; border: 0; background-color: transparent; background-repeat: no-repeat; color: inherit; font: inherit;
-    text-shadow: inherit; pointer-events: auto; cursor: pointer; }
+  .gamehud .line { pointer-events: none; }
+  .gamehud .line.over, .gamehud button:enabled:hover:not(:active, .chosen) .line { display: none; }
+  .gamehud button:enabled:hover:not(:active, .chosen) .line.over { display: block; }
+  .gamehud button { margin: 0; padding: 0; border: 0; background-color: transparent; background-repeat: no-repeat; pointer-events: auto; cursor: pointer; }
   .gamehud button:hover { filter: brightness(1.2); }
   .gamehud button:active { filter: brightness(0.85); }
   .gamehud button:disabled { filter: grayscale(1) brightness(0.65); cursor: default; }
   .gamehud button.looks { background-position: var(--up); filter: none; }
   .gamehud button.looks:hover { background-position: var(--over); }
-  .gamehud button.looks:active, .gamehud button.looks.chosen { background-position: var(--down); color: #2b1d00; text-shadow: none; }
-  .gamehud button.looks:disabled { background-position: var(--off); color: #b9b4a0; }
-  .gamehud button.label { white-space: nowrap; overflow: hidden; }
-  .gamehud .right button { padding-left: 34px; text-align: left; }
-  .gamehud .left button { padding-right: 34px; text-align: right; }
-  .gamehud .name { inset: 0 34px 0 8px; line-height: 32px; text-align: right; }
-  .gamehud .reload { left: 14px; bottom: 3px; height: 3px; background: #6fdc6f; }
-  .gamehud canvas { pointer-events: auto; cursor: crosshair; }
-  .gamehud .track { background: #b4b4b4; }
-  .gamehud .fill { left: 0; top: 0; height: 100%; border-right: 2px solid #000; box-sizing: border-box; }
-  .gamehud .wind { width: 8px; height: 40px; transform-origin: 4px 44px; background: #d32f2f; clip-path: polygon(50% 0, 100% 35%, 65% 35%, 65% 100%, 35% 100%, 35% 35%, 0 35%); }
-  .gamehud .window { left: calc(50% - 180px); top: 120px; width: 360px; box-sizing: border-box; padding: 0.5rem 1rem 1rem; background: #2a2d34f2;
-    border: 3px ridge #8d8d8d; pointer-events: auto; }
-  .gamehud .window > * { position: static; display: block; margin: 0.5rem 0; }
-  .gamehud .window button { width: 100%; padding: 0.4rem; background: #444a55; border: 1px solid #888; }
+  .gamehud button.looks:active, .gamehud button.looks.chosen { background-position: var(--down); }
+  .gamehud button.looks:disabled { background-position: var(--off); }
+  .gamehud canvas { pointer-events: none; }
+  .gamehud canvas[data-hud$="Map"] { pointer-events: auto; cursor: crosshair; }
+  .gamehud .window { pointer-events: auto; }
 </style>
 </head>
 <body>
@@ -297,6 +287,9 @@ buttons to adjust, then tap Fire.</p>
   import { BattleHud } from '../src/ui/battleHud.js';
   import { mountRepairForm } from '../src/ui/repairWindow.js';
   import { HudArt } from '../src/ui/hudArt.js';
+  import { castleName } from '../src/ui/hudNames.js';
+  import { MessageLog, followMessages, refusalPhrase } from '../src/ui/messages.js';
+  import { loadProfiles } from '../src/campaign/profiles.js';
   import { MIN_SCALE, hudScale } from '../src/ui/hudLayout.js';
   import { themeOf } from '../src/render/levelScene.js';
   import { giveGold } from '../src/play.js';
@@ -591,6 +584,21 @@ buttons to adjust, then tap Fire.</p>
   let plain = false; // the player chose the plain panel
   const hudFits = () => hudScale(window.innerWidth, window.innerHeight) >= MIN_SCALE && !document.body.classList.contains('touch');
 
+  // The game's own messages go to the battle screen's info line; #news and #log keep the page's.
+  // In HotSeat each player has a log of their own.
+  const logs = [new MessageLog(), new MessageLog()];
+  const playerName = () => {
+    const { list, active } = loadProfiles(localStorage);
+    return list[active]?.name;
+  };
+  const followLog = () => {
+    if (!hudArt) return;
+    const word = (i) => hudArt.word(i);
+    for (const side of game.names ? [0, 1] : [HUMAN]) {
+      followMessages(game, side, logs[side], { phrase: word, castle: (other) => castleName(game, other, word, hudHost.person) });
+    }
+  };
+
   const menuOpener = (button) => ($(button).hidden ? undefined : () => $(button).click());
   const hudHost = {
     game: () => game,
@@ -622,7 +630,8 @@ buttons to adjust, then tap Fire.</p>
     magic: () => menuOpener('magicBtn'),
     research: () => menuOpener('researchBtn'),
     goal: () => ($('chosenLevel').hidden ? '' : $('chosenLevel').textContent.trim()),
-    news: () => $('news').textContent,
+    get log() { return logs[game?.me ?? HUMAN]; },
+    person: (side) => (!game.names && side === HUMAN && playerName()) || sideName(game, side),
     restart: () => startMatch(),
     head: (compass, disc) => heads.attach(compass, disc),
     usePanel() {
@@ -718,6 +727,7 @@ buttons to adjust, then tap Fire.</p>
     ]);
     status.textContent = `Match on ${levelSelect.value}. Choose a weapon, aim, and fire.`;
     if (three()) stage.start(game);
+    followLog();
     hudView = 'castle';
     if (hud) hud.screen = 'castle';
     tutorial.start(game);
@@ -764,7 +774,7 @@ buttons to adjust, then tap Fire.</p>
     tutorial.did('weapon view');
     const r = fireWeapon(game, slot(), aim);
     if (!r.ok) {
-      sounds.error();
+      refused(r.reason);
       logLines([r.reason]);
     } else if (!three()) {
       tutorial.did('hit view'); // the map always shows both castles
@@ -872,9 +882,15 @@ buttons to adjust, then tap Fire.</p>
     draw();
   }
 
+  /** Says no as the game does: with a sound, and with its own words where it has some. */
+  function refused(reason) {
+    sounds.error();
+    hudHost.log.add(hudArt?.word(refusalPhrase(reason) ?? -1) || reason, game.match.sim.clock);
+  }
+
   /** Tells the player why an order was refused, or what was done. */
   function answer(result, done) {
-    if (!result.ok) sounds.error();
+    if (!result.ok) refused(result.reason);
     logLines([result.ok ? done : result.reason]);
     draw();
   }
@@ -1105,6 +1121,8 @@ buttons to adjust, then tap Fire.</p>
     start: startMatch,
     state: () => (game ? matchStatus(game) : null),
     aim: () => aim,
+    setAim,
+    redraw: draw,
     weapons: () => (game ? weaponsOf(game) : []),
     /** HotSeat: what Start in the box does. */
     takeTurn: () => $('turnStart').click(),

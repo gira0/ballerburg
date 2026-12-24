@@ -169,6 +169,7 @@ export class BattleStage {
     this.running = { ...this.running, side, views: this.running.seats[side]! };
     this.controls = new MatchControls(this.running.game, side);
     this.path = this.aiming = undefined;
+    this.running.views.still = true; // the box between the turns hides the way to the other castle
     this.lookAtCastle(side);
   }
 

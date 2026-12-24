@@ -63,7 +63,7 @@ const server = http.createServer((req, res) => {
     return {
       tick: sim.clock, me: game.me, onTurn: turn.current, box: document.getElementById('turnBox').open, name: document.getElementById('turnName').textContent,
       controls: controls.side, eye: camera.eye().map(Math.round), view: play.stage().views.name, hud: document.body.classList.contains('hud'),
-      gold: document.querySelector('.gamehud .top .text')?.textContent, golds: sim.castles.map((c) => c.wealth.gold), taxes: sim.castles.map((c) => c.tax),
+      texts: [...document.querySelectorAll('.gamehud .top > canvas.line, .gamehud .bottom > canvas.line')].map((c) => c.textContent), golds: sim.castles.map((c) => c.wealth.gold), taxes: sim.castles.map((c) => c.tax),
       launches: game.fired, log: play.log(), spoken: play.sounds.speech.spoken.length,
     };
   });
@@ -113,7 +113,8 @@ const server = http.createServer((req, res) => {
   await page.click('.gamehud [data-hud="taxUp"]');
   s = await look();
   assert.deepEqual(s.taxes, [25, 35], 'an order of the second player');
-  assert.equal(Number(s.gold), s.golds[1], 'the top bar shows the gold of the second player');
+  assert.ok(s.texts.includes(`${s.golds[1]} (35%)`), `the top bar shows the gold and tax of the second player: ${s.texts.join('; ')}`);
+  assert.ok(s.texts.some((t) => /^Bo: \d+ s$/.test(t)), `the info line shows whose turn it is: ${s.texts.join('; ')}`);
   await picture('second');
   // The page's own clock runs between two boxes.
   await page.waitForFunction((t) => window.ballerburgPlay.state().tick > t, s.tick);
