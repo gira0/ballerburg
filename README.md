@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**493 / 539 tasks done (91%)** `███████████████████████████░░░`
+**494 / 541 tasks done (91%)** `███████████████████████████░░░`
 
 **Game functions with an explained role: 1034 of 1034 (100.0%)** `██████████████████████████████`
 
@@ -21,7 +21,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 | P5 UI & content | `████████████████████` | 27/27 |
 | P6 Networking & side programs | `████████████████░░░░` | 18/22 |
 | P7 Dynamic verification | `████████████████████` | 11/11 |
-| P8 Port | `█████████████████░░░` | 137/164 |
+| P8 Port | `█████████████████░░░` | 138/166 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -585,6 +585,8 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P8.5ff` Port: score and par time at the end of a free-play match
 - ✅ `P8.5fg` Port: per-side attack delay of the level record (+0x100, 0x41593a) for computer castles
 - ⬜ `P8.5fh` Port: keep the score next to the best time of a mission, and medals from it (0x4290b0, notes/P5.9a, notes/P8.5fe-score-and-transporter.md)
+- ✅ `P8.5g` Port: tutorials 1 to 3 playable (step ladder, prompts and hint speech from the player's own files)
+- ⬜ `P8.5ga` Port: tutorial 2 to its end card with the zeppelin on the page (after PR 540: run port/scripts/tutorial-check.cjs)
 - ⬜ `P8.6` Multiplayer (WebSocket/WebRTC) if protocol understood
 - ✅ `P8.6a` Multiplayer base: WebSocket relay and lockstep clients with a test simulation
 - ✅ `P8.6aa` Multiplayer: connect the real-time match core (P8.3p) through LockstepSim
