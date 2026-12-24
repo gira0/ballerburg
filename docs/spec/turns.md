@@ -19,6 +19,11 @@
   [P6.5](../../notes/P6.5-lan-messages.md).
 
 ## Unverified or open
+- Freies Spiel modes (static reading, [P4.13](../../notes/P4.13-mode-start-sets.md), start castles and rules per mode there):
+  Action is won by removing all enemy weapons, and whoever destroys a palace there loses. Schnellspiel, Taktik, Strategie and
+  Frei are won when no other team has a palace left. Frei is mode 2 or 3 (preset Taktik or Strategie), not a mode of its own.
+- The 10 / 15 / 45 / 60 minutes per mode are a par time for score points, not a time limit
+  ([P4.13](../../notes/P4.13-mode-start-sets.md)). The loss limit in the four mode records is 240.
 - Options menu, "Aufgeben" (event 0xc4), by static reading: outside Action it removes the player's own palace, in Action all
   own weapons, and that player loses. Solo play marks no winner; in LAN play the last team left wins
   ([P4.13b](../../notes/P4.13b-destroy-tag4-handler.md)).
