@@ -82,7 +82,11 @@ export function newMatch(cfg: MatchConfig): Match {
 
 /** Gives an order for a side. In a HotSeat match only the side on turn may act. Returns why it was refused. */
 export function orderInMatch(m: Match, side: number, order: unknown): Refusal | 'turn' | undefined {
-  if (turnsEnabled(m.chapter, m.level) && side !== m.turn.current) return 'turn';
+  if (turnsEnabled(m.chapter, m.level)) {
+    if (side !== m.turn.current) return 'turn';
+    // HotSeat has no automatic repair, and an order must not turn it on (0x427008).
+    if ((order as { k?: unknown } | null)?.k === 'priorities') return 'mode';
+  }
   return giveOrder(m.sim, side, order);
 }
 

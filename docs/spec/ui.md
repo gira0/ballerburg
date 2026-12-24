@@ -21,6 +21,7 @@ Evidence: [notes/P5.1-ui-layout.md](../../notes/P5.1-ui-layout.md). Numbers: `py
 
 `port/web/menu.html` offers players, the four campaigns and the four free-play modes
 ([notes/P8.5f](../../notes/P8.5f-menus-campaign-modes.md)).
+`own-rules.html` holds the options of a free match with own rules ([notes/P8.5fb](../../notes/P8.5fb-own-rules-page.md)).
 
 - Level 1 of each campaign is open; winning level n opens n + 1. Locked levels are left out of the list
   ([notes/P2.9a](../../notes/P2.9a-unlock-rule.md)).
@@ -34,6 +35,9 @@ Evidence: [notes/P5.1-ui-layout.md](../../notes/P5.1-ui-layout.md). Numbers: `py
   from the user's converted files; each can be skipped ([notes/P8.4g](../../notes/P8.4g-videos.md)). The event table is
   [notes/P5.8](../../notes/P5.8-event-video-map.md), from static reading.
 - HotSeat: two players from the list, a realm each, landscape and mode ([notes/P8.5h](../../notes/P8.5h-hotseat-page.md)).
+- The original starts an outside player (`binkplay`) without a volume argument, so its three volumes do not act on a
+  film; the port plays films at full level ([notes/P8.5ib](../../notes/P8.5ib-film-volume.md)). Not heard in the
+  running game.
 
 ## Port: the match page ([P8.4fa](../../notes/P8.4fa-3d-match.md))
 - `port/web/index.html` plays the match in 3D. The controls are the port's own: press a weapon, press a target, Fire; press a building to
@@ -43,5 +47,7 @@ Evidence: [notes/P5.1-ui-layout.md](../../notes/P5.1-ui-layout.md). Numbers: `py
 - With a mouse and a large enough window the match shows the game's own battle screen, drawn from the player's files
   ([notes/P8.4fh](../../notes/P8.4fh-battle-screen.md)). The plain panel stays for touch and small windows. Both have magic
   and research menus with the rows of the game's menus ([P8.3rd](../../notes/P8.3rd-magic-and-research-menus.md)).
+- While an advisor speaks, their film plays in the compass, on top of its markers and arrow, from the player's own `.sks` files
+  ([notes/P8.4j](../../notes/P8.4j-talking-heads.md)). The plain panel has no compass and shows none.
 - **Weapon view:** left and right turn by half a degree; up and down change the power, or the angle for weapon types 0x2b
   and 0x2c.

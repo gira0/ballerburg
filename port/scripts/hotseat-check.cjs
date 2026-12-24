@@ -62,11 +62,13 @@ const server = http.createServer((req, res) => {
     const { sim, turn } = game.match;
     return {
       tick: sim.clock, me: game.me, onTurn: turn.current, box: document.getElementById('turnBox').open, name: document.getElementById('turnName').textContent,
-      controls: controls.side, target: [camera.target?.[0], camera.target?.[2], camera.yaw], hud: document.body.classList.contains('hud'),
+      controls: controls.side, eye: camera.eye().map(Math.round), view: play.stage().views.name, hud: document.body.classList.contains('hud'),
       gold: document.querySelector('.gamehud .top .text')?.textContent, golds: sim.castles.map((c) => c.wealth.gold), taxes: sim.castles.map((c) => c.tax),
       launches: game.fired, log: play.log(), spoken: play.sounds.speech.spoken.length,
     };
   });
+  // The pictures are drawn on demand here, so the camera does not glide.
+  await page.evaluate(() => { window.ballerburgPlay.stage().still = true; });
   const start = async () => {
     await page.waitForFunction(() => !document.getElementById('turnStart').disabled);
     await page.click('#turnStart');
@@ -88,11 +90,14 @@ const server = http.createServer((req, res) => {
   assert.deepEqual([s.box, s.taxes], [false, [25, 30]], 'an order of the first player');
   const first = s;
 
-  // To the end of the turn.
+  // To the end of the turn, from a weapon view.
+  await page.evaluate(() => window.ballerburgPlay.stage().views.weapon(window.ballerburgPlay.weapons()[0].slot));
+  assert.equal((await look()).view, 'weapon');
   await page.evaluate(() => window.ballerburgPlay.run(1000));
   s = await look();
   assert.deepEqual([s.tick, s.box, s.name, s.me, s.onTurn, s.controls], [481, true, 'It is your turn, Bo.', 1, 1, 1]);
-  assert.notDeepEqual(s.target, first.target, 'the camera goes to the other castle');
+  assert.notDeepEqual(s.eye, first.eye, 'the camera goes to the other castle');
+  assert.equal(s.view, 'castle', 'the second player begins at the own castle');
   // A fire key held over the change neither fires nor presses Start.
   await page.keyboard.down('Space');
   await page.waitForTimeout(300);
@@ -136,6 +141,13 @@ const server = http.createServer((req, res) => {
   assert.equal(end.over, true);
   assert.match(end.status, /^Round over\. (Ada|Bo) has (won|lost)\.$/);
   assert.equal(end.box, false, 'no box after the end');
+  // The multiplayer records hold the names of the two people.
+  const holders = await page.evaluate(() => {
+    const records = JSON.parse(localStorage.getItem('ballerburg.records.v1'));
+    return [records.lists[0].flatMap((e) => e.holders), records.lists[1].flatMap((e) => e.holders.map((h) => h.name)).filter(Boolean)];
+  });
+  assert.equal(holders[0].length, 0, 'a HotSeat match sets no single player record');
+  assert.deepEqual([...new Set(holders[1])].sort(), ['Ada', 'Bo']);
   assert.ok(end.fired.every((n) => n > 0), 'both sides have fired');
   end.sides.forEach((side, i) => assert.equal(side, i % 2, 'the sides alternate'));
   assert.match(await page.textContent('#score'), /Ada.*Bo|Bo.*Ada/s);

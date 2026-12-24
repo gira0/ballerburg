@@ -7,6 +7,7 @@ import { TUTORIAL_CHAPTER } from './campaign/goals.js';
 import { type Game } from './play.js';
 import { settings } from './settings.js';
 import { VOLUME_STEPS, effectGain } from './sounds.js';
+import { tutorialRecord } from './talkingHead.js';
 import { MatchSpeech } from './speechMatch.js';
 import { turnsEnabled } from './turns.js';
 import {
@@ -19,6 +20,8 @@ export interface PageSpeech {
   matchLeft(): void;
   /** Says a clip of the Sound folder at once, in place of a running line (the hints of the tutorials). */
   say(path: string): void;
+  /** Told of each line that begins (its record number) and of a cut off one (null): the talking head (P8.4j). */
+  onLine?: (record: number | null) => void;
   /** The clips started so far, newest last (for the headless check). */
   readonly spoken: readonly string[];
 }
@@ -52,6 +55,7 @@ export function mountSpeech(
   function stop(): void {
     voice.pause();
     release();
+    page.onLine?.(null);
   }
 
   volume.addEventListener('input', () => settings.update({ speech: Number(volume.value) }));
@@ -72,14 +76,15 @@ export function mountSpeech(
     if (gate === null || clips.size === 0 || Number(volume.value) === 0) return;
     for (const event of lines) {
       const path = gate.request(event, now, Math.min(top, Number(level.value)));
-      if (path !== null) play(path);
+      if (path !== null) play(path, gate.said);
     }
   }
 
-  function play(path: string): void {
+  function play(path: string, record: number | undefined): void {
     const file = clips.get(path);
     if (file === undefined) return;
     release();
+    page.onLine?.(record ?? null);
     voice.src = URL.createObjectURL(file);
     spoken.push(path);
     if (spoken.length > 200) spoken.shift();
@@ -107,7 +112,7 @@ export function mountSpeech(
     newGate();
   });
 
-  return {
+  const page: PageSpeech = {
     matchStarted(game, side = game.me) {
       stop();
       newGate();
@@ -128,7 +133,8 @@ export function mountSpeech(
       stop();
       followed = null;
     },
-    say: play,
+    say: (path) => play(path, tutorialRecord(path)),
     spoken,
   };
+  return page;
 }

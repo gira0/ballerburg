@@ -109,6 +109,7 @@
   body.hud #stage { height: 100dvh; margin: 0; overflow: hidden; }
   body.hud #view, body.hud #news, body.hud .panel:not(.menu):not(#sound):not(#chosenLevel):not(#score), body.hud #hud, body.hud #readout { display: none; }
   body.hud #views { right: auto; max-width: 18rem; }
+  body.hud #weaponLook, body.hud #hitLook { display: none; }
   body.hud .menu { bottom: 16rem; max-height: calc(100dvh - 18rem); right: 15rem; }
   .gamehud { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; z-index: 1; user-select: none; -webkit-user-select: none;
     font: 600 15px system-ui, sans-serif; color: #ffeb9b; text-shadow: 1px 1px 0 #000, 0 0 3px #000; }
@@ -166,6 +167,9 @@ Files are read here in your browser and never uploaded.<br>
 <p>For the film at the end of a campaign: the <code>videos</code> folder that <code>npm run assets</code> wrote
 (<code>extracted_out/port/videos</code>):<br>
 <input type="file" id="videos" webkitdirectory></p>
+<p>For the advisors who talk in the compass of the battle screen: the <code>Videos</code> folder of the installed game
+(<code>extracted/installer/app/Videos</code>):<br>
+<input type="file" id="heads" webkitdirectory></p>
 <p id="kept"></p>
 <div id="status">Choose the cpr folder to load a level.</div>
 <p>Wind: <label>strength <input type="number" id="windStrength" min="0" max="8" value="0"></label>
@@ -180,6 +184,9 @@ Files are read here in your browser and never uploaded.<br>
   <div id="views">
     <button data-look="0">My castle</button>
     <button data-look="1">Enemy</button>
+    <button id="weaponLook">Weapon</button>
+    <button id="hitLook" title="Hold to see where the last shot of this weapon came down">Last hit</button>
+    <button id="mapLook">Map</button>
     <button id="toTop">Menu</button>
     <button id="hudBtn">Game screen</button>
   </div>
@@ -200,12 +207,14 @@ Files are read here in your browser and never uploaded.<br>
   <div id="giveRow" hidden>Send 1000 gold to: <select id="giveTo"></select> <button id="giveBtn">Send</button></div>
   <div id="chosenRow" hidden><span id="chosenText"></span> <button id="repairBtn">Repair</button>
   <button id="tearBtn">Tear down</button></div>
-  <div><button id="magicBtn" aria-controls="magic" hidden>Magic</button> <button id="researchBtn" aria-controls="research" hidden>Research</button></div>
+  <div><button id="magicBtn" aria-controls="magic" hidden>Magic</button> <button id="researchBtn" aria-controls="research" hidden>Research</button>
+  <button id="autoRepairBtn" aria-controls="autoRepair" aria-expanded="false" hidden>Auto repair</button></div>
 </div>
 <div class="panel" id="score" hidden></div>
 <div class="panel" id="chosenLevel" hidden></div>
 <div class="panel menu" id="magic" hidden></div>
 <div class="panel menu" id="research" hidden></div>
+<div class="panel menu" id="autoRepair" hidden></div>
 <div class="panel" id="sound"></div>
 <div id="log"></div>
 <h2>How to play</h2>
@@ -271,6 +280,7 @@ buttons to adjust, then tap Fire.</p>
   import { WORLD_PER_UNIT } from '../src/render/terrainMesh.js';
   import { mountSounds } from '../src/soundPlayer.js';
   import { mountVideos } from '../src/videoPlayer.js';
+  import { mountHeads } from '../src/ui/headView.js';
   import { chapterEndClip } from '../src/videos.js';
   import { mountLevel } from '../src/campaign/page.js';
   import { mountTutorial } from '../src/campaign/tutorialPage.js';
@@ -285,6 +295,7 @@ buttons to adjust, then tap Fire.</p>
   import { mountTurnBox } from '../src/ui/turnBox.js';
   import { mountGestures } from '../src/ui/viewGestures.js';
   import { BattleHud } from '../src/ui/battleHud.js';
+  import { mountRepairForm } from '../src/ui/repairWindow.js';
   import { HudArt } from '../src/ui/hudArt.js';
   import { MIN_SCALE, hudScale } from '../src/ui/hudLayout.js';
   import { themeOf } from '../src/render/levelScene.js';
@@ -339,6 +350,8 @@ buttons to adjust, then tap Fire.</p>
   });
   const score = mountScore($('score')); // P8.5ff
   const gameFiles = new GameFiles(); // the 3D picture's files, from all three inputs
+  const heads = mountHeads($('heads'), exeInput, gameFiles); // P8.4j
+  sounds.speech.onLine = (record) => heads.line(record);
   let stage = null; // the 3D picture (battleStage.ts), null until its files are there
   const three = () => document.body.classList.contains('three');
 
@@ -357,6 +370,7 @@ buttons to adjust, then tap Fire.</p>
     askTear(false);
     stage?.turnTo(game.me);
     hud?.handOver();
+    hudView = 'castle';
     delete weaponSelect.dataset.key;
     listWeapons();
     turnBox.open(sideName(game, game.me));
@@ -364,7 +378,8 @@ buttons to adjust, then tap Fire.</p>
 
   // Magic and research (P8.3rd, P8.3qg)
   const menus = mountMenus({ magic: $('magic'), research: $('research'), magicButton: $('magicBtn'), researchButton: $('researchBtn') },
-    { game: () => game, answer });
+    { game: () => game, answer, aimMagic: (rival) => (rival === undefined ? stage?.views?.back() : stage?.views?.tower(rival)) });
+  const repairForm = mountRepairForm($('autoRepairBtn'), $('autoRepair'), { game: () => game, side: () => game.me, answer });
 
   const paint = (cells, colour) => {
     ctx.fillStyle = colour;
@@ -409,7 +424,10 @@ buttons to adjust, then tap Fire.</p>
     if (ready()) {
       const path = game ? preview(game, game.me, slot(), aim) : flight(tables, terrain, aim);
       if (path) paint(path.cells, 'rgba(255, 255, 255, 0.45)');
-      if (stage) stage.path = game && chosen() && !isOver(game) ? path?.track : undefined;
+      if (stage) {
+        stage.path = game && chosen() && !isOver(game) ? path?.track : undefined;
+        stage.aiming = game && { slot: slot(), aim };
+      }
     }
     if (fired) paint(fired.cells, 'rgba(255, 80, 80, 0.7)');
     if (game) paintMatch();
@@ -499,7 +517,7 @@ buttons to adjust, then tap Fire.</p>
     if (!w) return 'No weapon.';
     if (zeppelin()) return `Zeppelin: ${flightText(castleOf(game, game.me), zeppelin())}.`;
     const seconds = Math.ceil(w.reload * TICK_SECONDS);
-    const state = { reloading: seconds > 0 ? `reloading, ${seconds} s` : 'firing', turning: 'turning', gold: 'too little gold', 'too early': 'too early to attack' };
+    const state = { reloading: seconds > 0 ? `reloading, ${seconds} s` : 'firing', turning: 'turning', gold: 'too little gold', 'too early': 'too early to attack', night: 'silent at night' };
     return `${w.name}: ${game.waiting.has(w.slot) ? 'turning' : state[w.refusal === 'turning' ? undefined : w.refusal] ?? 'ready'}.`;
   }
 
@@ -531,6 +549,7 @@ buttons to adjust, then tap Fire.</p>
     chosenLevel.follow(game);
     score.follow(game?.match.sim, (castle) => sideName(game, castle));
     menus.refresh();
+    repairForm.refresh();
   }
 
   /** The rows for a purchase that waits for its place, and for the chosen building. */
@@ -590,6 +609,14 @@ buttons to adjust, then tap Fire.</p>
     redraw: () => draw(),
     lookAtCastle: (side) => stage?.lookAtCastle(side),
     lookAt: (x, z) => stage?.camera?.lookAt(x / WORLD_PER_UNIT, z / WORLD_PER_UNIT),
+    lookAtWeapon: () => stage?.views?.weapon(slot()),
+    hasHit: () => stage?.hitOf(slot()) !== undefined,
+    showHit: (on) => stage?.showHit(slot(), on),
+    wideView: () => stage?.views?.wide ?? false,
+    switchWide() {
+      if (stage?.views) stage.views.wide = !stage.views.wide;
+      draw();
+    },
     yaw: () => stage?.camera?.yaw ?? 0,
     lastImpact: () => (fired ? cellToWorld(...fired.cells.at(-1)) : undefined),
     magic: () => menuOpener('magicBtn'),
@@ -597,6 +624,7 @@ buttons to adjust, then tap Fire.</p>
     goal: () => ($('chosenLevel').hidden ? '' : $('chosenLevel').textContent.trim()),
     news: () => $('news').textContent,
     restart: () => startMatch(),
+    head: (compass, disc) => heads.attach(compass, disc),
     usePanel() {
       plain = true;
       draw();
@@ -616,8 +644,19 @@ buttons to adjust, then tap Fire.</p>
     }
     hud ??= new BattleHud($('stage'), hudArt, hudHost);
     hud.root.hidden = false;
+    followHud();
     hud.resize($('stage').clientWidth, $('stage').clientHeight);
     hud.refresh();
+  }
+
+  let hudView = 'castle';
+  /** The battle screen has a view of its own for the chosen weapon and one for everything else. */
+  function followHud() {
+    const wanted = hud.screen === 'weapon' ? `weapon ${slot()}` : 'castle';
+    if (wanted === hudView || !stage?.views) return;
+    hudView = wanted;
+    if (hud.screen === 'weapon') stage.views.weapon(slot());
+    else stage.views.castle(game.me);
   }
 
   async function loadHud(number) {
@@ -679,10 +718,10 @@ buttons to adjust, then tap Fire.</p>
     ]);
     status.textContent = `Match on ${levelSelect.value}. Choose a weapon, aim, and fire.`;
     if (three()) stage.start(game);
+    hudView = 'castle';
+    if (hud) hud.screen = 'castle';
     tutorial.start(game);
     game.onTurn = passTurn;
-    // The first tutorial asks the player to find the enemy.
-    if (three() && tutorial.state()?.tutorial === 1) stage.camera.turn(Math.PI / 2, 0);
     delete weaponSelect.dataset.key;
     listWeapons();
     if (game.handover) turnBox.open(sideName(game, game.me));
@@ -877,7 +916,7 @@ buttons to adjust, then tap Fire.</p>
   }
 
   mountGestures($('battle'), {
-    camera: () => stage?.camera,
+    views: () => stage?.views,
     tap: tapBattle,
     hover(at) {
       if (stage?.controls?.placing) stage.controls.point(at && stage.pickAt(...at)?.at);
@@ -892,6 +931,23 @@ buttons to adjust, then tap Fire.</p>
   }
   /** The castle that "Enemy" shows: the first one that is not the player's. */
   const enemySide = () => (game?.me === 1 ? 0 : 1);
+  $('weaponLook').addEventListener('click', () => {
+    if (stage?.views?.name === 'weapon' && zeppelin()) stage.views.wide = !stage.views.wide;
+    else stage?.views?.weapon(slot());
+    tutorial.did('weapon view');
+  });
+  $('hitLook').addEventListener('pointerdown', () => {
+    stage?.showHit(slot(), true);
+    tutorial.did('hit view');
+  });
+  for (const end of ['pointerup', 'pointerleave', 'pointercancel']) $('hitLook').addEventListener(end, () => stage?.showHit(slot(), false));
+  $('hitLook').addEventListener('click', (event) => {
+    if (event.detail === 0) stage?.showHit(slot(), stage.views?.name !== 'impact'); // from the keyboard: on and off
+  });
+  $('mapLook').addEventListener('click', () => {
+    stage?.views?.free();
+    stage?.camera?.lookAt(0, 0, 1500);
+  });
   buySelect.addEventListener('change', draw);
   $('flyBtn').addEventListener('click', () => { if (zeppelin()) steer(zeppelin().moving ? 'down' : 'up'); });
   $('toTop').addEventListener('click', () => window.scrollTo(0, 0));
@@ -961,10 +1017,10 @@ buttons to adjust, then tap Fire.</p>
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const action = actionFor(settings.current.keys, event.key); // the keys of the options (P8.5i)
     if (three()) {
-      const move = CAMERA_MOVES[action];
+      const move = CAMERA_MOVES[action], mover = stage.views ?? stage.camera;
       if (event.key === 'Escape') stopPlacing();
       else if (action === 'turnPiece') stage.controls?.turnPlacing();
-      else if (move && stage.camera && !event.target.closest('select, input')) move(stage.camera);
+      else if (move && mover && !event.target.closest('select, input')) move(mover);
     }
     if (action === 'fire') {
       if (event.target.closest('.panel button, select, input')) return; // the keyboard works the panel
@@ -1069,7 +1125,10 @@ buttons to adjust, then tap Fire.</p>
     // The 3D picture for scripts/match3d-check.cjs: frames on demand instead of the page's own.
     stage: () => stage,
     game: () => game,
-    hold() { live = false; },
+    hold() {
+      live = false;
+      if (stage) stage.still = true;
+    },
     sounds,
     tutorial,
     log: () => [...$('log').children].map((d) => d.textContent),
@@ -1143,7 +1202,7 @@ buttons to adjust, then tap Fire.</p>
 
   const shelf = keepFiles({ // P8.5fd
     folder: folderInput, exe: exeInput, graphics: $('graphics'), sound: $('sound').querySelector('[data-sound="folder"]'),
-    videos: $('videos'),
+    videos: $('videos'), heads: $('heads'),
   }, $('kept'));
 </script>
 </body>
