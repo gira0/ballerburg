@@ -36,7 +36,8 @@ export interface KeyPage {
   steer(step: Action): void;
   fire(): void;
   undoAim(): void;
-  showImpact(): void;
+  /** Shows where the last shot of the chosen weapon came down, for as long as `on`. */
+  showImpact(on: boolean): void;
   repair(): void;
   tax(by: number): void;
   /** Presses a button of the plain panel, when it is there and on. */
@@ -54,9 +55,14 @@ const CAMERA: Partial<Record<Action, (c: CameraKeys) => void>> = {
 
 /** In the castle view the aim keys move the camera (0x40f542): turn, tilt, and Home and End zoom. */
 const CASTLE_CAMERA: Partial<Record<Action, (c: CameraKeys) => void>> = {
-  left: (c) => c.turn(-0.1, 0), right: (c) => c.turn(0.1, 0), up: (c) => c.turn(0, 0.05), down: (c) => c.turn(0, -0.05),
+  left: (c) => c.turn(0.1, 0), right: (c) => c.turn(-0.1, 0), up: (c) => c.turn(0, 0.05), down: (c) => c.turn(0, -0.05),
   reset: (c) => c.zoom(0.9), impact: (c) => c.zoom(1.1),
 };
+
+/** The impact view lasts while its key is down (0x410332). */
+export function handleKeyUp(event: KeyboardEvent, page: KeyPage): void {
+  if (actionOf(settings.current.keys, event) === 'impact') page.showImpact(false);
+}
 
 /** Back to the castle view, as the right mouse button does (0x45e660, 0x45ec20). False when there is nothing to leave. */
 export function goBack(page: KeyPage): boolean {
@@ -194,7 +200,7 @@ export function handleKey(event: KeyboardEvent, page: KeyPage): void {
       page.undoAim();
       break;
     case 'impact':
-      page.showImpact();
+      page.showImpact(true);
       break;
     case 'repair':
       page.repair();
