@@ -27,7 +27,7 @@
 #   unparsed     (only if a spilled name has no located entry at its page end; 0 records today)
 #   raw-text / raw-table  (P2.3d) uncompressed attribute text or u32 plateau tables at their own
 #                offset, not covered by any scan; matched by content (classify_uncovered). Only
-#                sinelist.dat (a raw sine table) stays unlocated.
+#                sinelist.dat (a raw sine table) and Plateauerhellung.raw (144 bytes) stay unlocated.
 # Every record with a usable offset therefore leaves a file.
 #
 # Output (--out DIR, default extracted_out/cpr/<archive>): entries/<off>_<name>.bin (one file per
@@ -188,43 +188,19 @@ def parse_name_page_game(data, p):
     return out
 
 
-# P2.2i: one name page of Main.cpr at 0x8489620 is missed by name_pages (its word at +0x18 is 1,
-# not 2). Layout, verified on the media (notes/P2.2i-name-page-0x8489620.md): u32 capacity 0x1000,
-# u32 used, u32 record count (85), a leading u32 1 at +0x18 (not a record), then records from +0x1C:
-# name\0 (Latin-1, may hold spaces and umlauts) | u32 off | u32 size | u32 kind.
+# The name page at 0x8489620 (P2.2i, 85 records, Particles and Sound\\WeaponFX) starts with a record of
+# kind 1, like the pages 0x1776400 and 0x2ab9ee0 (P2.2l). name_pages finds all of them since P2.2l;
+# the constants stay for the selfchecks here and in archiver_name_walk.py.
 FLAT_PAGE = 0x8489620
 FLAT_RECS = 85
 
 
-def parse_flat_page(data, p):
-    """Records of the flat name page at p (P2.2i). Raises ValueError if it does not parse."""
-    cap, used, cnt = struct.unpack_from('<III', data, p)
-    if cap != PAGE or cnt != FLAT_RECS or struct.unpack_from('<I', data, p + 0x18)[0] != 1:
-        raise ValueError(f'flat page {p:#x}: capacity {cap:#x}, count {cnt}')
-    out, q = [], p + 0x1C
-    for _ in range(cnt):
-        e = data.index(b'\x00', q)
-        name = data[q:e].decode('latin1')
-        if not name or e + 13 > p + PAGE:
-            raise ValueError(f'flat page {p:#x}: bad record at {q:#x}')
-        off, size, kind = struct.unpack_from('<III', data, e + 1)
-        out.append({'src': f'page@{p:#x}', 'name': name, 'off': off, 'size': size,
-                    'kind': kind})
-        q = e + 13
-    if q > p + PAGE:
-        raise ValueError(f'flat page {p:#x}: records run past the page end')
-    return out
-
-
 def read_records(data):
-    """All directory records: the header table, the name pages, and the flat page at FLAT_PAGE."""
+    """All directory records: the header table and every name page, in the game's record order (P8.7aa)."""
     recs = [{'src': 'header@0x30', 'name': n, 'off': o, 'size': s}
             for n, o, s in read_directory(data)]
-    # P8.7aa: the game's record order (off | size | kind | name), not the old kind | name | off | size
-    # reading that shifted every name by one record. Flat page: same layout (P8.4ab).
     for p in _cpr_locate().name_pages(data):
         recs += parse_name_page_game(data, p['off'])
-    recs += parse_name_page_game(data, FLAT_PAGE)
     return recs
 
 
@@ -271,7 +247,8 @@ def resolve(data, entries, recs):
 #   raw-text   ASCII attribute scripts `ATTRIBUTES\n ... \n` (Particles\*.pda, Level\Level07.pln):
 #              the record size is exactly the text length, ending on the final '\n' (51 records).
 #   raw-table  u32 lists of Data\Plateaus\* records, ended by a FF FF FF FF sentinel (17 records).
-# Data\sinelist.dat (8192 bytes, a sine table) matches neither and stays `unlocated` (P2.2h, P2.3d).
+# Data\sinelist.dat (8192 bytes, a sine table) and Images\Special\Plateauerhellung.raw (144 bytes,
+# P2.2l) match neither and stay `unlocated`.
 RAW_TEXT_MAGIC = b'ATTRIBUTES\n'
 
 
@@ -409,15 +386,27 @@ def extract_autodata(path, outdir):
 # Measured on the local media (NOTES P2.3). A change here means the extractor or the media changed.
 EXPECT = {
     'entries_by_kind': {'lz': 1054, 'chain': 897, 'jpeg': 231, 'wav': 13},
-    'records': 113 + 2089,
+    'records': 113 + 2269,  # P2.2l: 25 name pages, all 2382 records Archiver.dll inserts (P8.4ae)
     # P8.7aa: game record order (parse_name_page_game). The old reading had 20 empty and 55 raw-text
     # records and 3 spilled names; in the game's order they are entries, raw-text and in-page records.
-    'records_by_status': {'entry': 2016, 'placeholder': 112,
-                          'raw-text': 56, 'raw-table': 17, 'unlocated': 1},
+    'records_by_status': {'entry': 2195, 'placeholder': 112,
+                          'raw-text': 56, 'raw-table': 17, 'unlocated': 2},
     'spilled_records': 0,
-    'raw_files': 186,  # P2.2k: 1 unlocated + 112 placeholder + 56 raw-text + 17 raw-table
-    'records_by_source': {'header@0x30': 113, 'page_total': 2089},
+    'raw_files': 187,  # 2 unlocated + 112 placeholder + 56 raw-text + 17 raw-table
+    'records_by_source': {'header@0x30': 113, 'page_total': 2269},
 }
+
+
+def check_tiling(data, recs):
+    """P2.2l: directory units and record bodies fill the file from 0x20 on, without an overlap and
+    with gaps of at most 31 zero bytes (bodies start at multiples of 32)."""
+    spans = [(p, p + PAGE) for p in _cpr_locate().directory_units(data)]
+    spans += [(r['off'], r['off'] + r['size']) for r in recs]
+    prev = 0x20
+    for a, b in sorted(spans) + [(len(data), len(data))]:
+        assert 0 <= a - prev < 32 and not any(data[prev:a]), (hex(prev), hex(a))
+        assert a % 32 == 0 or a == len(data), hex(a)
+        prev = b
 
 
 def selfcheck(main_path, auto_path):
@@ -438,11 +427,12 @@ def selfcheck(main_path, auto_path):
     ml = next(e for e in entries if e['off'] == 0x9840)
     offs = struct.unpack('<684I', ml['payload'])
     assert all(a < b for a, b in zip(offs, offs[1:])), 'ml_phrasen not monotonic'
-    # directory: header count 113 (word 0x28) and 22 name pages
+    # directory: header count 113 (word 0x28) and 25 name pages
     assert struct.unpack_from('<I', data, 0x28)[0] == 113
     assert s['records'] == EXPECT['records'], s['records']
     assert s['records_by_source']['header@0x30'] == 113
-    assert sum(v for k, v in s['records_by_source'].items() if k != 'header@0x30') == 2089
+    assert sum(v for k, v in s['records_by_source'].items() if k != 'header@0x30') == 2269
+    assert len(s['records_by_source']) == 1 + 25, s['records_by_source']
     st = s['records_by_status']
     assert sum(st.values()) == s['records'], st
     assert st == EXPECT['records_by_status'], st
@@ -461,9 +451,10 @@ def selfcheck(main_path, auto_path):
     bad = [r for r in recs if r['status'] == 'entry' and r['size'] != size_rule(by_off[r['off']])]
     assert not bad, [(r['name'], r['size']) for r in bad[:3]]
     chain_recs = sum(1 for r in recs if r['status'] == 'entry' and by_off[r['off']]['kind'] == 'chain')
-    # P8.7aa, game record order: 778 chain records on the 22 name pages + 71 on the flat page (P2.2i)
+    # P8.7aa, game record order: 778 chain records on the 22 name pages of kind 2 + 71 on the flat page
+    # (P2.2i) + 46 on the pages 0x1776400 and 0x2ab9ee0 (P2.2l)
     # + 2 in the header table (P2.2k: ml_phrasen.dat and ml_tooltips.dat).
-    assert chain_recs == 778 + 71 + 2, chain_recs
+    assert chain_recs == 778 + 71 + 46 + 2, chain_recs
     # P2.2i: the flat page names the Sound\WeaponFX\ entries (31 keys). P8.7aa: in game record order
     # all 31 point at entries; the old reading gave 29 keys and an empty katapult_horizontal.
     wfx = {r['name']: r for r in recs if r['src'] == f'page@{FLAT_PAGE:#x}'
@@ -478,12 +469,12 @@ def selfcheck(main_path, auto_path):
     assert wfx['Sound\\WeaponFX\\aufschlag_bombe.wav']['off'] == 0x87d3400
     assert wfx['Sound\\WeaponFX\\aufschlag_bombe.wav']['size'] == 477356
     assert wfx['Sound\\WeaponFX\\katapult_abschuss_schwer.wav']['status'] == 'entry'
-    # P2.3d: the uncovered records other than sinelist.dat match their content family, each one
+    # P2.3d: the uncovered records other than the two unlocated ones match their content family, each one
     # is raw data at its own offset (no entry start or entry extent inside it), and the content
     # checks hold: text ends at its size, tables end with the sentinel
     starts = sorted(by_off)
     uncovered = [r for r in recs if r['status'] in ('raw-text', 'raw-table', 'unlocated')]
-    assert len(uncovered) == 74, len(uncovered)
+    assert len(uncovered) == 75, len(uncovered)
     for r in uncovered:
         assert r['off'] % 16 == 0 or r['status'] == 'unlocated', r
         i = bisect.bisect_right(starts, r['off'])
@@ -495,7 +486,8 @@ def selfcheck(main_path, auto_path):
             assert struct.unpack_from('<I', b, len(b) - 4)[0] == 0xFFFFFFFF, r['name']
     assert sum(1 for r in recs if r['status'] == 'raw-text') == 56
     assert sum(1 for r in recs if r['status'] == 'raw-table') == 17
-    assert [r['name'] for r in uncovered if r['status'] == 'unlocated'] == ['Data\\sinelist.dat']
+    assert [r['name'] for r in uncovered if r['status'] == 'unlocated'] == [
+        'Data\\sinelist.dat', 'Images\\Special\\Plateauerhellung.raw']
     # P2.2k: header records under the game's names (kind of entry or record status)
     hdr = {r['name'].split('\\')[-1]: r for r in recs if r['src'] == 'header@0x30'}
     assert hdr['ml_phrasen.dat']['off'] == 0x1020 and hdr['ml_phrasenpointer.dat']['off'] == 0x9840
@@ -503,9 +495,11 @@ def selfcheck(main_path, auto_path):
     assert hdr['plateau.-1']['status'] == 'placeholder' and hdr['plateau.0']['status'] == 'raw-table'
     assert all(hdr[f'plateau.{i}']['status'] == 'entry' for i in (1, 10, 100, 101))
     assert not [r['name'] for r in recs if r['status'] == 'inside']
-    # every located entry is named by at least one record, or is unnamed (reported)
+    # P2.2l: every located entry is named by exactly one record
     unnamed = sum(1 for e in entries if not e['names'])
     print('unnamed entries:', unnamed)
+    assert unnamed == 0 and all(len(e['names']) == 1 for e in entries), unnamed
+    check_tiling(data, recs)
     # AutoData: 3 raw bodies, BMP 265080, XML 1072, Lua 5363 (P2.2d, P2.2e)
     raw = scan_raw_autodata(open(auto_path, 'rb').read())
     assert sorted(e['name'] for e in raw) == ['bmp_0x1020', 'lua_0x41fe0', 'xml_0x41ba0']
@@ -515,7 +509,7 @@ def selfcheck(main_path, auto_path):
     assert sizes == {'bmp_0x1020': 265080, 'xml_0x41ba0': 1072, 'lua_0x41fe0': 5363}, sizes
     print(f"selfcheck ok: entries {s['entries_by_kind']} ({s['entries']}), "
           f"declared {s['entry_declared_bytes']} bytes; records {s['records']} = "
-          f"header 113 + pages 2089; status {st}; "
+          f"header 113 + pages 2269; status {st}; "
           f"names on entries {s['distinct_names_on_entries']}, "
           f"conflicts {len(s['names_with_conflicting_offsets'])}; "
           f"raw slices {s['raw_slice_bytes']} bytes; AutoData raw 3 (BMP, XML, Lua)")
