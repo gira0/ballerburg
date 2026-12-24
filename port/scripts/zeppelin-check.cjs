@@ -43,7 +43,8 @@ async function open(browser, options, three, errors) {
   await page.click('#start');
   await page.evaluate(() => {
     // The enemy neither buys nor fires: this is about the player's zeppelin.
-    const cpu = window.ballerburgPlay.game().match.sim.castles[1];
+    const [me, cpu] = window.ballerburgPlay.game().match.sim.castles;
+    me.research |= 1; // the menu shows the zeppelin after its research
     cpu.rules = { ...cpu.rules, buildings: 0, weapons: 0 };
     cpu.weapons.fill(undefined);
     cpu.weaponOrder.length = 0;
@@ -82,6 +83,7 @@ async function play(browser, name, options, three, touch, errors) {
     if (three) await page.evaluate(() => window.ballerburgPlay.stage().draw(1));
     if (pictures) await page.screenshot({ path: path.join(pictures, `zeppelin-${name}-${part}.png`) });
   };
+  await run(page, 1);
   await page.selectOption('#buy', String(ZEPPELIN));
   assert(!(await page.isVisible('#placeBtn')), 'a zeppelin needs no place');
   await button('#buyBtn');

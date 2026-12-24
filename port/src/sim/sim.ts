@@ -37,6 +37,7 @@ import {
 } from './state.js';
 import { RELOAD, isWeapon, of } from './tables.js';
 import { tickTally } from './tally.js';
+import { endTruce } from './truce.js';
 import { windAt } from './wind.js';
 import {
   TYPE_BOMB, TYPE_ZEPPELIN, bombAway, bombOnBoard, launchFlight, steer, tickFlight, type Flight,
@@ -185,6 +186,7 @@ function launchBomb(sim: Sim, a: LaunchRecord, flight: Flight): void {
     enqueue(sim, { state: STATE.load, owner, key: owner, index, type, start, end: start, b: 0, c: 0, turn: 0, count: 0 });
     return;
   }
+  endTruce(sim);
   enqueue(sim, ballRecord({ owner, index, shot, under: NO_CELL }, bomb, start));
   sim.events.push({ kind: 'launch', side: owner, type, slot: index, shot });
 }
@@ -276,7 +278,7 @@ function startImpact(sim: Sim, a: ImpactRecord): void {
   if (a.attacker !== undefined) sim.attacker = a.attacker;
   const removals: RemovalEvent[] = [];
   const { blast } = applyImpact(sim, a.flag, a.at, a.type, removals, a.attacker);
-  sim.events.push({ kind: 'explosion', at: a.at, blast, by: sim.attacker });
+  sim.events.push({ kind: 'explosion', type: a.type, at: a.at, blast, by: sim.attacker });
   reportRemoval(sim, removals);
 }
 

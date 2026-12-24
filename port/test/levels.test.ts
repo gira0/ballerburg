@@ -15,6 +15,7 @@ import { COUNTER_GROUP } from '../src/removal.js';
 import { readShotTables, type ShotTables } from '../src/shotPhysics.js';
 import { START_TAX, allowed, levelNow } from '../src/sim/economy.js';
 import { hashSim } from '../src/sim/hash.js';
+import { windTable } from '../src/sim/wind.js';
 import { TYPE_FARM, TYPE_PALACE, count } from '../src/sim/state.js';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url)); // dist/test/ -> repository root
@@ -62,6 +63,12 @@ function check(plan: LevelPlan): Game {
     assert.equal(c.wealth.gold + c.wealth.unassigned, plan.rules.action ? 0 : rec.startGold[c.side]);
     assert.equal(c.wealth.people, Math.min(rec.startPeople[c.side]!, 10 * count(c, TYPE_FARM)));
   });
+  castles.forEach(({ side }, i) => {
+    assert.equal(g.match.sim.magic.allowed[i], rec.spellsAllowed[side]! | 4);
+    assert.equal(g.match.sim.magic.delay[i], 10 * rec.attackStart[side]!);
+  });
+  assert.equal(g.match.sim.truce, rec.truceMinutes);
+  assert.deepEqual(g.match.sim.inputs.wind, windTable(7, rec.wind));
   assert.ok(castles.some((c) => c.team !== castles[HUMAN]!.team), 'there is an enemy');
   tickGame(g, 700);
   assert.equal(isOver(g), false, 'nobody wins at the start');
@@ -130,6 +137,15 @@ for (const [mode, name] of ['Action', 'Schnellspiel', 'Taktik', 'Strategie'].ent
     });
   }
 }
+
+test('one mission has wind: Vulkan 3', { skip }, async () => {
+  const windy = [];
+  for (const mission of MISSIONS) {
+    const { rules } = await planLevel({ kind: 'mission', mission }, source, 1);
+    if (rules.goals.records[0]!.wind.strength > 0) windy.push([mission.chapter, mission.level]);
+  }
+  assert.deepEqual(windy, [[4, 3]]);
+});
 
 test('free play takes the chosen landscape and realm, and the 28 landscapes all have four castles', { skip }, async () => {
   assert.deepEqual([...FREE_MAPS].sort((a, b) => a - b), Array.from({ length: 28 }, (_, i) => i));

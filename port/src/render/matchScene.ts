@@ -1,6 +1,6 @@
 // The match in the 3D view (P8.4fa; notes/P8.4fa-3d-match.md): match state to models, a ray from the pointer to the
-// castles, and what the port draws over the picture (balls, impacts, target path, places). Reads the match, never
-// changes it. The game's own models come from castleModels.ts; the marks over the picture are the port's own.
+// castles, and what the port draws over the picture (target path, places). Reads the match, never changes it. The game's own
+// models come from castleModels.ts, shots and smoke from matchEffects.ts; the marks over the picture are the port's own.
 import { castleGridToWorld, type CastleStart } from '../castles.js';
 import { buildTicks } from '../construction.js';
 import { fullDurability } from '../damage.js';
@@ -8,8 +8,7 @@ import { GRID_COLS, footprint } from '../removal.js';
 import type { Vec3 } from '../shotPhysics.js';
 import { reloadTicks } from '../sim/sim.js';
 import {
-  WEAPON_STATE, barrel, cellAtWorld, isBall, type BallRecord, type Sim, type SimCastle, type SimCell,
-  type SimEvent, type SimWeapon,
+  WEAPON_STATE, barrel, cellAtWorld, type Sim, type SimCastle, type SimCell, type SimWeapon,
 } from '../sim/state.js';
 import { TYPE_ZEPPELIN } from '../sim/zeppelin.js';
 import type { OrbitCamera } from './camera.js';
@@ -121,6 +120,20 @@ export class CastlePainter {
     this.shown = items.flatMap((list, i) =>
       list.map(({ type, x, y }) => `${type < FIRST_WEAPON ? 'c' : 'w'}${i % castles.length} ${type} ${x} ${y}`));
     return { placed: this.drawn.flatMap((d) => d.placed), models: this.models, unknown: new Map() };
+  }
+
+  /** The models of the last picture. */
+  get placed(): readonly PlacedModel[] { return this.drawn.flatMap((d) => d.placed); }
+
+  sinceShot(side: number, w: SimWeapon): number | undefined { return sinceShot(this.sim, this.sim.castles[side]!, w); }
+
+  /** Models of one weapon as it stands now, without the wall below it. */
+  weaponModels(side: number, w: SimWeapon): PlacedModel[] {
+    const castle = this.sim.castles[side]!;
+    const items = this.items(castle).filter(({ type, x, y }) => (type < FIRST_WEAPON
+      ? w.b >= x && w.b < x + footprint(type) && w.c >= y && w.c < y + footprint(type) : w.b === x && w.c === y));
+    return castleScene({ player: side, start: castle.start, items }, this.grounds[side]!, this.tables).models
+      .filter((m) => m.model.startsWith('objects\\objects\\'));
   }
 
   private items(castle: SimCastle): CastleItem[] {
@@ -253,58 +266,7 @@ export type Colour = readonly [number, number, number, number];
 /** A square on the ground of a castle, in grid cells. */
 export interface Mark { readonly side: number; readonly b: number; readonly c: number; readonly size: number; readonly colour: Colour }
 
-const IMPACT_SECONDS = 0.7;
-const TRAIL = 10;
-const STONE: Colour = [0.13, 0.12, 0.11, 1], FIRE: Colour = [1, 0.5, 0.1, 1];
-const DUST: Colour = [0.75, 0.68, 0.55, 0.7], HIT: Colour = [1, 0.55, 0.15, 0.85];
-const PATH: Colour = [1, 1, 1, 0.75], SMOKE: Colour = [0.9, 0.9, 0.9, 0.5];
-/** Feuerkatapult, Heiße Gina, Feuerballista and the rockets with their balls. */
-const BURNING: ReadonlySet<number> = new Set([0x23, 0x25, 0x2c, 0x30, 0x33, 0x3a]);
-
-/** Balls in the air with the way they came, and impacts that still show. Fed once per tick and per event. */
-export class ShotMarks {
-  private readonly ways = new Map<BallRecord, Vec3[]>();
-  private impacts: { at: Vec3; hit: boolean; since: number }[] = [];
-
-  constructor(private readonly sim: Sim) {}
-
-  get balls(): number { return this.ways.size; }
-  get impactCount(): number { return this.impacts.length; }
-
-  /** Call after every tick. */
-  tick(): void {
-    const flying = new Set(this.sim.actions.filter((a): a is BallRecord => isBall(a) && a.start < this.sim.clock));
-    for (const record of this.ways.keys()) if (!flying.has(record)) this.ways.delete(record);
-    for (const record of flying) {
-      const way = this.ways.get(record) ?? [];
-      way.push(toUnits(record.ball.pos));
-      if (way.length > TRAIL) way.shift();
-      this.ways.set(record, way);
-    }
-  }
-
-  /** `now` in seconds, the clock that draw() gets too. */
-  event(e: SimEvent, now: number): void {
-    if (e.kind === 'landed' && e.end !== 'left') this.impacts.push({ at: toUnits(e.at), hit: (e.hit ?? e.air) !== undefined, since: now });
-  }
-
-  /** `part` is how much of the next tick has passed, 0..1: the ball is drawn one tick late and moves evenly. */
-  draw(out: Marks, now: number, part: number): void {
-    for (const [record, way] of this.ways) {
-      const colour = BURNING.has(record.type) ? FIRE : STONE;
-      const last = way.at(-1)!, before = way.at(-2) ?? last;
-      const at = [0, 1, 2].map((k) => before[k]! + (last[k]! - before[k]!) * part) as unknown as Vec3;
-      out.line([...way.slice(0, -1), at], 0.6, SMOKE, true);
-      out.disc(at, 1.3, 0.005, colour);
-    }
-    this.impacts = this.impacts.filter((i) => now - i.since < IMPACT_SECONDS);
-    for (const { at, hit, since } of this.impacts) {
-      const t = (now - since) / IMPACT_SECONDS;
-      const [r, g, b, a] = hit ? HIT : DUST;
-      out.disc(at, 2 + 6 * t, 0.006, [r, g, b, a * (1 - t)]);
-    }
-  }
-}
+const PATH: Colour = [1, 1, 1, 0.75];
 
 const FLOATS = 7;
 const DISC_CORNERS = 14;
