@@ -195,7 +195,7 @@ export function launchFlight(f: Flight, shots: ShotTables): Ball | undefined {
 }
 
 /** The bomb of a zeppelin where it leaves it. */
-export function bombOf({ pos: [x, y, z] }: Flight, shots: ShotTables): Ball {
+export function bombOf({ pos: [x, y, z] }: Pick<Flight, 'pos'>, shots: ShotTables): Ball {
   return { type: TYPE_BOMB, pos: [x, y + BOMB_BELOW, z], vel: [0, BOMB_SPEED, 0], drag: { ...shots.drag(TYPE_BOMB) } };
 }
 

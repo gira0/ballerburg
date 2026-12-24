@@ -3,7 +3,8 @@
 // Fails when a match throws, has no end at its time limit, when two runs differ, or when a match is lost that is not listed
 // under OPEN (notes/P8.5j-scripted-player.md).
 // Usage, after `npm run assets` and `npm run build` (no list means everything; the work can be split over several runs):
-//   node scripts/play-levels-check.mjs [--seed 1] [--part 0/4] [--once] [--log] [--gift 0] [1_3 2_7 mode0 ...]
+//   node scripts/play-levels-check.mjs [--seed 1] [--part 0/4] [--once] [--log] [--gift 0] [--style '{"opening":2}'] [1_3 2_7 mode0 ...]
+// --style plays with that way instead of the listed one, for looking for a new one.
 // --gift gives the player that much gold every ten seconds. It shows that the level can come to its end, not that it is fair.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -26,6 +27,7 @@ const option = (name, byDefault) => {
 const seed = Number(option('--seed', '1'));
 const [part, parts] = option('--part', '0/1').split('/').map(Number);
 const gift = Number(option('--gift', '0'));
+const tried = option('--style', undefined);
 const once = args.includes('--once');
 const GIFT_TICKS = 160;
 const verbose = args.includes('--log');
@@ -56,7 +58,6 @@ const WAYS = {
 };
 /** Missions that this player does not win, and why. */
 const OPEN = {
-  '4_1': 'needs the zeppelin (P8.3pg)',
   '4_2': 'the player is too weak',
   '4_8': 'the player is too weak',
 };
@@ -94,12 +95,13 @@ function play(plan, style) {
 let bad = 0;
 for (const { name, stages, choice } of matches.filter((m) => only.length === 0 || only.includes(m.name)).filter((_, i) => i % parts === part)) {
   const plan = await planLevel(choice, source, seed);
-  const r = play(plan, WAYS[name]);
+  const way = tried === undefined ? WAYS[name] : JSON.parse(tried);
+  const r = play(plan, way);
   const problems = [
     !r.over && 'NO END',
     !once && r.won && gift === 0 && name in OPEN && 'NO LONGER OPEN',
     r.over && !r.won && (OPEN[name] ?? 'LOST'),
-    !once && play(plan, WAYS[name]).hashes.join() !== r.hashes.join() && 'RUNS DIFFER',
+    !once && play(plan, way).hashes.join() !== r.hashes.join() && 'RUNS DIFFER',
   ].filter(Boolean);
   bad += problems.filter((p) => p === p.toUpperCase()).length;
   console.log(`${name} ${r.won ? 'won' : r.over ? 'lost' : 'still running'} stage ${r.stage + 1}/${stages} ${r.clock} ticks (${(r.clock / 960).toFixed(1)} min), `

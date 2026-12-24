@@ -3,6 +3,7 @@
 //   shoot    every loaded weapon where the predicted shot does the most harm. A building counts by its price, and more
 //            when the level's goals name it, when it is a mason (without one a computer castle neither repairs nor builds)
 //            or a farm (with fewer than three it does not fire)
+//   fly      sends each zeppelin with a bomb over the building where the bomb does the most harm, and drops it there
 //   magic    learns what the magician can learn; shields when it is shot at, attacks when there is gold to spare
 //   keep     tax and repairs
 //   grow     what the goals ask for, then farms, weapons, and the research that raises the weapon limit
@@ -13,17 +14,20 @@ import { WALD2_RESEARCH_BIT } from '../src/campaign/goals.js';
 import type { LevelRecord } from '../src/campaign/levelRecord.js';
 import { CELL, FLAG_OUT_OF_WORLD, collide, type ShotRecord, type WalkSegment } from '../src/collision.js';
 import { headingStep } from '../src/cpuAim.js';
+import { courseTo } from '../src/flightControls.js';
 import { FIRST_RESEARCH, RESEARCH_COST } from '../src/cpuPlannerTables.js';
 import { directDamage, fullDurability } from '../src/damage.js';
 import {
-  HUMAN, buy, castleOf, dismissWeapon, fireWeapon, giveGold, isOver, orderFor, place, repairCell, setAutoRepair, setTax, weaponsOf, type Game,
+  HUMAN, buy, castleOf, dismissWeapon, fireWeapon, giveGold, isOver, orderFor, place, repairCell, setAutoRepair, setTax, steerZeppelin, weaponsOf,
+  type Game,
 } from '../src/play.js';
 import { GRID_COLS, GRID_ROWS, type CastleWeapon } from '../src/removal.js';
 import type { Vec3 } from '../src/shotPhysics.js';
-import { movePredicted, straightBall } from '../src/sim/balls.js';
+import { movePredicted, straightBall, type Ball } from '../src/sim/balls.js';
 import { TYPE_WINDMILL, allowed, levelNow } from '../src/sim/economy.js';
 import {
   BLAST_DAMAGE, BLAST_RADIUS, BUILDING_TOP, RESEARCH_BLAST, behindWall, buildingsNear, castleBox, strikeBuildings, struckCell,
+  type Under,
 } from '../src/sim/impacts.js';
 import { learnRefusal } from '../src/sim/magic.js';
 import { fits, price, shotCost, spendable } from '../src/sim/orders.js';
@@ -34,14 +38,16 @@ import {
 } from '../src/sim/state.js';
 import { BALLS, BLOCK_TOP, ELEVATION_RANGE, FIRST_WEAPON, RELOAD, SPREAD, isWeapon, of } from '../src/sim/tables.js';
 import { windAt } from '../src/sim/wind.js';
+import { TYPE_BOMB, TYPE_ZEPPELIN, bombCost, bombOf, flightHeight, type Flight } from '../src/sim/zeppelin.js';
 import { MAGIC_TOWER, READY, SPELL } from '../src/spells.js';
 
 const SECOND = 16;
 const MASON = 0x14, SMITHY = 0x16, INVENTOR = 0x1a;
 const FARMS_TO_FIRE = 3;
-/** Weapons that hit castles; the two Ballistas are for flying targets, and zeppelins do not fly yet (P8.3pg). */
+/** Weapons that shoot at castles. The two Ballistas are for flying targets, and the zeppelin has its own way (fly). */
 const WEAPONS = [0x22, 0x23, 0x24, 0x25, 0x26, 0x2d, 0x2e, 0x2f, 0x30, 0x31, 0x32, 0x33] as const;
 /** Weapon limit, Langer Fritz (it turns Katapulte that stand into better ones), Doppelkanone, the queens' weapons, the rest. */
+const LEARN_ZEPPELIN = 0x5a;
 const RESEARCH = [0x6a, 0x64, 0x5d, 0x69, 0x68, 0x67, 0x6b, 0x6c, 0x5c, 0x6d] as const;
 /** Headings of a weapon in a full turn, how many beside an aim its random turn can reach, and how far a fan of aims passes a castle. */
 const HEADINGS = 720, SPREAD_STEPS = 2, MARGIN = 1024;
@@ -51,6 +57,8 @@ const TOP = Math.max(...BUILDING_TOP.slice(0, 0x1e));
 const PLACES = 4;
 /** Shots over which the price of a weapon is spread, and how long a choice holds while the castle saves for it. */
 const LIFE = 15, CHOICE_TICKS = 640;
+/** A zeppelin drops its bomb this close to its point; closer than NEAR it keeps its course, because it cannot turn that sharply. */
+const OVER = 60, NEAR = 1700;
 /** Durability at which the palace of an enemy that must live is left alone. */
 const SPARE = 90;
 
@@ -89,9 +97,12 @@ export interface Style {
   /** What the magician is for. Blitz takes a weapon from an enemy that has few. */
   magic: 'none' | 'shields' | 'attack' | 'blitz';
   research: boolean;
+  /** Zeppelins wanted where the level allows them, with their research. Where nothing else can hit a castle, all weapons are zeppelins. */
+  zeppelins: number;
 }
 export const STYLE: Style = {
   opening: 3, farms: 5, hold: 3, thrift: [1.5, 0.5], farm: 4, weapon: 3, mason: 3, goal: 3, hurry: 0, swap: 0, palace: 0.5, keep: 5, reserve: 0, magic: 'shields', research: true,
+  zeppelins: 0,
 };
 
 export class ScriptedPlayer {
@@ -102,6 +113,8 @@ export class ScriptedPlayer {
   private shapes = '';
   private chosen: Mount | undefined;
   private chosenUntil = 0;
+  /** Where each zeppelin with a bomb on board is going, and how far that was a tick ago. */
+  private readonly trips = new Map<number, { goal: readonly [number, number]; far: number }>();
   private readonly boxes: ReturnType<typeof castleBox>[];
   /** Damage done to enemies, and shots, for the report. */
   damage = 0;
@@ -125,7 +138,9 @@ export class ScriptedPlayer {
 
   /** To be called on every tick, before it runs. */
   tick(): void {
-    if (this.g.match.sim.clock % SECOND !== 0 || isOver(this.g) || this.me.lost) return;
+    if (isOver(this.g) || this.me.lost) return;
+    this.fly();
+    if (this.g.match.sim.clock % SECOND !== 0) return;
     this.tax();
     this.repair();
     this.magic();
@@ -166,7 +181,6 @@ export class ScriptedPlayer {
   private path(w: Mount, aim: Aim): Path {
     const { g, me } = this;
     const { sim } = g.match;
-    const { shots, terrain } = g;
     const { calm } = this;
     const key = `${w.type} ${w.b} ${w.c} ${aim.heading} ${aim.elevation} ${aim.power}`;
     const known = calm || this.pathsAt === sim.clock ? this.paths.get(key) : undefined;
@@ -177,7 +191,20 @@ export class ScriptedPlayer {
     const { heading: way, elevation: rise } = barrel(me, turned);
     // The random turn never raises a ball: on average it lowers it by this much (sim/balls.ts launchBalls).
     const drop = Math.round((SPREAD[w.type - FIRST_WEAPON]! * (elevation === 0xf2 ? 5 : elevation === 0x1a2 ? 15 : 4)) / 8);
-    const ball = straightBall(shots, { type: w.type, from: muzzle(me, turned), heading: way, elevation: rise - drop, power });
+    const ball = straightBall(g.shots, { type: w.type, from: muzzle(me, turned), heading: way, elevation: rise - drop, power });
+    const path = this.fall(ball);
+    // In wind a flight holds for the moment only.
+    if (!calm && this.pathsAt !== sim.clock) this.paths.clear();
+    this.pathsAt = sim.clock;
+    this.paths.set(key, path);
+    return path;
+  }
+
+  /** Flight of a ball from now on. */
+  private fall(ball: Ball): Path {
+    const { g } = this;
+    const { sim } = g.match;
+    const { shots, terrain } = g;
     const steps: WalkSegment[] = [];
     const rec: ShotRecord = { prev: ball.pos, cur: ball.pos, hit: [0, 0, 0], flag: 0 };
     for (let tick = sim.clock + 1, flag = 0; flag === 0; tick++) {
@@ -190,27 +217,21 @@ export class ScriptedPlayer {
         },
       });
     }
-    const path = { steps, flag: rec.flag, hit: rec.hit };
-    // In wind a flight holds for the moment only.
-    if (!calm && this.pathsAt !== sim.clock) this.paths.clear();
-    this.pathsAt = sim.clock;
-    this.paths.set(key, path);
-    return path;
+    return { steps, flag: rec.flag, hit: rec.hit };
   }
 
   /** Worth of the damage that a shot would do now. */
   private value(w: Mount, aim: Aim): number {
-    return this.hits(w, aim).reduce((sum, hit) => sum + this.harm(hit), 0);
+    const under = { owner: HUMAN, cell: this.me.cellGrid[w.b * GRID_COLS + w.c]! };
+    return this.hits(w.type, this.path(w, aim), under).reduce((sum, hit) => sum + this.harm(hit), 0);
   }
 
   /** What a shot would damage, by the rules of sim/impacts.ts. Kept until a building comes, goes or changes its shape. */
-  private hits(w: Mount, aim: Aim): readonly Hit[] {
+  private hits(type: number, path: Path, under: Under = { owner: HUMAN }): readonly Hit[] {
     const { sim } = this.g.match;
-    const path = this.path(w, aim);
     if (path.hits && path.seen === this.shapes) return path.hits;
-    const hitType = w.type - FIRST_WEAPON;
+    const hitType = type - FIRST_WEAPON;
     const rec: ShotRecord = { prev: [0, 0, 0], cur: [0, 0, 0], hit: [0, 0, 0], flag: 0 };
-    const under = { owner: HUMAN, cell: this.me.cellGrid[w.b * GRID_COLS + w.c]! };
     for (const step of path.steps) {
       strikeBuildings(sim, rec, step, under);
       if (rec.flag !== 0) break;
@@ -253,11 +274,86 @@ export class ScriptedPlayer {
     const thrift = this.style.thrift[this.have(TYPE_FARM) < this.style.farms && !sim.inputs.rules.action ? 0 : 1];
     for (const { slot, type, refusal } of weaponsOf(g)) {
       const cost = shotCost(sim, me, type);
-      if (refusal !== undefined || this.gold < cost) continue;
+      if (refusal !== undefined || this.gold < cost || type === TYPE_ZEPPELIN) continue;
       this.shapes = this.look();
       const { aim, value } = this.bestShot(me.weapons[slot]!);
       if (aim && value * BALLS[type - FIRST_WEAPON]! >= cost * thrift) fireWeapon(g, slot, aim);
     }
+  }
+
+  // ---- the zeppelins ----
+
+  /** Every tick: loads at home, flies straight to the chosen point and drops the bomb over it. */
+  private fly(): void {
+    const { g, me } = this;
+    const { sim } = g.match;
+    for (const [slot, w] of me.weapons.entries()) {
+      const f = w?.flight;
+      if (!f || f.busy) continue;
+      if (!f.loaded) {
+        this.trips.delete(slot);
+        if (sim.clock % SECOND === 0 && spendable(me) >= bombCost(me)) orderFor(g, { k: 'fire', slot });
+        continue;
+      }
+      if (sim.clock % SECOND === 0 && !this.nearGoal(slot, f)) {
+        const goal = this.bombGoal();
+        if (goal) this.trips.set(slot, { goal, far: Infinity });
+        else this.trips.delete(slot);
+      }
+      const trip = this.trips.get(slot);
+      if (!trip) {
+        if (f.moving) steerZeppelin(g, { k: 'steer', slot, heading: f.heading, go: 0 });
+        continue;
+      }
+      const far = Math.hypot(trip.goal[0] - f.pos[0], trip.goal[1] - f.pos[2]);
+      if (far <= OVER || (far < NEAR && f.moving && far > trip.far)) {
+        orderFor(g, { k: 'fire', slot });
+        continue;
+      }
+      trip.far = far;
+      if (f.moving && far < NEAR) continue;
+      // It turns on the spot and starts once it points there.
+      const order = courseTo(slot, f, trip.goal);
+      const go = f.heading === order.heading || f.moving ? 1 : 0;
+      if (f.wantHeading !== order.heading || f.moving !== (go === 1)) steerZeppelin(g, { ...order, go });
+    }
+  }
+
+  private nearGoal(slot: number, { pos }: Flight): boolean {
+    const trip = this.trips.get(slot);
+    return trip !== undefined && Math.hypot(trip.goal[0] - pos[0], trip.goal[1] - pos[2]) < NEAR;
+  }
+
+  /** The middle of the building over which a bomb does the most harm. */
+  private bombGoal(): readonly [number, number] | undefined {
+    const { g, me } = this;
+    this.shapes = this.look();
+    let best: readonly [number, number] | undefined, most = 0;
+    for (const castle of g.match.sim.castles) {
+      if (castle.team === me.team || castle.lost) continue;
+      for (const cell of castle.cells) {
+        if (cell === undefined) continue;
+        const x = Math.round(cell.x + cell.size / 2), z = Math.round(cell.z + cell.size / 2);
+        const value = this.hits(TYPE_BOMB, this.bombPath(x, z)).reduce((sum, hit) => sum + this.harm(hit), 0);
+        if (value > most) [best, most] = [[x, z], value];
+      }
+    }
+    return best;
+  }
+
+  private bombPath(x: number, z: number): Path {
+    const key = `bomb ${x} ${z}`;
+    const known = this.calm ? this.paths.get(key) : undefined;
+    if (known) return known;
+    const path = this.fall(bombOf({ pos: [x, flightHeight(this.g.terrain, x, z), z] }, this.g.shots));
+    if (this.calm) this.paths.set(key, path);
+    return path;
+  }
+
+  /** Zeppelins that the castle should have now. */
+  private get fleet(): number {
+    if (!allowed(this.g.match.sim, this.me, TYPE_ZEPPELIN)) return 0;
+    return this.unarmed ? this.me.weaponCap : Math.min(this.style.zeppelins, this.me.weaponCap);
   }
 
   /** The aim that does the most harm from a place, and its worth per ball. A coarse look is for choosing a place. */
@@ -369,7 +465,7 @@ export class ScriptedPlayer {
     return place(this.g, type, b, c).ok;
   }
 
-  /** Whether the level allows no weapon that hits a castle, as in the zeppelin mission 4_1. */
+  /** Whether the level allows no weapon that hits a castle, as in the first stage of 4_1, where only zeppelins do. */
   private get unarmed(): boolean { return !WEAPONS.some((type) => allowed(this.g.match.sim, this.me, type)); }
 
   /** At the weapon limit: takes down the worst weapon when another one would do much better. */
@@ -382,6 +478,15 @@ export class ScriptedPlayer {
     if (this.chosen === undefined || this.gold < price(this.chosen.type)!) return false;
     const [worst] = weaponsOf(g).map(({ slot }) => ({ slot, merit: this.merit(me.weapons[slot]!) })).sort((a, b) => a.merit - b.merit);
     return worst !== undefined && this.merit(this.chosen) > worst.merit * swap && dismissWeapon(g, worst.slot).ok;
+  }
+
+  /** Makes room for a zeppelin once the gold for it is there. */
+  private dismissWorst(): boolean {
+    if (this.gold < price(TYPE_ZEPPELIN)! + bombCost(this.me)) return true;
+    this.shapes = this.look();
+    const [worst] = weaponsOf(this.g).filter(({ type }) => type !== TYPE_ZEPPELIN)
+      .map(({ slot }) => ({ slot, merit: this.merit(this.me.weapons[slot]!) })).sort((a, b) => a.merit - b.merit);
+    return worst !== undefined && dismissWeapon(this.g, worst.slot).ok;
   }
 
   private get calm(): boolean {
@@ -515,6 +620,18 @@ export class ScriptedPlayer {
     const { opening, farms, magic, research } = this.style;
     const shot = 200;
     const weapons = me.weapons.filter(Boolean).length;
+    const airships = this.have(TYPE_ZEPPELIN);
+    if (airships < this.fleet) {
+      if (!unlocked(me, TYPE_ZEPPELIN)) {
+        if (this.have(INVENTOR) === 0 && this.want(INVENTOR)) return;
+        if (this.research(LEARN_ZEPPELIN)) return;
+      } else if (this.have(SMITHY) === 0) {
+        if (this.want(SMITHY)) return;
+      } else if (weapons < me.weaponCap) {
+        // The first one is bought with the gold for its bomb.
+        if (this.want(TYPE_ZEPPELIN, bombCost(me))) return;
+      } else if (this.dismissWorst()) return;
+    }
     const needs = (): boolean => {
       const need = rec.need[rec.human]!;
       for (let bit = 0; bit < 11; bit++) if ((need & (1 << bit)) !== 0 && this.have(TYPE_FARM + bit) === 0 && this.want(TYPE_FARM + bit)) return true;
