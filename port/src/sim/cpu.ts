@@ -13,15 +13,13 @@ import {
   type Rival, type TargetCastle, type TargetMemory, type TargetRules, type TargetWorld,
 } from '../cpuTargets.js';
 import { applyIncome } from '../income.js';
-import { CALM } from '../shotPhysics.js';
-import { fogAim } from '../spells.js';
 import { castleBox, type CastleRules } from './cpuState.js';
 import { POT, countsAsBuilding, countsAsWeapon, giveOrder, orderRepair, pending } from './orders.js';
 import {
   TYPE_FARM, TYPE_PALACE, WEAPON_STATE, cellCentre, count, weaponCentre, type Sim, type SimCastle, type SimWeapon,
 } from './state.js';
 import { strengthSeen } from './strength.js';
-import { windAt } from './wind.js';
+import { windSeen } from './wind.js';
 
 /** A computer castle fires every 16 ticks, once it has three farms (0x415449). */
 const FIRE_MASK = 15;
@@ -101,8 +99,8 @@ function potsOf({ wealth: { pots } }: SimCastle): CpuCastle['pots'] {
 const viewOf = (sim: Sim): TargetWorld => ({
   castles: sim.castles.map((_, owner) => new CastleView(sim, owner)),
   tick: sim.clock,
-  // Night is not part of the match yet (P8.3qc), and the computer does not see the fires.
-  night: false,
+  night: sim.day.night,
+  // The computer does not see the fires.
   fires: [],
   weaponsDecide: sim.inputs.rules.action,
   rand: () => sim.rng.next(),
@@ -173,15 +171,16 @@ function aimComputer(sim: Sim, castle: SimCastle, w: SimWeapon, target: readonly
     // Another building has the number of the old target now, so the weapon may get a new one.
     w.lastTarget |= NO_TARGET;
   }
-  const sight = fogAim(sim.magic.weather, castle.level);
+  const { fogCount, fog } = sim.magic.weather;
   const shot = aimShot(w.track, {
     from: weaponCentre(castle, w),
     target,
     rise: sim.castles[owner]!.ground - castle.ground,
     range: rangeOf(sim, w.type),
-    // Fog makes a computer castle aim a level worse, without a look at the wind (0x422960).
-    error: drawError(aimError(sight.level), () => sim.rng.next()),
-    wind: sight.seesWind ? windAt(sim, sim.clock) : CALM,
+    // Night and fog each make the aim worse, and in fog the wind does not count (0x422a75, 0x422d04).
+    error: drawError(aimError(castle.level, Number(sim.day.night) + Number(fogCount > 0)), () => sim.rng.next()),
+    wind: windSeen(sim),
+    fog,
     mode: castle.start.type,
     sameCastle: ownerOf(w.lastTarget) === owner,
   });
