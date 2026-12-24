@@ -3,6 +3,7 @@
 // It follows the match's events and ticks (speechMatch.ts). Without the files everything is silent.
 
 import { relativeKey } from './assetFolder.js';
+import { TUTORIAL_CHAPTER } from './campaign/goals.js';
 import { HUMAN, type Game } from './play.js';
 import { VOLUME_STEPS, effectGain } from './sounds.js';
 import { MatchSpeech } from './speechMatch.js';
@@ -17,6 +18,8 @@ export interface PageSpeech {
   /** Follows the match through its `onEvent` and `onTick`. */
   matchStarted(game: Game, side?: number): void;
   matchLeft(): void;
+  /** Says a clip of the Sound folder at once, in place of a running line (the hints of the tutorials). */
+  say(path: string): void;
   /** The clips started so far, newest last (for the headless check). */
   readonly spoken: readonly string[];
 }
@@ -66,17 +69,21 @@ export function mountSpeech(
     if (gate === null || clips.size === 0 || Number(volume.value) === 0) return;
     for (const event of lines) {
       const path = gate.request(event, now, Math.min(top, Number(level.value)));
-      const file = path === null ? undefined : clips.get(path);
-      if (path === null || file === undefined) continue;
-      release();
-      voice.src = URL.createObjectURL(file);
-      spoken.push(path);
-      if (spoken.length > 200) spoken.shift();
-      voice.play().catch((e: Error) => {
-        // AbortError: the match was left while the clip was loading.
-        if (e.name !== 'AbortError') console.warn(`speech ${file.name}: ${e.message}`);
-      });
+      if (path !== null) play(path);
     }
+  }
+
+  function play(path: string): void {
+    const file = clips.get(path);
+    if (file === undefined) return;
+    release();
+    voice.src = URL.createObjectURL(file);
+    spoken.push(path);
+    if (spoken.length > 200) spoken.shift();
+    voice.play().catch((e: Error) => {
+      // AbortError: the match was left while the clip was loading.
+      if (e.name !== 'AbortError') console.warn(`speech ${file.name}: ${e.message}`);
+    });
   }
 
   soundFolder.addEventListener('change', () => {
@@ -102,6 +109,8 @@ export function mountSpeech(
       stop();
       newGate();
       followed = game;
+      // Nobody comments on a tutorial (0x42bcdd); its own hints come through say().
+      if (game.match.chapter === TUTORIAL_CHAPTER) return;
       const top = game.match.sim.inputs.rules.action ? ACTION_COMMENT_LEVEL : MAX_COMMENT_LEVEL;
       const match = new MatchSpeech(side, () => Math.floor(Math.random() * 100));
       game.onEvent = (e) => match.event(e, game.match.sim);
@@ -115,6 +124,7 @@ export function mountSpeech(
       stop();
       followed = null;
     },
+    say: play,
     spoken,
   };
 }

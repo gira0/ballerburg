@@ -29,6 +29,9 @@
 - Campaign unlock: level 1 of each campaign is always open; level n + 1 is listed once the profile has won level n of
   the same campaign. Locked levels are left out of the menu, not greyed
   ([P2.9a](../../notes/P2.9a-unlock-rule.md)).
+- Tutorials: records `Lv6_<1..3>_1.odn`, all on map 0. A checker (0x421380) looks once per second whether the task of the step is done;
+  a step says at most four hints, the last one opens the help card, and the card's button after step 0x0a leads to the next tutorial. No
+  round check and no comments. Static reading, playable in the port ([P8.5g](../../notes/P8.5g-tutorials.md)).
 
 ## Unverified or open
 - The height lookup is not part of the golden vectors ([P7.3b](../../notes/P7.3b-terrain-seeds-ai-stats.md)).
