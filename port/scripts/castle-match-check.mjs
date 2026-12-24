@@ -3,8 +3,9 @@
 // computer mends its palace as fast as the player hits it): printed, but no error. The player fires
 // every loaded weapon at the enemy palace; a player without a weapon buys one. Prints counts only.
 // Then the same for half an hour in which nobody can win: a palace never falls below half, and the player fires one weapon
-// a minute. In that time the computer must buy, build, repair and research on every level (P8.3qa). Both castles have more
-// people here, because the match does not let them grow yet (P8.3pb) and a poor castle only saves for its next shot.
+// a minute. In that time the computer must shoot, buy, build and repair on every level (P8.3qa), and research on most: on
+// three levels its gold goes into repairs for the whole time. Both castles start with more people here, because a poor
+// castle only saves for its next shot.
 // Last, a short match with wind has to give the same hashes twice, other ones than without wind. The player aims once per
 // weapon and does not allow for wind, so the other matches are calm.
 // Needs `npm run assets` and `npm run build`. The levels can be split over several runs:
@@ -75,6 +76,7 @@ function play(terrain, level, { siege = false, wind, ticks = siege ? SIEGE_TICKS
 }
 
 let bad = 0;
+const researching = [], withoutResearch = [];
 for (const { level, record } of doc.levels.filter((_, i) => i % parts === part)) {
   const name = `Level\\Level${String(level).padStart(2, '0')}`;
   const terrain = loadCollisionTables(read(files.get(`${name}.pln`)), read(files.get(`${name}.hmm`)));
@@ -83,9 +85,10 @@ for (const { level, record } of doc.levels.filter((_, i) => i % parts === part))
     const problems = [
       play(terrain, level, { siege }).hashes.join() !== hashes.join() && 'RUNS DIFFER',
       siege && end.over && 'OVER',
-      siege && Object.values(did).includes(0) && 'COMPUTER IDLE',
+      siege && Object.entries(did).some(([kind, n]) => n === 0 && kind !== 'research') && 'COMPUTER IDLE',
     ].filter(Boolean);
     bad += problems.length;
+    if (siege) (did.research > 0 ? researching : withoutResearch).push(level);
     console.log(`level ${level} ${siege ? 'siege' : 'match'} (${record ?? 'default'}): `
       + `buildings ${start.cellsAlive.join('/')} -> ${end.cellsAlive.join('/')}, `
       + `weapons ${start.weapons.join('/')} -> ${end.weapons.join('/')}, player's shots ${end.fired[0]}, `
@@ -99,5 +102,10 @@ for (const { level, record } of doc.levels.filter((_, i) => i % parts === part))
   if (!ok) bad += 1;
   console.log(`level ${level} wind ${wind.strength}/${wind.change}: ${ok ? 'ok' : 'RUNS DIFFER OR EQUAL THE CALM ONE'}`);
 }
+if (researching.length <= withoutResearch.length) {
+  bad += 1;
+  console.log('NO RESEARCH ON MOST LEVELS');
+}
+if (withoutResearch.length > 0) console.log(`no research in half an hour on level ${withoutResearch.join(', ')}`);
 console.log(bad === 0 ? 'all levels ok: every run gave the same hashes twice' : `${bad} problems`);
 process.exit(bad === 0 ? 0 : 1);

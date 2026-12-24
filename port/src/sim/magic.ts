@@ -77,6 +77,7 @@ function load(sim: Sim): SpellWorld {
     const castle = sim.castles[i]!;
     const { wealth } = castle;
     p.inPlay = !castle.lost;
+    p.team = castle.team;
     p.cash = wealth.gold;
     p.account = 0;
     p.pots = [...wealth.pots];
