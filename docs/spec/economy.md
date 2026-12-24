@@ -40,7 +40,8 @@
   building by price, weapon on it and priority, and spends only what is above a reserve, 500 gold at the start (0 in Action).
   Priorities, threshold and reserve are 0x237f434 to 0x237f441; HotSeat switches it off. Checked in an emulator and against the
   11 repairs of the captured match ([P8.3s](../../notes/P8.3s-whole-tick-comparison.md)). Port: `port/src/sim/autoRepair.ts`,
-  still without the buttons that change the settings (0x45ef57 to 0x45f02c).
+  The order `autoRepair` sets threshold (0 to 100 in steps of 5) and reserve (0 to 99 hundreds of gold) like the menu buttons
+  0x45ef40 to 0x45f000 ([P8.5j](../../notes/P8.5j-scripted-player.md)); the page has no buttons for it yet, nor for the priorities.
 - The build menu stores the id and the buy handler queues it
   ([P4.6j](../../notes/P4.6j-menu-to-placement.md)).
 - Research (Waffenausbau) uses cost ids 106 to 109, not 14 and 23 (108 from

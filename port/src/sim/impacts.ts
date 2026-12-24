@@ -103,12 +103,15 @@ export interface Placed extends CellRef { castle: SimCastle; building: SimCell; 
 
 /** Buildings that touch a square, newest first. One that falls while the caller goes through them is left out. */
 export function* buildingsOn(sim: Sim, at: number): Generator<Placed> {
+  const column = at % MAP_SIDE, row = Math.floor(at / MAP_SIDE);
   for (const [owner, castle] of sim.castles.entries()) {
     if (castle.tops[at] === undefined) continue;
     for (const cell of castle.mapOrder) {
       const building = castle.cells[cell];
       if (building === undefined) continue;
-      const [x, z] = cellCentre(building);
+      const x = building.x + building.size / 2, z = building.z + building.size / 2;
+      // It reaches no farther than the next square. This only saves time: most buildings are far away.
+      if (Math.abs(((x + WORLD_EDGE) >> 10) - column) > 1 || Math.abs(((z + WORLD_EDGE) >> 10) - row) > 1) continue;
       if (squaresOf(building.shape.type, x, z).includes(at)) yield { owner, cell, castle, building, x, z };
     }
   }

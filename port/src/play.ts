@@ -358,6 +358,10 @@ export function place(g: Game, type: number, b: number, c: number, turn = 0): Or
 /** The player repairs a building as far as the gold goes. */
 export const repairCell = (g: Game, cell: number): OrderResult => result(orderInMatch(g.match, HUMAN, { k: 'repair', cell }));
 
+/** What the Steinmetz repairs by himself: damage from 100 - `threshold` percent on, down to `keep` hundreds of gold. */
+export const setAutoRepair = (g: Game, threshold: number, keep: number): OrderResult =>
+  result(orderInMatch(g.match, HUMAN, { k: 'autoRepair', threshold, keep }));
+
 /** The player tears down a building, with the weapons on it. */
 export const tearDownCell = (g: Game, cell: number): OrderResult => result(orderInMatch(g.match, HUMAN, { k: 'demolish', cell }));
 
