@@ -1,9 +1,12 @@
 # Economy and building
 
 ## Verified
-- Money is gold: one signed int32 per player at 0x237f420 + p * 0x160c, the number on the HUD. The dword at 0x237f428
+- Money is gold: one signed int32 per player at 0x237f420 + p * 0x160c. The HUD shows it plus the dword at 0x237f428 (0x4514fe). That dword
   is not a second purse: an order subtracts its price there and the payment adds it back, so it is 0 or negative and
-  gold + that dword is what can still be spent ([P7.6](../../notes/P7.6-economy-played-match.md), runtime).
+  the sum is what can still be spent ([P7.6](../../notes/P7.6-economy-played-match.md), runtime).
+- A person pays for a building, weapon, research or spell when it starts, one tick after the order (0x408271, 0x40895a, 0x409b3f,
+  0x40b07c); repairs and shots are paid with the order. The port does the same (`wealth.account`,
+  [P8.3s](../../notes/P8.3s-whole-tick-comparison.md)).
 - Costs are int16 values at 0x534f88, indexed by id. Building type, queued id and cost index are the same number
   ([P4.6b](../../notes/P4.6b-cost-id-type-map.md), [P4.6e](../../notes/P4.6e-object-type-cost-link.md)).
 - Building ids and costs ([P4.6f](../../notes/P4.6f-object-type-names.md)):
@@ -33,6 +36,11 @@
   whole spendable sum goes when it is short. The port rule is `port/src/repair.ts` (tested in `port/test/repair.test.ts`).
 - A repair is paid at once and gives one point per 16 ticks, the Palast one per 8 ticks (0x406af0, 0x40a0f0). A building site
   and a cell under repair refuse it.
+- With a finished Steinmetz a person's castle also repairs by itself: every 64 ticks (tick & 63 == 3) 0x426fa0 picks one damaged
+  building by price, weapon on it and priority, and spends only what is above a reserve, 500 gold at the start (0 in Action).
+  Priorities, threshold and reserve are 0x237f434 to 0x237f441; HotSeat switches it off. Checked in an emulator and against the
+  11 repairs of the captured match ([P8.3s](../../notes/P8.3s-whole-tick-comparison.md)). Port: `port/src/sim/autoRepair.ts`,
+  still without the buttons that change the settings (0x45ef57 to 0x45f02c).
 - The build menu stores the id and the buy handler queues it
   ([P4.6j](../../notes/P4.6j-menu-to-placement.md)).
 - Research (Waffenausbau) uses cost ids 106 to 109, not 14 and 23 (108 from
@@ -52,20 +60,22 @@
   (0x237f495); both counters are per player, stride 0x160c ([P4.14a](../../notes/P4.14a-wall-aim-counters.md)).
 - Placing a weapon (ids 0x22 to 0x35) does not change the people counter (0x237f4a8). The code subtracts a per-type
   weight, but no code fills that table (0x2378cac to 0x2378cbf), so every weight is 0
-  ([P4.16b](../../notes/P4.16b-weight-table-never-filled.md); static proof, runtime check open in P4.16c).
+  ([P4.16b](../../notes/P4.16b-weight-table-never-filled.md); static proof, seen at runtime in [P4.16c](../../notes/P4.16c-population-weights-runtime.md)).
 - Weapon names for ids from 0x22 up: [P4.6l](../../notes/P4.6l-cost-ids-34-53-names.md).
 
 ## Unterstützen: sending gold (verified by code and emulation, [P4.18e](../../notes/P4.18e-unterstuetzen-recipient-credit.md))
 - Needs a finished Schatzkammer. Each player can have one transfer under way at a time; the amount is 1000.
-- The sender pays at once, at most the cash they have. A transporter walks from the sender's Schatzkammer to the
-  recipient's Palast at 40 units per tick (1024 units per cell).
+- The sender pays at once, at most the cash they have. A transporter flies from the sender's Schatzkammer to the
+  recipient's Palast at 40 units per tick (1024 units per cell), 3584 units above the ground. The goal is fixed at the start.
 - On arrival the recipient's cash grows by the full 1000, even if the sender paid less. A transporter destroyed on the
-  way (12 damage points) pays nobody (code reading only).
+  way pays nobody, see [damage.md](damage.md).
 
 ## Losses with a building (0x4185d0, emulated original code, [P8.3lcc](../../notes/P8.3lcc-removal-losses.md))
 - `n` = finished buildings of the type before the removal. A destroyed Schatzkammer costs `(gold - 2000) / n` gold if
   that is positive. For a computer castle the gold is cash plus unassigned gold; its pots are emptied and filled again.
 - A destroyed Bauernhaus costs `people / n` people (one byte). Each finished Bauernhaus gives room for 10 people.
+  The room only limits growth; no order is refused at the limit. The manual calls this readout "Bauern"
+  ([P4.16a](../../notes/P4.16a-closed-blocked-tasks.md)).
 - Nothing is lost with a building under construction or one its owner tears down.
 
 ## Income and gold limit in a match (read from the code, [P8.3p](../../notes/P8.3p-real-time-match-core.md))
@@ -85,7 +95,8 @@
 - Ported in `port/src/sim/economy.ts` and `port/src/campaign/setup.ts`.
 
 - Runtime vectors of a played Strategie match (income, purchases, one research, repairs, shots):
-  `tools_src/golden/economy.json`, replayed by `tools_src/economy_golden.py --selfcheck`.
+  `tools_src/golden/economy.json`, replayed by `tools_src/economy_golden.py --selfcheck`. The port gets the same gold at all 200
+  incomes of the person's castle from the same orders ([P8.3pj](../../notes/P8.3pj-port-follows-captures.md)).
 
 ## Unverified or open
 - Start value and meaning of WEAPON_REMOVED (0x237f495) at turn start: runtime only (P7).
@@ -96,4 +107,3 @@
 - The manual's advice of 40 % tax fits the code: 40 is where the people neither come nor go ([P4.22a](../../notes/P4.22a-hit-types-caps.md), [P0.4](../../notes/P0.4-manual-readme.md)).
 - Income: the per-turn routine is FUN_00418fc0 (0x4191ca) with four pots capped at 3000. Its percentages come from a per-player kind row at 0x5354ce (kinds 0..2; no others occur, see above). The gates are CountBuildings (FUN_004210e0, counter groups from 0x536520) and NextUnmetBuildCode (FUN_0041aaa0, returns 0x11 when the build order is complete); see [P8.3cb](../../notes/P8.3cb-income-mode-gates.md), arithmetic in `port/src/income.ts`. Open: the letter-mask loop and its count (follow-up P8.3cc).
 - Types 14 and 23: no writer of a cell with these types was found; names stay open ([P8.3ca](../../notes/P8.3ca-repair-income.md)).
-- No golden vectors for the economy (task P7.6).

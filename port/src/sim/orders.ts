@@ -1,5 +1,6 @@
 // Orders of a player or a computer castle (P8.3p): 0x406730 build and buy, 0x406af0 repair (price 0x486db0),
-// 0x4070c0 tear down, 0x4241f0 fire. An order is checked and paid at once and joins the action queue for the next tick.
+// 0x4070c0 tear down, 0x4241f0 fire. An order is checked at once and joins the action queue for the next tick. A person
+// pays repairs and shots with the order, but buildings, weapons, research and spells when they start (settle).
 // Orders can come from another machine (docs/spec/network.md), so nothing here trusts their fields.
 
 import { buildTicks } from '../construction.js';
@@ -21,6 +22,7 @@ import {
   type OrderRecord, type Sim, type SimAction, type SimCastle, type SimWeapon,
 } from './state.js';
 import { BALL_DELAY, ELEVATION_RANGE, RELOAD, SHOT_COST, SHOT_GOLD_SHARE, WEAPON_COST, isWeapon, of } from './tables.js';
+import { countShot } from './tally.js';
 import { endTruce, tooEarlyToFire } from './truce.js';
 
 export type Order =
@@ -62,8 +64,8 @@ export function price(type: number): number | undefined {
   return of(WEAPON_COST, type) || undefined;
 }
 
-/** Gold a castle can spend. A computer castle spends from its pots; `gold` is their sum. */
-export const spendable = (castle: SimCastle): number => castle.wealth.gold;
+/** Gold a castle can spend: without what its waiting orders cost. A computer castle spends from its pots; `gold` is their sum. */
+export const spendable = (castle: SimCastle): number => castle.wealth.gold + castle.wealth.account;
 
 /** Places of a computer castle's pots in `wealth.pots`, in the order of the income split (income.ts). */
 export const POT = { weapons: 0, walls: 1, research: 2, economy: 3 } as const;
@@ -74,6 +76,19 @@ const potFor = (type: number): number => (countsAsWeapon(type) && type !== TYPE_
 function pay(castle: SimCastle, gold: number, pot: number): void {
   castle.wealth.gold -= gold;
   if (castle.wealth.usesPots) castle.wealth.pots[pot as 0 | 1 | 2 | 3] -= gold;
+}
+
+/** Price of an order that starts on the next tick. A person's gold is only reserved until then (0x40694b, 0x40734f). */
+function charge(castle: SimCastle, gold: number, pot: number): void {
+  if (isComputer(castle)) pay(castle, gold, pot);
+  else castle.wealth.account -= gold;
+}
+
+/** A person pays for an order that starts now (0x408271, 0x40895a, 0x409b3f). */
+export function settle(castle: SimCastle, gold: number): void {
+  if (isComputer(castle)) return;
+  castle.wealth.gold -= gold;
+  castle.wealth.account += gold;
 }
 
 export const countsAsBuilding = (type: number): boolean => type <= TYPE_PALACE && type !== 0x10 && type !== TYPE_SUPERWEAPON;
@@ -128,7 +143,7 @@ function build(sim: Sim, owner: number, o: Extract<Order, { k: 'build' }>): Refu
   }
   if (!fits(castle, type, b, c)) return 'no place';
   if (spendable(castle) < cost) return 'gold';
-  pay(castle, cost, potFor(type));
+  charge(castle, cost, potFor(type));
   const platform = platformFor(type);
   const tiles = footprintTiles(type, b, c);
   if (!weapon || platform !== undefined) {
@@ -184,7 +199,7 @@ function research(sim: Sim, owner: number, id: number): Refusal | undefined {
   if (!isComputer(castle) && !readyFor(castle, id)) return 'not ready';
   const cost = RESEARCH_COST[id - FIRST_RESEARCH]!;
   if (spendable(castle) < cost) return 'gold';
-  pay(castle, cost, POT.research);
+  charge(castle, cost, POT.research);
   castle.researching = id;
   order(sim, owner, STATE.research, { type: id, key: owner | KEY_RESEARCH }, researchTicks(id));
   return undefined;
@@ -230,7 +245,7 @@ export function fireRefusal(sim: Sim, owner: number, slot: number): Refusal | un
   if (blockedByRain(sim.magic.weather, w.type)) return 'rain';
   if (!isAimed(w)) return 'turning';
   if (tooEarlyToFire(sim, owner)) return 'too early';
-  const { gold } = castle.wealth;
+  const gold = spendable(castle);
   const limit = isComputer(castle) ? Math.trunc((gold * SHOT_GOLD_SHARE[castle.kind]!) / 100) : gold;
   return shotCost(sim, castle, w.type) > limit ? 'gold' : undefined;
 }
@@ -252,6 +267,7 @@ function fire(sim: Sim, owner: number, slot: number): Refusal | undefined {
   } else {
     wealth.gold -= cost;
   }
+  countShot(sim, owner, w.type, wealth.usesPots ? 4 * (cost >> 2) : cost);
   endTruce(sim);
   w.state = WEAPON_STATE.firing;
   w.countdown = 0;
