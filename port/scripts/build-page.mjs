@@ -7,6 +7,7 @@ const port = fileURLToPath(new URL('../', import.meta.url));
 const out = `${port}dist/web`;
 mkdirSync(out, { recursive: true });
 copyFileSync(`${port}web/index.html`, `${out}/index.html`);
+copyFileSync(`${port}web/lan.html`, `${out}/lan.html`);
 copyFileSync(`${port}web/menu.html`, `${out}/menu.html`);
 console.log(`page: ${out}/index.html (no game data; choose extracted_out/port/cpr in the page)`);
 copyFileSync(`${port}web/view3d.html`, `${out}/view3d.html`);

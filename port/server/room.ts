@@ -3,6 +3,7 @@
 // The relay runs no game logic: orders are opaque to it, it only stamps them with the sender's seat.
 import {
   MAX_CLIENT_BYTES,
+  MAX_NAME,
   MAX_SEATS,
   MAX_TURN_BYTES,
   MIN_SEATS,
@@ -52,6 +53,8 @@ interface Session {
 
 interface Room {
   readonly name: string;
+  readonly level: string | undefined;
+  readonly data: string | undefined;
   readonly seats: (Session | undefined)[];
   started: boolean;
   /** A desync stops the room for good. */
@@ -125,6 +128,7 @@ export class Relay {
     if (m.t === 'join') return this.join(s, m, now);
     if (m.t === 'pong') return;
     if (m.t === 'leave') return this.drop(s, now);
+    if (m.t === 'list') return this.list(s);
     const room = s.room;
     if (room === undefined || !room.started || room.halted) return;
     if (m.t === 'order') {
@@ -160,17 +164,30 @@ export class Relay {
     for (const k of room.hashes.keys()) if (k <= slowest) room.hashes.delete(k);
   }
 
+  private list(s: Session): void {
+    send(s, {
+      t: 'rooms',
+      rooms: [...this.rooms.values()].map((r) => ({
+        room: r.name, level: r.level, seats: r.seats.length, taken: live(r).length, running: r.started,
+      })),
+    });
+  }
+
   private join(s: Session, m: Extract<ClientMsg, { t: 'join' }>, now: number): void {
     const refuse = (why: string): void => send(s, { t: 'refused', why });
     if (s.room !== undefined) return refuse('already joined');
     if (m.v !== PROTOCOL_VERSION) return refuse('protocol version');
-    if (typeof m.room !== 'string' || m.room.length < 1 || m.room.length > 32) return refuse('room name');
+    if (typeof m.room !== 'string' || m.room.length < 1 || m.room.length > MAX_NAME) return refuse('room name');
+    const short = (v: unknown): boolean => v === undefined || (typeof v === 'string' && v.length <= MAX_NAME);
+    if (!short(m.level) || !short(m.data)) return refuse('level');
     let room = this.rooms.get(m.room);
     if (room === undefined) {
       if (!Number.isInteger(m.seats) || m.seats < MIN_SEATS || m.seats > MAX_SEATS) return refuse('seat count');
       if (this.rooms.size >= this.options.maxRooms) return refuse('server full');
       room = {
         name: m.room,
+        level: m.level,
+        data: m.data,
         seats: new Array<Session | undefined>(m.seats).fill(undefined),
         started: false,
         halted: false,
@@ -184,12 +201,14 @@ export class Relay {
       this.rooms.set(m.room, room);
     }
     if (room.started) return refuse('match running');
+    if (m.level !== room.level) return refuse(`the room plays ${room.level ?? 'no level'}`);
+    if (m.data !== room.data) return refuse('level data differs');
     const seat = room.seats.indexOf(undefined);
     room.seats[seat] = s;
     s.room = room;
     s.seat = seat;
     send(s, { t: 'joined', seat, seats: room.seats.length });
-    if (room.seats.includes(undefined)) return;
+    if (room.seats.includes(undefined)) return waiting(room);
     room.started = true;
     room.nextTurnAt = now + this.options.turnMs;
     const seed = this.options.seed();
@@ -229,9 +248,14 @@ export class Relay {
       // In a running match the drop travels in the turn stream, so every peer applies it at the same tick.
       if (room.started) room.drops.push(s.seat);
       if (live(room).length === 0) this.rooms.delete(room.name);
+      else if (!room.started) waiting(room);
     }
     s.peer.close();
   }
+}
+
+function waiting(room: Room): void {
+  broadcast(room, { t: 'lobby', taken: live(room).length, seats: room.seats.length });
 }
 
 function live(room: Room): Session[] {
@@ -261,6 +285,7 @@ function parse(data: string): ClientMsg | undefined {
   switch (msg.t) {
     case 'join':
     case 'pong':
+    case 'list':
     case 'leave':
       return msg;
     case 'order':
