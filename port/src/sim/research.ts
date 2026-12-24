@@ -4,10 +4,11 @@
 
 import { FIRST_RESEARCH, RESEARCH_COST } from '../cpuPlannerTables.js';
 import { fullDurability } from '../damage.js';
+import { GRID_EMPTY } from '../removal.js';
 import type { Refusal } from './orders.js';
 import { STATE } from './queue.js';
 import {
-  WEAPON_STATE, count, enqueue, type OrderRecord, type Sim, type SimCastle,
+  WEAPON_STATE, count, enqueue, isComputer, type OrderRecord, type Sim, type SimCastle,
 } from './state.js';
 import { RELOAD, of } from './tables.js';
 
@@ -49,12 +50,32 @@ export function researchRefusal(castle: SimCastle, id: number): Refusal | undefi
   return castle.researching === 0 ? undefined : 'busy';
 }
 
-/** One tick of a research. Without a finished Universalgenie it stops, and its price is lost (0x407390). */
-export function tickResearch(sim: Sim, a: OrderRecord): void {
-  const castle = sim.castles[a.owner]!;
-  if (a.end === sim.clock || count(castle, TYPE_INVENTOR) > 0) return;
+/** Half the price, which a cancelled research gives back. */
+export const refundOf = (id: number): number => RESEARCH_COST[id - FIRST_RESEARCH]! >> 1;
+
+/** Queues the end of the running research for the next tick (0x407390). `refund`: the player cancels it. */
+export function cancelResearch(sim: Sim, owner: number, refund: boolean): void {
+  const start = sim.clock + 1;
+  enqueue(sim, {
+    state: STATE.cancelResearch, owner, key: owner | KEY_RESEARCH, index: GRID_EMPTY, type: 0, start, end: start, b: 0, c: 0,
+    turn: 0, count: refund ? 1 : 0,
+  });
+}
+
+/** The handler of that order (0x409f60). A research that ended on this very tick stays finished and gives nothing back. */
+export function stopResearch(sim: Sim, { owner, count: refund }: OrderRecord): void {
+  const running = sim.actions.find((a) => a.owner === owner && a.state === STATE.research);
+  if (running === undefined) return;
+  const castle = sim.castles[owner]!;
+  if (refund === 1 && isComputer(castle)) castle.wealth.unassigned += refundOf(running.type);
+  else if (refund === 1) castle.wealth.gold += refundOf(running.type);
   castle.researching = 0;
-  sim.actions = sim.actions.filter((other) => other !== a);
+  sim.actions = sim.actions.filter((a) => a !== running);
+}
+
+/** One tick of a research (0x409b90). Without a finished Universalgenie it stops, and its price is lost. */
+export function tickResearch(sim: Sim, a: OrderRecord): void {
+  if (count(sim.castles[a.owner]!, TYPE_INVENTOR) === 0) cancelResearch(sim, a.owner, false);
 }
 
 /** The end of a research (0x409bf0). What stands already gets better on the next tick. */

@@ -31,7 +31,7 @@ export interface SpellRecord extends QueueRecord { spell: ActiveSpell }
 
 export type MagicRefusal =
   | 'no tower' | 'resting' | 'researching' | 'unlearnt' | 'wrong queen' | 'bad target' | 'gold' | 'too early'
-  | 'not offered' | 'nothing to learn' | 'unknown type';
+  | 'not offered' | 'nothing to learn' | 'nothing to cancel' | 'unknown type';
 
 /** Queue records of magic are orders (bit 3) that the removal of a cell does not cancel (bit 0x40). */
 const KEY = 0x48;
@@ -72,18 +72,17 @@ export function newMagic(sim: Pick<Sim, 'castles'>, setups: readonly CastleSetup
 
 // ---- the match state as spells.ts sees it ----
 
+/** What spells.ts reads from the castle of a player. */
+function castleSide(castle: SimCastle): Pick<SpellPlayer, 'inPlay' | 'team' | 'cash' | 'account' | 'pots' | 'people' | 'incomeRate'> {
+  const { wealth } = castle;
+  return {
+    inPlay: !castle.lost, team: castle.team, cash: wealth.gold, account: 0, pots: [...wealth.pots], people: wealth.people,
+    incomeRate: castle.income,
+  };
+}
+
 function load(sim: Sim): SpellWorld {
-  for (const [i, p] of sim.magic.players.entries()) {
-    const castle = sim.castles[i]!;
-    const { wealth } = castle;
-    p.inPlay = !castle.lost;
-    p.team = castle.team;
-    p.cash = wealth.gold;
-    p.account = 0;
-    p.pots = [...wealth.pots];
-    p.people = wealth.people;
-    p.incomeRate = castle.income;
-  }
+  for (const [i, p] of sim.magic.players.entries()) Object.assign(p, castleSide(sim.castles[i]!));
   return { world: sim, players: sim.magic.players, weather: sim.magic.weather };
 }
 
@@ -135,6 +134,15 @@ export function learn(sim: Sim, owner: number, spell?: number): MagicRefusal | u
   return undefined;
 }
 
+/** Stops the magician's research (0x481ed4). It cost nothing, so nothing comes back. */
+export function cancelLearning(sim: Sim, owner: number): MagicRefusal | undefined {
+  const { magician } = sim.magic.players[owner]!;
+  if (magician.research === 0) return 'nothing to cancel';
+  magician.research = 0;
+  magician.spell = 0;
+  return undefined;
+}
+
 const REFUSALS: Readonly<Record<CastRefusal, MagicRefusal>> = {
   'no tower': 'no tower', resting: 'resting', researching: 'researching', unknown: 'unlearnt',
   'wrong queen': 'wrong queen', 'bad target': 'bad target', 'no gold': 'gold',
@@ -143,12 +151,12 @@ const REFUSALS: Readonly<Record<CastRefusal, MagicRefusal>> = {
 const targetOf = (spell: number, owner: number, target: number): number =>
   (spellInfo(spell).target === 'directed' ? target : owner);
 
-/** What keeps a player from casting a spell now, or undefined. */
+/** What keeps a player from casting a spell now, or undefined. Changes nothing, so a page may ask at any time. */
 export function spellRefusal(sim: Sim, owner: number, spell: number, target: number): MagicRefusal | undefined {
   if (!isSpell(spell)) return 'unknown type';
   if (tooEarly(sim, owner)) return 'too early';
-  const why = castRefusal(load(sim), owner, spell, targetOf(spell, owner, target));
-  store(sim);
+  const players = sim.magic.players.map((p, i) => ({ ...p, ...castleSide(sim.castles[i]!) }));
+  const why = castRefusal({ world: sim, players, weather: sim.magic.weather }, owner, spell, targetOf(spell, owner, target));
   return why === undefined ? undefined : REFUSALS[why];
 }
 
@@ -236,16 +244,19 @@ export function runSpellRecord(sim: Sim, record: SpellRecord, phase: 'start' | '
 /** Distance between two tested points of a ball's path. */
 const SHIELD_SAMPLE = 0x40;
 
+/** Middle of a castle's shields, whose radius is SHIELD_RADIUS. */
+export function shieldCentre(castle: SimCastle): Vec3 {
+  const box = castleBox(castle.start);
+  return [(box.xmin + box.xmax) >> 1, castle.ground, (box.ymin + box.ymax) >> 1];
+}
+
 /** Where a shield stops a ball of `owner` on its way from `from` to `to`, or undefined (0x402970). */
 export function shieldHit(sim: Sim, owner: number, type: number, from: Vec3, to: Vec3): Vec3 | undefined {
   // The balls a rocket sheds count as gun shots (byte 0x535274 + 0x18 = 1).
   const weapon = type === TYPE_ROCKET_BALL ? 0x2e : type;
   const shields = sim.magic.players.flatMap((p, i) => {
     if (i === owner || p.shield === 0) return [];
-    const castle = sim.castles[i]!;
-    const box = castleBox(castle.start);
-    const centre: Vec3 = [(box.xmin + box.xmax) >> 1, castle.ground, (box.ymin + box.ymax) >> 1];
-    return [{ shield: p.shield, centre }];
+    return [{ shield: p.shield, centre: shieldCentre(sim.castles[i]!) }];
   });
   if (shields.length === 0) return undefined;
   const steps = Math.max(1, Math.ceil(Math.sqrt((to[0] - from[0]) ** 2 + (to[2] - from[2]) ** 2) / SHIELD_SAMPLE));

@@ -26,7 +26,7 @@ import { applyImpact, strikeBuildings, struckCell, type ImpactResult } from './i
 import { magicSeconds, newMagic, runSpellRecord, shieldHit, type SpellRecord } from './magic.js';
 import { KEY_PROTECTED, repairPace } from './orders.js';
 import { STATE, pump } from './queue.js';
-import { endResearch, tickResearch, upgradePieces } from './research.js';
+import { endResearch, stopResearch, tickResearch, upgradePieces } from './research.js';
 import { checkRound, palaceFell, superweaponFinished } from './round.js';
 import {
   CELL_REPAIRING, LAST_BLOCK, TYPE_FARM, TYPE_PALACE, TYPE_POWDER_MILL, TYPE_SUPERWEAPON, TYPE_TREASURY, WEAPON_STATE, addCell, addWeapon,
@@ -96,6 +96,9 @@ function startOrder(sim: Sim, a: OrderRecord): void {
       break;
     case STATE.upgrade:
       upgradePieces(sim, a);
+      break;
+    case STATE.cancelResearch:
+      stopResearch(sim, a);
       break;
     case STATE.remove:
       sim.attacker = a.owner;
