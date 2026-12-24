@@ -20,6 +20,7 @@ import {
   type LaunchRecord, type OrderRecord, type Sim, type SimCastle, type SimWeapon,
 } from './state.js';
 import { BALL_DELAY, ELEVATION_RANGE, RELOAD, SHOT_COST, SHOT_GOLD_SHARE, WEAPON_COST, isWeapon, of } from './tables.js';
+import { countShot } from './tally.js';
 import { TYPE_ZEPPELIN, flightRefusal, orderFlight } from './zeppelin.js';
 
 export type Order =
@@ -261,7 +262,7 @@ function fire(sim: Sim, owner: number, slot: number): Refusal | undefined {
   const castle = sim.castles[owner]!;
   const w = castle.weapons[slot]!;
   if (w.flight) {
-    orderFlight(castle, w.flight);
+    orderFlight(sim, owner, w.flight);
     launchOrder(sim, owner, slot, { from: w.flight.pos, heading: w.flight.heading, elevation: 0, power: 0 });
     return undefined;
   }
@@ -277,6 +278,7 @@ function fire(sim: Sim, owner: number, slot: number): Refusal | undefined {
   } else {
     wealth.gold -= cost;
   }
+  countShot(sim, owner, w.type, wealth.usesPots ? 4 * (cost >> 2) : cost);
   w.state = WEAPON_STATE.firing;
   w.countdown = 0;
   launchOrder(sim, owner, slot, { from: muzzle(castle, w), ...barrel(castle, w), power: w.power });

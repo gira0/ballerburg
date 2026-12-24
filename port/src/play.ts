@@ -307,6 +307,7 @@ const REASONS: Readonly<Record<Refusal | 'turn', string>> = {
   'no place': 'No free place in the castle.', gold: 'Not enough gold.', missing: 'It is gone.', busy: 'It is being worked on.',
   intact: 'It is not damaged.', reloading: 'The weapon is reloading.', turning: 'The weapon is turning.',
   power: 'The power must be 1 to 255.', known: 'That is known already.', rain: 'Gunpowder does not fire in the rain.',
+  flying: 'The zeppelin is still on its way.', 'no bomb': 'The zeppelin has no bomb on board.',
   'no tower': 'You need a Magierturm.', resting: 'Your magician is resting.', researching: 'Your magician is researching.',
   unlearnt: 'Your magician has not learnt that spell.', 'wrong queen': 'Only another queen grants that spell.',
   'bad target': 'Choose an enemy castle.', 'too early': 'It is too early for magic.',

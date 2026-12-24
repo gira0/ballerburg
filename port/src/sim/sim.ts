@@ -22,7 +22,7 @@ import { rangeOf, setDirections, shareIncome, targetPoint, tickComputer } from '
 import { applyLevel, farmFinished, tickGift, tickPeople } from './economy.js';
 import { hitType, launchBalls, moveBall, movePredicted, shedBalls, straightBall } from './balls.js';
 import { FIRE_KIND, startFire, tickFires } from './fires.js';
-import { applyImpact, strikeBuildings, struckCell, type ImpactResult } from './impacts.js';
+import { applyImpact, strikeBuildings, struckAir, struckCell, type ImpactResult } from './impacts.js';
 import { magicSeconds, newMagic, runSpellRecord, shieldHit, type SpellRecord } from './magic.js';
 import { KEY_PROTECTED, repairPace } from './orders.js';
 import { STATE, pump } from './queue.js';
@@ -36,6 +36,7 @@ import {
   type SimCastle, type SimInputs, type SimWeapon,
 } from './state.js';
 import { RELOAD, isWeapon, of } from './tables.js';
+import { tickTally } from './tally.js';
 import { windAt } from './wind.js';
 import {
   TYPE_BOMB, TYPE_ZEPPELIN, bombAway, bombOnBoard, launchFlight, steer, tickFlight, type Flight,
@@ -255,6 +256,7 @@ function queueExplosion(sim: Sim, { owner, type, b, c }: Extract<RemovalEvent, {
 /** Whether a fire starts where a shot hit (0x40acaf): on the ground always, on a building only if its type can burn. */
 function burns(sim: Sim, flag: number): boolean {
   const struck = struckCell(flag);
+  if (struckAir(flag)) return true;
   // The shot may have torn the building down by now. The record of a cell that is gone counts as type 0, a wall.
   if (struck) return areaDamageForType(sim.castles[struck.owner]!.cells[struck.cell]?.type ?? 0) > 0;
   return (flag & FLAG_HIT) !== 0;
@@ -291,7 +293,7 @@ function tickBall(sim: Sim, a: BallRecord): void {
       return shielded ? -1 : 0;
     },
     onStep: (_, step) => {
-      if (step) strikeBuildings(sim, rec, step, { owner: a.owner, cell: a.under });
+      if (step) strikeBuildings(sim, rec, step, a.type === TYPE_BOMB ? { owner: a.owner, slot: a.index } : { owner: a.owner, cell: a.under });
       if (rec.flag !== 0) impact = strike(sim, rec.flag, rec.hit, a);
     },
   });
@@ -316,7 +318,7 @@ function tickBall(sim: Sim, a: BallRecord): void {
   a.end = sim.clock;
   sim.events.push({
     kind: 'landed', side: a.owner, type: a.type, shot: a.shot, trail: a.trail, ticks: sim.clock - a.start,
-    end: shielded ? 'shield' : impact.hit ? 'castle' : left ? 'left' : 'ground',
+    end: shielded ? 'shield' : impact.air ? 'air' : impact.hit ? 'castle' : left ? 'left' : 'ground',
     flagged: !shielded && (flag & FLAG_HIT_BIT) !== 0, at, ...impact,
   });
 }
@@ -369,10 +371,12 @@ export function incomeOf(castle: SimCastle): number {
   return (castle.income >> 1) + Math.trunc((castle.wealth.people * castle.income * castle.tax) / 800);
 }
 
-function payIncome(sim: Sim, castle: SimCastle): void {
+function payIncome(sim: Sim, castle: SimCastle, owner: number): void {
   if (sim.inputs.rules.action || castle.lost || count(castle, TYPE_PALACE) === 0) return;
-  if (castle.wealth.usesPots) castle.wealth.unassigned += incomeOf(castle);
-  else castle.wealth.gold += incomeOf(castle);
+  const income = incomeOf(castle);
+  sim.tally.castles[owner]!.income += income;
+  if (castle.wealth.usesPots) castle.wealth.unassigned += income;
+  else castle.wealth.gold += income;
 }
 
 /** Without a finished Schatzkammer a castle keeps 2000 gold (0x4150ac, 0x415203); 100000 is the most. */
@@ -423,7 +427,7 @@ export function tickSim(sim: Sim): void {
   magicSeconds(sim);
   const slow = sim.clock & SLOW_MASK;
   if (slow === 0) {
-    for (const castle of sim.castles) payIncome(sim, castle);
+    for (const [owner, castle] of sim.castles.entries()) payIncome(sim, castle, owner);
     checkRound(sim);
   }
   for (const [owner, castle] of sim.castles.entries()) {
@@ -432,5 +436,6 @@ export function tickSim(sim: Sim): void {
     if (!sim.inputs.rules.action) clampGold(sim, owner);
     if (isComputer(castle) && !castle.lost && !sim.over) tickComputer(sim, owner);
   }
+  tickTally(sim);
   sim.clock += 1;
 }
