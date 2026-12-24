@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { buildAssetIndex } from './assetIndex.js';
+import { convertVideos } from './videoConvert.js';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url)); // dist/src/ -> repository root
 const archive = `${root}extracted/Data/Main.cpr`;
@@ -28,3 +29,4 @@ const read = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
 const index = buildAssetIndex(read(`${out}/cpr/manifest.json`).entries, read(`${out}/images/manifest.json`).items);
 writeFileSync(`${out}/assets.json`, JSON.stringify(index, null, 1));
 console.log(`${out}/assets.json: ${index.assets.length} named images, ${index.unnamed.length} without a name`);
+convertVideos(`${root}extracted/Videos`, `${out}/videos`); // P8.4g

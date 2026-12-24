@@ -7,7 +7,7 @@ import { fullDurability } from '../src/damage.js';
 import type { ShotTables } from '../src/shotPhysics.js';
 import { castleBox, freePlayRules } from '../src/sim/cpuState.js';
 import { hashSim } from '../src/sim/hash.js';
-import { giveOrder } from '../src/sim/orders.js';
+import { giveOrder, spendable } from '../src/sim/orders.js';
 import { researchTicks } from '../src/sim/research.js';
 import { createSim, tickSim } from '../src/sim/sim.js';
 import { TYPE_FARM, TYPE_PALACE, WEAPON_STATE, type CastleSetup, type Sim, type SimEvent } from '../src/sim/state.js';
@@ -50,7 +50,7 @@ test('research costs gold, takes its time and improves what stands', () => {
   const [wall, tower] = [castle.cells[5]!, castle.cells[6]!];
   const shape = wall.type;
   assert.equal(giveOrder(sim, 0, { k: 'research', id: STONE_WALLS }), undefined);
-  assert.equal(castle.wealth.gold, 1500 - RESEARCH_COST[STONE_WALLS - FIRST_RESEARCH]!);
+  assert.equal(spendable(castle), 1500 - RESEARCH_COST[STONE_WALLS - FIRST_RESEARCH]!);
   assert.equal(castle.researching, STONE_WALLS);
   assert.equal(giveOrder(sim, 0, { k: 'research', id: CANNON_RESEARCH }), 'busy');
   const events = run(sim, researchTicks(STONE_WALLS) + 1);

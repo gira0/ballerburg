@@ -11,8 +11,10 @@
 - One tick is: the pump, then the frame pass 0x414010 (reload and turning, every 32 ticks income and round check, computer
   castles), then the tick counter goes up. The list is sorted by start tick and keeps the order of equal starts. An order starts
   on the next tick. Building, buying, repair (one point per 16 ticks, Palast 8), tearing down, launches and balls are all
-  records of this one list ([P8.3p](../../notes/P8.3p-real-time-match-core.md); queue, weapons, balls, repair and removal checked in an emulator,
-  the order inside the frame pass read from the code).
+  records of this one list ([P8.3p](../../notes/P8.3p-real-time-match-core.md); queue, weapons, balls, repair and removal checked in an emulator).
+- Whole ticks agree too: with two castles of people, 7200 ticks with orders of every kind but spells and gifts give the same gold,
+  people, cells, weapons, balls, fires and random numbers as the emulated original ([P8.3s](../../notes/P8.3s-whole-tick-comparison.md)).
+  Computer castles are not compared this way yet (P8.3sa).
 - Ported: `port/src/sim/` is the match core with a state hash, `port/src/match.ts` adds the modes and the HotSeat gate. The same
   seed and orders give the same hash on every tick, and scripted matches end on all 28 levels.
 - Removing a player's palace (cell type 0x1d) ends the round with that player as loser; the win/lose check is
@@ -24,6 +26,11 @@
 - Time limit: the check compares `tick >> 4` with `minutes * 60`, so 16 ticks count as one second. In HotSeat the side on
   turn loses at the first check above the limit, tick 960 * minutes + 32; the other side gets no win flag (3 of 3 runs,
   limit forced to 1 or 2 minutes, [P7.7](../../notes/P7.7-exact-ticks-round-end.md)).
+- At a turn change the round check runs first and still sees the side whose turn ends: 0x415012, then 0x41583a, in the same tick
+  (static, [P8.3pj](../../notes/P8.3pj-port-follows-captures.md)).
+- LAN matches have no time limit: the network branch of the check (0x416e11 to 0x4174a1) never reads the limit byte
+  (static, [P8.3pj](../../notes/P8.3pj-port-follows-captures.md)).
+- Ported: turns, time limit and round ends give the captured ticks and losers of `turns.json` (`port/test/capturedMatches.test.ts`).
 - Action: a side without weapons gets the loser flag at a check (writer 0x41657e, two runs,
   [P7.7](../../notes/P7.7-exact-ticks-round-end.md)).
 - Levels (static reading, [P8.5fa](../../notes/P8.5fa-play-missions-and-modes.md)): the goals of the level record decide every 32 ticks. A computer castle whose palace falls is out
@@ -58,4 +65,4 @@
 - Goal counts are a further way to lose by static reading
   ([P4.5l](../../notes/P4.5l-palace-removal-capture.md), section 6).
 - LAN turn sync is known from static reading only ([P6.5](../../notes/P6.5-lan-messages.md)); no session was captured.
-- Three and four sides in HotSeat are not checked at runtime.
+- Three and four sides in HotSeat do not occur: the screen offers two slots ([P8.3ja](../../notes/P8.3ja-time-limit-runtime.md)).
