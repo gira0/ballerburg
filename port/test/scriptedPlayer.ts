@@ -16,7 +16,7 @@ import { headingStep } from '../src/cpuAim.js';
 import { FIRST_RESEARCH, RESEARCH_COST } from '../src/cpuPlannerTables.js';
 import { directDamage, fullDurability } from '../src/damage.js';
 import {
-  HUMAN, buy, castleOf, fireWeapon, giveGold, isOver, orderFor, place, repairCell, setAutoRepair, setTax, weaponsOf, type Game,
+  HUMAN, buy, castleOf, dismissWeapon, fireWeapon, giveGold, isOver, orderFor, place, repairCell, setAutoRepair, setTax, weaponsOf, type Game,
 } from '../src/play.js';
 import { GRID_COLS, GRID_ROWS, type CastleWeapon } from '../src/removal.js';
 import type { Vec3 } from '../src/shotPhysics.js';
@@ -32,7 +32,7 @@ import {
   TYPE_FARM, TYPE_PALACE, TYPE_POWDER_MILL, TYPE_TREASURY, barrel, count, muzzle, weaponCentre,
   type SimCastle, type SimCell, type SimEvent, type SimWeapon,
 } from '../src/sim/state.js';
-import { BALLS, BLOCK_TOP, ELEVATION_RANGE, FIRST_WEAPON, SPREAD, isWeapon, of } from '../src/sim/tables.js';
+import { BALLS, BLOCK_TOP, ELEVATION_RANGE, FIRST_WEAPON, RELOAD, SPREAD, isWeapon, of } from '../src/sim/tables.js';
 import { windAt } from '../src/sim/wind.js';
 import { MAGIC_TOWER, READY, SPELL } from '../src/spells.js';
 
@@ -76,6 +76,10 @@ export interface Style {
   weapon: number;
   mason: number;
   goal: number;
+  /** Gold that a second of reloading is worth when a weapon is chosen. High where the level allows few weapons. */
+  hurry: number;
+  /** At the weapon limit a weak weapon makes room for one this many times as good; 0 keeps them all. */
+  swap: number;
   /** The palace is repaired once this share of it is missing. */
   palace: number;
   /** Hundreds of gold that the Steinmetz leaves when he repairs by himself. With little he takes what a weapon would cost. */
@@ -87,7 +91,7 @@ export interface Style {
   research: boolean;
 }
 export const STYLE: Style = {
-  opening: 3, farms: 5, hold: 3, thrift: [1.5, 0.5], farm: 4, weapon: 3, mason: 3, goal: 3, palace: 0.5, keep: 5, reserve: 0, magic: 'shields', research: true,
+  opening: 3, farms: 5, hold: 3, thrift: [1.5, 0.5], farm: 4, weapon: 3, mason: 3, goal: 3, hurry: 0, swap: 0, palace: 0.5, keep: 5, reserve: 0, magic: 'shields', research: true,
 };
 
 export class ScriptedPlayer {
@@ -321,10 +325,15 @@ export class ScriptedPlayer {
     return rows;
   }
 
-  /** The weapon and place that do the most harm for the gold of the weapon and its shots, or undefined. */
+  /** Harm of a weapon in a place for the gold of the weapon, its shots, and the time they take. */
+  private merit(w: Mount): number {
+    const cost = shotCost(this.g.match.sim, this.me, w.type) + price(w.type)! / LIFE + this.style.hurry * of(RELOAD, w.type);
+    return (this.bestShot(w, true).value * of(BALLS, w.type)) / cost;
+  }
+
+  /** The weapon and place of the most merit, or undefined. */
   private chooseWeapon(): Mount | undefined {
     const { me } = this;
-    const { sim } = this.g.match;
     this.shapes = this.look();
     let best: Mount | undefined, most = 0;
     for (const type of WEAPONS.filter((t) => this.can(t))) {
@@ -337,8 +346,7 @@ export class ScriptedPlayer {
         const n = Math.min(PLACES, list.length);
         for (let i = 0; i < n; i++) {
           const at = list[Math.floor((i * list.length) / n)]!;
-          const { value } = this.bestShot(at, true);
-          const score = (value * of(BALLS, type)) / (shotCost(sim, me, type) + price(type)! / LIFE);
+          const score = this.merit(at);
           if (score > most) [best, most] = [at, score];
         }
       }
@@ -363,6 +371,18 @@ export class ScriptedPlayer {
 
   /** Whether the level allows no weapon that hits a castle, as in the zeppelin mission 4_1. */
   private get unarmed(): boolean { return !WEAPONS.some((type) => allowed(this.g.match.sim, this.me, type)); }
+
+  /** At the weapon limit: takes down the worst weapon when another one would do much better. */
+  private replaceWeapon(): boolean {
+    const { me, g } = this;
+    const { swap } = this.style;
+    if (swap === 0 || g.match.sim.clock < this.chosenUntil) return false;
+    this.chosenUntil = g.match.sim.clock + CHOICE_TICKS;
+    this.chosen = this.chooseWeapon();
+    if (this.chosen === undefined || this.gold < price(this.chosen.type)!) return false;
+    const [worst] = weaponsOf(g).map(({ slot }) => ({ slot, merit: this.merit(me.weapons[slot]!) })).sort((a, b) => a.merit - b.merit);
+    return worst !== undefined && this.merit(this.chosen) > worst.merit * swap && dismissWeapon(g, worst.slot).ok;
+  }
 
   private get calm(): boolean {
     const { sim } = this.g.match;
@@ -509,7 +529,7 @@ export class ScriptedPlayer {
     if (weapons < Math.min(2, me.weaponCap) && this.arm(shot)) return;
     if (magic !== 'none' && this.have(MAGIC_TOWER) === 0 && this.want(MAGIC_TOWER, shot)) return;
     if (this.have(TYPE_FARM) < farms + 2 && this.want(TYPE_FARM, shot)) return;
-    if (weapons < me.weaponCap && this.arm(shot)) return;
+    if (weapons < me.weaponCap ? this.arm(shot) : this.replaceWeapon()) return;
     if (this.have(TYPE_POWDER_MILL) === 0 && this.want(TYPE_POWDER_MILL, shot)) return;
     if (research && this.have(INVENTOR) === 0 && this.want(INVENTOR, shot)) return;
     if (research && me.researching === 0) for (const id of RESEARCH) if (this.research(id)) return;

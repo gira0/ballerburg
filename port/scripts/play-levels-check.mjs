@@ -1,7 +1,7 @@
 // A scripted player plays all 32 missions and the four free-play modes to their end (P8.5j), each twice with the same seed:
 // both runs must give the same state hash after every 256 ticks. Prints one line per match: result, time, shots, what is left.
-// Fails when a match throws, has no end at its time limit, when two runs differ, or when a mission is not won that the notes
-// (notes/P8.5j-scripted-player.md) do not list as open.
+// Fails when a match throws, has no end at its time limit, when two runs differ, or when a match is lost that is not listed
+// under OPEN (notes/P8.5j-scripted-player.md).
 // Usage, after `npm run assets` and `npm run build` (no list means everything; the work can be split over several runs):
 //   node scripts/play-levels-check.mjs [--seed 1] [--part 0/4] [--once] [--log] [--gift 0] [1_3 2_7 mode0 ...]
 // --gift gives the player that much gold every ten seconds. It shows that the level can come to its end, not that it is fair.
@@ -49,9 +49,17 @@ const WAYS = {
   '4_3': { opening: 0, farms: 6, hold: 0, thrift: [1.5, 2], farm: 8, weapon: 0, mason: 8, magic: 'none' },
   '4_5': { opening: 2, thrift: [0.3, 2], mason: 8, goal: 8, reserve: 150, magic: 'blitz', research: false },
   '4_6': { opening: 4, farms: 6, thrift: [3, 0.2], farm: 16, goal: 1, palace: 0.25, reserve: 150 },
+  '4_7': { opening: 6, farms: 6, hold: 0, thrift: [3, 1], farm: 2, mason: 1, keep: 20, reserve: 150, magic: 'attack' },
+  // These two are won only with `--gift 600`.
+  '4_2': { opening: 4, thrift: [0.3, 0.2], hurry: 2, swap: 1.3, palace: 0.1, keep: 20 },
+  '4_8': { opening: 2, keep: 20 },
 };
-/** Missions that this player does not win; the notes say why. */
-const OPEN = ['4_1', '4_2', '4_7', '4_8'];
+/** Missions that this player does not win, and why. */
+const OPEN = {
+  '4_1': 'needs the zeppelin (P8.3pg)',
+  '4_2': 'the player is too weak',
+  '4_8': 'the player is too weak',
+};
 
 const matches = [
   ...MISSIONS.map((mission) => ({ name: `${mission.chapter}_${mission.level}`, stages: stageCount(mission), choice: { kind: 'mission', mission } })),
@@ -89,8 +97,8 @@ for (const { name, stages, choice } of matches.filter((m) => only.length === 0 |
   const r = play(plan, WAYS[name]);
   const problems = [
     !r.over && 'NO END',
-    !once && r.won && gift === 0 && OPEN.includes(name) && 'NO LONGER OPEN',
-    r.over && !r.won && (choice.kind === 'mission' && !OPEN.includes(name) ? 'LOST' : 'open'),
+    !once && r.won && gift === 0 && name in OPEN && 'NO LONGER OPEN',
+    r.over && !r.won && (OPEN[name] ?? 'LOST'),
     !once && play(plan, WAYS[name]).hashes.join() !== r.hashes.join() && 'RUNS DIFFER',
   ].filter(Boolean);
   bad += problems.filter((p) => p === p.toUpperCase()).length;
