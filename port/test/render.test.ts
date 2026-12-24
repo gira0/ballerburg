@@ -4,11 +4,16 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { OrbitCamera } from '../src/render/camera.js';
-import { castleScene, parseLevelRecord, parsePlateau } from '../src/render/castleModels.js';
+import { FULL_DURABILITY } from '../src/damage.js';
+import { shadowStrength, windowsLit } from '../src/render/battleView.js';
+import { castleModelNames, castleScene, parseLevelRecord, parsePlateau, type CastleItem, type PlacedModel } from '../src/render/castleModels.js';
+import { constructionStage, damagedModel, damageStage, durabilityShare, shadowModel } from '../src/render/damageLooks.js';
 import { DAY, lightAt, readRenderTables, type LightKey, type Rgb } from '../src/render/exeTables.js';
 import { GameFiles } from '../src/render/gameFiles.js';
-import { levelCastles, loadCastles, loadLevel, ModelCache, textureUses, themeOf } from '../src/render/levelScene.js';
+import { levelCastles, loadCastles, loadLevel, ModelCache, textureUses, themeOf, WINDOW_TEXTURE } from '../src/render/levelScene.js';
 import { ModelFormatError, parseModel } from '../src/render/models.js';
+import { advance, AT_REST, STILL, weaponPose } from '../src/render/motion.js';
+import { burnTrees, treePictures, type Tree } from '../src/render/scenery.js';
 import { SKY_BYTES, skyColours, skyMesh } from '../src/render/sky.js';
 import { buildTerrain, GRID, LIGHT_EDGE, terrainColours } from '../src/render/terrainMesh.js';
 import { parseTexFile, TexFormatError } from '../src/render/texFile.js';
@@ -122,15 +127,127 @@ test('plateau words give type, cell and turn', () => {
   assert.deepEqual(parseLevelRecord(level), { level: 4, plateaus: [7, null, 0, null] });
 });
 
+const tables = { sizes: new Array<number>(0x36).fill(1), wallHeights: new Array<number>(15).fill(512),
+  damageStages: Array.from({ length: 34 }, (_, t) => (t === 29 ? 4 : t < 30 ? 3 : 0)),
+  riseHeights: new Array<number>(34).fill(20), reloads: new Array<number>(0x36).fill(288) };
+
 test('a weapon on a wall stands on its top, and turns with the castle', () => {
-  const sizes = new Array<number>(0x36).fill(1);
-  const tables = { sizes, wallHeights: new Array<number>(15).fill(512) };
   const items = [{ type: 0, x: 4, y: 2, turn: 0 }, { type: 0x2e, x: 4, y: 2, turn: 0 }, { type: 0x2e, x: 6, y: 2, turn: 0 }, { type: 14, x: 0, y: 0, turn: 0 }];
   const scene = castleScene({ player: 0, start: { col: 1, row: 0, type: 1 }, items }, -30, tables);
   const guns = scene.models.filter((m) => m.model.endsWith('kanone_gestell.7do'));
   assert.deepEqual(guns.map((g) => g.at[7]), [-40, -30]);
   assert.ok(Math.abs(guns[0]!.at[2]! - 1) < 1e-9, 'a quarter turn about the upright axis');
   assert.deepEqual([...scene.unknown], [[14, 1]]);
+});
+
+const GROUND_Y = -30;
+/** The models of one entry in a castle of type 0, without folders. */
+const look = (item: Partial<CastleItem> & { type: number }, surroundings = {}): PlacedModel[] =>
+  castleScene({ player: 0, start: { col: 0, row: 0, type: 0 }, items: [{ x: 4, y: 2, turn: 0, ...item }] }, GROUND_Y, tables, surroundings)
+    .models.map((m) => ({ ...m, model: m.model.replace(/^objects\\/, '') }));
+const names = (item: Partial<CastleItem> & { type: number }): string[] => look(item).map((m) => m.model);
+
+test('damage shows in even steps of the durability', () => {
+  // Three damaged models: a quarter each. The palace has four and steps of 51 of 256.
+  assert.deepEqual([256, 192, 191, 128, 127, 64, 63, 0].map((share) => damageStage(share, 3)), [0, 0, 1, 1, 2, 2, 3, 3]);
+  assert.deepEqual([204, 203, 153, 152, 102, 51, 50].map((share) => damageStage(share, 4)), [0, 1, 1, 2, 2, 3, 4]);
+  assert.equal(damageStage(0, 0), 0);
+  assert.equal(durabilityShare(29, 100), 128);
+});
+
+test('damaged models and shadows share names the way the game does', () => {
+  assert.deepEqual([1, 2, 3].map((n) => damagedModel('mauerklein_2a_z0', n)), ['mauerklein_2a_z1', 'mauerklein_4_z2', 'mauerklein_4_z3']);
+  assert.deepEqual([1, 2].map((n) => damagedModel('mauergross_2b_z0', n)), ['mauergross_2b_z1', 'mauergross_2b_z2']);
+  assert.deepEqual([1, 2].map((n) => damagedModel('magierturm_z0', n)), ['magierturm_z0', 'magierturm_z2']);
+  assert.deepEqual([0, 1, 2].map((n) => shadowModel('mauergross_3_z0', n)), ['mauergross_4_z0', 'mauergross_4_z0', 'mauergross_4_z2']);
+  assert.deepEqual([1, 2, 3, 4].map((n) => shadowModel('palast_z0', n)), ['palast_z0', 'palast_z0', 'palast_z3', 'palast_z4']);
+});
+
+test('a building under construction rises out of the ground, and only real damage shows', () => {
+  const full = FULL_DURABILITY[20]!;
+  assert.equal(constructionStage(20, 0, 1, 3), 0);
+  assert.equal(constructionStage(20, full / 2, 0.5, 3), 0);
+  assert.equal(constructionStage(20, 0, 0.5, 3), 2);
+  const half = look({ type: 20, durability: full / 2, unbuilt: 0.5 });
+  assert.deepEqual(half.map((m) => m.model), ['buildings\\steinmetz_z0.7do', 'groundplanes\\steinmetz_groundplane.7do']);
+  assert.equal(half[0]!.at[7], GROUND_Y + 10);
+  assert.equal(half[1]!.at[7], GROUND_Y);
+});
+
+test('a building loses its flag, sails and lit windows with damage, and leaves a ruin', () => {
+  const farm = names({ type: 18 });
+  assert.ok(farm.includes('lightobjects\\bauernhaus_beleuchtung.6do') && farm.includes('shadows\\bauernhaus_z0.6do'));
+  assert.ok(look({ type: 18 }, { alien: true }).some((m) => m.model.startsWith('lightobjectsalien')));
+  const hurt = names({ type: 18, durability: 1 });
+  assert.ok(hurt.includes('buildings\\bauernhaus_z3.7do') && !hurt.some((n) => n.startsWith('light')));
+  const flag = (durability: number): boolean => names({ type: 29, durability }).some((n) => n.includes('flagge'));
+  assert.deepEqual([121, 120].map(flag), [true, false]);
+  const sails = (durability: number): boolean => names({ type: 25, durability }).includes('buildings\\windrad_z0.7do');
+  assert.deepEqual([12, 11].map(sails), [true, false]);
+  assert.deepEqual(names({ type: 18, destroyed: true }), ['buildings\\bauernhaus_ruine.7do', 'groundplanes\\ruine2_groundplane.7do']);
+  assert.deepEqual(names({ type: 0x24, destroyed: true }), ['buildings\\waffen_ruine.7do', 'groundplanes\\ruine2_groundplane.7do']);
+  const known = new Set(castleModelNames(tables.damageStages).map((n) => n.replace(/^objects\\/, '')));
+  for (let type = 0; type < 0x36; type++) {
+    for (const state of [{}, { durability: 1 }, { destroyed: true }, { sinceShot: 1 }]) {
+      for (const name of names({ type, ...state })) assert.ok(known.has(name), name);
+    }
+  }
+});
+
+test('shadows lie flat on the castle ground, as far away as the model is high', () => {
+  const wall = look({ type: 0 }).find((m) => m.layer === 'shadow')!.at;
+  const body = look({ type: 0 })[0]!.at;
+  const point = (m: readonly number[], p: number[]): number[] => [0, 1, 2].map((r) => m[4 * r]! * p[0]! + m[4 * r + 1]! * p[1]! + m[4 * r + 2]! * p[2]! + m[4 * r + 3]!);
+  const top = point(body, [1, -16, 2]), dark = point(wall, [1, -16, 2]);
+  assert.deepEqual(dark, [top[0]! + 16, GROUND_Y, top[2]! + 16]);
+  assert.deepEqual([0, 0x40, 0x80, 0xc0].map((h) => Math.round(256 * shadowStrength(h))), [0, 100, 0, 0]);
+  assert.deepEqual([0x96, 0x97, 0xe9, 0xea].map(windowsLit), [false, true, true, false]);
+});
+
+test('a weapon turns with its aim; a catapult throws, waits empty and is wound back', () => {
+  const across = look({ type: 0x2e, aim: 90 })[0]!.at;
+  assert.ok(Math.abs(across[2]! + 1) < 1e-9);
+  const pose = (tick: number): ReturnType<typeof weaponPose> => weaponPose(0x22, tick, 288);
+  assert.equal(pose(0).swing, 0);
+  assert.ok(Math.abs(pose(2).swing - 0.5) < 1e-9 && pose(2).loaded);
+  assert.equal(pose(3).swing, 1);
+  assert.deepEqual([3, 100, 289, 290].map((t) => pose(t).loaded), [false, false, false, true]);
+  assert.deepEqual([240, 241, 290].map((t) => pose(t).swing), [1, 1, 0]);
+  assert.ok(Math.abs(pose(266).swing - 0.5) < 1e-9);
+  assert.equal(names({ type: 0x22, sinceShot: 50 }).includes('objects\\stein1.7do'), false);
+  assert.deepEqual(weaponPose(0x34, 5, 16), AT_REST);
+});
+
+test('guns flash for three ticks, the organ gun once per barrel', () => {
+  const flashes = (type: number, sinceShot: number): PlacedModel[] => look({ type, sinceShot }).filter((m) => m.layer === 'flash');
+  assert.deepEqual([0, 2, 3].map((t) => flashes(0x2f, t).length), [2, 2, 0]);
+  assert.ok(Math.abs(flashes(0x31, 1)[0]!.glow! - 2 / 3) < 1e-9);
+  const spots = [0, 9, 18, 27, 36].map((t) => {
+    const all = flashes(0x32, t + 1);
+    assert.equal(all.length, 1);
+    return all[0]!.at[3]!;
+  });
+  // The barrels turn: each fires from nearly the same place.
+  assert.ok(Math.max(...spots) - Math.min(...spots) < 1e-3);
+  assert.equal(flashes(0x32, 45).length, 0);
+});
+
+test('sails, flags and clouds move with time and wind', () => {
+  const s = advance(STILL, 1, { x: 0, z: 1, strength: 5 });
+  assert.equal(s.sails, -4.5);
+  assert.equal(s.wind, -Math.PI / 2);
+  assert.deepEqual(s.clouds, [0.006, 0.004, 0.002]);
+  assert.equal(advance(s, 1, { x: 0, z: 0, strength: 0 }).wind, s.wind);
+  assert.equal(look({ type: 29 }, { motion: s }).filter((m) => m.model === 'buildings\\flagge_frame08.7do').length, 1);
+});
+
+test('a hit burns the trees around it, with the picture numbers of the game', () => {
+  const tree = (x: number, picture: number): Tree => ({ x, y: 0, z: 0, halfWidth: 1, halfHeight: 2, picture, corner: 0 });
+  const wood = [0, 1, 2].map((kind) => tree(1, kind));
+  assert.deepEqual(burnTrees([...wood, tree(20, 1)], 0, 0, 512, 1).map((t) => t.picture), [3, 3, 3, 1]);
+  assert.deepEqual(burnTrees(wood, 0, 0, 512, 2).map((t) => t.picture), [6, 7, 6]);
+  assert.deepEqual(burnTrees([tree(1, 6)], 0, 0, 512, 1).map((t) => t.picture), [6]);
+  assert.deepEqual(treePictures(3).slice(2, 5), ['3_1', '1_2', '2_2'].map((n) => `images\\trees\\level03_${n}.tga`));
 });
 
 test('the camera puts its point in the middle, up is up, and it stays above the ground', () => {
@@ -188,15 +305,20 @@ test('local media: every texture of terrain and castles is there on all 28 level
   await files.add(readdirSync(graphics).map((n) => from(graphics, n)));
   await files.add([from(`${root}extracted/exe`, 'Ballerburg.exe')]);
   const models = new ModelCache(files);
-  let terrain = 0;
+  let terrain = 0, trees = 0;
   for (let level = 0; level < 28; level++) {
     const scene = await loadLevel(files, models, level);
     const group = await loadCastles(models, scene, await levelCastles(files, scene.tables, level));
     assert.ok(group.placed.length > 100 && group.unknown.size === 0, `level ${level}`);
-    assert.deepEqual(textureUses(scene, group).filter((u) => !u.found), [], `level ${level}`);
+    // Archives converted with older tools have no name for the picture of lit windows.
+    assert.deepEqual(textureUses(scene, group).filter((u) => !u.found && u.id !== WINDOW_TEXTURE), [], `level ${level}`);
+    trees += scene.trees.length;
+    assert.deepEqual(scene.treePictures.map((p) => [p.width, p.height, p.alpha]), new Array(9).fill([128, 256, true]));
+    assert.ok(scene.trees.every((t) => t.corner >= 0 && t.corner < GRID * GRID));
     terrain += scene.terrain.runs.length;
   }
   assert.equal(terrain, 1724);
+  assert.equal(trees, 77 * 666); // seven of the 84 kinds are missing on their level
 });
 
 test('local media: the light of the three fixed times falls on the keys the game sets', { skip: existsSync(exe) ? false : skip }, () => {

@@ -76,6 +76,13 @@ function toRgba(b: Uint8Array, p: Pixels, alpha: boolean): Uint8Array {
   return out;
 }
 
+/** Decodes a BMP or TGA file of Main.cpr. A 32-bit picture keeps its alpha channel. */
+export function decodeImage(id: number, image: Uint8Array): TextureImage {
+  const pixels = image[0] === 0x42 && image[1] === 0x4d ? bmpPixels(image) : tgaPixels(image);
+  const alpha = pixels.bytes === 4;
+  return { id, width: pixels.width, height: pixels.height, alpha, rgba: toRgba(image, pixels, alpha) };
+}
+
 /** Decodes every texture of a .tex file. Throws unless the records fill the file exactly and the ids are unique. */
 export function parseTexFile(bytes: Uint8Array): Map<number, TextureImage> {
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);

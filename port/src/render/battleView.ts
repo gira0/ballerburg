@@ -1,15 +1,21 @@
-// Draws a level in WebGL2 (P8.4f): sky, clouds, backdrop, terrain, then the castles. Takes its own input types only
-// (LevelScene, CastleGroup, an hour); the match page hands its state over through them.
+// Draws a level in WebGL2 (P8.4f, P8.4fb): sky, clouds, backdrop, terrain, then the castles with their shadows and lit
+// windows, and the trees. Takes its own input types only (LevelScene, CastleGroup, trees, an hour); the match page
+// hands its state over through them.
 import { OrbitCamera } from './camera.js';
-import { lightAt, type Rgb } from './exeTables.js';
-import { type CastleGroup, type LevelScene } from './levelScene.js';
+import { type Layer, type PlacedModel } from './castleModels.js';
+import { DAY, lightAt, type Rgb } from './exeTables.js';
+import { WINDOW_TEXTURE, type CastleGroup, type LevelScene } from './levelScene.js';
 import { type MeshPart } from './models.js';
+import { STILL, type MotionState } from './motion.js';
+import { type Tree } from './scenery.js';
 import { skyColours, skyMesh } from './sky.js';
 import { GRID, groundAt, terrainColours } from './terrainMesh.js';
 import { type TextureImage } from './texFile.js';
 
 /** Vertex attribute slots, the same in every program. INSTANCE takes three slots (a 3 x 4 matrix). */
-const POSITION = 0, UV = 1, NORMAL = 2, COLOUR = 3, INSTANCE = 4;
+const POSITION = 0, UV = 1, NORMAL = 2, COLOUR = 3, INSTANCE = 4, GLOW = 7;
+/** Slots of a tree: middle, half size with the picture's number, light. */
+const MIDDLE = 0, SIZE = 1, LIGHT = 2;
 
 /** The game multiplies texture and light and doubles the result, so 0x80 is neutral light. */
 const LIT_FRAGMENT = `#version 300 es
@@ -43,6 +49,7 @@ layout(location = ${NORMAL}) in vec3 normal;
 layout(location = ${INSTANCE}) in vec4 row0;
 layout(location = ${INSTANCE + 1}) in vec4 row1;
 layout(location = ${INSTANCE + 2}) in vec4 row2;
+layout(location = ${GLOW}) in float glow;
 out vec2 uv;
 out vec4 light;
 void main() {
@@ -50,7 +57,7 @@ void main() {
   float facing = dot(n, sunFrom);
   // Shiny parts show the texture as a mirror: its middle faces the viewer.
   uv = shiny ? 0.5 + 0.5 * vec2(dot(n, viewRight), dot(n, viewDown)) : corner;
-  light = vec4(min(ambient + sunColour * max(facing, 0.0) + backColour * max(-facing, 0.0), 1.0), 1.0);
+  light = vec4(min(ambient + sunColour * max(facing, 0.0) + backColour * max(-facing, 0.0), 1.0) * glow, 1.0);
   vec4 p = vec4(position, 1.0);
   gl_Position = view * vec4(dot(row0, p), dot(row1, p), dot(row2, p), 1.0);
 }`;
@@ -68,23 +75,103 @@ in vec4 light;
 out vec4 colour;
 void main() { colour = vec4(light.rgb, 1.0); }`;
 
-const PLACEMENT_FLOATS = 12;
+/** Shadow models come flattened onto the ground; they are plain black. */
+const SHADOW_VERTEX = `#version 300 es
+uniform mat4 view;
+layout(location = ${POSITION}) in vec3 position;
+layout(location = ${INSTANCE}) in vec4 row0;
+layout(location = ${INSTANCE + 1}) in vec4 row1;
+layout(location = ${INSTANCE + 2}) in vec4 row2;
+void main() {
+  vec4 p = vec4(position, 1.0);
+  gl_Position = view * vec4(dot(row0, p), dot(row1, p), dot(row2, p), 1.0);
+}`;
+
+const SHADOW_FRAGMENT = `#version 300 es
+precision mediump float;
+uniform float strength;
+out vec4 colour;
+void main() { colour = vec4(0.0, 0.0, 0.0, strength); }`;
+
+/** A tree is a picture that always faces the viewer. */
+const TREE_VERTEX = `#version 300 es
+uniform mat4 view;
+uniform vec3 viewRight, viewDown;
+layout(location = ${MIDDLE}) in vec3 middle;
+layout(location = ${SIZE}) in vec3 size;
+layout(location = ${LIGHT}) in vec4 tint;
+out vec3 uv;
+out vec4 light;
+void main() {
+  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+  vec2 off = (2.0 * corner - 1.0) * size.xy;
+  uv = vec3(corner, size.z);
+  light = tint;
+  gl_Position = view * vec4(middle + off.x * viewRight + off.y * viewDown, 1.0);
+}`;
+
+const TREE_FRAGMENT = `#version 300 es
+precision mediump float;
+precision mediump sampler2DArray;
+uniform sampler2DArray pictures;
+in vec3 uv;
+in vec4 light;
+out vec4 colour;
+void main() {
+  vec4 t = texture(pictures, uv); // colours already multiplied by alpha
+  colour = vec4(min(t.rgb * light.rgb * 2.0, t.a), t.a) * light.a;
+  if (colour.a < 0.02) discard;
+}`;
+
+/** 3 x 4 matrix and glow. */
+const PLACEMENT_FLOATS = 13;
+/** Three floats of position, three of size and picture, four bytes of light. */
+const TREE_FLOATS = 7;
 /** The sun's light travels along (1, 1, 1) with y down (light 0x2191eb8), so it comes from the opposite side. */
 const SUN_FROM: Rgb = [-1 / Math.sqrt(3), -1 / Math.sqrt(3), -1 / Math.sqrt(3)];
 const UP: Rgb = [0, -1, 0];
 const BLACK: Rgb = [0, 0, 0];
+/** Shows a texture as it is, since the shader doubles. */
+const NEUTRAL: Rgb = [0.5, 0.5, 0.5];
+const UNMOVED = { at: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0] };
 /** Ids of BodenSet_*.tex. */
 const GROUND_TEXTURES = Array.from({ length: 10 }, (_, i) => 1980 + i);
 /** Cloud models hang this far above the origin. */
 const CLOUD_Y = -100;
+/** Darkest shadow: 0x64 of 0x100 (0x43c31e). */
+const SHADOW_STRENGTH = 100 / 256;
+/** Clock ticks per hour tile. */
+const HOUR = DAY / 256;
+
+/** Shadows fade in and out over the day and are gone at night (0x44e100); 0..1. */
+export function shadowStrength(hour: number): number {
+  const clock = hour * HOUR;
+  const byte = clock < 0x200 ? clock >> 1 : clock < 0xe00 ? 255 : clock < 0x1000 ? (0xfff - clock) >> 1 : 0;
+  return SHADOW_STRENGTH * (byte / 256);
+}
+
+/** Windows are lit from dusk to dawn (FUN_00464490). */
+export function windowsLit(hour: number): boolean { return hour * HOUR > 0x12c0 && hour * HOUR < 0x1d40; }
 
 interface ModelDraw {
   readonly vao: WebGLVertexArrayObject;
   readonly count: number;
-  readonly instances: number;
   readonly texture: number | null;
-  readonly decal: boolean;
   readonly shiny: boolean;
+}
+
+/** A model on the graphics card, with a buffer for its places. */
+interface UploadedModel {
+  readonly parts: readonly MeshPart[];
+  readonly draws: readonly ModelDraw[];
+  readonly places: WebGLBuffer;
+}
+
+/** A model and how often it stands in the picture. */
+interface Shown {
+  readonly model: UploadedModel;
+  readonly layer: Layer;
+  readonly count: number;
 }
 
 /** WebGL objects that live and die together (a level, a set of castles). */
@@ -126,6 +213,25 @@ class Owned {
     return t;
   }
 
+  /**
+   * Pictures of one size as layers of one texture. Colours are multiplied by alpha, so that the colour of see-through
+   * pixels does not show around small, far pictures.
+   */
+  pictures(images: readonly TextureImage[]): WebGLTexture {
+    const gl = this.gl, t = gl.createTexture(), kind = gl.TEXTURE_2D_ARRAY;
+    const { width, height } = images[0]!;
+    gl.bindTexture(kind, t);
+    gl.texImage3D(kind, 0, gl.RGBA, width, height, images.length, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    images.forEach((image, i) => gl.texSubImage3D(kind, 0, 0, 0, i, width, height, 1, gl.RGBA, gl.UNSIGNED_BYTE,
+      image.rgba.map((v, k) => (k % 4 === 3 ? v : Math.round((v * image.rgba[k | 3]!) / 255)))));
+    gl.generateMipmap(kind);
+    gl.texParameteri(kind, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(kind, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(kind, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this.frees.push(() => gl.deleteTexture(t));
+    return t;
+  }
+
   free(): void { for (const f of this.frees.splice(0)) f(); }
 }
 
@@ -153,8 +259,11 @@ interface LevelDraw {
   readonly sky: WebGLVertexArrayObject;
   readonly skyColours: WebGLBuffer;
   readonly skyCount: number;
-  readonly backdrop: readonly ModelDraw[];
-  readonly clouds: readonly ModelDraw[];
+  readonly backdrop: UploadedModel;
+  readonly clouds: readonly UploadedModel[];
+  readonly trees: WebGLVertexArrayObject;
+  readonly treeBuffer: WebGLBuffer;
+  readonly treePictures: WebGLTexture;
   /** Decoded light picture, RGBA, top row first. */
   readonly light: ArrayLike<number>;
 }
@@ -166,18 +275,29 @@ export class BattleView {
   private readonly modelProgram: WebGLProgram;
   private readonly skyProgram: WebGLProgram;
   private readonly white: WebGLTexture;
+  private readonly shadowProgram: WebGLProgram;
+  private readonly treeProgram: WebGLProgram;
   private level: LevelDraw | null = null;
-  private castles: { readonly own: Owned; readonly draws: readonly ModelDraw[] } | null = null;
+  /** Castle models stay on the graphics card from level to level. */
+  private readonly uploaded = new Map<string, UploadedModel>();
+  private readonly kept: Owned;
+  private shown: readonly Shown[] = [];
+  private trees: readonly Tree[] = [];
+  /** Light at each grid corner, four bytes in one number. */
+  private cornerLight: Uint32Array = new Uint32Array(GRID * GRID);
   private hour = 0x40;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
-    const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
+    const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, stencil: true });
     if (!gl) throw new Error('this browser has no WebGL 2');
     this.gl = gl;
     this.terrainProgram = program(gl, TERRAIN_VERTEX, LIT_FRAGMENT);
     this.modelProgram = program(gl, MODEL_VERTEX, LIT_FRAGMENT);
     this.skyProgram = program(gl, SKY_VERTEX, SKY_FRAGMENT);
-    this.white = new Owned(gl).texture(1, 1, new Uint8Array([255, 255, 255, 255]), gl.REPEAT);
+    this.shadowProgram = program(gl, SHADOW_VERTEX, SHADOW_FRAGMENT);
+    this.treeProgram = program(gl, TREE_VERTEX, TREE_FRAGMENT);
+    this.kept = new Owned(gl);
+    this.white = this.kept.texture(1, 1, new Uint8Array([255, 255, 255, 255]), gl.REPEAT);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
     gl.enable(gl.CULL_FACE);
@@ -211,27 +331,51 @@ export class BattleView {
     own.buffer(gl.ELEMENT_ARRAY_BUFFER, dome.indices);
     const skyColourBuffer = this.colourBuffer(own, new Uint8Array(dome.positions.length), 3);
 
-    const still = (parts: readonly MeshPart[], y: number): ModelDraw[] =>
-      this.models(own, parts, [[1, 0, 0, 0, 0, 1, 0, y, 0, 0, 1, 0]], false);
-    const backdrop = still(scene.backdrop, 0), clouds = still(scene.clouds, CLOUD_Y);
+    const trees = own.vertexArray();
+    const treeBuffer = own.buffer(gl.ARRAY_BUFFER, new Float32Array(TREE_FLOATS * scene.trees.length), gl.DYNAMIC_DRAW);
+    for (const [slot, size, type, at] of [[MIDDLE, 3, gl.FLOAT, 0], [SIZE, 3, gl.FLOAT, 12], [LIGHT, 4, gl.UNSIGNED_BYTE, 24]] as const) {
+      gl.enableVertexAttribArray(slot);
+      gl.vertexAttribPointer(slot, size, type, type === gl.UNSIGNED_BYTE, 4 * TREE_FLOATS, at);
+      gl.vertexAttribDivisor(slot, 1);
+    }
+
+    const backdrop = this.upload(own, scene.backdrop);
+    this.put(backdrop, [UNMOVED], gl.STATIC_DRAW);
     this.level = { scene, own, textures, terrain, terrainColours: terrainColourBuffer, sky, skyColours: skyColourBuffer,
-      skyCount: dome.indices.length, backdrop, clouds, light };
+      skyCount: dome.indices.length, backdrop, clouds: scene.clouds.map((parts) => this.upload(own, parts)), light,
+      trees, treeBuffer, treePictures: own.pictures(scene.treePictures) };
+    this.setMotion(STILL);
+    this.setTrees(scene.trees);
     this.camera = new OrbitCamera((x, z) => groundAt(scene.collision, x, z));
     this.setHour(this.hour);
   }
 
+  /** Castles in their present state. Models already on the graphics card are used again, so call it as often as needed. */
   setCastles(group: CastleGroup | null): void {
-    this.castles?.own.free();
-    this.castles = null;
-    if (!group) return;
-    const own = new Owned(this.gl);
-    const draws: ModelDraw[] = [];
-    for (const [name, parts] of group.models) {
-      const at = group.placed.filter((p) => p.model === name);
-      draws.push(...this.models(own, parts, at.map((p) => p.at), at[0]?.decal ?? false));
+    const places = new Map<string, PlacedModel[]>();
+    for (const p of group?.placed ?? []) {
+      const list = places.get(p.model);
+      if (list) list.push(p);
+      else places.set(p.model, [p]);
     }
-    // Ground pictures first: buildings stand on them.
-    this.castles = { own, draws: draws.sort((a, b) => Number(b.decal) - Number(a.decal)) };
+    this.shown = [...places].map(([name, list]) => {
+      const parts = group!.models.get(name) ?? [];
+      let model = this.uploaded.get(name);
+      if (!model || model.parts !== parts) this.uploaded.set(name, (model = this.upload(this.kept, parts)));
+      this.put(model, list, this.gl.DYNAMIC_DRAW);
+      return { model, layer: list[0]!.layer, count: list.length };
+    });
+  }
+
+  /** The level's trees, whole or burnt. */
+  setTrees(trees: readonly Tree[]): void { this.trees = trees; }
+
+  /** Drifts the clouds. Everything else that moves comes with the castles. */
+  setMotion(motion: MotionState): void {
+    this.level?.clouds.forEach((cloud, i) => {
+      const c = Math.cos(motion.clouds[i]!), s = Math.sin(motion.clouds[i]!);
+      this.put(cloud, [{ at: [c, 0, s, 0, 0, 1, 0, CLOUD_Y, -s, 0, c, 0] }], this.gl.DYNAMIC_DRAW);
+    });
   }
 
   /** Time of day as a tile of the light picture, 0..255: 0x40 is noon, 0xc0 midnight. */
@@ -241,6 +385,7 @@ export class BattleView {
     if (!level) return;
     const gl = this.gl, { corners } = level.scene.terrain;
     const byCorner = new Uint32Array(terrainColours(level.light, level.scene.alpha, this.hour).buffer, 0, GRID * GRID);
+    this.cornerLight = byCorner;
     gl.bindBuffer(gl.ARRAY_BUFFER, level.terrainColours);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, Uint32Array.from(corners, (c) => byCorner[c]!));
     gl.bindBuffer(gl.ARRAY_BUFFER, level.skyColours);
@@ -257,7 +402,7 @@ export class BattleView {
     }
     gl.viewport(0, 0, width, height);
     gl.depthMask(true);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
     if (!level) return;
     const view = this.camera.matrix(width / height);
     const light = lightAt(level.scene.tables.lightKeys, this.hour);
@@ -271,13 +416,11 @@ export class BattleView {
     gl.drawElements(gl.TRIANGLES, level.skyCount, gl.UNSIGNED_SHORT, 0);
     gl.enable(gl.BLEND);
     this.use(this.modelProgram, view);
-    const { right, down } = this.camera.axes();
-    gl.uniform3f(gl.getUniformLocation(this.modelProgram, 'viewRight'), ...right);
-    gl.uniform3f(gl.getUniformLocation(this.modelProgram, 'viewDown'), ...down);
+    this.faceViewer(this.modelProgram);
     this.setLight(light.cloudAmbient, light.cloudTop, UP, light.cloudBottom);
-    for (const d of level.clouds) this.drawModel(level, d);
+    for (const cloud of level.clouds) for (const d of cloud.draws) this.drawModel(level, d, 1);
     this.setLight(light.ambient, light.sun, SUN_FROM, BLACK);
-    for (const d of level.backdrop) this.drawModel(level, d);
+    for (const d of level.backdrop.draws) this.drawModel(level, d, 1);
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.CULL_FACE);
 
@@ -289,19 +432,33 @@ export class BattleView {
       gl.drawElements(gl.TRIANGLES, run.count, gl.UNSIGNED_INT, 4 * run.first);
     }
 
-    if (this.castles) {
-      const { draws } = this.castles;
-      const seeThrough = (d: ModelDraw): boolean => d.texture !== null && (level.textures.get(d.texture)?.alpha ?? false);
-      this.use(this.modelProgram, view);
-      gl.depthMask(false);
-      gl.enable(gl.POLYGON_OFFSET_FILL);
-      gl.polygonOffset(-2, -2);
-      for (const d of draws) if (d.decal) this.drawModel(level, d);
-      gl.disable(gl.POLYGON_OFFSET_FILL);
-      gl.depthMask(true);
-      for (const d of draws) if (!d.decal && !seeThrough(d)) this.drawModel(level, d);
-      for (const d of draws) if (!d.decal && seeThrough(d)) this.drawModel(level, d);
-    }
+    const seeThrough = (d: ModelDraw): boolean => d.texture !== null && (level.textures.get(d.texture)?.alpha ?? false);
+    this.use(this.modelProgram, view);
+    // Flat things on the ground: pictures under buildings, then shadows.
+    gl.depthMask(false);
+    gl.enable(gl.POLYGON_OFFSET_FILL);
+    gl.polygonOffset(-2, -2);
+    this.drawLayer(level, 'ground', () => true);
+    this.drawShadows(view);
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+    gl.depthMask(true);
+    this.use(this.modelProgram, view);
+    this.drawLayer(level, 'solid', (d) => !seeThrough(d));
+    this.drawTrees(level, view);
+    this.use(this.modelProgram, view);
+    this.drawLayer(level, 'solid', seeThrough);
+
+    // Light adds to what is there.
+    gl.depthMask(false);
+    gl.disable(gl.CULL_FACE);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    this.setLight(NEUTRAL, BLACK, UP, BLACK);
+    if (windowsLit(this.hour) && level.textures.has(WINDOW_TEXTURE)) this.drawLayer(level, 'windows', () => true);
+    this.drawLayer(level, 'flash', () => true);
+    this.setLight(light.ambient, light.sun, SUN_FROM, BLACK);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.enable(gl.CULL_FACE);
+    gl.depthMask(true);
     gl.disable(gl.BLEND);
     gl.bindVertexArray(null);
   }
@@ -313,23 +470,91 @@ export class BattleView {
     return b;
   }
 
+  private drawLayer(level: LevelDraw, layer: Layer, wanted: (d: ModelDraw) => boolean): void {
+    for (const { model, layer: own, count } of this.shown) {
+      if (own === layer) for (const d of model.draws) if (wanted(d)) this.drawModel(level, d, count);
+    }
+  }
+
+  /** Every spot of ground gets dark once, however many shadows fall on it: the stencil remembers where. */
+  private drawShadows(view: Float32Array): void {
+    const gl = this.gl, strength = shadowStrength(this.hour);
+    if (strength === 0) return;
+    this.use(this.shadowProgram, view);
+    gl.uniform1f(gl.getUniformLocation(this.shadowProgram, 'strength'), strength);
+    gl.disable(gl.CULL_FACE);
+    gl.enable(gl.STENCIL_TEST);
+    gl.stencilFunc(gl.EQUAL, 0, 0xff);
+    gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR);
+    gl.polygonOffset(-4, -4);
+    for (const { model, layer, count } of this.shown) {
+      if (layer !== 'shadow') continue;
+      for (const d of model.draws) {
+        gl.bindVertexArray(d.vao);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, d.count, count);
+      }
+    }
+    gl.disable(gl.STENCIL_TEST);
+    gl.enable(gl.CULL_FACE);
+  }
+
+  /** Far trees first, so that the soft edges of near ones lie over them. */
+  private drawTrees(level: LevelDraw, view: Float32Array): void {
+    const gl = this.gl, { trees } = this;
+    if (trees.length === 0) return;
+    // The last row of the clip matrix gives the distance along the line of sight.
+    const far = Float32Array.from(trees, (t) => view[3]! * t.x + view[7]! * t.y + view[11]! * t.z);
+    const order = Uint32Array.from(trees.keys()).sort((a, b) => far[b]! - far[a]!);
+    const data = new Float32Array(TREE_FLOATS * trees.length), light = new Uint32Array(data.buffer);
+    order.forEach((index, i) => {
+      const t = trees[index]!, at = TREE_FLOATS * i;
+      data.set([t.x, t.y, t.z, t.halfWidth, t.halfHeight, t.picture], at);
+      light[at + 6] = this.cornerLight[t.corner]!;
+    });
+    gl.bindBuffer(gl.ARRAY_BUFFER, level.treeBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+    this.use(this.treeProgram, view);
+    this.faceViewer(this.treeProgram);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, level.treePictures);
+    gl.bindVertexArray(level.trees);
+    gl.disable(gl.CULL_FACE);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, trees.length);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.enable(gl.CULL_FACE);
+  }
+
   /** One draw per texture of a model, for all its places at once. */
-  private models(own: Owned, parts: readonly MeshPart[], places: readonly (readonly number[])[], decal: boolean): ModelDraw[] {
+  private upload(own: Owned, parts: readonly MeshPart[]): UploadedModel {
     const gl = this.gl;
-    const instances = own.buffer(gl.ARRAY_BUFFER, Float32Array.from(places.flat()));
-    return parts.map((part) => {
+    const places = own.buffer(gl.ARRAY_BUFFER, new Float32Array(PLACEMENT_FLOATS), gl.DYNAMIC_DRAW);
+    const draws = parts.map((part) => {
       const vao = own.vertexArray();
       own.attribute(POSITION, 3, part.positions);
       own.attribute(UV, 2, part.uvs);
       own.attribute(NORMAL, 3, part.normals);
-      gl.bindBuffer(gl.ARRAY_BUFFER, instances);
-      for (let row = 0; row < 3; row++) {
-        gl.enableVertexAttribArray(INSTANCE + row);
-        gl.vertexAttribPointer(INSTANCE + row, 4, gl.FLOAT, false, 4 * PLACEMENT_FLOATS, 16 * row);
-        gl.vertexAttribDivisor(INSTANCE + row, 1);
+      gl.bindBuffer(gl.ARRAY_BUFFER, places);
+      for (let k = 0; k <= 3; k++) {
+        const slot = k < 3 ? INSTANCE + k : GLOW;
+        gl.enableVertexAttribArray(slot);
+        gl.vertexAttribPointer(slot, k < 3 ? 4 : 1, gl.FLOAT, false, 4 * PLACEMENT_FLOATS, 16 * k);
+        gl.vertexAttribDivisor(slot, 1);
       }
-      return { vao, count: part.positions.length / 3, instances: places.length, texture: part.texture, decal, shiny: part.shiny };
+      return { vao, count: part.positions.length / 3, texture: part.texture, shiny: part.shiny };
     });
+    return { parts, draws, places };
+  }
+
+  private put(model: UploadedModel, places: readonly Pick<PlacedModel, 'at' | 'glow'>[], usage: GLenum): void {
+    const gl = this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, model.places);
+    gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from(places.flatMap((p) => [...p.at, p.glow ?? 1])), usage);
+  }
+
+  private faceViewer(p: WebGLProgram): void {
+    const gl = this.gl, { right, down } = this.camera.axes();
+    gl.uniform3f(gl.getUniformLocation(p, 'viewRight'), ...right);
+    gl.uniform3f(gl.getUniformLocation(p, 'viewDown'), ...down);
   }
 
   private use(p: WebGLProgram, view: Float32Array): void {
@@ -344,12 +569,12 @@ export class BattleView {
     }
   }
 
-  private drawModel(level: LevelDraw, d: ModelDraw): void {
+  private drawModel(level: LevelDraw, d: ModelDraw, count: number): void {
     const gl = this.gl;
     // A part without a texture in the file is drawn in plain light.
     gl.bindTexture(gl.TEXTURE_2D, (d.texture === null ? undefined : level.textures.get(d.texture)?.texture) ?? this.white);
     gl.uniform1i(gl.getUniformLocation(this.modelProgram, 'shiny'), d.shiny ? 1 : 0);
     gl.bindVertexArray(d.vao);
-    gl.drawArraysInstanced(gl.TRIANGLES, 0, d.count, d.instances);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, d.count, count);
   }
 }
