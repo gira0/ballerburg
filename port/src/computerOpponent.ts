@@ -1,18 +1,16 @@
-// Computer opponent for one CPU castle (P8.3m). Each salvo: plan a heading toward the target cell, choose the
-// power that lands nearest the target with the flight model of aim.ts, add the level's aim noise, fire, and
-// correct the plan from the landing (P4.7c: a quarter of the heading error, clamped to +-127).
-// The per-level numbers are fitted to the bands in tools_src/golden/ai_stats.json (levels 1, 5, 10; others are
-// interpolated). Not decoded and therefore NOT modelled: the game's weapon and target choice (P4.7, P4.20), the
-// time between salvos (time unit unknown, P8.3e), and the way the game's aim noise is produced.
+// Computer opponent for one CPU castle (P8.3m). Each salvo: aim with the game's own routine (cpuAim.ts, P8.3md), fire,
+// and correct the weapon's memory from the impact. Every weapon type keeps its own memory, as the game's weapon track.
+// Not decoded and therefore NOT modelled: the game's weapon and target choice (P4.7, P4.20), the time between salvos
+// (time unit unknown, P8.3e). The port has no wind, night or fog in a match, so those inputs stay at zero.
 // No game bytes in this file.
-import { START_CELL, clampAim, flight, headingToward, POWER_MAX, POWER_MIN, GRAVITY, type Aim, type Flight } from './aim.js';
-import type { CollisionTables } from './collision.js';
+import { START_CELL, cellToWorld, clampAim, flight, POWER_MAX, POWER_MIN, GRAVITY, type Aim, type Flight } from './aim.js';
+import { surfaceAt, type CollisionTables } from './collision.js';
+import {
+  aimError, aimShot, drawError, impactCorrection, newTrack, rangeEntry, rememberShot, stepHeading, type AimTrack, type RangeEntry,
+} from './cpuAim.js';
 import type { ShotTables } from './shotPhysics.js';
 
 const TURN = 4096;
-/** High arc used for the occasional lob. Only its chance per salvo is fitted. */
-export const ELEVATION_LOB = 3500;
-
 /** Weapon types of the statistics (ai_stats.json weapon_type_share, pooled over levels 1, 5, 10). */
 export const WEAPON_SHARE: readonly [number, number][] = [[36, 0.40], [37, 0.06], [38, 0.31], [47, 0.23]];
 
@@ -29,38 +27,6 @@ export class Lcg {
   unit(): number { return this.next() / 32768; }
   /** Integer in 0..n-1. */
   below(n: number): number { return this.next() % n; }
-  /** Approximate normal with standard deviation sd (sum of four uniforms, rounded). */
-  gauss(sd: number): number {
-    return Math.round((this.unit() + this.unit() + this.unit() + this.unit() - 2) * sd * Math.sqrt(3));
-  }
-}
-
-export interface LevelParams {
-  /** Standard deviation of the aim noise, 1/4096 turns. Fitted, not decoded. */
-  headingSd: number;
-  /** Standard deviation of the power noise, power units. Fitted, not decoded. */
-  powerSd: number;
-  /** Chance per salvo of a lob (ELEVATION_LOB instead of the weapon's own elevation). */
-  lobChance: number;
-}
-
-const ANCHORS: readonly { level: number; p: LevelParams }[] = [
-  { level: 1, p: { headingSd: 36, powerSd: 3, lobChance: 0 } },
-  { level: 5, p: { headingSd: 6, powerSd: 1.5, lobChance: 0.03 } },
-  { level: 10, p: { headingSd: 4, powerSd: 0.8, lobChance: 0.08 } },
-];
-
-/** Parameters of a CPU level 1..10, linearly interpolated between the fitted levels 1, 5 and 10. */
-export function levelParams(level: number): LevelParams {
-  const l = Math.min(10, Math.max(1, Math.round(level)));
-  const [a, b] = l <= 5 ? [ANCHORS[0]!, ANCHORS[1]!] : [ANCHORS[1]!, ANCHORS[2]!];
-  const t = (l - a.level) / (b.level - a.level);
-  const mix = (x: number, y: number): number => x + (y - x) * t;
-  return {
-    headingSd: mix(a.p.headingSd, b.p.headingSd),
-    powerSd: mix(a.p.powerSd, b.p.powerSd),
-    lobChance: mix(a.p.lobChance, b.p.lobChance),
-  };
 }
 
 /** Signed difference of two headings, in -2048..2047. */
@@ -103,16 +69,16 @@ export function solvePower(
 
 export interface Salvo {
   weapon: number;
-  /** The aim that was fired (with the level's noise). */
+  /** The aim that was fired (with the level's error). */
   aim: Aim;
   flight: Flight;
   landing: [number, number];
 }
 
-/** One CPU castle. Keeps its planned heading between salvos, as the game's AI keeps its aim correction. */
+/** One CPU castle. */
 export class ComputerOpponent {
-  readonly params: LevelParams;
-  private planned: number | undefined;
+  private readonly tracks = new Map<number, AimTrack>();
+  private readonly ranges = new Map<number, RangeEntry>();
 
   constructor(
     readonly level: number,
@@ -120,34 +86,37 @@ export class ComputerOpponent {
     private readonly tables: ShotTables,
     private readonly from: readonly [number, number] = START_CELL,
     private readonly gravity: number = GRAVITY,
-  ) {
-    this.params = levelParams(level);
-  }
+  ) {}
 
-  /** Plans, fires and corrects one salvo at `target` (a view cell). */
+  /** Aims, fires and corrects one salvo at `target` (a view cell). All targets count as cells of one enemy castle. */
   fire(terrain: CollisionTables, target: readonly [number, number]): Salvo {
-    const toTarget = headingToward(this.from, target) ?? 0;
-    if (this.planned === undefined) this.planned = toTarget;
-    const planned = this.planned;
-    const lob = this.rng.unit() < this.params.lobChance;
     const weapon = pickWeapon(this.rng);
-    const elevation = lob ? ELEVATION_LOB : this.tables.elevation(weapon);
-    const power = solvePower(this.tables, terrain, planned, elevation, target, this.from, weapon, this.gravity);
-    const aim = clampAim({
-      heading: planned + this.rng.gauss(this.params.headingSd),
-      elevation,
-      power: power + this.rng.gauss(this.params.powerSd),
+    const track = memo(this.tracks, weapon, newTrack);
+    const range = memo(this.ranges, weapon, () => rangeEntry(this.tables, weapon, this.gravity));
+    const from = cellToWorld(this.from[0], this.from[1]);
+    const to = cellToWorld(target[0], target[1]);
+    const ground = surfaceAt(terrain, to[0], to[1]);
+    const shot = aimShot(track, {
+      from,
+      target: to,
+      rise: ground - surfaceAt(terrain, from[0], from[1]),
+      range,
+      error: drawError(aimError(this.level), () => this.rng.next()),
+      sameCastle: true,
     });
+    // The game holds back a shot of power 0; the port fires it with the smallest power.
+    const aim = clampAim({ heading: stepHeading(shot.step), elevation: this.tables.elevation(weapon), power: shot.power });
     const f = flight(this.tables, terrain, aim, this.gravity, this.from, weapon);
-    const landing = landingCell(f);
-    // correction from the impact: a quarter of the heading error, clamped to +-127 (P4.7c)
-    const seen = headingToward(this.from, landing);
-    if (seen !== undefined) {
-      const corr = Math.min(127, Math.max(-127, Math.trunc(headingDiff(toTarget, seen) / 4)));
-      this.planned = (((planned + corr) % TURN) + TURN) % TURN;
-    }
-    return { weapon, aim, flight: f, landing };
+    rememberShot(track, { power: aim.power, step: shot.step }, to);
+    Object.assign(track, impactCorrection(from, to, ground, { point: f.impact, left: f.end !== 'hit' }));
+    return { weapon, aim, flight: f, landing: landingCell(f) };
   }
+}
+
+function memo<V>(map: Map<number, V>, key: number, make: () => V): V {
+  let v = map.get(key);
+  if (v === undefined) map.set(key, (v = make()));
+  return v;
 }
 
 /** Weapon type drawn with the shares in WEAPON_SHARE. */
