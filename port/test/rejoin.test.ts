@@ -1,14 +1,15 @@
-// A player comes back into a running match after the connection broke (P8.6ac), on a virtual network.
+// Players come back into a running match after a connection broke, a page was reloaded or the relay was restarted
+// (P8.6ac, P8.6ag), on a virtual network.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { HOLD_MS, MAX_SNAPSHOT_BYTES, TIMEOUT_MS } from '../src/net/protocol.js';
+import { CHAT_BURST, CHAT_WINDOW_MS, EMPTY_HOLD_MS, HOLD_MS, MAX_CHAT, MAX_SNAPSHOT_BYTES, TIMEOUT_MS } from '../src/net/protocol.js';
 import { LanSim } from '../src/net/lanSim.js';
 import { loadMatch, saveMatch } from '../src/net/snapshot.js';
 import { TestSim } from '../src/net/testSim.js';
 import { SKIPPED } from '../src/sim/hash.js';
 import { testData } from './lanData.js';
 import { matchScript } from './lanScript.js';
-import { World, random, type Player } from './netWorld.js';
+import { World, memoryStore, random, type Player } from './netWorld.js';
 
 const data = testData();
 const lanWorld = (): World<LanSim> => new World((seed, seats, state) => new LanSim(data, seed, seats, state));
@@ -77,41 +78,146 @@ test('all players lose the relay: the match waits, and goes on when one with the
   w.run(() => w.now >= until);
   const [a, b] = w.players as [Player, Player];
   b.comeBack(true);
-  w.run(() => w.now >= until + 5000);
-  assert.equal(b.client.sim, undefined, 'nobody can give it the match yet');
+  w.run(() => b.client.sim !== undefined);
   a.comeBack(false);
   w.run(reached(w, 1000));
   assertEqual(w);
 });
 
-test('nobody has the match any more: refused, and the room is gone', () => {
-  const w = new World();
+for (const [when, ticks] of [['before the first state', 200], ['after several states', 3000]] as const) {
+  test(`every player reloads ${when}: the relay brings the match back by itself`, { timeout: 120_000 }, () => {
+    const w = lanWorld();
+    for (let i = 0; i < 3; i++) w.add(3);
+    const act = matchScript(5);
+    w.run(() => w.players[0]!.client.ticks >= ticks, act);
+    for (const p of w.players) p.close();
+    const until = w.now + 5 * HOLD_MS;
+    w.run(() => w.now >= until);
+    assert.equal(w.relay.roomCount, 1);
+    for (const p of w.players) p.comeBack(true);
+    w.run(reached(w, ticks + 2000), act);
+    assertEqual(w);
+  });
+}
+
+test('a match that nobody comes back to is dropped in the end', () => {
+  const store = memoryStore();
+  const w = new World(undefined, { store });
   for (let i = 0; i < 2; i++) w.add(2);
   w.run(reached(w, 500));
+  assert.equal(store.rooms.size, 1);
   for (const p of w.players) p.close();
-  const p = w.players[0]!;
-  p.comeBack(true);
-  w.run(() => p.client.refused !== undefined);
-  assert.equal(p.client.refused, 'nobody has the match any more');
-  assert.equal(w.relay.roomCount, 0);
+  const until = w.now + EMPTY_HOLD_MS - 1000;
+  w.run(() => w.now >= until);
+  assert.equal(w.relay.roomCount, 1);
+  w.run(() => w.relay.roomCount === 0);
+  assert.equal(store.rooms.size, 0);
 });
 
-test('the player who was asked for the state goes away: another one gives it', () => {
+for (const [who, reloaded] of [['with their matches', false], ['with every page reloaded', true]] as const) {
+  for (const ticks of [200, 3000]) {
+    test(`the relay restarts at tick ${ticks}: players come back ${who}, with equal hashes`, { timeout: 120_000 }, () => {
+      const store = memoryStore();
+      const w = new World<LanSim>((seed, seats, state) => new LanSim(data, seed, seats, state), { store });
+      for (let i = 0; i < 3; i++) w.add(3);
+      const act = matchScript(6);
+      w.run(() => w.players[0]!.client.ticks >= ticks, act);
+      const before = w.players[0]!.client.ticks;
+      w.restart();
+      assert.equal(w.relay.roomCount, 1);
+      for (const p of w.players) p.comeBack(reloaded);
+      w.run(reached(w, before + 2000), act);
+      assertEqual(w);
+      // And once more, from what the second relay stored.
+      w.restart();
+      for (const p of w.players) p.comeBack(true);
+      w.run(reached(w, before + 3000), act);
+      assertEqual(w);
+    });
+  }
+}
+
+test('a seat that was given up stays given up over a restart, and its drop is not lost', () => {
+  const store = memoryStore();
+  const w = new World(undefined, { store });
+  for (let i = 0; i < 3; i++) w.add(3);
+  w.run(reached(w, 300));
+  const [a, b, c] = w.players as [Player, Player, Player];
+  c.client.leave();
+  w.run(() => w.relay.roomCount === 1 && a.client.away.length === 0 && store.rooms.get('room')!.some((l) => l.includes('lost')));
+  w.restart(); // before the next turn packet
+  for (const p of [a, b, c]) p.comeBack(false);
+  w.run(() => c.client.refused !== undefined && a.client.dropped.length === 1 && b.client.ticks >= 1500);
+  assert.equal(c.client.refused, 'no such seat');
+  assert.deepEqual(a.client.dropped, b.client.dropped);
+  assert.equal(a.client.desync, undefined);
+});
+
+test('without any state the turns are kept only so long: then a reloaded page is refused', () => {
+  // These players never answer the relay's request for a state.
+  const store = memoryStore();
+  const w = new World(undefined, { snapshotTurns: 1e9, store });
+  for (let i = 0; i < 2; i++) w.add(2);
+  w.run(reached(w, 8 * 2100));
+  const p = w.players[0]!;
+  p.close();
+  p.comeBack(true);
+  w.run(() => p.client.refused !== undefined);
+  assert.equal(p.client.refused, 'the match cannot be restored');
+  assert.equal(store.rooms.size, 0, 'nor is it kept on disk');
+});
+
+test('the player who was asked for the state goes away: another one is asked', () => {
   const w = new World();
   for (let i = 0; i < 4; i++) w.add(4);
-  w.run(reached(w, 500));
-  const back = w.players[3]!;
-  back.close();
-  w.run(() => w.players[0]!.client.away.length === 1);
-  back.comeBack(true);
   const saving = (p: Player): boolean => (p.client as unknown as { saving: boolean }).saving;
   w.run(() => w.players.some(saving));
   const donor = w.players.find(saving)!;
   donor.client.leave();
-  w.run(() => back.client.ticks >= 1500);
   const rest = w.players.filter((p) => p !== donor);
+  w.run(() => rest.some(saving));
+  w.run(() => rest[0]!.client.ticks >= 1500);
   assert.deepEqual(rest[0]!.client.dropped.map((d) => d.seat), [donor.client.seat]);
-  assert.equal(back.client.desync, undefined);
+  assert.equal(rest[0]!.client.desync, undefined);
+});
+
+test('chat reaches everybody in the room, before and during the match, as one clean line', () => {
+  const w = new World();
+  const said = (p: Player): string[] => p.client.chats.map((c) => `${c.seat}: ${c.text}`);
+  const a = w.add(3);
+  const b = w.add(3);
+  w.run(() => b.client.seat === 1);
+  assert.equal(a.client.chat('hello\n  <b>there</b>\u202e '), true);
+  assert.equal(a.client.chat(' \u0007 '), false);
+  w.run(() => b.client.chats.length === 1);
+  assert.deepEqual(said(b), ['0: hello   <b>there</b>']);
+  const c = w.add(3);
+  w.run(reached(w, 100));
+  c.client.chat('x'.repeat(MAX_CHAT + 50));
+  w.run(() => a.client.chats.length === 2);
+  assert.equal(a.client.chats[1]!.text, 'x'.repeat(MAX_CHAT));
+  assert.equal(c.client.chats.length, 1);
+  // A relay does not trust the sender to have cleaned the line.
+  (c.client as unknown as { post(m: object): void }).post({ t: 'chat', text: `a\nb${'y'.repeat(300)}` });
+  w.run(() => a.client.chats.length === 3);
+  assert.equal(a.client.chats[2]!.text, `a b${'y'.repeat(MAX_CHAT - 3)}`);
+});
+
+test('too many chat lines are refused for a while, and the match goes on', () => {
+  const w = new World();
+  const a = w.add(2);
+  const b = w.add(2);
+  w.run(reached(w, 100));
+  for (let i = 0; i < CHAT_BURST + 3; i++) a.client.chat(`line ${i}`);
+  w.run(() => a.client.rejected !== undefined);
+  assert.equal(a.client.rejected, 'too many messages');
+  const until = w.now + CHAT_WINDOW_MS + 1000;
+  w.run(() => w.now >= until);
+  assert.equal(b.client.chats.length, CHAT_BURST);
+  a.client.chat('later');
+  w.run(() => b.client.chats.length === CHAT_BURST + 1);
+  w.run(reached(w, 500));
+  assertEqual(w);
 });
 
 test('too late, a wrong token, other data, and a player who left on purpose are refused', () => {
@@ -141,7 +247,7 @@ test('a state that does not survive the trip costs the returning player the seat
       if (state !== undefined) this.tick();
     }
   }
-  const w = new World();
+  const w = new World(undefined, { snapshotTurns: 8 });
   w.add(3);
   w.add(3);
   const back = w.add(3, (seed, seats, state) => new Broken(seed, seats, state));

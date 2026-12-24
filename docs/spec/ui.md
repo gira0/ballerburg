@@ -30,11 +30,17 @@ Evidence: [notes/P5.1-ui-layout.md](../../notes/P5.1-ui-layout.md). Numbers: `py
   ([notes/P8.5fa](../../notes/P8.5fa-play-missions-and-modes.md)).
 - The game files are chosen once: both pages keep copies in the browser's storage until the user forgets them
   ([notes/P8.5fd](../../notes/P8.5fd-keep-picked-files.md)).
+- The intro plays on the menu page, a mission's weapon clip after Start, and the campaign film after winning mission 8,
+  from the user's converted files; each can be skipped ([notes/P8.4g](../../notes/P8.4g-videos.md)). The event table is
+  [notes/P5.8](../../notes/P5.8-event-video-map.md), from static reading.
 
 ## Port: the match page ([P8.4fa](../../notes/P8.4fa-3d-match.md))
 - `port/web/index.html` plays the match in 3D. The controls are the port's own: press a weapon, press a target, Fire; press a building to
   repair it or tear it down; Choose place puts a purchase on free ground. Mouse and touch do the same things.
 - After the match a table shows the score, the values behind it and the par time ([P8.5ff](../../notes/P8.5fe-score-and-transporter.md)). The game's own
   result screen is not rebuilt.
-- The game's own battle screen (panels, buttons) is not rebuilt yet (P8.4fh). The match page has plain panels for magic
-  and research with the rows of the game's menus ([P8.3rd](../../notes/P8.3rd-magic-and-research-menus.md)).
+- With a mouse and a large enough window the match shows the game's own battle screen, drawn from the player's files
+  ([notes/P8.4fh](../../notes/P8.4fh-battle-screen.md)). The plain panel stays for touch and small windows. Both have magic
+  and research menus with the rows of the game's menus ([P8.3rd](../../notes/P8.3rd-magic-and-research-menus.md)).
+- **Weapon view:** left and right turn by half a degree; up and down change the power, or the angle for weapon types 0x2b
+  and 0x2c.

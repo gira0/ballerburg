@@ -16,7 +16,7 @@ import { footprint } from '../removal.js';
 import { SINE, isqrt, s16, type ShotTables, type Vec3 } from '../shotPhysics.js';
 import type { Ball } from './balls.js';
 import { SHAPE_ZEPPELIN, enterAir } from './airTargets.js';
-import type { Refusal } from './orders.js';
+import { spendable, type Refusal } from './orders.js';
 import { TYPE_PALACE, TYPE_POWDER_MILL, count, isComputer, type Sim, type SimCastle, type SimWeapon } from './state.js';
 import { FIRST_WEAPON, SHOT_COST, of } from './tables.js';
 import { countShot } from './tally.js';
@@ -153,7 +153,7 @@ export function flightRefusal(sim: Sim, owner: number, f: Flight): Refusal | und
   const computer = isComputer(castle);
   if (f.busy && computer) return 'flying';
   if (!f.loaded && !f.returning) {
-    if (bombCost(castle) > castle.wealth.gold) return 'gold';
+    if (bombCost(castle) > spendable(castle)) return 'gold';
     if (attackDelayed(sim, owner)) return 'too early';
     return f.busy || f.moving ? 'flying' : undefined;
   }
