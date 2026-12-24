@@ -6,7 +6,7 @@ import { matchGravity } from '../aim.js';
 import { palaceCell, type CastlePlan, type LayoutDoc } from '../castleLayout.js';
 import type { CollisionTables } from '../collision.js';
 import { Lcg } from '../computerOpponent.js';
-import { MATCH_START, PLAY_CHAPTER, PLAY_LEVEL, describeEvent, hitText, type Game } from '../play.js';
+import { MATCH_START, PLAY_CHAPTER, PLAY_LEVEL, announce, describeEvent, hitText, type Game } from '../play.js';
 import { newMatch, tickMatch } from '../match.js';
 import type { ShotTables } from '../shotPhysics.js';
 import { giveOrder } from '../sim/orders.js';
@@ -125,7 +125,11 @@ export class LanSim implements LockstepSim {
 
   tick(): void {
     tickMatch(this.game.match);
-    this.events.push(...this.sim.events.splice(0));
+    for (const e of this.sim.events.splice(0)) {
+      announce(this.game, e);
+      this.events.push(e);
+    }
+    this.game.onTick?.();
     if (this.events.length > 500) this.events.splice(0, this.events.length - 500);
   }
 

@@ -15,8 +15,8 @@ import { mountSpeech, type PageSpeech } from './speechPlayer.js';
 const START_VOLUME = 4;
 
 export interface PageSounds {
-  /** Follows a match: every shot of it is heard, and the level's track plays. */
-  matchStarted(game: Game, level: number | undefined): void;
+  /** Follows a match: every shot of it is heard, and the level's track plays. The speech is that of castle `side`. */
+  matchStarted(game: Game, level: number | undefined, side?: number): void;
   /** The round ended: the menu music plays again. */
   matchOver(): void;
   /** Leaves the match (another level is loaded). */
@@ -250,12 +250,12 @@ export function mountSounds(
   showStatus();
 
   return {
-    matchStarted(game, level) {
+    matchStarted(game, level, side) {
       silenceShots();
       track = level ?? MENU_TRACK;
       updateStream();
       game.onShot = (fired) => void shot(fired);
-      speech.matchStarted(game);
+      speech.matchStarted(game, side);
       const hear = game.onEvent;
       let tick = -1;
       let heard: number[] = []; // buildings that fall in the same tick sound once
