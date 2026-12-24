@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**517 / 560 tasks done (92%)** `████████████████████████████░░`
+**519 / 561 tasks done (92%)** `████████████████████████████░░`
 
 **Game functions with an explained role: 1034 of 1034 (100.0%)** `██████████████████████████████`
 
@@ -21,7 +21,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 | P5 UI & content | `████████████████████` | 27/27 |
 | P6 Networking & side programs | `████████████████░░░░` | 18/22 |
 | P7 Dynamic verification | `████████████████████` | 11/11 |
-| P8 Port | `█████████████████░░░` | 161/185 |
+| P8 Port | `██████████████████░░` | 163/186 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -596,12 +596,13 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P8.5fh` Port: keep the score next to the best time of a mission, and medals from it (0x4290b0, notes/P5.9a, notes/P8.5fe-score-and-transporter.md)
 - ⬜ `P8.5fha` Records and medals from the HotSeat page, and player names in network records
 - ✅ `P8.5g` Port: tutorials 1 to 3 playable (step ladder, prompts and hint speech from the player's own files)
-- ⬜ `P8.5ga` Port: tutorial 2 to its end card with the zeppelin on the page (after PR 540: run port/scripts/tutorial-check.cjs)
+- ✅ `P8.5ga` Port: tutorial 2 to its end card with the zeppelin on the page (after PR 540: run port/scripts/tutorial-check.cjs)
 - ✅ `P8.5i` Port: options page (effects, music and speech volume in 8 steps, picture detail, key choice, kept in the browser)
 - ✅ `P8.5ia` Port: films follow the effect volume of the options page
 - ✅ `P8.5ib` Port: find which volume the original uses for films (effect, speech or music)
 - ✅ `P8.5j` Port: scripted player finishes every mission and free-play mode (headless, fixed seeds, equal hashes)
-- ⬜ `P8.5ja` Port: scripted player flies the zeppelin (wins mission 4_1, after P8.3pg) and wins 4_2 and 4_8 without extra gold
+- ✅ `P8.5ja` Port: scripted player flies the zeppelin (wins mission 4_1, after P8.3pg) and wins 4_2 and 4_8 without extra gold
+- ⬜ `P8.5jb` Port: scripted player wins mission 4_8 without extra gold (three computer castles that cast spells)
 - ✅ `P8.5m` Port: the original's keys and right mouse button
 - ⬜ `P8.5ma` Port: rest of the original's input (placing ends without Shift, last-shot aim, weapon list order)
 - ⬜ `P8.6` Multiplayer (WebSocket/WebRTC) if protocol understood
