@@ -1,6 +1,6 @@
 // The relay and lockstep clients over a virtual network with delay and jitter, for the tests (P8.6a, P8.6aa).
 import assert from 'node:assert/strict';
-import { Relay } from '../server/room.js';
+import { Relay, type RelayOptions } from '../server/room.js';
 import { NetClient, type LockstepSim, type SimFactory } from '../src/net/client.js';
 import { TestSim } from '../src/net/testSim.js';
 
@@ -28,16 +28,22 @@ export interface Player<S extends LockstepSim = TestSim> {
   frozen: boolean;
   closed: boolean;
   close(): void;
+  /** The connection is dead, but the relay does not know. */
+  cut(): void;
+  /** Rejoin over a new connection, with the old match or, after a page reload, without it. */
+  comeBack(reloaded: boolean): void;
 }
 
 export class World<S extends LockstepSim = TestSim> {
   now = 0;
-  readonly relay = new Relay({ turnMs: 8 * TICK_MS, seed: () => 1234 });
+  readonly relay: Relay;
   readonly players: Player<S>[] = [];
   private readonly rng = random(7);
   private readonly queue = new Map<number, (() => void)[]>();
 
-  constructor(private readonly factory = ((seed: number, n: number) => new TestSim(seed, n)) as unknown as SimFactory<S>) {}
+  constructor(private readonly factory = ((seed: number, n: number, state?: string) => new TestSim(seed, n, state)) as unknown as SimFactory<S>, options: Partial<RelayOptions> = {}) {
+    this.relay = new Relay({ turnMs: 8 * TICK_MS, seed: () => 1234, ...options });
+  }
 
   /** A one-way link: random delay, order kept (as on TCP). */
   private link(): (deliver: () => void) => void {
@@ -51,29 +57,47 @@ export class World<S extends LockstepSim = TestSim> {
   }
 
   add(seats: number, makeSim: SimFactory<S> = this.factory, level?: string, data?: string): Player<S> {
-    const up = this.link();
-    const down = this.link();
-    const connection = this.relay.connect(
-      {
-        send: (data) => down(() => void (player.silent || player.closed || player.client.receive(data))),
-        close: () => (player.closed = true),
-      },
-      this.now,
-    );
-    const player: Player<S> = {
-      client: new NetClient<S>(
-        { send: (data) => up(() => void (player.silent || connection.receive(data, this.now))) },
-        makeSim,
-      ),
-      hashes: [],
-      silent: false,
-      frozen: false,
-      closed: false,
-      close: () => {
+    let send = (_: string): void => {};
+    const newClient = (): NetClient<S> => new NetClient<S>({ send: (text) => send(text) }, makeSim);
+    const connect = (): void => {
+      const up = this.link();
+      const down = this.link();
+      let open = true;
+      const connection = this.relay.connect(
+        {
+          send: (text) => down(() => void (player.silent || !open || player.client.receive(text))),
+          // After what was sent before. A new connection may have taken over by then.
+          close: () => down(() => {
+            if (open) player.closed = true;
+            open = false;
+          }),
+        },
+        this.now,
+      );
+      send = (text) => {
+        if (open) up(() => void (player.silent || connection.receive(text, this.now)));
+      };
+      player.cut = () => {
+        open = false;
+      };
+      player.close = () => {
+        open = false;
         player.closed = true;
         up(() => connection.closed(this.now));
+      };
+    };
+    const player: Player<S> = {
+      client: newClient(), hashes: [], silent: false, frozen: false, closed: false, close: () => {}, cut: () => {},
+      comeBack: (reloaded) => {
+        player.cut();
+        const { ticket } = player.client;
+        if (reloaded) player.client = newClient();
+        player.closed = player.silent = false;
+        connect();
+        player.client.rejoin(ticket);
       },
     };
+    connect();
     this.players.push(player);
     player.client.join('room', seats, level, data);
     return player;

@@ -6,7 +6,7 @@
 export const TICK_SHIFT = 4;
 /** Turn length in units: the byte at file offset 0x136a55 (VA 0x536a55) is 30 (P4.5k). */
 export const TURN_UNITS = 30;
-/** Turn length in game ticks: 30 * 16 = 480 (about 31 s at 15.3 ticks per second, P4.5k). */
+/** Turn length in game ticks: 30 * 16 = 480 (29.8 s at the measured 16.13 ticks per second, P8.3ja). */
 export const TURN_TICKS = TURN_UNITS << TICK_SHIFT;
 /** Player slots per side table (DAT_0239992c, 0x144 bytes per side). */
 export const SLOTS = 4;
@@ -58,10 +58,11 @@ export interface RoundInput {
   palaceStanding: readonly boolean[];
   /**
    * Elapsed match value: the tick counter at 0x2378c54 shifted right by 4 (P4.5l section 6, the same tick as the
-   * turn advance). Static reading: the unit is the 16-tick block, NOT verified as seconds (see P8.3j notes).
+   * turn advance). The unit is the 16-tick block, 0.99 s in the running game (P8.3ja).
    */
   elapsedUnits: number;
-  /** Per side: time limit byte at 0x239997f + side*0x144, compared as byte * 60 units; 0 means no limit (inferred). */
+  /** Per side: time limit byte at 0x239997f + side*0x144, compared as byte * 60 units; 0 means no limit (inferred). The limit is
+   * minutes: the flag came at tick 992 with limit 1 (P8.3ja). */
   limitMinutes: readonly number[];
 }
 

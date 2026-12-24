@@ -1,1 +1,1 @@
-{"t": "Golden vectors for turn order and round end: player index writes at 0x41583a and the loser flags", "s": "blocked", "where": "local", "p": 1}
+{"t": "Golden vectors for turn order and round end: player index writes at 0x41583a and the loser flags", "s": "done", "where": "local", "p": 1}
