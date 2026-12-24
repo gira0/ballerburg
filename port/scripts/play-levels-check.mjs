@@ -52,13 +52,12 @@ const WAYS = {
   '4_5': { opening: 2, thrift: [0.3, 2], mason: 8, goal: 8, reserve: 150, magic: 'blitz', research: false },
   '4_6': { opening: 4, farms: 6, thrift: [3, 0.2], farm: 16, goal: 1, palace: 0.25, reserve: 150 },
   '4_7': { opening: 6, farms: 6, hold: 0, thrift: [3, 1], farm: 2, mason: 1, keep: 20, reserve: 150, magic: 'attack' },
-  // These two are won only with `--gift 600`.
-  '4_2': { opening: 4, thrift: [0.3, 0.2], hurry: 2, swap: 1.3, palace: 0.1, keep: 20 },
-  '4_8': { opening: 2, keep: 20 },
+  '4_2': { farms: 6, thrift: [3, 0.5], farm: 16, weapon: 20, mason: 8, hurry: 2, palace: 0.25, magic: 'blitz', zeppelins: 2, siege: true },
+  // Won only with `--gift 600`; without it the castle holds out for 41 minutes.
+  '4_8': { opening: 0, farms: 9, hold: 0, thrift: [3, 2], farm: 30, weapon: 20, mason: 8, keep: 20, magic: 'blitz', research: false, zeppelins: 2, siege: true },
 };
 /** Missions that this player does not win, and why. */
 const OPEN = {
-  '4_2': 'the player is too weak',
   '4_8': 'the player is too weak',
 };
 
