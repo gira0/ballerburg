@@ -60,6 +60,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   <div>Buy: <select id="buy"></select> <button id="buyBtn" disabled>Buy</button> <button id="repair" disabled>Repair the most damaged</button></div>
 </div>
 <div id="result"></div>
+<div class="panel" id="chat" hidden></div>
 <div class="panel" id="sound"></div>
 <div class="panel" id="score" hidden></div>
 <div class="panel" id="log"></div>
@@ -86,6 +87,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   import { aimAt, buildChoices, currentAim, preview, weaponsOf } from '../src/play.js';
   import { mountScore } from '../src/campaign/scorePanel.js';
   import { airTargets } from '../src/sim/airTargets.js';
+  import { mountChat } from '../src/ui/lanChat.js';
   import { NetClient } from '../src/net/client.js';
   import { LanLink } from '../src/net/lanLink.js';
   import { LanPlayer } from '../src/net/lanPlayer.js';
@@ -122,6 +124,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   for (const b of buildChoices()) $('buy').add(new Option(`${b.name}, ${b.cost} gold`, b.type));
 
   const say = (text) => { $('status').textContent = text; };
+  const chat = mountChat($('chat'), (text) => link?.online === true && client !== null && client.seat >= 0 && client.chat(text));
   const ready = () => tables !== null && layoutDoc !== null && levels.length > 0;
   const addGameFiles = (list) => gameFiles.add(list.map((f) => ({
     path: relativeKey(f.webkitRelativePath || f.name),
@@ -266,6 +269,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     picture = new OffscreenCanvas(VIEW_SIZE, VIEW_SIZE);
     picture.getContext('2d').putImageData(new ImageData(levelToRgba(parseHmm(gridBytes)), VIEW_SIZE, VIEW_SIZE), 0, 0);
     $('log').innerHTML = '';
+    chat.clear();
     $('result').textContent = '';
     listening = false;
     sounds.matchLeft();
@@ -289,6 +293,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
         if (!client.sim?.sim.over && !client.refused && !client.desync) say('Connection to the relay lost.');
         client = null;
         player = null;
+        chat.enable(false);
         stageStarted = false;
         stage?.leave();
         sounds.matchLeft();
@@ -334,6 +339,12 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
       startThree();
       if (!before) aim = currentAim(client.sim.game, weaponsOf(client.sim.game, client.seat)[0]?.slot, client.seat) ?? aim;
     }
+    for (const line of client.chats.splice(0)) {
+      chat.add(line.seat === client.seat ? 'You' : `Player ${line.seat + 1} (${NAMES[line.seat]})`, COLOURS[line.seat][0], line.text);
+    }
+    chat.enable(client.seat >= 0 && !client.rejoining);
+    if (client.rejected) say(`Not sent: ${client.rejected}.`);
+    client.rejected = undefined;
     // Only when it changes, so that the answer to a button stays readable.
     const text = matchStatus();
     if (text !== shownStatus && text !== '') say(shownStatus = text);

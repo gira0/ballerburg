@@ -49,6 +49,7 @@ function serve(root: string | undefined, request: IncomingMessage, response: Ser
 
 export function startRelay({ host = '127.0.0.1', port = 0, pollMs = 10, root, ...options }: ListenOptions = {}): Promise<RunningRelay> {
   const relay = new Relay(options);
+  relay.restore(performance.now());
   const http = createServer((request, response) => serve(root, request, response));
   const server = new WebSocketServer({ server: http, maxPayload: MAX_SNAPSHOT_BYTES });
   server.on('connection', (socket) => {

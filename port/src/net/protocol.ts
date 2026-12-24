@@ -4,7 +4,7 @@
 // port the sequencer is a relay server, not one of the players. The bytes are the port's own, not the EXE's.
 // Used by the server (port/server/) and by clients; no Node or DOM APIs here.
 
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 /** Ticks covered by one turn packet (DAT_0052F078 = 8, P6.5 section 4). */
 export const NET_TURN_TICKS = 8;
 /** Clients report a state hash every this many ticks (the original sends castle status every 0x20 ticks). */
@@ -25,6 +25,26 @@ export const MAX_SNAPSHOT_BYTES = 0x100000;
 export const HOLD_MS = 60000;
 /** The relay pings a player it does not hear for PING_MS, so a player who hears nothing for this long has lost it. */
 export const QUIET_MS = 8000;
+/** A match that nobody is connected to is kept this long, so that everybody can reload or the relay can restart. */
+export const EMPTY_HOLD_MS = 600000;
+/** The relay asks for a match state every this many turns (33 s), so that it can bring anybody back by itself. */
+export const SNAPSHOT_TURNS = 64;
+/** Longest chat line, in UTF-16 units (the original's text messages end at 254 bytes, P6.5). */
+export const MAX_CHAT = 200;
+/** A player may send this many chat lines in CHAT_WINDOW_MS. */
+export const CHAT_BURST = 5;
+export const CHAT_WINDOW_MS = 5000;
+
+/**
+ * A chat line as it may be shown: one line, no control or text-direction characters, no lone surrogates, at most
+ * MAX_CHAT units. Empty when nothing is left. Sender and relay both use it; pages show the result as text only.
+ */
+export function cleanChat(text: unknown): string {
+  if (typeof text !== 'string') return '';
+  const plain = text.replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u2028-\u202e\u2066-\u2069]+/g, ' ')
+    .replace(/\p{Surrogate}/gu, '').trim();
+  return plain.slice(0, MAX_CHAT).replace(/\p{Surrogate}/gu, '').trim();
+}
 
 export interface RoomInfo {
   room: string;
@@ -51,6 +71,8 @@ export type ClientMsg =
   /** Ask for the rooms of the relay. */
   | { t: 'list' }
   | { t: 'order'; o: unknown }
+  /** A line for everybody in the room, also while it waits for players. It is not part of the match. */
+  | { t: 'chat'; text: string }
   /** Turn `n` has been simulated. `hash` is required when the turn ends on a HASH_TICKS boundary. */
   | { t: 'ack'; n: number; hash?: number }
   | { t: 'pong' }
@@ -66,17 +88,24 @@ export type ServerMsg =
   | { t: 'refused'; why: string }
   /** `token` is this player's secret for `rejoin`. */
   | { t: 'start'; seat: number; seats: number; seed: number; token: string }
-  /** The answer to `rejoin`: turn `n` is done, in `state` or, without it, in this player's own match. Turn n + 1 follows. */
-  | { t: 'resume'; seat: number; seats: number; seed: number; n: number; state?: string }
+  /**
+   * The answer to `rejoin`. Without `turns`, this player's own match is good up to turn `n` and turn n + 1 follows as
+   * usual. With `turns`, the player makes the match anew, from `state` (after turn `n`) or without it from the start
+   * (`n` is -1), and runs those turns at once.
+   */
+  | { t: 'resume'; seat: number; seats: number; seed: number; n: number; state?: string; turns?: TurnMsg[] }
+  | { t: 'chat'; seat: number; text: string }
   /** Send a `snapshot` at the end of the next turn with a hash. */
   | { t: 'save' }
   /** All seats whose player is gone but may still come back. */
   | { t: 'away'; seats: number[] }
-  /** Turn `n` starts at tick n * 8. Apply `drops`, then `orders` in this order, then run 8 ticks. */
-  | { t: 'turn'; n: number; drops: number[]; orders: [seat: number, order: unknown][] }
+  | TurnMsg
   | { t: 'rejected'; why: string }
   | { t: 'desync'; tick: number; seats: number[]; hashes: number[] }
   | { t: 'ping' };
+
+/** Turn `n` starts at tick n * 8. Apply `drops`, then `orders` in this order, then run 8 ticks. */
+export interface TurnMsg { t: 'turn'; n: number; drops: number[]; orders: [seat: number, order: unknown][] }
 
 /** True when the turn `n` ends on a tick where clients report a hash. */
 export function hashDue(n: number): boolean {
