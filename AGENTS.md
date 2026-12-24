@@ -54,6 +54,28 @@ file therefore has one owner. A task PR only adds or edits files it owns:
   `tracker/tracker.json`): run `git fetch origin && python3 scripts/adapt-branch.py` once, review,
   commit, push. It merges main and moves the branch's notes and task changes into the new files.
 
+## Claiming tasks (who is doing what)
+Cloud sessions cannot always choose their branch name, so the claim is a **draft PR**, not a branch.
+Run `python3 scripts/claims.py` to see every claim and blocker (`--task <id>` for one task).
+
+1. **Check first.** Before starting a task, run `python3 scripts/claims.py --task <id>`. If a
+   draft or ready PR already holds the id, or the id is still claimed and not stale, take another task.
+2. **Claim.** On your branch, run `git commit --allow-empty -m "claim <id>"`, set the task to
+   `doing` (`tracker/tasks.py set <id> doing`), push, and open a **draft** PR titled
+   `[<id>] <what you are doing>`. Open the PR with `gh api repos/gira0/ballerburg/pulls -f draft=true ...`.
+   One open PR per branch: if your branch already has a PR for another task, finish or retitle it first.
+3. **Discuss in the PR.** Other workers and maintainers comment on the draft. Keep pushing commits while
+   you work, since a claim with no push for **24 hours is free** and `claims.py` shows it as such.
+4. **Blocked.** Open an issue titled `[blocked] <id>: <what is needed>`, or `[local] <id>: <need>` when it
+   needs the owner's PC (see "When to ask" in CONTINUE.md). Set the task to `blocked` in your PR. The issue
+   is listed by `claims.py`; no @mentions.
+5. **Finish.** Retitle the PR to `<id>: <what was found/built>` (the 4b rules), add the progress image, and
+   mark it ready: `gh api -X POST repos/gira0/ballerburg/pulls/<n>/ccr/ready_for_review`. The same PR
+   carries the task; do not open a second one.
+
+Claims are advisory: they only stop two workers starting the same task. A stale claim (no push for 24 hours)
+may be taken over; say so in the new PR.
+
 ## Before opening a PR
 1. `git fetch origin && scripts/check-pr.sh` and fix every FAIL (game media, secrets, image metadata,
    tracker validity, generated/shared files untouched, new progress image, notes evidence for every

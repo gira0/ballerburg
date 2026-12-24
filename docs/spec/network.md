@@ -16,13 +16,16 @@ speak the original's protocol. Code: `port/server/`, `port/src/net/` ([P8.6a](..
 
 | Step | Rule |
 |---|---|
-| Join | `join {room, seats, level, data}`: the first player sets 2 to 4 seats, the level and the data fingerprint. A player with another level or fingerprint is refused. The match starts when all seats are taken; `start` carries the seed. Nobody can join a running match. |
+| Join | `join {room, seats, level, data}`: the first player sets 2 to 4 seats, the level and the data fingerprint. A player with another level or fingerprint is refused. The match starts when all seats are taken; `start` carries the seed and the player's secret token. Nobody new can join a running match. |
 | Lobby | `list` answers with the rooms (name, level, seats, taken, running). `lobby {taken, seats}` tells a waiting room who is there. |
 | Order | `order {o}`: opaque to the relay, which stamps the sender's seat. It goes into the next turn. |
 | Turn | `turn {n, drops, orders}` every 520 ms. Clients apply drops, then orders, at tick `n * 8` and run 8 ticks. |
 | Ack | `ack {n, hash}`: `hash` of the match state every 32 ticks. Different hashes stop the room (`desync`). |
 | Lag | With 8 turns unacknowledged by any player the room waits. No progress for 20 s drops that player. |
-| Drop | Close, leave, silence or a bad message frees the seat; the drop travels in the next turn packet. |
+| Away | After a close, silence or a bad message the seat is held for 60 s (`away {seats}` tells the others). The match goes on and the castle stands without orders. If everybody is away the match waits. |
+| Drop | `leave`, or 60 s away, or a close after `over` (the match has ended for this player) gives the seat up; the drop travels in the next turn packet. |
+| Rejoin | `rejoin {room, token, level, data, done}` takes the seat back, also from a connection the relay still thinks alive. If the player still has the match up to turn `done`, the relay repeats the turns since then (it keeps 256). |
+| Snapshot | Otherwise the relay sends `save` to the player who is furthest. That one answers `snapshot {n, state}` at the next turn with a hash; the returning player gets it in `resume`, acknowledges turn `n` with the hash of what it restored, and the later turns follow. A wrong hash refuses that player only. |
 
 ## The match behind it
 `LanSim` (`port/src/net/lanSim.ts`) runs the real-time match core through `LockstepSim` (`src/net/client.ts`:
@@ -32,7 +35,9 @@ speak the original's protocol. Code: `port/server/`, `port/src/net/` ([P8.6a](..
 |---|---|
 | Castles | Seat 0 gets the record's human slot of the level, the other seats the remaining castles in player order. A level with fewer castles than seats cannot be chosen. |
 | Start values | As a solo match of the port: 1500 gold, income factor 15, 8 weapons; no computer players, no time limit, no turns. |
-| Drop | A player who leaves has lost. What they ordered still happens. |
+| Drop | A player who leaves, or does not come back in time, has lost. What they ordered still happens. |
+| State | `src/net/snapshot.ts` writes every field that the hash covers, as JSON (under 50 KB in the tests; the relay takes 1 MiB). Terrain and shot values are not in it. |
+| Coming back | The page reconnects by itself every second for a minute (`src/net/lanLink.ts`), also when it hears nothing for 8 s. After a reload it offers "Back into the match"; the game files must be chosen again. Orders on their way when the connection broke are lost. |
 | Aim and fire | The client sends `aim`, and `fire` once its own copy shows that aim reached, so a shot leaves one turn packet later than solo. |
 | Fingerprint | Level id, terrain heights and flags, the shot values read from the EXE, and the castles. It catches mistakes, not cheating; the code version is covered by the protocol version and the hash check. |
 
@@ -43,6 +48,6 @@ Run it: `cd port && npm run build && node dist/server/main.js`, then open the pr
 - Only run on one machine; not yet over a real network between two computers (P8.6ad).
 - No choice of mode, time limit or start values, and no computer players (P8.6ae).
 - The page shows the 2D map only, without sound (P8.6af).
-- A dropped player cannot come back; there is no state snapshot (P8.6ac).
+- A match that every player has reloaded or closed is lost: the relay has no copy of the state. A restarted relay forgets its rooms.
 - No authentication, TLS or Internet hosting. A modified client can stop a room by reporting a wrong hash, and sees
   the whole match state, as every lockstep client does.
