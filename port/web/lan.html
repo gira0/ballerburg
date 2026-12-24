@@ -412,7 +412,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     for (const a of lan.sim.actions) if (isBall(a) && a.start < lan.sim.clock) square(a.ball.pos[0] - 256, a.ball.pos[2] - 256, 512, '#fff');
 
     const seconds = Math.floor(lan.sim.clock * TICK_SECONDS);
-    $('hud').textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}. Gold ${mine().wealth.gold}. `
+    $('hud').textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}. Gold ${mine().wealth.gold + mine().wealth.account}. `
       + lan.sim.castles.map((c, i) => `${i === client.seat ? 'You' : lan.name(i)} (${NAMES[i]}): `
         + `${c.lost ? 'out' : `palace ${c.cells.find((k) => k?.type === PALACE_TYPE)?.durability ?? 0}`}`).join(', ');
     $('readout').textContent = `heading ${(aim.heading * 360 / 4096).toFixed(0)}°, power ${aim.power}`

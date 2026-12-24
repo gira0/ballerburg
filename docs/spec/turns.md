@@ -11,8 +11,10 @@
 - One tick is: the pump, then the frame pass 0x414010 (reload and turning, every 32 ticks income and round check, computer
   castles), then the tick counter goes up. The list is sorted by start tick and keeps the order of equal starts. An order starts
   on the next tick. Building, buying, repair (one point per 16 ticks, Palast 8), tearing down, launches and balls are all
-  records of this one list ([P8.3p](../../notes/P8.3p-real-time-match-core.md); queue, weapons, balls, repair and removal checked in an emulator,
-  the order inside the frame pass read from the code).
+  records of this one list ([P8.3p](../../notes/P8.3p-real-time-match-core.md); queue, weapons, balls, repair and removal checked in an emulator).
+- Whole ticks agree too: with two castles of people, 7200 ticks with orders of every kind but spells and gifts give the same gold,
+  people, cells, weapons, balls, fires and random numbers as the emulated original ([P8.3s](../../notes/P8.3s-whole-tick-comparison.md)).
+  Computer castles are not compared this way yet (P8.3sa).
 - Ported: `port/src/sim/` is the match core with a state hash, `port/src/match.ts` adds the modes and the HotSeat gate. The same
   seed and orders give the same hash on every tick, and scripted matches end on all 28 levels.
 - Removing a player's palace (cell type 0x1d) ends the round with that player as loser; the win/lose check is
