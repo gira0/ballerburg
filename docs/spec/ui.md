@@ -21,6 +21,7 @@ Evidence: [notes/P5.1-ui-layout.md](../../notes/P5.1-ui-layout.md). Numbers: `py
 
 `port/web/menu.html` offers players, the four campaigns and the four free-play modes
 ([notes/P8.5f](../../notes/P8.5f-menus-campaign-modes.md)).
+`own-rules.html` holds the options of a free match with own rules ([notes/P8.5fb](../../notes/P8.5fb-own-rules-page.md)).
 
 - Level 1 of each campaign is open; winning level n opens n + 1. Locked levels are left out of the list
   ([notes/P2.9a](../../notes/P2.9a-unlock-rule.md)).
