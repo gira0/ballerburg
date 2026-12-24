@@ -1,6 +1,6 @@
 // The relay and lockstep clients over a virtual network with delay and jitter, for the tests (P8.6a, P8.6aa).
 import assert from 'node:assert/strict';
-import { Relay, type RelayOptions } from '../server/room.js';
+import { Relay, type RelayOptions, type RoomRecord, type RoomStore } from '../server/room.js';
 import { NetClient, type LockstepSim, type SimFactory } from '../src/net/client.js';
 import { TestSim } from '../src/net/testSim.js';
 
@@ -15,6 +15,19 @@ export function random(seed: number): () => number {
     x ^= x >>> 17;
     x ^= x << 5;
     return (x >>> 0) / 0x100000000;
+  };
+}
+
+/** A store in memory that keeps text, as a disk does. */
+export function memoryStore(): RoomStore & { rooms: Map<string, string[]> } {
+  const rooms = new Map<string, string[]>();
+  const text = (r: RoomRecord): string => JSON.stringify(r);
+  return {
+    rooms,
+    write: (room, records) => void rooms.set(room, records.map(text)),
+    append: (room, record) => void (rooms.get(room) ?? rooms.set(room, []).get(room)!).push(text(record)),
+    remove: (room) => void rooms.delete(room),
+    load: () => [...rooms.values()].map((lines) => lines.map((l) => JSON.parse(l) as RoomRecord)),
   };
 }
 
@@ -36,13 +49,23 @@ export interface Player<S extends LockstepSim = TestSim> {
 
 export class World<S extends LockstepSim = TestSim> {
   now = 0;
-  readonly relay: Relay;
+  relay: Relay;
+  private readonly relayOptions: Partial<RelayOptions>;
   readonly players: Player<S>[] = [];
   private readonly rng = random(7);
   private readonly queue = new Map<number, (() => void)[]>();
 
   constructor(private readonly factory = ((seed: number, n: number, state?: string) => new TestSim(seed, n, state)) as unknown as SimFactory<S>, options: Partial<RelayOptions> = {}) {
-    this.relay = new Relay({ turnMs: 8 * TICK_MS, seed: () => 1234, ...options });
+    this.relayOptions = { turnMs: 8 * TICK_MS, seed: () => 1234, ...options };
+    this.relay = new Relay(this.relayOptions);
+  }
+
+  /** The relay process ends and a new one starts with what the store holds. Every connection is dead. */
+  restart(): void {
+    for (const p of this.players) p.close = p.cut, p.cut(), (p.closed = true);
+    this.queue.clear();
+    this.relay = new Relay(this.relayOptions);
+    this.relay.restore(this.now);
   }
 
   /** A one-way link: random delay, order kept (as on TCP). */
