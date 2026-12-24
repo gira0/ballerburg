@@ -1,1 +1,1 @@
-{"t": "Runtime watchpoint on the per-thread +0x68 code pointer (writer, local capture)", "s": "todo", "where": "local"}
+{"t": "Runtime watchpoint on the per-thread +0x68 code pointer (writer, local capture)", "s": "done", "where": "local"}
