@@ -5,18 +5,19 @@
 //   flightRefusal, orderFlight  0x4241f0  loading a bomb, and dropping it
 //   launchFlight   0x407a80  the tick after: the bomb is on board, or falls
 //   bombAway       0x40a2c0  the zeppelin flies home once its bomb falls
-//   setGoal        0x4202d0  the target of a computer's zeppelin
+// The target of a computer's zeppelin comes from assignTargets (cpuTargets.ts, 0x4202d0).
 // Checked against the original functions in an emulator (tools_src/zeppelin_vectors.py).
 // It stands on no tile, and only the bolts of the two ballistas harm it (airTargets.ts).
 
 import { castleGridToWorld } from '../castles.js';
 import { surfaceAt, type CollisionTables } from '../collision.js';
 import { direction } from '../direction.js';
+import { footprint } from '../removal.js';
 import { SINE, isqrt, s16, type ShotTables, type Vec3 } from '../shotPhysics.js';
 import type { Ball } from './balls.js';
 import { SHAPE_ZEPPELIN, enterAir } from './airTargets.js';
 import type { Refusal } from './orders.js';
-import { TYPE_PALACE, TYPE_POWDER_MILL, cellCentre, count, isComputer, type Sim, type SimCastle, type SimWeapon } from './state.js';
+import { TYPE_PALACE, TYPE_POWDER_MILL, count, isComputer, type Sim, type SimCastle, type SimWeapon } from './state.js';
 import { FIRST_WEAPON, SHOT_COST, of } from './tables.js';
 import { countShot } from './tally.js';
 
@@ -37,6 +38,9 @@ const DROP_DISTANCE = 0x100;
 const BOMB_BELOW = 200;
 const BOMB_SPEED = 0x28;
 
+/** x of a goal that is none. The game does not look for it without a bomb, and then flies to this x. */
+export const NO_GOAL = 0x7fff;
+
 /** What the game keeps of a zeppelin in place of the aim of other weapons (record 0x237ff00). */
 export interface Flight {
   pos: Vec3;
@@ -47,9 +51,9 @@ export interface Flight {
   wantHeading: number;
   /** Quarter turns of its shape on the map. They follow the heading only while it moves. */
   turn: number;
-  /** Where it flies on its own, x and z: to its target, or home without a bomb. A person steers it when there is none. */
-  goal?: readonly [number, number];
-  /** Middle of its palace. */
+  /** Where it flies on its own, x and z: to its target, or home without a bomb. With NO_GOAL as x a bomber goes straight on. */
+  goal: readonly [number, number];
+  /** Grid corner of its palace. */
   readonly home: readonly [number, number];
   /** Flags 0x1000, 0x2000, 0x4000 and 0x8000 of word +6. */
   loaded: boolean;
@@ -69,7 +73,7 @@ export function newFlight(castle: SimCastle, terrain: CollisionTables): Flight {
   const [x, z] = castleGridToWorld(castle.start, palace?.b ?? 0, palace?.c ?? 0);
   const pos: Vec3 = [x, flightHeight(terrain, x, z), z];
   const flight: Flight = {
-    pos, prev: pos, heading: 0, wantHeading: 0, turn: castle.start.type, goal: [x, z], home: palace ? cellCentre(palace) : [x, z],
+    pos, prev: pos, heading: 0, wantHeading: 0, turn: castle.start.type, goal: [x, z], home: [palace?.b ?? 0, palace?.c ?? 0],
     loaded: false, moving: false, busy: false, returning: false, damage: 0,
   };
   enterAir(castle, SHAPE_ZEPPELIN, x, z);
@@ -92,7 +96,7 @@ export function tickFlight(sim: Sim, castle: SimCastle, w: SimWeapon, f: Flight)
   // These words of the record name the target of other weapons, and the choice of targets reads them here as well.
   w.target = f.prev[1] & 0xffff;
   w.lastTarget = f.prev[2] & 0xffff;
-  if (f.goal !== undefined) {
+  if (!f.loaded || f.goal[0] !== NO_GOAL) {
     const dx = f.goal[0] - f.pos[0], dz = f.pos[2] - f.goal[1];
     if (Math.abs(dx) <= ARRIVED && Math.abs(dz) <= ARRIVED) {
       f.moving = f.busy = f.returning = false;
@@ -139,7 +143,6 @@ export function flightRefusal(castle: SimCastle, f: Flight): Refusal | undefined
     return f.busy || f.moving ? 'flying' : undefined;
   }
   if (!computer) return undefined;
-  if (f.goal === undefined) return 'flying';
   const dx = f.pos[0] - f.goal[0], dz = f.pos[2] - f.goal[1];
   return isqrt((dx * dx + dz * dz) >>> 0) > DROP_DISTANCE ? 'flying' : undefined;
 }
@@ -155,11 +158,17 @@ export function orderFlight(sim: Sim, owner: number, f: Flight): void {
   } else {
     countShot(sim, owner, TYPE_ZEPPELIN, 0);
     if (isComputer(castle)) {
+      // Close to home on the way back the game does this once more. That launch then brings a bomb on board for nothing, and
+      // the zeppelin flies straight on with it (notes/P8.3pg-zeppelin-and-flying-hits.md).
       f.returning = true;
-      delete f.goal;
+      dropGoal(f);
     }
   }
   f.busy = true;
+}
+
+function dropGoal(f: Flight): void {
+  f.goal = [NO_GOAL, f.goal[1]];
 }
 
 /** The launch: a bomb that falls, or undefined when the zeppelin takes one on board. */
@@ -176,13 +185,15 @@ export function bombOf({ pos: [x, y, z] }: Flight, shots: ShotTables): Ball {
 
 /** The bomb is on board: a person steers from now on, and a computer castle chooses the target. */
 export function bombOnBoard(f: Flight): void {
-  delete f.goal;
+  dropGoal(f);
   f.busy = false;
   f.loaded = true;
 }
 
 /** The bomb falls and the zeppelin turns home. */
-export function bombAway(f: Flight): void {
+export function bombAway(castle: SimCastle, f: Flight): void {
   f.loaded = f.moving = false;
-  f.goal = [...f.home];
+  // The record of a fallen palace counts as a wall, with one tile.
+  const half = (count(castle, TYPE_PALACE) > 0 ? footprint(TYPE_PALACE) : 1) / 2;
+  f.goal = castleGridToWorld(castle.start, f.home[0] + half, f.home[1] + half);
 }

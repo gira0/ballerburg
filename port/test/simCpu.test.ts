@@ -82,7 +82,9 @@ test('research is refused without a finished Erfinder, without gold, in Action a
   assert.equal(giveOrder(match({ setup: { pieces: PIECES.filter(([type]) => type !== INVENTOR) } }), 0, order), 'missing');
   assert.equal(giveOrder(match({ gold: 10 }), 0, order), 'gold');
   assert.equal(giveOrder(match({ action: true }), 0, order), 'mode');
-  assert.equal(giveOrder(match(), 0, { k: 'research', id: 0x5a }), 'mode');
+  const strict = match();
+  strict.castles[0]!.rules.research &= ~1;
+  assert.equal(giveOrder(strict, 0, { k: 'research', id: 0x5a }), 'mode');
   assert.equal(giveOrder(match(), 0, { k: 'research', id: 0x59 }), 'unknown type');
   assert.equal(giveOrder(match(), 0, { k: 'research', id: 0x6e }), 'unknown type');
   assert.notEqual(giveOrder(match(), 0, { k: 'research', id: 91.5 }), undefined);

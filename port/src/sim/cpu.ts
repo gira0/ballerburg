@@ -3,7 +3,7 @@
 // see its castles through CastleView. Orders go the same way as a person's (orders.ts), but are paid from the pots.
 
 import type { CastleStart } from '../castles.js';
-import { aimBallista, aimError, aimShot, drawError, rangeEntry } from '../cpuAim.js';
+import { aimBallista, aimError, aimShot, drawError, rangeEntry, type ErrorDraw } from '../cpuAim.js';
 import {
   dueSteps, incomeGates, planTurn, repairCastle, upkeep, type CpuOrder,
 } from '../cpuPlanner.js';
@@ -183,6 +183,11 @@ export function targetPoint(sim: Sim, w: SimWeapon): [number, number] | undefine
   return cell && cellCentre(cell);
 }
 
+/** Fog makes a computer castle aim worse, and it does not look at the wind then (0x422960). */
+function aimErrorOf(sim: Sim, castle: SimCastle): ErrorDraw {
+  return drawError(aimError(castle.level, sim.magic.weather.fogCount > 0 ? 1 : 0), () => sim.rng.next());
+}
+
 function aimComputer(sim: Sim, castle: SimCastle, w: SimWeapon, target: readonly [number, number]): void {
   const owner = ownerOf(w.target);
   const last = w.track.target;
@@ -196,8 +201,7 @@ function aimComputer(sim: Sim, castle: SimCastle, w: SimWeapon, target: readonly
     target,
     rise: sim.castles[owner]!.ground - castle.ground,
     range: rangeOf(sim, w.type),
-    // Fog makes a computer castle aim a level worse, without a look at the wind (0x422960).
-    error: drawError(aimError(sight.level), () => sim.rng.next()),
+    error: aimErrorOf(sim, castle),
     wind: sight.seesWind ? windAt(sim, sim.clock) : CALM,
     mode: castle.start.type,
     sameCastle: ownerOf(w.lastTarget) === owner,
@@ -214,10 +218,11 @@ const LEAD = 16;
 const flightAt = (sim: Sim, ref: number): Flight | undefined =>
   (isTarget(ref) ? sim.castles[ownerOf(ref)]?.weapons[indexOf(ref)]?.flight : undefined);
 
-function aimAtFlight(sim: Sim, castle: SimCastle, w: SimWeapon, flight: Flight): void {
+/** Exported for the test against the original. */
+export function aimAtFlight(sim: Sim, castle: SimCastle, w: SimWeapon, flight: Flight): void {
   const { pos, prev } = flight;
   const sight = fogAim(sim.magic.weather, castle.level);
-  const error = drawError(aimError(sight.level), () => sim.rng.next());
+  const error = aimErrorOf(sim, castle);
   let target = pos;
   if (pos[0] !== prev[0] || pos[2] !== prev[2]) {
     const [x, z] = flightAhead(flight, LEAD);
