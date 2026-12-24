@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**484 / 533 tasks done (90%)** `███████████████████████████░░░`
+**485 / 535 tasks done (90%)** `███████████████████████████░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -21,7 +21,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | P5 UI & content | `████████████████████` | 27/27 |
 | P6 Networking & side programs | `████████████████░░░░` | 18/22 |
 | P7 Dynamic verification | `████████████████████` | 11/11 |
-| P8 Port | `█████████████████░░░` | 134/158 |
+| P8 Port | `█████████████████░░░` | 135/160 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -598,6 +598,8 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.7ac` Name the web page's grid and flags fields by game record (pln, hmm), not hmm and him
 - ✅ `P8.7ad` Headless check of the web level picker with the renamed grid and flags fields
 - ✅ `P8.7b` Touch controls for aiming, firing and buying on the web page
+- ✅ `P8.7c` Port: offline install (web app manifest and service worker) and a zip of the page and relay without game data
+- ⬜ `P8.7ca` Try the offline install on real devices: install on desktop and phone, Firefox and Safari (PNG icon for iOS), start.cmd on Windows
 
 </details>
 
