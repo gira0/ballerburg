@@ -1,16 +1,19 @@
 # Magic
 
 The port's copy of these rules is [`port/src/spells.ts`](../../port/src/spells.ts), tested in
-`port/test/spells.test.ts`. Evidence: [P8.3r](../../notes/P8.3r-spells-port.md),
+`port/test/spells.test.ts`; the match wiring is [`port/src/sim/magic.ts`](../../port/src/sim/magic.ts). Evidence:
+[P8.3rb](../../notes/P8.3rb-spells-in-match.md), [P8.3r](../../notes/P8.3r-spells-port.md),
 [P4.17](../../notes/P4.17-magic-spells.md), [P4.17b](../../notes/P4.17b-regen-shield-readers.md) and
 [PR 502](https://github.com/gira0/ballerburg/pull/502) (P4.17a). Everything below is read from the code or the manual;
 nothing is checked against a run of the game.
 
 ## Casting
 - There are 13 spells, ids 0x6e to 0x7d (without 0x75, 0x78, 0x79). Every magician starts with Regen. Up to four
-  more are researched, 30 s each and free: three drawn at random, then the queen's own (manual).
+  more are researched, 30 s each and free: three drawn at random, then the queen's own. The player does not choose. In chapters 5 and from 7 on, the first draw is
+  one of Schutzzauber, Metallschild, Nebel and Sturm and the second one of the four attacks.
 - A cast needs a Magierturm, a learned spell and a rested magician. The rest times are bytes at 0x53515a + id, in
-  seconds. The research countdown stands still without a tower.
+  seconds. A research without a finished tower is lost.
+- No spell can be cast before the level's magic delay is over.
 - The order debits a human's Girokonto at once; a computer player pays from its budget pots when the spell starts.
 - The spell starts 0x40 ticks after the cast and lasts `16 * byte 0x53517e[id]` ticks (16 ticks = 1 s).
 - Three handlers run it: start 0x40aed0, tick 0x40bb10 (every tick after the start, the end tick included) and
@@ -43,6 +46,6 @@ team that does not serve the caster's queen.
 
 ## Open
 - The visible parts (clouds, shield bubble, fog, screen shake) are not ported.
-- The order in which research hands out spells (0x415f90).
-- Whether the menu refuses a spell the player cannot pay; the port assumes it does.
+- The allowed spells and magic delay of each campaign level; the port uses those of a free match.
+- In the port a building does not yet shield the one behind it from a splash (0x4048f0).
 - Where a new crater goes in the cell list; the port puts it at the head.
