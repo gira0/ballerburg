@@ -7,8 +7,9 @@
 #      player. The per-player mode is printed, and each level is scored against it (tolerance 1 cell).
 # Output is game-derived counts only; it goes to stdout (no files are written).
 #
-# Usage (after tools_src/cpr_extract.py extracted/Data/Main.cpr --out extracted_out/cpr/Main and
-# python3 -I tools_src/castle_anchors.py extracted/exe/Ballerburg.exe --out extracted_out/port/castles.json):
+# Without --castles the castle cells are computed from extracted/exe/Ballerburg.exe (tools_src/castle_anchors.py).
+#
+# Usage (after tools_src/cpr_extract.py extracted/Data/Main.cpr --out extracted_out/cpr/Main):
 #   python3 -I tools_src/castle_level_map.py [--root <repo>] [--castles <castles.json>] [--selfcheck]
 import collections
 import json
@@ -17,6 +18,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import castle_anchors  # noqa: E402
 import castle_layout as CL  # noqa: E402
 import kampagne_records as K  # noqa: E402
 
@@ -33,10 +35,14 @@ def plateau_palaces(cpr_dir):
     return out
 
 
-def castle_cells(castles_json):
-    """Level -> {player: centre cell} from tools_src/castle_anchors.py output (world units, 0x400 per cell)."""
-    with open(castles_json, encoding='utf-8') as f:
-        levels = json.load(f)['levels']
+def castle_cells(root, castles_json=None):
+    """Level -> {player: centre cell} from tools_src/castle_anchors.py (world units, 0x400 per cell)."""
+    if castles_json:
+        with open(castles_json, encoding='utf-8') as f:
+            levels = json.load(f)['levels']
+    else:
+        with open(os.path.join(root, 'extracted', 'exe', 'Ballerburg.exe'), 'rb') as f:
+            levels = castle_anchors.levels_json(f.read())
     return {L['level']: {c['player']: (c['centre'][0] // 1024, c['centre'][1] // 1024) for c in L['castles']}
             for L in levels}
 
@@ -85,14 +91,14 @@ def analyse(recs, pal, cells):
 
 def main(argv):
     root = os.path.join(HERE, '..')
-    castles_json = os.path.join(root, 'extracted_out', 'port', 'castles.json')
+    castles_json = None
     if '--root' in argv:
         root = argv[argv.index('--root') + 1]
     if '--castles' in argv:
         castles_json = argv[argv.index('--castles') + 1]
     recs = K.load(root)
     pal = plateau_palaces(os.path.join(root, 'extracted_out', 'cpr', 'Main'))
-    cells = castle_cells(castles_json)
+    cells = castle_cells(root, castles_json)
     res = analyse(recs, pal, cells)
     if '--selfcheck' in argv:
         assert res['k1'] == 58, res['k1']

@@ -1023,7 +1023,7 @@
  "scatter": {
   "count": 2000,
   "layers": 3,
-  "placement_table": "Level00.pln.bin (loader's tre read, notes/P2.4e)",
+  "placement_table": "Level00.tre.bin (loader's tre read)",
   "points_per_layer": 666
  },
  "summary": {

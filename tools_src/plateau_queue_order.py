@@ -7,7 +7,6 @@
 # Usage (run with -I; input is game-derived output, never committed):
 #   python3 -I tools_src/plateau_queue_order.py extracted_out/cpr/Main [--selfcheck]
 import collections
-import json
 import os
 import sys
 
@@ -74,40 +73,33 @@ def replay(data):
 
 
 def scan(out_dir):
-    with open(os.path.join(out_dir, 'manifest.json'), encoding='utf-8') as f:
-        man = json.load(f)
     rows = []
-    for e in man['entries']:
-        for n in e.get('names', []):
-            if not n.startswith(pw.PLATEAU_PREFIX):
-                continue
-            with open(os.path.join(out_dir, e['file']), 'rb') as f:
-                data = f.read()
-            r = replay(data)
-            if r is None:
-                rows.append({'name': n, 'terminated': False})
-                continue
-            q = r['queue']
-            rows.append({'name': n, 'terminated': True, 'k': r['k'],
-                         'palace_queue_pos': q.index(OP_PALACE) if OP_PALACE in q else None,
-                         'queue_len': len(q),
-                         'before_palace_buildings': sum(1 for o in q[:q.index(OP_PALACE)]
-                                                        if 0x21 < o < 0x36) if OP_PALACE in q else None,
-                         'palace_is_first': bool(q) and q[0] == OP_PALACE,
-                         'first_building_pos': next((i for i, o in enumerate(q) if 0x21 < o < 0x36), None),
-                         'palace_before_all_buildings': (OP_PALACE in q) and all(
-                             q.index(OP_PALACE) < i for i, o in enumerate(q) if 0x21 < o < 0x36),
-                         'multiset_ok': sorted(r['before']) == sorted(q)})
+    for n, _, data in pw.lists(out_dir):
+        r = replay(data)
+        if r is None:
+            rows.append({'name': n, 'terminated': False})
+            continue
+        q = r['queue']
+        rows.append({'name': n, 'terminated': True, 'k': r['k'],
+                     'palace_queue_pos': q.index(OP_PALACE) if OP_PALACE in q else None,
+                     'queue_len': len(q),
+                     'before_palace_buildings': sum(1 for o in q[:q.index(OP_PALACE)]
+                                                    if 0x21 < o < 0x36) if OP_PALACE in q else None,
+                     'palace_is_first': bool(q) and q[0] == OP_PALACE,
+                     'first_building_pos': next((i for i, o in enumerate(q) if 0x21 < o < 0x36), None),
+                     'palace_before_all_buildings': (OP_PALACE in q) and all(
+                         q.index(OP_PALACE) < i for i, o in enumerate(q) if 0x21 < o < 0x36),
+                     'multiset_ok': sorted(r['before']) == sorted(q)})
     return rows
 
 
 def selfcheck(out_dir):
     rows = scan(out_dir)
     done = [r for r in rows if r['terminated']]
-    assert len(rows) == 126 and len(done) == 125, (len(rows), len(done))
+    assert len(rows) == len(done) == 145, (len(rows), len(done))
     assert all(r['multiset_ok'] for r in done)                     # partition is a permutation
     with_palace = [r for r in done if r['palace_queue_pos'] is not None]
-    assert len(with_palace) == 125, len(with_palace)
+    assert len(with_palace) == 145, len(with_palace)
     buildings_after = [r for r in with_palace if r['palace_before_all_buildings']]
     print('selfcheck ok: lists %d, palace queued in %d, palace before every building op 0x22..0x35 in %d,'
           ' palace is queue entry 0 in %d, median queue position %s'

@@ -1,6 +1,8 @@
 # P4.1e: what Data\Plateaus\plateau.99 is, and what the plateau op decoder does with it.
 # Reader FUN_0040d413 (VA 0x40d413): arc_Read(handle, slot, 0x400) per entry, slots contiguous at 0x2398720 + k*0x400.
 # Op decoder FUN_00480e50 (VA 0x480e50) walks each slot word by word until 0xffffffff, with no slot-end bound.
+# plateau.99 is an ordinary list of 56 words. The 16,364-byte body that this tool first measured belongs to
+# Images\Fonts\0640FontNumber.tga: the extractor then gave each name the offset of the next record (P2.2m).
 # No game bytes are embedded here; output is counts and offsets only.
 #
 # Usage (run with -I; input is game-derived output, never committed):
@@ -16,7 +18,6 @@ SLOT = 0x400            # bytes read per entry by FUN_0040d413
 END = 0xFFFFFFFF
 OP_MASK = 0x3F
 OP_TABLE = 0x36         # weight table of FUN_00480e50 has 0x36 entries
-ABSTACK_BYTES = 44      # abStack_8c[44] in FUN_00480e50: two bytes per opcode, so only opcodes < 22 fit
 
 
 def find_entry(out_dir):
@@ -49,16 +50,13 @@ def analyse(data):
 def selfcheck(path, declared):
     data = open(path, 'rb').read()
     r = analyse(data)
-    assert r['size'] == declared == 16364, r
-    assert r['words'] == 4091, r
-    assert r['end_words_in_slot'] == 0, r                  # no terminator inside the 0x400 read
-    assert r['first_end_offset'] == 2760, r               # first 0xffffffff is past the slot
-    assert r['walk_words_from_slot0'] == 690, r
-    assert r['hi16_ffff_words'] == 2053, r
-    assert sum(r['ops_in_slot'].values()) == SLOT // 4, r
-    assert r['ops_in_slot'][63] == 221, r['ops_in_slot']   # opcode 63 is 221 of the 256 slot words
-    assert r['ops_ge_table'] == 225, r                       # opcodes >= 0x36 among the 256 slot words
-    assert 63 * 2 + 1 >= ABSTACK_BYTES, 'op 63 indexes past abStack_8c[44]'
+    assert r['size'] == declared == 228 <= SLOT, r          # fits the 0x400 read
+    assert r['words'] == 57, r
+    assert r['end_words_in_slot'] == 1 and r['first_end_offset'] == 224, r   # the last word ends the list
+    assert r['walk_words_from_slot0'] == 56, r
+    assert r['hi16_ffff_words'] == 1, r                      # the terminator
+    assert r['ops_ge_table'] == r['ops_in_slot'][63] == 1, r  # the terminator, read as an opcode
+    assert r['ops_in_slot'][0x1D] == 1, r                    # one palace word, like every list
     print('selfcheck ok', {k: v for k, v in r.items() if k != 'ops_in_slot'},
           'top ops in slot:', r['ops_in_slot'].most_common(3))
 
