@@ -42,6 +42,9 @@ Evidence, addresses and commands: [P8.4f](../../notes/P8.4f-battle-view-3d.md) (
   and surface (ground, castle, water, lava); large ones add a flash.
 - Craters lie on the ground triangles for 960 ticks and fade over 255 more.
 - Smoke rises from buildings below half durability, damaged weapons, muzzles and fire pots; dust from building sites.
+- Spells over a whole castle add one particle per tick: dust (earthquake), green haze (plague), sand (magic sand), and a grey
+  cloud (lightning, thunderstorm, a Statue destroyed by force). The rain spell has none
+  ([P8.4fn](../../notes/P8.4fn-spell-clouds.md)).
 - Night sky: 1023 stars that fade with the hour, and the moon.
 
 ## Port
@@ -61,5 +64,4 @@ Evidence, addresses and commands: [P8.4f](../../notes/P8.4f-battle-view-3d.md) (
   backdrop, and that the picture is not mirrored left to right.
 - Also unverified there: that trees tilt with the camera, the turning sense of aim and wind, the pace of the flags (the
   game counts drawn frames), and the blending of lit windows. The shadow's darkness by viewing angle is not ported.
-- In a match, flags, clouds, trees, ruins and the hour do not change yet, so no stars there (P8.4fm). Clouds of spells over a
-  castle are not drawn (P8.4fn).
+- In a match, flags, clouds, trees, ruins and the hour do not change yet, so no stars there (P8.4fm).
