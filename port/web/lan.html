@@ -27,6 +27,11 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   <div>3. New room <input type="text" id="room" value="castle" maxlength="32"> on level <select id="level" disabled></select>
     for <select id="seats"><option>2</option><option>3</option><option>4</option></select> players
     <button id="create" disabled>Create or join</button></div>
+  <div>Mode <select id="mode"><option value="0">Action</option><option value="1" selected>Schnellspiel</option><option value="2">Taktik</option><option value="3">Strategie</option></select>,
+    time limit <select id="minutes"><option value="0">none</option><option>10</option><option>15</option><option>30</option><option>45</option><option>60</option></select> minutes,
+    start gold <select id="gold"><option>500</option><option selected>1500</option><option>3000</option><option>10000</option></select></div>
+  <div>Computer castles <select id="computers"><option>0</option><option>1</option><option>2</option></select>
+    at level <select id="cpuLevel"></select></div>
   <div>or join a waiting room: <button id="refresh">List rooms</button> <span id="rooms"></span></div>
 </div>
 <div id="status">Choose the cpr folder and Ballerburg.exe.</div>
@@ -57,6 +62,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   import { NetClient } from '../src/net/client.js';
   import { LanPlayer } from '../src/net/lanPlayer.js';
   import { LanSim, lanCastles, lanDigest } from '../src/net/lanSim.js';
+  import { DEFAULT_SETUP, encodeSetup, parseSetup } from '../src/net/setup.js';
 
   const $ = (id) => document.getElementById(id);
   const canvas = $('view');
@@ -72,6 +78,10 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   let clock = 0;
 
   $('relay').value = location.protocol.startsWith('http') ? `ws://${location.host}` : 'ws://127.0.0.1:8787';
+  for (let l = 1; l <= 10; l++) $('cpuLevel').add(new Option(l, l, l === DEFAULT_SETUP.cpuLevel, l === DEFAULT_SETUP.cpuLevel));
+  const chosenSetup = () => Object.fromEntries(['mode', 'minutes', 'gold', 'computers', 'cpuLevel'].map((k) => [k, Number($(k).value)]));
+  const settingsText = (s) => `${$('mode').options[s.mode].text}, ${s.gold} gold`
+    + (s.minutes ? `, ${s.minutes} minutes` : '') + (s.computers ? `, ${s.computers} computer (level ${s.cpuLevel})` : '');
   for (const b of buildChoices()) $('buy').add(new Option(`${b.name}, ${b.cost} gold`, b.type));
 
   const say = (text) => { $('status').textContent = text; };
@@ -138,25 +148,26 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
       lister.receive(data);
       if (!lister.rooms) return;
       ws.close();
-      const open = lister.rooms.filter((r) => !r.running);
+      const open = lister.rooms.filter((r) => !r.running && parseSetup(r.setup));
       $('rooms').replaceChildren(...(open.length === 0 ? [new Text('none is waiting.')] : open.map((r) => {
         const button = document.createElement('button');
-        button.textContent = `${r.room}: ${r.level}, ${r.taken} of ${r.seats}`;
+        button.textContent = `${r.room}: ${r.level}, ${r.taken} of ${r.seats}, ${settingsText(parseSetup(r.setup))}`;
         button.disabled = !ready() || client !== null;
-        button.onclick = () => join(r.room, r.level, r.seats);
+        button.onclick = () => join(r.room, r.level, r.seats, parseSetup(r.setup));
         return button;
       })));
     }, () => {});
   });
 
-  $('create').addEventListener('click', () => join($('room').value, $('level').value, Number($('seats').value)));
+  $('create').addEventListener('click', () => join($('room').value, $('level').value, Number($('seats').value), chosenSetup()));
 
-  async function join(room, level, seats) {
+  async function join(room, level, seats, setup) {
     if (!ready() || client !== null) return;
     const pair = levels.find((l) => l.id === level);
-    const castles = pair && lanCastles(layoutDoc, levelNumber(level), seats);
+    const total = seats + setup.computers;
+    const castles = total <= 4 && pair && lanCastles(layoutDoc, levelNumber(level), total);
     if (!castles) {
-      say(`Your folder has no ${level} with ${seats} castles.`);
+      say(total > 4 ? 'At most 4 castles, people and computers together.' : `Your folder has no ${level} with ${total} castles.`);
       return;
     }
     $('create').disabled = true;
@@ -169,9 +180,9 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     say('Connecting ...');
     socket = connect((ws) => {
       client = new NetClient({ send: (d) => { if (ws.readyState === WebSocket.OPEN) ws.send(d); } },
-        (seed, n) => new LanSim(data, seed, n));
+        (seed, n) => new LanSim(data, seed, n, setup));
       player = new LanPlayer(client);
-      client.join(room, seats, level, lanDigest(data));
+      client.join(room, seats, level, lanDigest(data), encodeSetup(setup));
     }, receive, () => {
       if (!client?.sim?.sim.over && !client?.refused) say('Connection to the relay lost.');
       client = null;
@@ -271,17 +282,17 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
 
     const seconds = Math.floor(lan.sim.clock * TICK_SECONDS);
     $('hud').textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}. Gold ${mine().wealth.gold}. `
-      + lan.sim.castles.map((c, i) => `${i === client.seat ? 'You' : `Player ${i + 1}`} (${NAMES[i]}): `
+      + lan.sim.castles.map((c, i) => `${i === client.seat ? 'You' : lan.name(i)} (${NAMES[i]}): `
         + `${c.lost ? 'out' : `palace ${c.cells.find((k) => k?.type === PALACE_TYPE)?.durability ?? 0}`}`).join(', ');
     $('readout').textContent = `heading ${(aim.heading * 360 / 4096).toFixed(0)}°, power ${aim.power}`
       + (weapon ? `, weapon ${player.waiting.has(weapon.slot) ? 'turning' : weapon.refusal ?? 'ready'}` : '');
     $('weapon').disabled = !playing() || list.length === 0;
     $('fire').disabled = !playing() || !weapon || player.waiting.has(weapon.slot) || !['turning', undefined].includes(weapon.refusal);
-    $('buyBtn').disabled = !playing();
-    $('repair').disabled = !playing();
+    $('buyBtn').disabled = !playing() || lan.setup.mode === 0;
+    $('repair').disabled = !playing() || lan.setup.mode === 0;
     if (lan.sim.over) {
       $('result').textContent = (!mine().lost ? 'Your castle is standing: you win.'
-        : lan.sim.castles.every((c) => c.lost) ? 'All castles fell: a draw.' : 'Your castle fell: you lose.')
+        : lan.sim.castles.every((c) => c.lost) ? 'No castle is left: a draw.' : 'Your castle fell: you lose.')
         + ' Reload the page to play again.';
     }
   }

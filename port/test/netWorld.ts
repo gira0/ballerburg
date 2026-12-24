@@ -50,7 +50,7 @@ export class World<S extends LockstepSim = TestSim> {
     };
   }
 
-  add(seats: number, makeSim: SimFactory<S> = this.factory, level?: string, data?: string): Player<S> {
+  add(seats: number, makeSim: SimFactory<S> = this.factory, level?: string, data?: string, setup?: string): Player<S> {
     const up = this.link();
     const down = this.link();
     const connection = this.relay.connect(
@@ -75,7 +75,7 @@ export class World<S extends LockstepSim = TestSim> {
       },
     };
     this.players.push(player);
-    player.client.join('room', seats, level, data);
+    player.client.join('room', seats, level, data, setup);
     return player;
   }
 

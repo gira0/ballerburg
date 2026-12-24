@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import type { LayoutDoc } from '../src/castleLayout.js';
 import { LanPlayer } from '../src/net/lanPlayer.js';
 import { LanSim, lanCastles, lanDigest } from '../src/net/lanSim.js';
+import { DEFAULT_SETUP, encodeSetup, parseSetup } from '../src/net/setup.js';
 import { aimAt, weaponsOf } from '../src/play.js';
 import { box } from './boxFaces.js';
 import { testData } from './lanData.js';
@@ -129,4 +130,52 @@ test('castles of a level: the human slot of the record first, none when the leve
   assert.deepEqual(castles.map((c) => c.start.col), [2, 0, 1]);
   assert.equal(lanCastles(doc as unknown as LayoutDoc, 7, 4), undefined);
   assert.equal(lanCastles(doc as unknown as LayoutDoc, 8, 2), undefined);
+});
+
+test('match settings: canonical wire form, bad values refused', () => {
+  assert.deepEqual(parseSetup(encodeSetup(DEFAULT_SETUP)), DEFAULT_SETUP);
+  const bad = [undefined, '', '1,0,1500,0', '4,0,1500,0,5', '1,121,1500,0,5', '1,0,100001,0,5', '1,0,1500,3,5',
+    '1,0,1500,0,0', '1,0,1500,0,11', '01,0,1500,0,5'];
+  for (const text of bad) assert.equal(parseSetup(text), undefined, String(text));
+});
+
+test('a room with other settings is refused, and the list names them', () => {
+  const w = world();
+  const mine = encodeSetup({ ...DEFAULT_SETUP, computers: 1 });
+  const first = w.add(2, undefined, data.level, 'd', mine);
+  const other = w.add(2, undefined, data.level, 'd', encodeSetup(DEFAULT_SETUP));
+  w.run(() => other.client.refused !== undefined);
+  assert.equal(other.client.refused, 'match settings differ');
+  first.client.list();
+  w.run(() => first.client.rooms !== undefined);
+  assert.equal(first.client.rooms![0]!.setup, mine);
+});
+
+test('computer castles play, and every peer keeps the same hash', { timeout: 120_000 }, () => {
+  const setup = { ...DEFAULT_SETUP, computers: 2, cpuLevel: 8, gold: 3000 };
+  const w = new World((seed, seats) => new LanSim(data, seed, seats, setup));
+  for (let i = 0; i < 2; i++) w.add(2);
+  const acted = new Set<number>();
+  w.run(() => w.players.every((p) => p.client.ticks >= 4000), (p) => {
+    if (p !== w.players[0]) return;
+    for (const e of p.client.sim!.events.splice(0)) if ((e.kind === 'launch' || e.kind === 'built') && e.side >= 2) acted.add(e.side);
+  });
+  const [a, b] = w.players;
+  assert.deepEqual(a!.hashes.slice(0, 125), b!.hashes.slice(0, 125));
+  const { sim } = a!.client.sim!;
+  assert.deepEqual(sim.castles.map((c) => c.level), [0, 0, 8, 8]);
+  assert.deepEqual([...acted].sort(), [2, 3]);
+  assert.equal(a!.client.sim!.name(2), 'Computer 3');
+});
+
+test('Action has no gold, and the time limit puts every castle out', () => {
+  const action = new LanSim(data, 1, 2, { ...DEFAULT_SETUP, mode: 0 });
+  assert.deepEqual(action.sim.castles.map((c) => c.wealth.gold), [0, 0]);
+  const rich = new LanSim(data, 1, 2, { ...DEFAULT_SETUP, gold: 3000, minutes: 1 });
+  assert.deepEqual(rich.sim.castles.map((c) => c.wealth.gold), [3000, 3000]);
+  for (let i = 0; i < 900; i++) rich.tick();
+  assert.equal(rich.sim.over, false);
+  for (let i = 0; i < 200; i++) rich.tick();
+  assert.equal(rich.sim.over, true);
+  assert.ok(rich.sim.castles.every((c) => c.lost));
 });
