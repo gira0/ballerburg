@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { test } from 'node:test';
+import { directDamage } from '../src/damage.js';
+import {
+  BALLS, BALL_DELAY, BLOCK_TOP, ELEVATION_RANGE, FIRST_WEAPON, LAST_WEAPON, MUZZLE, PLAN_PERIOD, RELOAD, SHOT_COST,
+  SHOT_GOLD_SHARE, SPREAD, WEAPON_COST,
+} from '../src/sim/tables.js';
+
+const exe = `${fileURLToPath(new URL('../../../', import.meta.url))}extracted/exe/Ballerburg.exe`;
+
+test('the weapon tables equal the EXE', { skip: !existsSync(exe) }, () => {
+  const file = readFileSync(exe);
+  const view = new DataView(file.buffer, file.byteOffset, file.length);
+  const pe = view.getUint32(0x3c, true);
+  const sections = pe + 24 + view.getUint16(pe + 20, true);
+  const at = (va: number): number => {
+    for (let s = sections; ; s += 40) {
+      const start = 0x400000 + view.getUint32(s + 12, true);
+      if (va >= start && va < start + view.getUint32(s + 16, true)) return va - start + view.getUint32(s + 20, true);
+    }
+  };
+  const byte = (va: number): number => view.getUint8(at(va));
+  const word = (va: number): number => view.getInt16(at(va), true);
+  const weapons = Array.from({ length: LAST_WEAPON - FIRST_WEAPON + 1 }, (_, i) => FIRST_WEAPON + i);
+  assert.deepEqual([...SHOT_COST], weapons.map((t) => word(0x534fc4 + 2 * t)), 'gold per shot');
+  assert.deepEqual([...WEAPON_COST], weapons.map((t) => word(0x534f88 + 2 * t)), 'gold per weapon');
+  assert.deepEqual([...RELOAD], weapons.map((t) => byte(0x535192 + t)), 'reload');
+  assert.deepEqual([...BALL_DELAY], weapons.map((t) => byte(0x5351b6 + t)), 'delay');
+  assert.deepEqual([...BALLS], weapons.map((t) => byte(0x5351ee + t)), 'balls');
+  assert.deepEqual([...SPREAD], weapons.map((t) => byte(0x5352b2 + t)), 'spread');
+  assert.deepEqual(ELEVATION_RANGE.map((r) => [...r]), weapons.map((t) => [byte(0x535268 + 2 * t), byte(0x535269 + 2 * t)]));
+  assert.deepEqual(MUZZLE.map((r) => [...r]), weapons.map((t) => [word(0x534eb0 + 4 * t), word(0x534eb2 + 4 * t)]));
+  assert.deepEqual([...BLOCK_TOP], BLOCK_TOP.map((_, t) => word(0x534f18 + 2 * t)));
+  assert.deepEqual(PLAN_PERIOD.slice(1), PLAN_PERIOD.slice(1).map((_, i) => byte(0x519295 + 2 * i)));
+  assert.deepEqual([...SHOT_GOLD_SHARE], SHOT_GOLD_SHARE.map((_, k) => byte(0x5354d7 + 20 * k)));
+  for (let hit = 0; hit < 25; hit++) assert.equal(directDamage(hit), byte(0x5356f7 + 10 * hit), `damage of hit type ${hit}`);
+});

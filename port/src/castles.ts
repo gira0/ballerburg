@@ -8,7 +8,9 @@
 // Verified frame (notes/P8.5ea-castle-anchors.md): on the castle rectangles the terrain height is flat under
 // (x, z) = (rect x, rect y) for 102 of 112 castles, against 22 under (x, -y).
 import { CELL } from './collision.js';
-import { VIEW_CENTRE } from './match.js';
+
+/** Column or row of a view cell whose origin is the level's centre (view cell 64 = world 0). */
+export const VIEW_CENTRE = 64;
 
 export interface CastleEntry {
   readonly player: number;
