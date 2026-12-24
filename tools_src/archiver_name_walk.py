@@ -17,6 +17,7 @@ name with the off/size that FOLLOWS it. The two readings differ by one record: t
 name k the off/size written before it, which the extractor lists under name k-1.
 
 This tool walks the pages in the DLL order and checks:
+  - the unit chain gives 25 name pages with 2269 records (P2.2l),
   - every unit's walk count equals its count word (the DLL's own rule),
   - the header table walk ends at 0x1020,
   - for each Level record, the loader's read size for its name equals the declared size A of the
@@ -64,9 +65,8 @@ def walk_unit(d, unit, count, limit):
 
 
 def dll_pairs(d):
-    """Per name page (and the flat page), the DLL-order records and a per-page verdict."""
+    """Per name page, the DLL-order records and a per-page verdict."""
     pages = [p['off'] for p in c._cpr_locate().name_pages(d)]
-    pages.append(c.FLAT_PAGE)
     out = []
     for p in pages:
         cap, used, cnt = struct.unpack_from('<III', d, p)
@@ -104,12 +104,14 @@ def main(argv):
     links = level_links(pages, d)
     match = [x for x in links if np_.LOADER_SIZE[x[1]] == x[3]]
     print(f'header table: walked {len(hrecs)} of {hcnt}, ends at {hend:#x}; ok={hok}')
-    print(f'name units (22 pages + flat page): walk count == count word on {good} of {len(pages)}')
+    print(f'name units ({len(pages)} pages): walk count == count word on {good} of {len(pages)}')
     print(f'Level records with DLL-order off: {len(links)}; loader size = declared A: {len(match)}')
     if selfcheck:
         assert len(hrecs) == 113 and hok and hend == HEADER_FIRST_BODY, (len(hrecs), hex(hend))
         assert struct.unpack_from('<I', d, 0x30)[0] == HEADER_FIRST_BODY
         assert hrecs[0]['name'] == 'Data\\ml_phrasen.dat' and hrecs[0]['off'] == 4128
+        assert len(pages) == 25, len(pages)   # P2.2l: 22 + 0x8489620 + 0x1776400 + 0x2ab9ee0
+        assert sum(p['walked'] for p in pages) == 2269
         assert good == len(pages), [hex(p['page']) for p in pages if not p['ok']]
         flat = next(p for p in pages if p['page'] == c.FLAT_PAGE)
         assert flat['walked'] == c.FLAT_RECS and flat['ok']
@@ -122,7 +124,7 @@ def main(argv):
         assert by['Level\\Level27.tre'][3] == 0x3000
         jpg = next(r for pg in pages for r in pg['recs'] if r['name'] == 'Level\\Level27.jpg')
         assert d[jpg['off']:jpg['off'] + 3] == b'\xff\xd8\xff', hex(jpg['off'])
-        print('selfcheck ok: header 113 ends at 0x1020; 23 of 23 units walk to their count; 140 of 140 Level links; '
+        print('selfcheck ok: header 113 ends at 0x1020; 25 of 25 units walk to their count; 140 of 140 Level links; '
               'Level08.him, Level07.pln, Level27.tre and Level27.jpg resolve')
     return 0
 

@@ -37,7 +37,7 @@ import image_formats  # noqa: E402
 EXPECT = {
     'cpr_entries': 2195,                 # Main.cpr 2195 entries (lz 1054, chain 897, jpeg 231, wav 13)
     'autodata_entries': 3,               # AutoData.cpr raw bodies (BMP, XML, Lua)
-    'image_items': 2195 + 186,           # every entry and raw slice of Main.cpr, as image_formats sees it (P2.2k: 186 raw)
+    'image_items': 2195 + 187,           # every entry and raw slice of Main.cpr, as image_formats sees it (P2.2l: 187 raw)
     'image_ok': {'tga': 428, 'jpeg': 231, 'bmp': 31},
     'image_failed': 0,
 }
