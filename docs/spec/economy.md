@@ -1,9 +1,12 @@
 # Economy and building
 
 ## Verified
-- Money is gold: one signed int32 per player at 0x237f420 + p * 0x160c, the number on the HUD. The dword at 0x237f428
+- Money is gold: one signed int32 per player at 0x237f420 + p * 0x160c. The HUD shows it plus the dword at 0x237f428 (0x4514fe). That dword
   is not a second purse: an order subtracts its price there and the payment adds it back, so it is 0 or negative and
-  gold + that dword is what can still be spent ([P7.6](../../notes/P7.6-economy-played-match.md), runtime).
+  the sum is what can still be spent ([P7.6](../../notes/P7.6-economy-played-match.md), runtime).
+- A person pays for a building, weapon, research or spell when it starts, one tick after the order (0x408271, 0x40895a, 0x409b3f,
+  0x40b07c); repairs and shots are paid with the order. The port does the same (`wealth.account`,
+  [P8.3s](../../notes/P8.3s-whole-tick-comparison.md)).
 - Costs are int16 values at 0x534f88, indexed by id. Building type, queued id and cost index are the same number
   ([P4.6b](../../notes/P4.6b-cost-id-type-map.md), [P4.6e](../../notes/P4.6e-object-type-cost-link.md)).
 - Building ids and costs ([P4.6f](../../notes/P4.6f-object-type-names.md)):
@@ -33,6 +36,11 @@
   whole spendable sum goes when it is short. The port rule is `port/src/repair.ts` (tested in `port/test/repair.test.ts`).
 - A repair is paid at once and gives one point per 16 ticks, the Palast one per 8 ticks (0x406af0, 0x40a0f0). A building site
   and a cell under repair refuse it.
+- With a finished Steinmetz a person's castle also repairs by itself: every 64 ticks (tick & 63 == 3) 0x426fa0 picks one damaged
+  building by price, weapon on it and priority, and spends only what is above a reserve, 500 gold at the start (0 in Action).
+  Priorities, threshold and reserve are 0x237f434 to 0x237f441; HotSeat switches it off. Checked in an emulator and against the
+  11 repairs of the captured match ([P8.3s](../../notes/P8.3s-whole-tick-comparison.md)). Port: `port/src/sim/autoRepair.ts`,
+  still without the buttons that change the settings (0x45ef57 to 0x45f02c).
 - The build menu stores the id and the buy handler queues it
   ([P4.6j](../../notes/P4.6j-menu-to-placement.md)).
 - Research (Waffenausbau) uses cost ids 106 to 109, not 14 and 23 (108 from
