@@ -3,16 +3,16 @@
 //   turns.ts     the HotSeat turn gate: chapter 5 above level 8 (P4.5k). All other matches run in real time
 //   modes        Freies Spiel (P8.3n; notes/P8.3n-free-play-mode-gates.md, from P4.13 and P4.13a), optional:
 //     - Action (0) has no economy: gold stays 0, nothing is built or repaired, and a castle without weapons loses;
-//     - the default time limit per castle is the mode's minutes (10 / 15 / 45 / 60; P4.13 section 4);
-//     - the weapon factor (n + 1) / 2 is defined for the other modes (see weaponFactor for the manual conflict);
-//     - the allowance bytes of FUN_00480e50 are listed per mode with their meaning left unnamed (P4.13 section 3a).
+//     - the minutes of a mode are a par time for the score, not a limit (notes/P4.13-mode-start-sets.md).
+//   campaign/    the level that is played, when there is one: its start values, goals and stages (setup.ts)
 // No game bytes are copied here: tables are passed in by the caller.
 
+import { FREE_CHAPTER_LEVELS } from './campaign/freePlay.js';
 import type { CollisionTables } from './collision.js';
 import type { ShotTables } from './shotPhysics.js';
 import { giveOrder, type Refusal } from './sim/orders.js';
 import { createSim, tickSim } from './sim/sim.js';
-import { TYPE_PALACE, type CastleSetup, type Sim } from './sim/state.js';
+import { TYPE_PALACE, type CastleSetup, type Sim, type SimRules } from './sim/state.js';
 import { SLOTS, stepTurn, turnsEnabled, type TurnState } from './turns.js';
 
 export { VIEW_CENTRE } from './castles.js';
@@ -20,47 +20,18 @@ export { VIEW_CENTRE } from './castles.js';
 /** Cell type of the palace (P4.5h, ballerburg-palace-cell-writer). Losing it ends the side's round. */
 export const PALACE_TYPE = TYPE_PALACE;
 
-/** Most buildings of a castle (0x2399978). UNVERIFIED for single modes: the size of the game's cell list. */
+/** Most buildings of a castle in a match without a level record, which has its own number: the size of the cell list. */
 export const BUILDING_LIMIT = 200;
 
 /** Freie Spiel mode index (DAT_02378ca2, P4.13 section 1). Frei has no plain index yet, so it is not here. */
 export const FREE_MODE = { action: 0, schnell: 1, taktik: 2, strategie: 3 } as const;
 export type FreeMode = (typeof FREE_MODE)[keyof typeof FREE_MODE];
 
-export interface ModeRules {
-  readonly name: string;
-  /** Time limit used when a side has none, in minutes (FUN_004283b0 threshold, P4.13 section 4). */
-  readonly limitMinutes: number;
-  /** False in Action: no income, no build or repair, cash stays 0 (P4.13 section 2, P4.6h). */
-  readonly economy: boolean;
-  /** Allowance bytes written by FUN_00480e50 (P4.13 section 3a): fixed entries only, index -> value. Meaning unnamed. */
-  readonly allowance: Readonly<Record<number, number>>;
-}
-
-/** Mode rules by index. Values are the ones read from the EXE (notes/P4.13-freie-spiel-modes.md). */
-export const FREE_MODE_RULES: readonly ModeRules[] = [
-  { name: 'Action', limitMinutes: 10, economy: false, allowance: { 0x25: 8, 0x27: 2, 0x29: 2, 0x2b: 1 } },
-  { name: 'Schnellspiel', limitMinutes: 15, economy: true, allowance: { 0x25: 8, 0x27: 2, 0x29: 2, 0x2b: 1 } },
-  { name: 'Taktik', limitMinutes: 45, economy: true, allowance: { 0x25: 6, 0x29: 1 } },
-  { name: 'Strategie', limitMinutes: 60, economy: true, allowance: { 0x25: 3, 0x29: 1 } },
-];
-
 /** The rules of a mode index. Throws for an index that is not one of the four named modes. */
-export function modeRules(mode: number): ModeRules {
-  const rules = Number.isInteger(mode) ? FREE_MODE_RULES[mode] : undefined;
+export function modeRules(mode: number): (typeof FREE_CHAPTER_LEVELS)[number] {
+  const rules = Number.isInteger(mode) ? FREE_CHAPTER_LEVELS[mode] : undefined;
   if (rules === undefined) throw new RangeError('Freie Spiel mode must be 0..3');
   return rules;
-}
-
-/**
- * Weapon amount factor for `enemies` opponents (FUN_0042a080, P4.13 section 3b): 1 in Action, (n + 1) / 2 otherwise.
- * The code applies it to every non-Action mode; the manual states it for Schnellspiel only. This is UNVERIFIED at
- * run time and is the open check in P8.3na.
- */
-export function weaponFactor(mode: number, enemies: number): number {
-  modeRules(mode);
-  if (!Number.isInteger(enemies) || enemies < 1 || enemies > 3) throw new RangeError('1..3 enemies');
-  return mode === FREE_MODE.action ? 1 : (enemies + 1) / 2;
 }
 
 export interface MatchConfig {
@@ -70,11 +41,13 @@ export interface MatchConfig {
   shots: ShotTables;
   /** 33..40 (aim.ts matchGravity). */
   gravity: number;
-  /** One per side. A castle without `limitMinutes` gets the limit of the mode. */
+  /** One per side. */
   castles: readonly CastleSetup[];
   seed: number;
   /** Freie Spiel mode index (FREE_MODE). Undefined means no mode gates. */
   mode?: number;
+  /** Rules of a chosen level (campaign/setup.ts). Without them the mode decides. */
+  rules?: SimRules;
 }
 
 export interface Match {
@@ -89,18 +62,13 @@ export interface Match {
 export function newMatch(cfg: MatchConfig): Match {
   const { castles, chapter, level, terrain, shots, gravity, mode } = cfg;
   if (castles.length < 1 || castles.length > SLOTS) throw new RangeError('1..4 sides');
-  const rules = mode === undefined ? undefined : modeRules(mode);
-  const economy = rules?.economy ?? true;
-  const setups = castles.map((c) => ({
-    ...c,
-    gold: economy ? c.gold : 0,
-    limitMinutes: c.limitMinutes ?? rules?.limitMinutes ?? 0,
-  }));
+  const action = cfg.rules?.action ?? (mode !== undefined && modeRules(mode).mode === FREE_MODE.action);
+  const setups = action ? castles.map((c) => ({ ...c, gold: 0 })) : castles;
   return {
     chapter,
     level,
     mode,
-    sim: createSim(setups, { terrain, shots, gravity, rules: { action: !economy, buildingLimit: BUILDING_LIMIT } }, cfg.seed),
+    sim: createSim(setups, { terrain, shots, gravity, rules: cfg.rules ?? { action, buildingLimit: BUILDING_LIMIT } }, cfg.seed),
     turn: { turn: 0, current: 0, alive: Array.from({ length: SLOTS }, (_, k) => k < castles.length) },
   };
 }

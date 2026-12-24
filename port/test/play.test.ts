@@ -76,7 +76,7 @@ test('the same seed and orders give the same match; the computer castle fires to
   const [a, b] = [play(), play()];
   assert.deepEqual(status(a), status(b));
   assert.deepEqual(freshEvents(a), freshEvents(b));
-  assert.ok(a.fired[CPU] > 0);
+  assert.ok(a.fired[CPU]! > 0);
 });
 
 test('a scripted player fires at the CPU palace until a castle falls', () => {
