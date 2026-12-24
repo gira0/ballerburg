@@ -419,7 +419,7 @@ buttons to adjust, then tap Fire.</p>
   function weaponText(w) {
     if (!w) return 'No weapon.';
     const seconds = Math.ceil(w.reload * TICK_SECONDS);
-    const state = { reloading: seconds > 0 ? `reloading, ${seconds} s` : 'firing', turning: 'turning', gold: 'too little gold', 'too early': 'too early to attack' };
+    const state = { reloading: seconds > 0 ? `reloading, ${seconds} s` : 'firing', turning: 'turning', gold: 'too little gold', 'too early': 'too early to attack', night: 'silent at night' };
     return `${w.name}: ${game.waiting.has(w.slot) ? 'turning' : state[w.refusal === 'turning' ? undefined : w.refusal] ?? 'ready'}.`;
   }
 

@@ -6,6 +6,7 @@ import { cdiv } from '../shotPhysics.js';
 import { fullDurability } from '../damage.js';
 import { buildingCost } from '../economy.js';
 import { GRID_COLS } from '../removal.js';
+import { buildersSleep } from './daytime.js';
 import { orderRepair, spendable } from './orders.js';
 import { CELL_REPAIRING, count, isComputer, type Sim, type SimCastle, type SimCell } from './state.js';
 import { WEAPON_COST, of } from './tables.js';
@@ -45,7 +46,8 @@ function rate(castle: SimCastle, cell: SimCell): { score: number; price: number 
 function repairOne(sim: Sim, owner: number): void {
   const castle = sim.castles[owner]!;
   const budget = spendable(castle) - 100 * castle.autoRepair.keep;
-  if (budget <= 0 || count(castle, TYPE_MASON) === 0 || sim.clock >> 4 > castle.rules.repairMinutes * 60) return;
+  if (budget <= 0 || count(castle, TYPE_MASON) === 0 || sim.clock >> 4 > castle.rules.repairMinutes * 60
+    || buildersSleep(sim, owner)) return;
   let best: { index: number; score: number; price: number } | undefined;
   for (const index of castle.cellOrder) {
     const rated = rate(castle, castle.cells[index]!);
