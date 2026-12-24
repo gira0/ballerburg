@@ -6,6 +6,7 @@ import type { LevelRecord } from '../campaign/levelRecord.js';
 import { direction } from '../direction.js';
 import { PEOPLE_PER_FARM } from '../removalLosses.js';
 import { SINE } from '../shotPhysics.js';
+import { SPELL } from '../spells.js';
 import { withoutZeppelin, type CastleRules } from './cpuState.js';
 import { TYPE_FARM, TYPE_PALACE, TYPE_TREASURY, cellCentre, count, type Sim, type SimCastle } from './state.js';
 import { FIRST_WEAPON, isWeapon } from './tables.js';
@@ -22,8 +23,10 @@ const GROWTH_MASK = 0xff;
 /** One gift of gold (0x407400), and the unit of the level record's debts (0x414a94). */
 export const GIFT_GOLD = 1000;
 const DEBT_UNIT = 100;
-/** Unit of the record's time before the first spell (0x41591e). */
-const SPELL_START_SECONDS = 10;
+/** Unit of the record's time before the first shot or spell (0x42437a, 0x415941). */
+const ATTACK_START_SECONDS = 10;
+/** Regen: every level allows it, whatever its record says (0x4a0982). */
+const RAIN_BIT = 1 << (SPELL.RAIN - 0x6e);
 /** A transporter walks this far per tick, and has arrived this close to its goal (0x41496a, 0x4148ef). */
 const WALK = 40;
 const ARRIVED = 100;
@@ -96,8 +99,8 @@ function rulesOf(sim: Sim, rec: LevelRecord, { side }: SimCastle): CastleRules {
     wallMinutes: rec.wallMinutes,
     buildMinutes: rec.buildMinutes,
     repairMinutes: rec.repairMinutes,
-    spellStart: rec.spellStart[side]!,
-    spellMinutes: rec.spellMinutes,
+    spellStart: rec.attackStart[side]!,
+    spellMinutes: rec.truceMinutes,
     attack: castles(rec.attack[side]!),
     enemies: castles(rec.enemies[side]!),
     chooseMinutes: rec.chooseMinutes,
@@ -112,6 +115,10 @@ export function applyLevel(sim: Sim): void {
   const rec = levelNow(sim);
   if (rec === undefined) return;
   sim.owed = rec.owed.map((row) => [...row]);
+  sim.truce = rec.truceMinutes;
+  // Only the strength byte counts again at a new stage: the wind itself is drawn once, when the match starts.
+  sim.magic.weather.sky = rec.wind.strength;
+  sim.magic.weather.normalSky = rec.wind.strength;
   for (const [i, castle] of sim.castles.entries()) {
     const { side } = castle;
     castle.team = rec.team[side]!;
@@ -121,8 +128,8 @@ export function applyLevel(sim: Sim): void {
     player.queen = rec.queen[side]!;
     player.incomeRate = castle.income;
     player.baseIncomeRate = castle.income;
-    sim.magic.allowed[i] = rec.spellsAllowed[side]!;
-    sim.magic.delay[i] = rec.spellStart[side]! * SPELL_START_SECONDS;
+    sim.magic.allowed[i] = rec.spellsAllowed[side]! | RAIN_BIT;
+    sim.magic.delay[i] = rec.attackStart[side]! * ATTACK_START_SECONDS;
   }
 }
 

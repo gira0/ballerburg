@@ -140,10 +140,11 @@ export function newGame(
 
 /** A match on a level chosen in the menu. The human is castle 0; the anchor of the CPU is the first enemy's palace. */
 export function newLevelGame(
-  terrain: CollisionTables, shots: ShotTables, seed: number, plan: LevelPlan, wind: WindSetting = NO_WIND,
+  terrain: CollisionTables, shots: ShotTables, seed: number, plan: LevelPlan,
 ): Game {
   const { goals } = plan.rules;
-  const { human, team } = goals.records[0]!;
+  // The wind of the first stage blows for the whole match (0x40deaa).
+  const { human, team, wind } = goals.records[0]!;
   const enemy = plan.castles.find((c) => team[c.side!] !== team[human]) ?? plan.castles[1]!;
   return {
     terrain,
@@ -309,7 +310,7 @@ const REASONS: Readonly<Record<Refusal | 'turn', string>> = {
   power: 'The power must be 1 to 255.', known: 'That is known already.', rain: 'Gunpowder does not fire in the rain.',
   'no tower': 'You need a Magierturm.', resting: 'Your magician is resting.', researching: 'Your magician is researching.',
   unlearnt: 'Your magician has not learnt that spell.', 'wrong queen': 'Only another queen grants that spell.',
-  'bad target': 'Choose an enemy castle.', 'too early': 'It is too early for magic.',
+  'bad target': 'Choose an enemy castle.', 'too early': 'It is too early to attack.',
   'not offered': 'The magician cannot learn that now.', 'nothing to learn': 'There is nothing left to learn.',
 };
 
