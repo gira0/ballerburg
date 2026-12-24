@@ -9,6 +9,7 @@ const STAGE_NAMES = 0x51a8c8; // char* per level: name of the backdrop model and
 const CORNERS = 0x52a9c0; // 8 records of 8 u32: texture corner per cell corner (FUN_00480370)
 const DAMAGE_STAGES = 0x52f750; // 2 x i32 per type 0..33: first damaged model, number of damaged models (FUN_00464490)
 const RISE_HEIGHTS = 0x51d7a8; // float per type 0..33: how far a building starts below the ground (0x464490)
+const FARTHEST = 0x536410; // byte per level and castle: greatest distance of the castle view (P8.4i)
 const RELOADS = 0x535192; // byte per type: reload time in 16 ticks (FUN_0044f2a0)
 const LIGHT_KEYS = 0x51a6c8; // 8 records of 10 u32: the light over the day (FUN_0044d500)
 
@@ -53,6 +54,8 @@ export interface RenderTables {
   readonly riseHeights: readonly number[];
   /** Ticks from a shot to the next, per type. */
   readonly reloads: readonly number[];
+  /** Greatest distance of the castle view, per level and castle, in render units. */
+  readonly farthest: readonly (readonly number[])[];
 }
 
 export class ExeError extends Error {}
@@ -89,11 +92,13 @@ export function readRenderTables(exe: Uint8Array): RenderTables {
     damageStages: range(CELL_TYPES, (t) => u32(DAMAGE_STAGES + 8 * t + 4)),
     riseHeights: range(CELL_TYPES, (t) => v.getFloat32(RISE_HEIGHTS + 4 * t - BASE, true)),
     reloads: range(TYPES, (t) => 16 * exe[RELOADS + t - BASE]!),
+    farthest: range(LEVELS, (lv) => range(4, (p) => exe[FARTHEST + 4 * lv + p - BASE]!)),
   };
   const ok = tables.stages.every((s) => /^b_\w+$/.test(s))
     && tables.startCells.flat().every((c) => c.type >= 0 && c.type <= 3)
     && tables.corners.flat().every((c) => c === 0 || c === 1)
     && tables.damageStages.every((n) => n === 0 || n === 3 || n === 4)
+    && tables.farthest.flat().every((d) => d >= 60)
     && tables.riseHeights.every((h) => h >= 0 && h <= 30)
     && tables.lightKeys.reduce((sum, k) => sum + k.duration, 0) === DAY;
   if (!ok) throw new ExeError('not the expected Ballerburg.exe (tables differ)');

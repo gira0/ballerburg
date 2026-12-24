@@ -44,7 +44,10 @@ Evidence: [notes/P5.1-ui-layout.md](../../notes/P5.1-ui-layout.md). Numbers: `py
 - After the match a table shows the score, the values behind it and the par time ([P8.5ff](../../notes/P8.5fe-score-and-transporter.md)). The game's own
   result screen is not rebuilt.
 - With a mouse and a large enough window the match shows the game's own battle screen, drawn from the player's files
-  ([notes/P8.4fh](../../notes/P8.4fh-battle-screen.md)). The plain panel stays for touch and small windows. Both have magic
+  ([notes/P8.4fh](../../notes/P8.4fh-battle-screen.md)), with the game's fonts, frames, map and gauge colours, compass, countdown and
+  message log ([notes/P8.4fi](../../notes/P8.4fi-battle-screen-look.md)). The plain panel stays for touch and small windows. Both have magic
   and research menus with the rows of the game's menus ([P8.3rd](../../notes/P8.3rd-magic-and-research-menus.md)).
+- While an advisor speaks, their film plays in the compass, on top of its markers and arrow, from the player's own `.sks` files
+  ([notes/P8.4j](../../notes/P8.4j-talking-heads.md)). The plain panel has no compass and shows none.
 - **Weapon view:** left and right turn by half a degree; up and down change the power, or the angle for weapon types 0x2b
   and 0x2c.

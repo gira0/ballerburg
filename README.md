@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**511 / 553 tasks done (92%)** `████████████████████████████░░`
+**515 / 557 tasks done (92%)** `████████████████████████████░░`
 
 **Game functions with an explained role: 1034 of 1034 (100.0%)** `██████████████████████████████`
 
@@ -21,7 +21,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 | P5 UI & content | `████████████████████` | 27/27 |
 | P6 Networking & side programs | `████████████████░░░░` | 18/22 |
 | P7 Dynamic verification | `████████████████████` | 11/11 |
-| P8 Port | `█████████████████░░░` | 155/178 |
+| P8 Port | `█████████████████░░░` | 159/182 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -560,13 +560,17 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ⬜ `P8.4ff` Compare the 3D view with frames of the running game: mirror direction of shiny parts, backdrop and cloud order, picture handedness
 - ✅ `P8.4fg` 3D match: the game's own shots and impacts (ball, arrow and rocket models, smoke, fire, explosions) in place of plain marks
 - ✅ `P8.4fh` 3D match: the game's battle screen (panels and buttons of docs/spec/ui.md) in place of the plain HTML panel
-- ⬜ `P8.4fi` 3D match battle screen: the game's bitmap fonts, window frames, build window with preview, countdown badge and message log
+- ✅ `P8.4fi` 3D match battle screen: the game's bitmap fonts, window frames, map and gauge colours, compass, countdown badge and message log
 - ⬜ `P8.4fj` Compare the port's battle screen with the running game: right counter, dials, compass and wind arrow sense, map colours
 - ✅ `P8.4fl` 3D view: smoke, dust and fire-pot particles (FUN_00464490, FUN_0044f2a0), craters (FUN_00430a80), stars at night (0x21d613c)
 - ✅ `P8.4fm` 3D match: flags, sails, clouds, burnt trees, ruins and night from the match state (motion.ts, burnTrees, CastleItem.destroyed)
 - ✅ `P8.4fn` 3D view: clouds of spells over a whole castle (plague, rain and grey cloud, castle fields +0x159c..+0x15a2)
+- ⬜ `P8.4fp` Battle screen rest: message sound, turn clock badge, original contents of the support and options windows, zeppelin target on the second map
 - ✅ `P8.4g` Play the intro, campaign and weapon videos in the port
 - ✅ `P8.4ga` Movie list of the Extras menu in the port (clips already converted by P8.4g)
+- ✅ `P8.4i` 3D match: the original's camera for castle, weapon, zeppelin, opponent, placing and impact views, checked against the emulated camera code
+- ⬜ `P8.4ia` Compare the camera views with the running game; ghost view, impact view timer
+- ✅ `P8.4j` Talking heads in the compass while an advisor speaks
 - ⬜ `P8.5` Single-player playable end to end; accept only with golden vectors green plus a headless smoke test that plays a full match
 - ✅ `P8.5a` Port: draw one level in the browser from the user's own converted .hmm data
 - ✅ `P8.5b` Port page: mouse or key input on the drawn level, no game art (follow-up to P8.5a)
@@ -606,7 +610,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P8.6ae` Multiplayer: mode, time limit and start values of a network match, computer players
 - ✅ `P8.6af` Multiplayer: 3D view and sound in the network match
 - ✅ `P8.6ag` Multiplayer: chat in lobby and match, and a room survives a relay restart
-- 🟨 `P8.6ah` Multiplayer: a seat survives a closed tab or a restarted browser
+- ✅ `P8.6ah` Multiplayer: a seat survives a closed tab or a restarted browser
 - ⬜ `P8.7` Web build, input for touch, packaging
 - ✅ `P8.7a` Web build loads the user's own converted assets from a chosen folder
 - ✅ `P8.7aa` Level picker uses the loader's names (one-step shift, P2.4e) in the web page

@@ -11,7 +11,7 @@ import { isWeapon } from '../sim/tables.js';
 import { allowance, limitBits, moneyFactor, msvcRand, plateauIndex, plateauWords, thinPlateau, type Mode, type Slot } from './freePlay.js';
 import { FREE_CHAPTER, TUTORIAL_CHAPTER } from './goals.js';
 import { ownAllowance, ownMode, ownQuery, ownRecord, parseOwn, type OwnRules } from './ownRules.js';
-import { NO_PLATEAU, PALACE_BIT, SIDES, parseLevelRecord, type LevelRecord } from './levelRecord.js';
+import { FREE_CREST, NO_PLATEAU, PALACE_BIT, SIDES, parseLevelRecord, type LevelRecord } from './levelRecord.js';
 import { recordName, stageCount, type Mission } from './missions.js';
 import { freeRecordFile, missionFiles, plateauFile } from './userRecords.js';
 
@@ -188,6 +188,8 @@ async function planFree(choice: Extract<Choice, { kind: 'free' }>, source: Level
     ...base,
     map, human, gravity, present, plateau: lists,
     queen: queens,
+    // In the order the slots were drawn, the human first (0x42a1d9).
+    crest: per((side) => FREE_CREST + Math.max(0, slots.indexOf(side))),
     cpuLevel: per((side) => (side === human || !present[side] ? 0 : cpuLevel)),
     team: per((side) => (side === human ? 0 : 1)),
     // These masks are empty in the records (inferred: the game fills them from the teams).

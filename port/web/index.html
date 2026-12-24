@@ -105,9 +105,10 @@
   body.hud #stage { height: 100dvh; margin: 0; overflow: hidden; }
   body.hud #view, body.hud #news, body.hud .panel:not(.menu):not(#sound):not(#chosenLevel):not(#score), body.hud #hud, body.hud #readout { display: none; }
   body.hud #views { right: auto; max-width: 18rem; }
+  body.hud #weaponLook, body.hud #hitLook { display: none; }
   body.hud .menu { bottom: 16rem; max-height: calc(100dvh - 18rem); right: 15rem; }
   .gamehud { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; z-index: 1; user-select: none; -webkit-user-select: none;
-    font: 600 15px system-ui, sans-serif; color: #ffeb9b; text-shadow: 1px 1px 0 #000, 0 0 3px #000; }
+    color: #ffeb9b; }
   .gamehud div, .gamehud canvas, .gamehud button { position: absolute; }
   .gamehud .group { left: 0; top: 0; width: 0; height: 0; }
   .gamehud .top { left: calc(50% - 512px); }
@@ -115,35 +116,25 @@
   .gamehud .compass { left: calc(100% - 1024px); }
   .gamehud .right { left: calc(100% - 26px); width: 207px; transition: left 0.4s; pointer-events: auto; top: calc(100% - 768px); }
   .gamehud .right:hover, .gamehud .right:focus-within { left: calc(100% - 208px); }
-  .gamehud .right:not(:hover, :focus-within) button { color: transparent; text-shadow: none; }
+  .gamehud .right:not(:hover, :focus-within) canvas, .gamehud .right button:disabled canvas { visibility: hidden; }
   .gamehud .left { left: -182px; top: calc(100% - 768px); transition: left 0.4s; pointer-events: auto; }
   .gamehud .left:hover, .gamehud .left:focus-within, .gamehud .left.open { left: 0; }
   .gamehud .stone { left: 0; top: calc(100% - 224px); width: 100%; height: 224px; background-position: center 0; pointer-events: auto; }
   .gamehud .bottom > div, .gamehud .bottom > div > div { pointer-events: none; }
-  .gamehud .text { white-space: nowrap; line-height: 20px; }
-  .gamehud .text.centre { transform: translateX(-50%); }
-  .gamehud button { margin: 0; padding: 0; border: 0; background-color: transparent; background-repeat: no-repeat; color: inherit; font: inherit;
-    text-shadow: inherit; pointer-events: auto; cursor: pointer; }
+  .gamehud .line { pointer-events: none; }
+  .gamehud .line.over, .gamehud button:enabled:hover:not(:active, .chosen) .line { display: none; }
+  .gamehud button:enabled:hover:not(:active, .chosen) .line.over { display: block; }
+  .gamehud button { margin: 0; padding: 0; border: 0; background-color: transparent; background-repeat: no-repeat; pointer-events: auto; cursor: pointer; }
   .gamehud button:hover { filter: brightness(1.2); }
   .gamehud button:active { filter: brightness(0.85); }
   .gamehud button:disabled { filter: grayscale(1) brightness(0.65); cursor: default; }
   .gamehud button.looks { background-position: var(--up); filter: none; }
   .gamehud button.looks:hover { background-position: var(--over); }
-  .gamehud button.looks:active, .gamehud button.looks.chosen { background-position: var(--down); color: #2b1d00; text-shadow: none; }
-  .gamehud button.looks:disabled { background-position: var(--off); color: #b9b4a0; }
-  .gamehud button.label { white-space: nowrap; overflow: hidden; }
-  .gamehud .right button { padding-left: 34px; text-align: left; }
-  .gamehud .left button { padding-right: 34px; text-align: right; }
-  .gamehud .name { inset: 0 34px 0 8px; line-height: 32px; text-align: right; }
-  .gamehud .reload { left: 14px; bottom: 3px; height: 3px; background: #6fdc6f; }
-  .gamehud canvas { pointer-events: auto; cursor: crosshair; }
-  .gamehud .track { background: #b4b4b4; }
-  .gamehud .fill { left: 0; top: 0; height: 100%; border-right: 2px solid #000; box-sizing: border-box; }
-  .gamehud .wind { width: 8px; height: 40px; transform-origin: 4px 44px; background: #d32f2f; clip-path: polygon(50% 0, 100% 35%, 65% 35%, 65% 100%, 35% 100%, 35% 35%, 0 35%); }
-  .gamehud .window { left: calc(50% - 180px); top: 120px; width: 360px; box-sizing: border-box; padding: 0.5rem 1rem 1rem; background: #2a2d34f2;
-    border: 3px ridge #8d8d8d; pointer-events: auto; }
-  .gamehud .window > * { position: static; display: block; margin: 0.5rem 0; }
-  .gamehud .window button { width: 100%; padding: 0.4rem; background: #444a55; border: 1px solid #888; }
+  .gamehud button.looks:active, .gamehud button.looks.chosen { background-position: var(--down); }
+  .gamehud button.looks:disabled { background-position: var(--off); }
+  .gamehud canvas { pointer-events: none; }
+  .gamehud canvas[data-hud$="Map"] { pointer-events: auto; cursor: crosshair; }
+  .gamehud .window { pointer-events: auto; }
 </style>
 </head>
 <body>
@@ -162,6 +153,9 @@ Files are read here in your browser and never uploaded.<br>
 <p>For the film at the end of a campaign: the <code>videos</code> folder that <code>npm run assets</code> wrote
 (<code>extracted_out/port/videos</code>):<br>
 <input type="file" id="videos" webkitdirectory></p>
+<p>For the advisors who talk in the compass of the battle screen: the <code>Videos</code> folder of the installed game
+(<code>extracted/installer/app/Videos</code>):<br>
+<input type="file" id="heads" webkitdirectory></p>
 <p id="kept"></p>
 <div id="status">Choose the cpr folder to load a level.</div>
 <p>Wind: <label>strength <input type="number" id="windStrength" min="0" max="8" value="0"></label>
@@ -176,6 +170,9 @@ Files are read here in your browser and never uploaded.<br>
   <div id="views">
     <button data-look="0">My castle</button>
     <button data-look="1">Enemy</button>
+    <button id="weaponLook">Weapon</button>
+    <button id="hitLook" title="Hold to see where the last shot of this weapon came down">Last hit</button>
+    <button id="mapLook">Map</button>
     <button id="toTop">Menu</button>
     <button id="hudBtn">Game screen</button>
   </div>
@@ -267,6 +264,7 @@ buttons to adjust, then tap Fire.</p>
   import { WORLD_PER_UNIT } from '../src/render/terrainMesh.js';
   import { mountSounds } from '../src/soundPlayer.js';
   import { mountVideos } from '../src/videoPlayer.js';
+  import { mountHeads } from '../src/ui/headView.js';
   import { chapterEndClip } from '../src/videos.js';
   import { mountLevel } from '../src/campaign/page.js';
   import { mountTutorial } from '../src/campaign/tutorialPage.js';
@@ -282,6 +280,9 @@ buttons to adjust, then tap Fire.</p>
   import { BattleHud } from '../src/ui/battleHud.js';
   import { mountRepairForm } from '../src/ui/repairWindow.js';
   import { HudArt } from '../src/ui/hudArt.js';
+  import { castleName } from '../src/ui/hudNames.js';
+  import { MessageLog, followMessages, refusalPhrase } from '../src/ui/messages.js';
+  import { loadProfiles } from '../src/campaign/profiles.js';
   import { MIN_SCALE, hudScale } from '../src/ui/hudLayout.js';
   import { themeOf } from '../src/render/levelScene.js';
   import { giveGold } from '../src/play.js';
@@ -335,12 +336,14 @@ buttons to adjust, then tap Fire.</p>
   });
   const score = mountScore($('score')); // P8.5ff
   const gameFiles = new GameFiles(); // the 3D picture's files, from all three inputs
+  const heads = mountHeads($('heads'), exeInput, gameFiles); // P8.4j
+  sounds.speech.onLine = (record) => heads.line(record);
   let stage = null; // the 3D picture (battleStage.ts), null until its files are there
   const three = () => document.body.classList.contains('three');
 
   // Magic and research (P8.3rd, P8.3qg)
   const menus = mountMenus({ magic: $('magic'), research: $('research'), magicButton: $('magicBtn'), researchButton: $('researchBtn') },
-    { game: () => game, answer });
+    { game: () => game, answer, aimMagic: (rival) => (rival === undefined ? stage?.views?.back() : stage?.views?.tower(rival)) });
   const repairForm = mountRepairForm($('autoRepairBtn'), $('autoRepair'), { game: () => game, side: () => HUMAN, answer });
 
   const paint = (cells, colour) => {
@@ -386,7 +389,10 @@ buttons to adjust, then tap Fire.</p>
     if (ready()) {
       const path = game ? preview(game, HUMAN, slot(), aim) : flight(tables, terrain, aim);
       if (path) paint(path.cells, 'rgba(255, 255, 255, 0.45)');
-      if (stage) stage.path = game && chosen() && !isOver(game) ? path?.track : undefined;
+      if (stage) {
+        stage.path = game && chosen() && !isOver(game) ? path?.track : undefined;
+        stage.aiming = game && { slot: slot(), aim };
+      }
     }
     if (fired) paint(fired.cells, 'rgba(255, 80, 80, 0.7)');
     if (game) paintMatch();
@@ -550,6 +556,18 @@ buttons to adjust, then tap Fire.</p>
   let plain = false; // the player chose the plain panel
   const hudFits = () => hudScale(window.innerWidth, window.innerHeight) >= MIN_SCALE && !document.body.classList.contains('touch');
 
+  // The game's own messages go to the battle screen's info line; #news and #log keep the page's.
+  const messages = new MessageLog();
+  const playerName = () => {
+    const { list, active } = loadProfiles(localStorage);
+    return list[active]?.name;
+  };
+  const followLog = () => {
+    if (!hudArt) return;
+    const word = (i) => hudArt.word(i);
+    followMessages(game, HUMAN, messages, { phrase: word, castle: (side) => castleName(game, side, word, hudHost.person) });
+  };
+
   const menuOpener = (button) => ($(button).hidden ? undefined : () => $(button).click());
   const hudHost = {
     game: () => game,
@@ -568,13 +586,23 @@ buttons to adjust, then tap Fire.</p>
     redraw: () => draw(),
     lookAtCastle: (side) => stage?.lookAtCastle(side),
     lookAt: (x, z) => stage?.camera?.lookAt(x / WORLD_PER_UNIT, z / WORLD_PER_UNIT),
+    lookAtWeapon: () => stage?.views?.weapon(slot()),
+    hasHit: () => stage?.hitOf(slot()) !== undefined,
+    showHit: (on) => stage?.showHit(slot(), on),
+    wideView: () => stage?.views?.wide ?? false,
+    switchWide() {
+      if (stage?.views) stage.views.wide = !stage.views.wide;
+      draw();
+    },
     yaw: () => stage?.camera?.yaw ?? 0,
     lastImpact: () => (fired ? cellToWorld(...fired.cells.at(-1)) : undefined),
     magic: () => menuOpener('magicBtn'),
     research: () => menuOpener('researchBtn'),
     goal: () => ($('chosenLevel').hidden ? '' : $('chosenLevel').textContent.trim()),
-    news: () => $('news').textContent,
+    log: messages,
+    person: (side) => (side === HUMAN && playerName()) || sideName(game, side),
     restart: () => startMatch(),
+    head: (compass, disc) => heads.attach(compass, disc),
     usePanel() {
       plain = true;
       draw();
@@ -594,8 +622,19 @@ buttons to adjust, then tap Fire.</p>
     }
     hud ??= new BattleHud($('stage'), hudArt, hudHost);
     hud.root.hidden = false;
+    followHud();
     hud.resize($('stage').clientWidth, $('stage').clientHeight);
     hud.refresh();
+  }
+
+  let hudView = 'castle';
+  /** The battle screen has a view of its own for the chosen weapon and one for everything else. */
+  function followHud() {
+    const wanted = hud.screen === 'weapon' ? `weapon ${slot()}` : 'castle';
+    if (wanted === hudView || !stage?.views) return;
+    hudView = wanted;
+    if (hud.screen === 'weapon') stage.views.weapon(slot());
+    else stage.views.castle(HUMAN);
   }
 
   async function loadHud(number) {
@@ -657,9 +696,10 @@ buttons to adjust, then tap Fire.</p>
     ]);
     status.textContent = `Match on ${levelSelect.value}. Choose a weapon, aim, and fire.`;
     if (three()) stage.start(game);
+    followLog();
+    hudView = 'castle';
+    if (hud) hud.screen = 'castle';
     tutorial.start(game);
-    // The first tutorial asks the player to find the enemy.
-    if (three() && tutorial.state()?.tutorial === 1) stage.camera.turn(Math.PI / 2, 0);
     delete weaponSelect.dataset.key;
     listWeapons();
     draw();
@@ -700,7 +740,7 @@ buttons to adjust, then tap Fire.</p>
     tutorial.did('weapon view');
     const r = fireWeapon(game, slot(), aim);
     if (!r.ok) {
-      sounds.error();
+      refused(r.reason);
       logLines([r.reason]);
     } else if (!three()) {
       tutorial.did('hit view'); // the map always shows both castles
@@ -808,9 +848,15 @@ buttons to adjust, then tap Fire.</p>
     draw();
   }
 
+  /** Says no as the game does: with a sound, and with its own words where it has some. */
+  function refused(reason) {
+    sounds.error();
+    messages.add(hudArt?.word(refusalPhrase(reason) ?? -1) || reason, game.match.sim.clock);
+  }
+
   /** Tells the player why an order was refused, or what was done. */
   function answer(result, done) {
-    if (!result.ok) sounds.error();
+    if (!result.ok) refused(result.reason);
     logLines([result.ok ? done : result.reason]);
     draw();
   }
@@ -852,7 +898,7 @@ buttons to adjust, then tap Fire.</p>
   }
 
   mountGestures($('battle'), {
-    camera: () => stage?.camera,
+    views: () => stage?.views,
     tap: tapBattle,
     hover(at) {
       if (stage?.controls?.placing) stage.controls.point(at && stage.pickAt(...at)?.at);
@@ -865,6 +911,23 @@ buttons to adjust, then tap Fire.</p>
       tutorial.did(look === HUMAN ? 'castle' : 'hit view');
     });
   }
+  $('weaponLook').addEventListener('click', () => {
+    if (stage?.views?.name === 'weapon' && zeppelin()) stage.views.wide = !stage.views.wide;
+    else stage?.views?.weapon(slot());
+    tutorial.did('weapon view');
+  });
+  $('hitLook').addEventListener('pointerdown', () => {
+    stage?.showHit(slot(), true);
+    tutorial.did('hit view');
+  });
+  for (const end of ['pointerup', 'pointerleave', 'pointercancel']) $('hitLook').addEventListener(end, () => stage?.showHit(slot(), false));
+  $('hitLook').addEventListener('click', (event) => {
+    if (event.detail === 0) stage?.showHit(slot(), stage.views?.name !== 'impact'); // from the keyboard: on and off
+  });
+  $('mapLook').addEventListener('click', () => {
+    stage?.views?.free();
+    stage?.camera?.lookAt(0, 0, 1500);
+  });
   buySelect.addEventListener('change', draw);
   $('flyBtn').addEventListener('click', () => { if (zeppelin()) steer(zeppelin().moving ? 'down' : 'up'); });
   $('toTop').addEventListener('click', () => window.scrollTo(0, 0));
@@ -934,10 +997,10 @@ buttons to adjust, then tap Fire.</p>
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const action = actionFor(settings.current.keys, event.key); // the keys of the options (P8.5i)
     if (three()) {
-      const move = CAMERA_MOVES[action];
+      const move = CAMERA_MOVES[action], mover = stage.views ?? stage.camera;
       if (event.key === 'Escape') stopPlacing();
       else if (action === 'turnPiece') stage.controls?.turnPlacing();
-      else if (move && stage.camera && !event.target.closest('select, input')) move(stage.camera);
+      else if (move && mover && !event.target.closest('select, input')) move(mover);
     }
     if (action === 'fire') {
       if (event.target.closest('.panel button, select, input')) return; // the keyboard works the panel
@@ -1022,6 +1085,8 @@ buttons to adjust, then tap Fire.</p>
     start: startMatch,
     state: () => (game ? matchStatus(game) : null),
     aim: () => aim,
+    setAim,
+    redraw: draw,
     weapons: () => (game ? weaponsOf(game) : []),
     /** Aims at the first CPU's palace, or at its first building of the given types. */
     aimAtCpu(at, types) {
@@ -1040,7 +1105,10 @@ buttons to adjust, then tap Fire.</p>
     // The 3D picture for scripts/match3d-check.cjs: frames on demand instead of the page's own.
     stage: () => stage,
     game: () => game,
-    hold() { live = false; },
+    hold() {
+      live = false;
+      if (stage) stage.still = true;
+    },
     sounds,
     tutorial,
     log: () => [...$('log').children].map((d) => d.textContent),
@@ -1113,7 +1181,7 @@ buttons to adjust, then tap Fire.</p>
 
   const shelf = keepFiles({ // P8.5fd
     folder: folderInput, exe: exeInput, graphics: $('graphics'), sound: $('sound').querySelector('[data-sound="folder"]'),
-    videos: $('videos'),
+    videos: $('videos'), heads: $('heads'),
   }, $('kept'));
 </script>
 </body>
