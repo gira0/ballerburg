@@ -11,6 +11,12 @@
   .panel > div { margin: 0.3rem 0; }
   button:disabled, select:disabled { opacity: 0.5; }
   #status, #hud { font-weight: 600; margin: 0.5rem 0; min-height: 1.2em; }
+  #score { overflow-x: auto; }
+  #score table { border-collapse: collapse; }
+  #score caption { font-weight: 600; text-align: left; }
+  #score th, #score td { padding: 0.1rem 0.6rem 0.1rem 0; text-align: right; font-variant-numeric: tabular-nums; }
+  #score tr > :first-child { text-align: left; }
+  #score p { margin: 0.4rem 0 0; font-size: 0.9rem; }
   #result { color: #ffd21f; font-weight: 600; min-height: 1.2em; }
   #log { font-family: ui-monospace, monospace; font-size: 0.9rem; max-height: 12rem; overflow-y: auto; }
   input[type=text] { width: 10rem; }
@@ -39,6 +45,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   <div>Buy: <select id="buy"></select> <button id="buyBtn" disabled>Buy</button> <button id="repair" disabled>Repair the most damaged</button></div>
 </div>
 <div id="result"></div>
+<div class="panel" id="score" hidden></div>
 <div class="panel" id="log"></div>
 <script type="module">
   import { parseHmm } from '../src/levelFiles.js';
@@ -55,6 +62,8 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   import { TICK_SECONDS } from '../src/sounds.js';
   import { AIM_KEYS, stepAim } from '../src/touch.js';
   import { aimAt, buildChoices, currentAim, preview, weaponsOf } from '../src/play.js';
+  import { mountScore } from '../src/campaign/scorePanel.js';
+  import { airTargets } from '../src/sim/airTargets.js';
   import { NetClient } from '../src/net/client.js';
   import { LanLink } from '../src/net/lanLink.js';
   import { LanPlayer } from '../src/net/lanPlayer.js';
@@ -274,6 +283,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
 
   const slot = () => Number($('weapon').value);
   const mine = () => client?.sim?.sim.castles[client.seat];
+  const score = mountScore($('score'));
   const playing = () => mine() !== undefined && link.online && !client.rejoining && !client.sim.sim.over && !mine().lost;
 
   function draw() {
@@ -308,6 +318,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
       ctx.fillStyle = '#ffd21f';
       ctx.fillRect(weapon.cell[0], weapon.cell[1], 1, 1);
     }
+    for (const { at, owner } of airTargets(lan.sim)) square(at[0] - 512, at[2] - 512, 1024, COLOURS[owner][1]);
     for (const a of lan.sim.actions) if (isBall(a) && a.start < lan.sim.clock) square(a.ball.pos[0] - 256, a.ball.pos[2] - 256, 512, '#fff');
 
     const seconds = Math.floor(lan.sim.clock * TICK_SECONDS);
@@ -320,6 +331,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     $('fire').disabled = !playing() || !weapon || player.waiting.has(weapon.slot) || !['turning', undefined].includes(weapon.refusal);
     $('buyBtn').disabled = !playing();
     $('repair').disabled = !playing();
+    score.follow(lan.sim, (castle) => (castle === client.seat ? 'You' : `Player ${castle + 1}`));
     if (lan.sim.over) {
       if (saved()) client.over();
       sessionStorage.removeItem(SAVED);

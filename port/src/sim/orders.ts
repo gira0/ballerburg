@@ -21,6 +21,7 @@ import {
   type OrderRecord, type Sim, type SimAction, type SimCastle, type SimWeapon,
 } from './state.js';
 import { BALL_DELAY, ELEVATION_RANGE, RELOAD, SHOT_COST, SHOT_GOLD_SHARE, WEAPON_COST, isWeapon, of } from './tables.js';
+import { countShot } from './tally.js';
 import { endTruce, tooEarlyToFire } from './truce.js';
 
 export type Order =
@@ -252,6 +253,7 @@ function fire(sim: Sim, owner: number, slot: number): Refusal | undefined {
   } else {
     wealth.gold -= cost;
   }
+  countShot(sim, owner, w.type, wealth.usesPots ? 4 * (cost >> 2) : cost);
   endTruce(sim);
   w.state = WEAPON_STATE.firing;
   w.countdown = 0;
