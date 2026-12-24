@@ -6,11 +6,12 @@ import { matchGravity } from '../aim.js';
 import { palaceCell, type CastlePlan, type LayoutDoc } from '../castleLayout.js';
 import type { CollisionTables } from '../collision.js';
 import { Lcg } from '../computerOpponent.js';
-import { MATCH_START, PLAY_CHAPTER, PLAY_LEVEL, describeEvent, type Game } from '../play.js';
+import { MATCH_START, PLAY_CHAPTER, PLAY_LEVEL, describeEvent, hitText, type Game } from '../play.js';
 import { newMatch, tickMatch } from '../match.js';
 import type { ShotTables } from '../shotPhysics.js';
 import { giveOrder } from '../sim/orders.js';
 import { hashSim } from '../sim/hash.js';
+import { BUILDING_TYPES } from '../sim/faces.js';
 import type { SimEvent } from '../sim/state.js';
 import type { LockstepSim } from './client.js';
 
@@ -40,7 +41,7 @@ export function lanCastles(doc: LayoutDoc, level: number, seats: number): Castle
 const SHOT_TYPES = 0x40;
 
 /**
- * Fingerprint of the data a match runs on: level, terrain, the shot values read from the EXE and the castles.
+ * Fingerprint of the data a match runs on: level, terrain, the shot values and building faces read from the EXE, and the castles.
  * The relay refuses a player whose fingerprint differs from the room's. It catches accidents, not cheating.
  */
 export function lanDigest(data: LanData): string {
@@ -60,6 +61,15 @@ export function lanDigest(data: LanData): string {
   for (let t = 0; t < SHOT_TYPES; t++) {
     const drag = shots.drag(t);
     list([shots.speed(t), drag.num, drag.den, shots.muzzle(t), shots.elevation(t)]);
+  }
+  for (let type = 0; shots.faces && type < BUILDING_TYPES; type++) {
+    for (let turn = 0; turn < 4; turn++) {
+      for (const durability of [0, 0xff]) {
+        const faces = shots.faces(type, turn, durability);
+        mix(faces.length);
+        for (const { plane, edges } of faces) [plane, ...edges].forEach(list);
+      }
+    }
   }
   mix(data.castles.length);
   for (const { start, pieces } of data.castles) {
@@ -127,9 +137,11 @@ export class LanSim implements LockstepSim {
   describe(e: SimEvent, seat: number): string | undefined {
     const who = (side: number): string => (side === seat ? 'You' : `Player ${side + 1}`);
     if (e.kind === 'landed') {
-      if (!e.hit) return `${who(e.side)}: shot missed.`;
-      return `${who(e.side)}: hit ${e.hit.target === seat ? 'your' : `Player ${e.hit.target + 1}'s`} castle for ${e.hit.damage}`
-        + `${e.hit.removed ? ', cell destroyed' : ''}.`;
+      return `${who(e.side)}: ${hitText(e.hit ? [e.hit, ...e.blast] : e.blast, e.side, seat, who) ?? 'shot missed'}.`;
+    }
+    if (e.kind === 'explosion') {
+      const text = hitText(e.blast, undefined, seat, who);
+      return text && `An explosion ${text}.`;
     }
     if (e.kind === 'lost') return `${who(e.side)} ${e.side === seat ? 'are' : 'is'} out.`;
     return e.kind === 'built' && e.side !== seat ? undefined : describeEvent(e);

@@ -63,6 +63,8 @@ Files are read here in your browser and never uploaded.<br>
 turns the chosen weapon (the yellow dot) to your aim and shoots once; then it reloads. Both castles are the game's
 own (P8.5ef), read from your folder; the bright square is the palace. Without <code>castle_layouts.json</code> in the folder
 they are small placeholders. A bought building or weapon takes the free place nearest to your palace.</p>
+<p>Wind: <label>strength <input type="number" id="windStrength" min="0" max="8" value="0"></label>
+<label>change <input type="number" id="windChange" min="0" max="5" value="0"></label> (from the next start on)</p>
 <p>
   <button id="start" disabled>Start match</button>
   <button id="restart" disabled>Restart</button>
@@ -250,7 +252,9 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
     const number = levelNumber(levelSelect.value);
     const anchors = castleDoc && number !== undefined ? anchorsForLevel(castleDoc, number) : undefined;
     const castles = layoutDoc && number !== undefined ? castlesForLevel(layoutDoc, number) : undefined;
-    game = newGame(terrain, tables, Date.now() >>> 0, castles ?? anchors);
+    const setting = (id) => Math.min(Number($(id).max), Math.max(0, Math.trunc($(id).valueAsNumber) || 0));
+    const wind = { strength: setting('windStrength'), change: setting('windChange') };
+    game = newGame(terrain, tables, Date.now() >>> 0, castles ?? anchors, wind);
     clock = performance.now();
     sounds.matchStarted(game, number);
     const hear = game.onShot;

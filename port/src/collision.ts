@@ -43,12 +43,24 @@ export interface ShotRecord {
   flag: number;
 }
 
-/** Callbacks for what the game does after each step (FUN_00402970, FUN_00402b40, FUN_00403820). Not ported. */
+/** One step of the walk, inside one triangle of the terrain, with the surface height under both ends. */
+export interface WalkSegment {
+  from: Vec3;
+  to: Vec3;
+  fromSurface: number;
+  toSurface: number;
+}
+
+/** Callbacks for what the game does after each step (FUN_00402970; FUN_00402b40 and FUN_00403820 are in sim/impacts.ts). */
 export interface WalkHooks {
   /** Mode 0 only: nearest-target scan. Returning -1 aborts the walk with -1. */
   scan?: () => number;
-  /** Called with the current flag at each step end, unless mode is 1 (the hit-handler calls). */
-  onStep?: (flag: number) => void;
+  /**
+   * Called with the current flag at each step end, unless mode is 1 (the hit-handler calls). It may set the flag and the
+   * hit point of the record, which ends the walk. The step is missing at an end below the surface (terminal B): the game
+   * tests an empty one there.
+   */
+  onStep?: (flag: number, step?: WalkSegment) => void;
 }
 
 /** Signed 16-bit wrap, as the game stores its coordinates. */
@@ -113,65 +125,42 @@ function interpolateHit(p: Vec3, q: Vec3, cp: number, cq: number): Vec3 {
   return [f(0), f(1), f(2)];
 }
 
-/** A crossing on the segment inside the current cell: fraction num / den in (0, 1], event at local (eu, ev). */
-interface Candidate {
-  num: number;
-  den: number; // > 0
+/** The point where a step leaves its triangle: local (eu, ev), and the way there as along / total of the segment. */
+interface StepEnd {
   eu: number;
   ev: number;
-  /** The fraction's numerator and denominator on the axis the event moves along (for the y interpolation). */
   along: number;
   total: number;
 }
 
+/** The game's unsigned compare: `along` goes the same way as `total` and not further. */
+const onSegment = (along: number, total: number): boolean =>
+  (total > 0 ? along >= 0 && along <= total : along <= 0 && along >= total);
+
 /**
- * The next event of the segment from P (local pu, pv) to C (local cu, cv) in the current cell: the first
- * crossing of a cell edge (u or v at -1 or 1024, the game's rounding) or of the diagonal u = v. Returns null
- * when no event lies on (0, 1], i.e. C is reached in this cell.
+ * Where the segment from P (local pu, pv) to C (local cu, cv) leaves the triangle of P (0x401ce4..0x402080). The game
+ * tests the two edges of the triangle and then the diagonal u = v, and takes the first one that lies on the segment. An
+ * edge is passed by one unit, and from triangle 1 the diagonal too, so the next step starts on the other side. Returns
+ * null when C is reached first.
  */
-export function nextEvent(pu: number, pv: number, cu: number, cv: number): Candidate | null {
+export function nextEvent(pu: number, pv: number, cu: number, cv: number): StepEnd | null {
   const du = cu - pu, dv = cv - pv;
-  const found: Candidate[] = [];
-  // Edges u = -1 and u = 1024 (moves along u).
-  if (du !== 0) {
-    for (const eu of [-1, CELL]) {
-      const num = eu - pu;
-      if (num === 0 || (num > 0) !== (du > 0) || Math.abs(num) > Math.abs(du)) continue;
-      const ev = pv + cdiv(dv * num, du);
-      if (ev < -1 || ev > CELL) continue;
-      found.push({ num: Math.abs(num), den: Math.abs(du), eu, ev, along: num, total: du });
-    }
-  }
-  // Edges v = -1 and v = 1024 (moves along v).
+  const upper = triangle(pu, pv);
+  const inside = (v: number, lo: number, hi: number): boolean => v >= lo && v <= hi;
   if (dv !== 0) {
-    for (const ev of [-1, CELL]) {
-      const num = ev - pv;
-      if (num === 0 || (num > 0) !== (dv > 0) || Math.abs(num) > Math.abs(dv)) continue;
-      const eu = pu + cdiv(du * num, dv);
-      if (eu < -1 || eu > CELL) continue;
-      found.push({ num: Math.abs(num), den: Math.abs(dv), eu, ev, along: num, total: dv });
-    }
+    const along = (upper ? CELL : -1) - pv;
+    const eu = upper ? cdiv(along * du, dv) + pu : pu - cdiv((pv + 1) * du, dv);
+    if (inside(eu, -1, CELL + upper) && onSegment(along, dv)) return { eu, ev: pv + along, along, total: dv };
   }
-  // Diagonal u = v: s = (pv - pu) / (du - dv), u = (du * pv - dv * pu) / (du - dv).
-  const dd = du - dv;
-  if (dd !== 0) {
-    const sign = dd < 0 ? -1 : 1;
-    const num = sign * (pv - pu), den = sign * dd;
-    if (num > 0 && num <= den) {
-      const eu = cdiv(du * pv - dv * pu, dd);
-      if (eu >= 0 && eu <= CELL) {
-        // Along v when the segment moves in v, else along u (the diagonal is then reached at a u-move).
-        const onV = dv !== 0;
-        found.push({ num, den, eu, ev: eu, along: onV ? eu - pv : eu - pu, total: onV ? dv : du });
-      }
-    }
+  if (du !== 0) {
+    const along = (upper ? -1 : CELL) - pu;
+    const ev = upper ? pv - cdiv((pu + 1) * dv, du) : cdiv(along * dv, du) + pv;
+    if (inside(ev, -1 - upper, CELL) && onSegment(along, du)) return { eu: pu + along, ev, along, total: du };
   }
-  // Earliest crossing; the edges come first in `found`, so they win ties.
-  let best: Candidate | null = null;
-  for (const c of found) {
-    if (best === null || c.num * best.den < best.num * c.den) best = c;
-  }
-  return best;
+  if (du === dv) return null;
+  const eu = cdiv(cu * pv - cv * pu + (upper ? du : 0), du - dv), ev = eu - upper;
+  const [along, total] = dv !== 0 ? [ev - pv, dv] : [eu - pu, du];
+  return inside(eu, -1, CELL + upper) && onSegment(along, total) ? { eu, ev, along, total } : null;
 }
 
 /**
@@ -191,10 +180,9 @@ export function collide(rec: ShotRecord, t: CollisionTables, mode: number, hooks
   // Gate 2 and the step limits: inside the world and no step of 0x8000 or more on either axis.
   const inWorld = cx < 0x7c00 && cz < 0x7c00
     && cx - px0 < 0x8000 && cx - px0 > -0x8001 && cz - pz0 < 0x8000 && cz - pz0 > -0x8001;
-  if (!inWorld) return outOfWorld(rec, mode, hooks);
-
   // Start: the previous point already within the hit band of its cell returns at once, with no hooks.
-  const h0 = surfaceHeight(t, cellIndex(px0, pz0), local(px0), local(pz0), triangle(local(px0), local(pz0)));
+  const h0 = surfaceAt(t, px0, pz0);
+  if (!inWorld) return outOfWorld(rec, mode, hooks, h0);
   if (((py0 - h0) >>> 0) < HIT_BAND) {
     rec.hit = [s16(px0), s16(py0), s16(pz0)];
     rec.flag = FLAG_HIT;
@@ -203,6 +191,7 @@ export function collide(rec: ShotRecord, t: CollisionTables, mode: number, hooks
 
   const target = cellIndex(cx, cz);
   let prev: Vec3 = [px0, py0, pz0];
+  let surface = h0;
   for (let steps = 0; steps < MAX_STEPS; steps++) {
     const [px, py, pz] = prev;
     const ox = origin(px), oz = origin(pz);
@@ -214,40 +203,38 @@ export function collide(rec: ShotRecord, t: CollisionTables, mode: number, hooks
     // Terminal A: the previous point is in the target cell with the same triangle as the current point.
     if (pcell === target && ptri === triangle(cu, cv)) {
       const cc = cy - surfaceHeight(t, target, cu, cv, ptri);
-      return terminal(rec, t, mode, hooks, { prev, cc, band: true, pcell, pu, pv, ptri });
+      return terminal(rec, t, mode, hooks, { prev, surface, cc, band: true, pcell, pu, pv, ptri });
     }
 
     const ev = nextEvent(pu, pv, cu, cv);
     if (ev === null) {
       // Terminal B: C is reached in this cell; any point below the surface counts as a hit.
       const cc = cy - surfaceHeight(t, pcell, cu, cv, ptri);
-      return terminal(rec, t, mode, hooks, { prev, cc, band: false, pcell, pu, pv, ptri });
+      return terminal(rec, t, mode, hooks, { prev, surface, cc, band: false, pcell, pu, pv, ptri });
     }
 
     // The event point, in absolute coordinates; its height is taken in the cell that contains it.
     const ex = ox + ev.eu, ez = oz + ev.ev;
     const ey = py + cdiv((cy - py) * ev.along, ev.total);
     const enext: Vec3 = [ex, ey, ez];
-    const ecc = ey - surfaceHeight(t, cellIndex(ex, ez), local(ex), local(ez), triangle(local(ex), local(ez)));
+    const toSurface = surfaceAt(t, ex, ez);
+    const ecc = ey - toSurface;
+    const step: WalkSegment = { from: prev, to: enext, fromSurface: surface, toSurface };
     if ((ecc >>> 0) < HIT_BAND) {
       const hP = surfaceHeight(t, pcell, pu, pv, ptri);
       rec.hit = interpolateHit(prev, enext, py - hP, ecc);
       rec.flag = hitFlagAt(t, rec.hit[0], rec.hit[2]);
-      return endStep(rec, mode, hooks, rec.flag);
+      return endStep(rec, mode, hooks, step);
     }
 
     // No hit at the event: go on from it, with the step hooks.
     prev = enext;
-    rec.flag = 0;
-    if (mode === 0) {
-      if (hooks.scan && hooks.scan() === -1) return -1;
-      hooks.onStep?.(0);
-    } else if (mode !== 1) {
-      hooks.onStep?.(0);
-    }
+    surface = toSurface;
+    const flag = endStep(rec, mode, hooks, step);
+    if (flag !== 0) return flag;
   }
   // Safety stop (never reached by a real shot): no hit.
-  return endStep(rec, mode, hooks, 0);
+  return endStep(rec, mode, hooks);
 }
 
 /**
@@ -257,7 +244,7 @@ export function collide(rec: ShotRecord, t: CollisionTables, mode: number, hooks
  */
 function terminal(
   rec: ShotRecord, t: CollisionTables, mode: number, hooks: WalkHooks,
-  end: { prev: Vec3; cc: number; band: boolean; pcell: number; pu: number; pv: number; ptri: 0 | 1 },
+  end: { prev: Vec3; surface: number; cc: number; band: boolean; pcell: number; pu: number; pv: number; ptri: 0 | 1 },
 ): number {
   let flag = 0;
   const hit = end.band ? (end.cc >>> 0) < HIT_BAND : end.cc > 0;
@@ -267,18 +254,19 @@ function terminal(
     flag = hitFlagAt(t, rec.hit[0], rec.hit[2]);
   }
   rec.flag = flag;
-  return endStep(rec, mode, hooks, flag);
+  const step = end.band ? { from: end.prev, to: rec.cur, fromSurface: end.surface, toSurface: rec.cur[1] - end.cc } : undefined;
+  return endStep(rec, mode, hooks, step);
 }
 
-/** End of the walk: mode 0 scans first (-1 aborts), mode 1 returns at once, other modes run the hooks. */
-function endStep(rec: ShotRecord, mode: number, hooks: WalkHooks, flag: number): number {
+/** End of a step: mode 0 scans first (-1 aborts), mode 1 returns at once, other modes run the hooks. Returns the flag. */
+function endStep(rec: ShotRecord, mode: number, hooks: WalkHooks, step?: WalkSegment): number {
   if (mode === 0) {
     if (hooks.scan && hooks.scan() === -1) return -1;
   } else if (mode === 1) {
-    return flag;
+    return rec.flag;
   }
-  hooks.onStep?.(flag);
-  return flag;
+  hooks.onStep?.(rec.flag, step);
+  return rec.flag;
 }
 
 /**
@@ -313,10 +301,13 @@ export function clampToWorld(prev: Vec3, cur: Vec3): Vec3 {
   return [cx, cy, cz];
 }
 
-/** Out-of-world branch: the flag, and the hooks as at the end of a walk. The record keeps its hit point. */
-function outOfWorld(rec: ShotRecord, mode: number, hooks: WalkHooks): number {
+/**
+ * Out-of-world branch: the flag, and the hooks as at the end of a walk. The record keeps its hit point. The game takes the
+ * surface heights of an earlier walk for this step; here it is the one under its start.
+ */
+function outOfWorld(rec: ShotRecord, mode: number, hooks: WalkHooks, surface: number): number {
   rec.flag = FLAG_OUT_OF_WORLD;
-  return endStep(rec, mode, hooks, FLAG_OUT_OF_WORLD);
+  return endStep(rec, mode, hooks, { from: rec.prev, to: clampToWorld(rec.prev, rec.cur), fromSurface: surface, toSurface: surface });
 }
 
 /**

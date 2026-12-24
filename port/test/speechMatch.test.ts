@@ -7,6 +7,7 @@ import { COUNTER_GROUP, COUNTER_GROUPS } from '../src/removal.js';
 import type { ShotTables } from '../src/shotPhysics.js';
 import type { Sim, SimCastle, SimEvent } from '../src/sim/state.js';
 import { MatchSpeech } from '../src/speechMatch.js';
+import { box } from './boxFaces.js';
 
 // Synthetic tables only (no game bytes), as in play.test.ts.
 const shots: ShotTables = { speed: () => 60, drag: () => ({ num: 0, den: 1 }), muzzle: () => 130, elevation: () => 418 };
@@ -102,13 +103,13 @@ test('a hit comes before the loss it causes; the counter counts down through the
 });
 
 test('in a real match the removal events reach both sides: an own loss for one, an enemy loss for the other', () => {
-  const g = newGame(flat(), shots);
+  const g = newGame(flat(), { ...shots, faces: () => box(200, 1000) });
   const sides = [new MatchSpeech(HUMAN, () => 0), new MatchSpeech(CPU, () => 0)];
   const heard: [Set<string>, Set<string>] = [new Set(), new Set()];
   g.onEvent = (e) => sides.forEach((s) => s.event(e, g.match.sim));
   g.onTick = () => sides.forEach((s, i) => s.tick(g.match.sim).forEach((line) => heard[i]!.add(line.name)));
-  // The player only watches until the computer's balls bring down a farm.
-  for (let i = 0; i < 20000 && !heard[0].has('B301') && !isOver(g); i++) tickGame(g, 1);
-  assert.ok(heard[0].has('B301'), `own loss, heard ${[...heard[0]].join(' ')}`);
-  assert.ok(heard[1].has('D401'), `enemy loss, heard ${[...heard[1]].join(' ')}`);
+  // The player only watches until the computer's balls bring down a Trebuchet.
+  for (let i = 0; i < 20000 && !heard[0].has('B202') && !isOver(g); i++) tickGame(g, 1);
+  assert.ok(heard[0].has('B202'), `own loss, heard ${[...heard[0]].join(' ')}`);
+  assert.ok(heard[1].has('D302'), `enemy loss, heard ${[...heard[1]].join(' ')}`);
 });

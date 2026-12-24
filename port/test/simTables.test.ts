@@ -3,10 +3,12 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { directDamage } from '../src/damage.js';
+import { BLAST_DAMAGE, BLAST_RADIUS, BUILDING_REACH, BUILDING_TOP } from '../src/sim/impacts.js';
 import {
   BALLS, BALL_DELAY, BLOCK_TOP, ELEVATION_RANGE, FIRST_WEAPON, LAST_WEAPON, MUZZLE, PLAN_PERIOD, RELOAD, SHOT_COST,
   SHOT_GOLD_SHARE, SPREAD, WEAPON_COST,
 } from '../src/sim/tables.js';
+import { WIND_HOLD, WIND_SPEED } from '../src/sim/wind.js';
 
 const exe = `${fileURLToPath(new URL('../../../', import.meta.url))}extracted/exe/Ballerburg.exe`;
 
@@ -23,6 +25,7 @@ test('the weapon tables equal the EXE', { skip: !existsSync(exe) }, () => {
   };
   const byte = (va: number): number => view.getUint8(at(va));
   const word = (va: number): number => view.getInt16(at(va), true);
+  const long = (va: number): number => view.getInt32(at(va), true);
   const weapons = Array.from({ length: LAST_WEAPON - FIRST_WEAPON + 1 }, (_, i) => FIRST_WEAPON + i);
   assert.deepEqual([...SHOT_COST], weapons.map((t) => word(0x534fc4 + 2 * t)), 'gold per shot');
   assert.deepEqual([...WEAPON_COST], weapons.map((t) => word(0x534f88 + 2 * t)), 'gold per weapon');
@@ -36,4 +39,13 @@ test('the weapon tables equal the EXE', { skip: !existsSync(exe) }, () => {
   assert.deepEqual(PLAN_PERIOD.slice(1), PLAN_PERIOD.slice(1).map((_, i) => byte(0x519295 + 2 * i)));
   assert.deepEqual([...SHOT_GOLD_SHARE], SHOT_GOLD_SHARE.map((_, k) => byte(0x5354d7 + 20 * k)));
   for (let hit = 0; hit < 25; hit++) assert.equal(directDamage(hit), byte(0x5356f7 + 10 * hit), `damage of hit type ${hit}`);
+  assert.deepEqual([...BLAST_RADIUS], BLAST_RADIUS.map((_, t) => word(0x5356f0 + 10 * t)), 'reach of a blast');
+  assert.deepEqual([...BLAST_DAMAGE], BLAST_DAMAGE.map((_, t) => byte(0x5356f8 + 10 * t)), 'damage of a blast');
+  assert.equal(BLAST_RADIUS.length, 25);
+  assert.deepEqual([...BUILDING_TOP], BUILDING_TOP.map((_, t) => word(0x518238 + 18 * t)), 'height of a building');
+  for (const [t, reach] of BUILDING_REACH.entries()) {
+    for (let k = 1; k <= 8; k++) assert.equal(word(0x518238 + 18 * t + 2 * k), reach, `half width of type ${t}`);
+  }
+  assert.deepEqual([...WIND_SPEED], WIND_SPEED.map((_, k) => long(0x534ed8 + 4 * k)), 'wind strength');
+  assert.deepEqual([...WIND_HOLD], WIND_HOLD.map((_, k) => long(0x534ec0 + 4 * k)), 'wind change');
 });
