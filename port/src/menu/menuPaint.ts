@@ -2,6 +2,7 @@
 // page 0x490e00 with its drop-down lists 0x467760, and the new-player page 0x497cf0. The result is a list of calls like
 // the ones the original gives its renderer, so tools_src/menu_paint.py can compare the two.
 
+import { medalOf } from '../campaign/records.js';
 import { TEXT_SHADOW, wrapText, type Align, type FontName } from '../render/gameFont.js';
 import { fieldFrame, SMALL_FRAME, windowFrame, type Blit } from '../render/gameFrame.js';
 import { isWon, LEVELS } from '../campaign/missions.js';
@@ -79,18 +80,28 @@ function time(units: number): string {
   return `${Math.trunc(units / 3600)}h ${Math.trunc(units / 60) % 60}m ${units % 60}s`;
 }
 
+const MEDALS = 15;
+/** Points of a bronze, silver and gold medal, and the points that each of the eight ranks needs (0x482760). */
+const MEDAL_POINTS = [0, 1, 3, 5] as const;
+const RANK_POINTS = [0, 5, 10, 20, 30, 45, 60, 75] as const;
+function rankOf(bands: readonly number[]): number {
+  const points = bands.reduce<number>((sum, band) => sum + MEDAL_POINTS[band]!, 0);
+  return RANK_POINTS.filter((needed) => points >= needed).length - 1;
+}
+
 /** Puts the player's facts into a label or a help text ("$v", "$l0", "$m3", "$z08" ...). */
 function filled(text: string, view: MenuView, row: Row, words: Words): string {
   const { profiles } = view;
   const own = profiles.list[profiles.active];
   const shown = row.profile === undefined ? own : profiles.list[row.profile];
+  const bands = Array.from({ length: MEDALS }, (_, i) => medalOf(shown?.medals ?? 0, i));
   return text.replace(/\$(z\d\d|[lm]\d|[vVt])/g, (_, code: string) => {
     const n = Number(code.slice(1));
     switch (code[0]) {
       case 'v': return shown?.name ?? '';
       case 'V': return own?.name ?? '';
-      case 't': return words.phrase(PHRASE.rank);
-      case 'm': return '0'; // the port gives no medals yet
+      case 't': return words.phrase(PHRASE.rank + rankOf(bands));
+      case 'm': return String(bands.filter((band) => band === n).length);
       case 'z': return time(own?.best[n] ?? 0);
       default: {
         const won = Array.from({ length: LEVELS }, (_x, i) => isWon(shown?.mask ?? 0, { chapter: n + 1, level: i + 1 })).filter(Boolean).length;

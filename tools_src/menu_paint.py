@@ -29,7 +29,8 @@ FONT_KERNING, FONT_PROPORTIONAL, STRLEN, GET_COLOR = 0x4A21E0, 0x4A21F0, 0x4A25D
 DLL_BASE, DLL_NEW, DLL_FREE = 0x5000000, 0x5048F89, 0x5048FB2
 MEASURE_PROPORTIONAL, MEASURE_KERNING, CHARSET = 0x500E5C0, 0x500E640, 0x522850
 PICTURE_BITS = 0x518E30                          # 16 or 32: folder of the control pictures
-MASKS, BEST, SOUND = 0x2399E14, 0x2399E40, 0x4A7480  # won missions, best times, "play a sound"
+MASKS, BEST, MEDALS = 0x2399E14, 0x2399E40, 0x239A3C0  # won missions, best times, medals (2 bits each)
+SOUND = 0x4A7480
 ENEMIES, LEVEL, MAP, QUEEN = 0x534E9A, 0x534E9B, 0x534E9C, 0x2378CA3
 SHOWN_MAP, TYPED_NAME, NEW_NAME, TOOLTIP = 0x22196F4, 0x22196DC, 0x497890, 0x52DCA8
 FONT_FILES = {"1024Font_12.tga": (0x27640, True, 20), "1024Font_14.tga": (0x23580, True, 20),
@@ -181,6 +182,7 @@ class Front(ps.Menu):
                 self.poke(ps.COLOURS + i, self.scene["emblems"][i])
                 self.w32(MASKS + 4 * i, self.scene["mask"])
                 self.w32(BEST + 0x80 * i, self.scene["best"])
+                self.w32(MEDALS + 4 * i, self.scene["medals"])
         super().run(func, *args)
 
     def signed(self, n):
@@ -244,7 +246,7 @@ class Front(ps.Menu):
 def scene(name, page, row=None, **more):
     names = more.pop("names", ("Anna", "Bert", "Cora"))
     out = dict(name=name, page=page, row=row if page == SCENARIO_PAGE else row or 0, scroll=0, names=names, active=int(len(names) > 1),
-               emblems=list(range(len(names))), mask=0, best=0, hover=None, pressed=None)
+               emblems=list(range(len(names))), mask=0, best=0, medals=0, hover=None, pressed=None)
     if page == SCENARIO_PAGE:
         out.update(mode=0, enemies=1, level=1, map=0, queen=0, open=None, tooltip=None)
     if page == NAME_PAGE:
@@ -265,6 +267,8 @@ def scenes():
         yield scene("start, row %d" % row, 3, row)
     for row in range(5):
         yield scene("players, row %d" % row, 9, row, mask=0x80FF07)
+        # categories 0, 3 and 14 gold, 1 silver, 2 and 7 bronze
+        yield scene("players with medals, row %d" % row, 9, row, mask=0x80FF07, medals=0x300040DB)
     for row in range(6, 12):
         yield scene("ten players, row %d" % row, 9, row, names=ten, scroll=row - 5, emblems=list(range(6, 16)))
     for row in range(2):

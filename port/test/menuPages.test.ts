@@ -126,3 +126,13 @@ test('keys keep the row in sight, and the slider and the scroll place agree', ()
   assert.equal(moveRow(end, 0).scroll, 0);
   for (let s = 0; s <= FREE_MAPS.length + 1 - 11; s++) assert.equal(scrollAt(thumbTop(s)), s);
 });
+
+test('the help text gives the rank and counts the medals', () => {
+  const said = (medals: number): string => paintMenu(
+    { ...firstView({ list: [{ name: 'a', mask: 0, best: {}, medals }], active: 0 }, PAGE.players), row: 1 },
+    { ...words, tip: () => '$t,$m3,$m2,$m1' },
+  ).flatMap((c) => (c.kind === 'text' && c.text.startsWith('phrase 4') ? [c.text] : [])).join(' ');
+  for (const [medals, rank, counts] of [[0, 457, '0,0,0'], [0x300040db, 460, '3,1,2'], [0x3fffffff, 464, '15,0,0']] as const) {
+    assert.match(said(medals), new RegExp(`phrase ${rank},${counts}`));
+  }
+});

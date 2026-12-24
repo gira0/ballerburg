@@ -6,7 +6,7 @@ import type { Call } from '../src/menu/menuPaint.js';
 
 export interface Scene {
   name: string; page: Page; row: number | null; scroll: number; names: string[]; active: number; emblems: number[];
-  mask: number; best: number; hover: number | null; pressed: number | null;
+  mask: number; best: number; medals: number; hover: number | null; pressed: number | null;
   mode?: 0 | 1 | 2 | 3; enemies?: number; level?: number; map?: number; queen?: number; open?: 'map' | 'queen' | null; tooltip?: number | null;
   typed?: string; emblem?: number;
   /** id, x, y, w, h, off */
@@ -18,7 +18,7 @@ const HELP = ['mode 0', 'mode 1', 'mode 2', 'mode 3', 'enemies +', 'level +', 'l
 export function viewOf(s: Scene): MenuView {
   const profiles: Profiles = {
     active: s.names.length ? s.active : -1,
-    list: s.names.map((name, i) => ({ name, mask: s.mask, best: (s.best ? { 0: s.best } : {}) as Record<number, number>, emblem: s.emblems[i]! })),
+    list: s.names.map((name, i) => ({ name, mask: s.mask, medals: s.medals, best: (s.best ? { 0: s.best } : {}) as Record<number, number>, emblem: s.emblems[i]! })),
   };
   const view: MenuView = {
     ...firstView(profiles, s.page), row: s.row, scroll: s.scroll, open: s.open ?? null, typed: s.typed ?? '', emblem: s.emblem ?? 0,

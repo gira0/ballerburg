@@ -15,6 +15,8 @@ export interface Profile {
   best: Record<number, number>;
   /** Number of the coat of arms, 0..15; the first one where it is missing (P8.4h). */
   emblem?: number;
+  /** Medals: two bits per category (records.ts); absent in older saves. */
+  medals?: number;
 }
 
 export interface Profiles {
