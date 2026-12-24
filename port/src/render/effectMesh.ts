@@ -72,3 +72,29 @@ export function craterRuns(craters: readonly Crater[], clock: number, light: Uin
   }
   return runs;
 }
+
+/**
+ * Fewer draw calls for the same picture (P8.7d): pictures that add their light show the same in any order, as long as
+ * none of them writes depth, so the runs of each one between two others are joined. The night sky's stars mix four
+ * pictures from far to near, which is about 770 runs without this.
+ */
+export function mergeAdding(runs: readonly Run[], adds: (picture: number) => boolean): Run[] {
+  const out: Run[] = [];
+  const stretch = new Map<number, number[][]>();
+  const close = (): void => {
+    for (const [picture, parts] of stretch) out.push({ picture, corners: parts.flat() });
+    stretch.clear();
+  };
+  for (const run of runs) {
+    if (!adds(run.picture)) {
+      close();
+      out.push(run);
+      continue;
+    }
+    const parts = stretch.get(run.picture);
+    if (parts) parts.push(run.corners);
+    else stretch.set(run.picture, [run.corners]);
+  }
+  close();
+  return out;
+}

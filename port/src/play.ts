@@ -537,7 +537,7 @@ export function status(g: Game): Status {
     tick: g.match.sim.clock,
     over: isOver(g),
     result: resultText(g),
-    cash: wealth.gold,
+    cash: wealth.gold + wealth.account,
     tax,
     people: wealth.people,
     stage: g.match.sim.stage,

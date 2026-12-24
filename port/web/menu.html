@@ -32,6 +32,8 @@
   <input type="file" id="graphics" webkitdirectory></label></p>
   <p><label><code>Sound</code> folder of the game disc, for music and speech:
   <input type="file" id="sound" webkitdirectory></label></p>
+  <p><label><code>extracted_out/port/videos</code> (written by <code>npm run assets</code>), for the intro and the campaign clips:
+  <input type="file" id="videos" webkitdirectory></label></p>
   <p id="kept"></p>
 </section>
 <section id="campaign"><h2>Campaigns</h2><div id="campaigns"></div></section>
@@ -57,6 +59,8 @@
   import { campaignMenu, freeModes } from '../src/menu/menuModel.js';
   import { relativeKey } from '../src/assetFolder.js';
   import { keepFiles } from '../src/fileShelf.js';
+  import { mountVideos } from '../src/videoPlayer.js';
+  import { INTRO, missionClip } from '../src/videos.js';
 
   const $ = (id) => document.getElementById(id);
   let profiles = loadProfiles(localStorage);
@@ -74,7 +78,11 @@
   };
 
   const startButton = (choice) => {
-    const b = button('Start', () => shelf.open(`index.html?${choiceQuery(choice())}`));
+    const b = button('Start', async () => {
+      const chosen = choice();
+      if (chosen.kind === 'mission') await videos.play(missionClip(chosen.mission)); // P8.4g
+      await shelf.open(`index.html?${choiceQuery(chosen)}`);
+    });
     b.id = 'start';
     return b;
   };
@@ -184,7 +192,14 @@
     $('status').textContent = files.size ? 'Game files loaded.' : 'No level records in that folder.';
     if (shown) open(shown);
   };
-  const shelf = keepFiles({ folder: $('folder'), exe: $('exe'), graphics: $('graphics'), sound: $('sound') }, $('kept')); // P8.5fd
+  const shelf = keepFiles({ folder: $('folder'), exe: $('exe'), graphics: $('graphics'), sound: $('sound'), videos: $('videos') }, $('kept')); // P8.5fd
+  // P8.4g: the intro, once per browser session, as soon as the clips are there.
+  const videos = mountVideos($('videos'));
+  async function intro() {
+    if (sessionStorage.getItem('ballerburg.intro')) return;
+    if (await videos.play(INTRO) !== 'missing') sessionStorage.setItem('ballerburg.intro', 'seen');
+  }
+  $('videos').addEventListener('change', intro); // also fired when the kept files are handed back
   // Progress can be written by the battle page in another tab.
   window.addEventListener('storage', () => { profiles = loadProfiles(localStorage); draw(); });
   draw();
