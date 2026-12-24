@@ -239,7 +239,7 @@ function startImpact(sim: Sim, a: ImpactRecord): void {
   if (a.attacker !== undefined) sim.attacker = a.attacker;
   const removals: RemovalEvent[] = [];
   const { blast } = applyImpact(sim, a.flag, a.at, a.type, removals, a.attacker);
-  sim.events.push({ kind: 'explosion', at: a.at, blast, by: sim.attacker });
+  sim.events.push({ kind: 'explosion', type: a.type, at: a.at, blast, by: sim.attacker });
   reportRemoval(sim, removals);
 }
 

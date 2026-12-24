@@ -16,16 +16,21 @@ const LAST_CHANGE = 0xf6;
 /** Largest turn at a change: 60 degrees in 1/4096 turns. */
 const SWING = 682;
 
-export interface WindSetting { strength: number; change: number }
+export interface WindSetting {
+  strength: number;
+  change: number;
+  /** Direction at the start, 1/4096 turns (+0xee of the level record); 0 without one. */
+  angle?: number;
+}
 
-export function windTable(seed: number, { strength, change }: WindSetting): Wind[] {
+export function windTable(seed: number, { strength, change, angle: first = 0 }: WindSetting): Wind[] {
   const speed = WIND_SPEED[strength], hold = WIND_HOLD[change];
   if (speed === undefined || hold === undefined) throw new RangeError(`wind strength ${strength}, change ${change}`);
   const blow = (angle: number): Wind => [(speed * SINE[(angle + 0x400) & 0xfff]!) >> 12, (speed * SINE[angle]!) >> 12];
-  if (change === 0) return new Array<Wind>(ENTRIES).fill(blow(0));
+  if (change === 0) return new Array<Wind>(ENTRIES).fill(blow(first & 0xfff));
   const rng = new Lcg(seed);
   const table: Wind[] = [];
-  let angle = 0;
+  let angle = first;
   while (table.length < ENTRIES) {
     let end = table.length + (rng.next() & 31) + hold;
     if (end > LAST_CHANGE) end = ENTRIES;

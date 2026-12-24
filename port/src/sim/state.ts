@@ -198,8 +198,8 @@ export type SimEvent =
     ticks: number; end: 'ground' | 'castle' | 'left' | 'shield' | 'air'; flagged: boolean; at: Vec3; hit?: LandedHit; air?: AirHit;
     blast: readonly LandedHit[];
   }
-  /** Explosion of a fallen building. `by` gets the credit. */
-  | { kind: 'explosion'; at: Vec3; blast: readonly LandedHit[]; by?: number }
+  /** Explosion of a fallen building, or falling ice; `type` as the hit types of impacts.ts. `by` gets the credit. */
+  | { kind: 'explosion'; type: number; at: Vec3; blast: readonly LandedHit[]; by?: number }
   | { kind: 'repaired'; side: number; cell: number }
   | { kind: 'researched'; side: number; id: number }
   /** `by` is the player who caused it last; `fire` when a fire did. */
@@ -225,6 +225,8 @@ export interface Sim extends CastleWorld {
   over: boolean;
   /** Stage of the level that is played (0x2378c77). */
   stage: number;
+  /** Minutes in which computer castles do not attack; 0 once somebody has (0x2399984, truce.ts). */
+  truce: number;
   /** Gold owed between the slots of the level, [from][to] in hundreds, negative while owed (0x23998a4). */
   owed: number[][];
   /** What happened, oldest first. The reader may empty it. */
@@ -256,7 +258,7 @@ export interface CastleSetup {
   readonly team?: number;
   /** Spells the level allows (0x239995c); by default all of a free match. */
   readonly spells?: number;
-  /** Seconds at the start in which no spell can be cast. */
+  /** Seconds at the start in which the castle can neither fire nor cast. */
   readonly magicDelay?: number;
   /** Slot in the level record; without one the castle's place in the list. */
   readonly side?: number;
@@ -452,8 +454,9 @@ export function newSim(
     if (!ranges.has(type)) ranges.set(type, rangeOf(type));
     return ranges.get(type)!.power;
   };
+  const castles = setups.map((s, owner) => newCastle(s, owner, inputs, rangePower));
   return {
-    castles: setups.map((s, owner) => newCastle(s, owner, inputs, rangePower)),
+    castles,
     actions: [],
     statuePlayer: -1,
     clock: 0,
@@ -465,6 +468,7 @@ export function newSim(
     nextShot: 1,
     over: false,
     stage: 0,
+    truce: castles[0]?.rules.spellMinutes ?? 0,
     owed: [],
     events: [],
     tally: newTally(setups.length),

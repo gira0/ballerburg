@@ -2,6 +2,8 @@
 // Only the fields that the round-end check (0x4163f0), the stage change (0x4174b0) and the free-play set-up read
 // are decoded. No record bytes are part of the port: the caller passes in the user's own.
 
+import type { WindSetting } from '../sim/wind.js';
+
 export const RECORD_BYTES = 0x144;
 export const SIDES = 4;
 /** Plateau byte of a side that does not take part. */
@@ -57,9 +59,12 @@ export interface LevelRecord {
   wallMinutes: number;
   buildMinutes: number;
   repairMinutes: number;
-  /** +0x100, in units of ten seconds: no spell before; +0x104: minutes before a computer castle uses magic (0x41590e). */
-  spellStart: number[];
-  spellMinutes: number;
+  /** +0xee, +0xf0, +0xf1: direction the wind starts with, its strength 0..8 and how often it turns 0..5 (0x411f20). */
+  wind: WindSetting;
+  /** +0x100, per side in units of ten seconds: no shot and no spell before. */
+  attackStart: number[];
+  /** +0x104: minutes in which computer castles neither fire nor use magic, unless somebody attacks first (sim/truce.ts). */
+  truceMinutes: number;
   /** +0x105: minutes between two choices of a computer castle's opponent; 0 for 240. */
   chooseMinutes: number;
   /** +0x14 start gold, +0x4c start people, +0xb0 income factor, per side. */
@@ -109,8 +114,9 @@ export function parseLevelRecord(bytes: Uint8Array): LevelRecord {
     wallMinutes: u8(0xfc),
     buildMinutes: u8(0xfd),
     repairMinutes: u8(0xfe),
-    spellStart: four((i) => u8(0x100 + i)),
-    spellMinutes: u8(0x104),
+    wind: { angle: v.getInt16(0xee, true), strength: u8(0xf0), change: u8(0xf1) },
+    attackStart: four((i) => u8(0x100 + i)),
+    truceMinutes: u8(0x104),
     chooseMinutes: u8(0x105),
     startGold: four((i) => v.getInt32(0x14 + 4 * i, true)),
     startPeople: four((i) => u8(0x4c + i)),
