@@ -18,6 +18,7 @@ import { damageStage, durabilityShare } from './damageLooks.js';
 import type { FlashModel } from './effectFiles.js';
 import { FLAME, FLAME_PICTURES, Flames, Particles, type Sprite } from './particles.js';
 import { isOver, playedSprites, type Playing, type RecordedEffect } from './recordedEffects.js';
+import { SpellClouds } from './spellClouds.js';
 import { ballModel, fireFlames, fireSmoke, hasLava, impactOf, trailParticles, type Struck } from './shotEffects.js';
 import { WORLD_PER_UNIT } from './terrainMesh.js';
 
@@ -60,9 +61,11 @@ export class MatchEffects {
   private readonly flights = new Map<BallRecord, Flight>();
   private playing: Playing[] = [];
   private flashes: Flash[] = [];
+  private readonly clouds: SpellClouds;
 
   constructor(private readonly sim: Sim, private readonly source: EffectSource) {
     this.craters = new Craters(sim.inputs.terrain);
+    this.clouds = new SpellClouds(sim);
   }
 
   private readonly rand = (): number => this.rng.next();
@@ -85,6 +88,7 @@ export class MatchEffects {
     this.follow();
     this.burn();
     for (const castle of sim.castles) this.smokeOver(castle);
+    for (const p of this.clouds.tick(this.rand)) this.particles.add(p);
   }
 
   private follow(): void {
@@ -130,6 +134,7 @@ export class MatchEffects {
   }
 
   event(e: SimEvent): void {
+    this.clouds.event(e);
     if (e.kind === 'explosion') this.strike(e.type, 'ground', e.at);
     if (e.kind !== 'landed' || e.end === 'left') return;
     const type = e.type - FIRST_WEAPON;
