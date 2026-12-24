@@ -12,6 +12,9 @@
   castles), then the tick counter goes up. The list is sorted by start tick and keeps the order of equal starts. An order starts
   on the next tick. Building, buying, repair (one point per 16 ticks, Palast 8), tearing down, launches and balls are all
   records of this one list ([P8.3p](../../notes/P8.3p-real-time-match-core.md); queue, weapons, balls, repair and removal checked in an emulator).
+- Time of day: a second clock of 0x2000 ticks a day, which byte +0xf5 of the level record starts and stops. Night is from 0x1401 to 0x1bff.
+  +0xf6 = 1 forbids every shot at night, +0xf7 = 0 all building, buying and repairing
+  ([P8.3qc](../../notes/P8.3qc-night-and-fog.md), emulated; `port/src/sim/daytime.ts`).
 - Whole ticks agree too: with two castles of people, 7200 ticks with orders of every kind but spells and gifts give the same gold,
   people, cells, weapons, balls, fires and random numbers as the emulated original ([P8.3s](../../notes/P8.3s-whole-tick-comparison.md)).
   Computer castles are not compared this way yet (P8.3sa).
@@ -50,6 +53,8 @@
   own weapons. That player loses and the other one wins at the next round check, on both peers at the same tick
   ([P4.13c](../../notes/P4.13c-aufgeben-lan-both-peers.md), three matches).
 
+- After a round 0x4290b0 keeps the mission's best time with its score, two lists of nine records and 15 medals per player
+  (emulated original code, [P8.5fh](../../notes/P8.5fh-records-and-medals.md)). Ported in `port/src/campaign/records.ts`.
 - Score at the end of a match (0x4283b0, emulated original code, [P8.5ff](../../notes/P8.5fe-score-and-transporter.md)): strength of the castle times
   a bonus in percent. The bonus is 150, plus 5 for each of 13 values in which the castle is the best, plus 10 per level and 25 per castle
   that the enemies are ahead, plus up to 50 for a win before the par time. The par time is 10 / 15 / 45 / 60 minutes for Action /

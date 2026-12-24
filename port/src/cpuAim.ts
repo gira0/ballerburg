@@ -120,6 +120,8 @@ export interface AimInput {
   range: RangeEntry;
   error: ErrorDraw;
   wind?: Wind;
+  /** Fog hides the wind, also the one at the last shot (0x425164, 0x425204). */
+  fog?: boolean;
   /** Side the castle faces, 0..3 quarter turns. */
   mode?: number;
   /** True when the target belongs to the castle that the last shot aimed at. */
@@ -165,7 +167,7 @@ function quarterTurn(a: number, b: number): number {
 
 /** Power and heading of the next shot. Changes the correction in `track` when the target moved inside the castle. */
 export function aimShot(track: AimTrack, a: AimInput): AimResult {
-  const wind = a.wind ?? CALM;
+  const wind = a.fog ? CALM : a.wind ?? CALM;
   const mode = a.mode ?? 0;
   const { power: k, drift } = a.range;
   const last = track.target;
@@ -196,7 +198,7 @@ export function aimShot(track: AimTrack, a: AimInput): AimResult {
     steps = percent(track.range >> 1, a.error.along);
   }
   const heading = (turn + mode * 1024) & 0xfff;
-  const now = windPush(heading, wind), then = windPush(heading, track.wind);
+  const now = windPush(heading, wind), then = windPush(heading, a.fog ? CALM : track.wind);
   steps += (percent(now.along, a.error.along) - then.along) >> 3;
   const across = percent(now.across, a.error.across) - then.across;
   const up = Math.abs((k * steps) % RANGE_STEPS) > (moved ? 80 : 60) ? Math.sign(steps) : 0;

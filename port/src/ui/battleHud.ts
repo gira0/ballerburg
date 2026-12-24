@@ -18,6 +18,7 @@ import { buyMenu, type MatchControls } from './matchControls.js';
 import { enemiesOf } from './magicMenu.js';
 import type { HudArt } from './hudArt.js';
 import * as L from './hudLayout.js';
+import { RepairWindow, repairAvailable } from './repairWindow.js';
 import { conditionPercent, counters, digits, enemyMapPoint, enemyMapWorld, ownMapCell, stepWeapon } from './hudModel.js';
 
 /** What the screen needs from the page. */
@@ -46,6 +47,8 @@ export interface HudHost {
   news(): string;
   restart(): void;
   usePanel(): void;
+  /** Puts the talking head into the compass (P8.4j). */
+  head?(compass: HTMLElement, disc: string): void;
 }
 
 export type Screen = 'castle' | 'weapon' | 'buildings' | 'weapons';
@@ -72,6 +75,7 @@ const percentColour = (p: number): string => `hsl(${Math.round(1.1 * p)} 75% 45%
 export class BattleHud {
   screen: Screen = 'castle';
   private window: Window | undefined;
+  private repairWindow!: RepairWindow;
   readonly root: HTMLDivElement;
   private readonly hold = new HoldRepeat({ set: (run, ms) => window.setTimeout(run, ms), clear: (id) => window.clearTimeout(id) });
   /** Longest reload seen per slot, the full length of its bar. */
@@ -119,6 +123,7 @@ export class BattleHud {
   show(screen: Screen): void {
     this.screen = screen;
     this.sure = false;
+    this.repairWindow.close();
     if (screen !== 'buildings' && screen !== 'weapons') this.host.controls()?.stopPlacing();
     this.host.redraw();
   }
@@ -199,6 +204,8 @@ export class BattleHud {
     this.buildBottom();
     this.buildPanels();
     this.buildWindows();
+    this.repairWindow = new RepairWindow(this.root, this.art, (result, done) => this.host.answer(result, done));
+    this.paint.push(() => this.repairWindow.refresh(this.host.game()!));
   }
 
   private buildTop(): void {
@@ -217,6 +224,7 @@ export class BattleHud {
   private buildCompass(): void {
     const side = this.group('compass');
     this.picture(side, L.COMPASS.disc);
+    this.host.head?.(side, this.art.sheets.compass.url);
     const markers = new Map<number, HTMLDivElement>();
     const arrow = box(side, 'wind');
     this.picture(side, L.COMPASS.windBox);
@@ -327,8 +335,9 @@ export class BattleHud {
     this.paint.push(() => {
       const listing = this.screen === 'buildings' || this.screen === 'weapons';
       const target = this.target();
-      tear.hidden = repair.hidden = listing;
-      back.hidden = !listing;
+      // The repair window has the castle view's bar with only the way back.
+      tear.hidden = repair.hidden = listing || this.repairWindow.open;
+      back.hidden = !listing && !this.repairWindow.open;
       turn.hidden = !this.host.controls()?.placing;
       reset.hidden = view.hidden = this.screen !== 'weapon';
       tear.disabled = !target;
@@ -465,8 +474,7 @@ export class BattleHud {
       mission: { press: () => this.open('mission'), on: () => this.host.goal() !== '' },
       magic: { press: () => this.host.magic()?.(), on: () => this.host.magic() !== undefined },
       research: { press: () => this.host.research()?.(), on: () => this.host.research() !== undefined },
-      // The order for its settings exists (play.ts setAutoRepair), the window that changes them does not.
-      autorepair: { press: () => undefined, on: () => false },
+      autorepair: { press: () => this.openRepair(), on: () => repairAvailable(this.host.game()!, HUMAN) },
       weapons: { press: () => this.show('weapons'), on: () => true },
       buildings: { press: () => this.show('buildings'), on: () => true },
       weaponView: { press: () => this.weaponView(), on: () => weaponsOf(this.host.game()!).length > 0 },
@@ -646,7 +654,16 @@ export class BattleHud {
     if (aim) this.host.setAim(aim);
   }
 
+  /** Over the castle view, like the game's screen 7. */
+  private openRepair(): void {
+    this.window = undefined;
+    this.show('castle');
+    this.repairWindow.show(this.host.game()!, HUMAN);
+    this.host.redraw();
+  }
+
   private open(window_: Window): void {
+    this.repairWindow.close();
     this.window = this.window === window_ ? undefined : window_;
     this.host.redraw();
   }

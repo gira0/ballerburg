@@ -7,9 +7,9 @@ import { FLAG_HIT } from '../collision.js';
 import { GRID_EMPTY, footprint, type RemovalEvent } from '../removal.js';
 import { cdiv, type Vec3 } from '../shotPhysics.js';
 import {
-  MAGIC_TOWER, RESEARCH_SECONDS, SPELLS, castRefusal, castSpell, drawResearch, endSpell, magicianSecond, newMagician,
-  newWeather, researchPool, shieldStop, spellInfo, startSpell, tickSpell,
-  type ActiveSpell, type CastRefusal, type SpellEvent, type SpellId, type SpellPlayer, type SpellWorld, type Weather,
+  MAGIC_TOWER, RESEARCH_SECONDS, SPELLS, castRefusal, drawResearch, endSpell, magicianSecond, newMagician,
+  newWeather, orderSpell, researchPool, shieldStop, spellInfo, startSpell, tickSpell,
+  type ActiveSpell, type CastRefusal, type SpellEvent, type SpellId, type SpellPlayer, type SpellRoll, type SpellWorld, type Weather,
 } from '../spells.js';
 import { putOutFires } from './fires.js';
 import { castleBox, enterMap } from './impacts.js';
@@ -44,7 +44,7 @@ type Report = (events: readonly RemovalEvent[]) => void;
 export function newMagic(sim: Pick<Sim, 'castles'>, setups: readonly CastleSetup[]): Magic {
   const players = setups.map((s, i): SpellPlayer => ({
     team: s.team ?? i,
-    queen: s.queen ?? 0,
+    queen: s.queen ?? s.rules?.bigWeapon ?? 0,
     inPlay: true,
     cpu: s.level > 0,
     cash: 0,
@@ -93,7 +93,8 @@ function store(sim: Sim): void {
     const { wealth } = castle;
     wealth.gold = p.cash;
     wealth.account = p.account;
-    wealth.pots = [...p.pots];
+    // In place: the views of a computer castle (cpu.ts) keep this array.
+    for (const [k, gold] of p.pots.entries()) wealth.pots[k as 0 | 1 | 2 | 3] = gold;
     wealth.people = p.people;
     castle.income = p.incomeRate;
     p.cash = 0;
@@ -168,7 +169,13 @@ export function cast(sim: Sim, owner: number, spell: number, target: number): Ma
   if (why !== undefined) return why;
   const rand = (rng: Lcg): number => rng.next();
   const roll = { word: rand(sim.rng), bytes: Array.from({ length: 24 }, () => rand(sim.rng) & 0xff) };
-  const active = castSpell(load(sim), owner, spell as SpellId, targetOf(spell, owner, target), roll);
+  queueSpell(sim, owner, spell as SpellId, targetOf(spell, owner, target), roll);
+  return undefined;
+}
+
+/** The order without any check: the magician rests, and the spell record joins the queue. */
+export function queueSpell(sim: Sim, owner: number, spell: SpellId, target: number, roll: SpellRoll): void {
+  const active = orderSpell(load(sim), owner, spell, target, roll);
   store(sim);
   // The order waits for the next tick like every other, and the spell starts 0x40 ticks after that (0x407b49).
   active.start += 1;
@@ -179,7 +186,6 @@ export function cast(sim: Sim, owner: number, spell: number, target: number): Ma
   };
   enqueue(sim, record);
   sim.events.push({ kind: 'magic', side: owner, spell, what: 'cast' });
-  return undefined;
 }
 
 // ---- time ----
