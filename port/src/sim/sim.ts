@@ -3,8 +3,8 @@
 // The page calls tickSim about 15.3 times a second. Same seed and same orders give the same state (hash.ts).
 //
 // Not the game's yet: a shot strikes the first enemy footprint it passes lower than BLOCK_HEIGHT above the ground (the
-// game tests the building's faces, P8.5eg), there is no wind, no damage around the impact, no growth of the people, and
-// a computer castle only fires: it aims at the palace and neither builds, repairs nor researches.
+// game tests the building's faces, P8.5eg), there is no wind, no damage around the impact, and a computer castle
+// only fires: it aims at the palace and neither builds, repairs nor researches.
 
 import { BLOCK_HEIGHT, worldToCell } from '../aim.js';
 import { FLAG_HIT_BIT, FLAG_OUT_OF_WORLD, collide, surfaceAt, type ShotRecord } from '../collision.js';
@@ -16,13 +16,15 @@ import { applyIncome, NO_GATES } from '../income.js';
 import {
   COUNTER_GROUP, GRID_COLS, damageCell, removeCell, removeWeapon, type RemovalEvent,
 } from '../removal.js';
-import { PEOPLE_PER_FARM, SAFE_GOLD } from '../removalLosses.js';
+import { SAFE_GOLD } from '../removalLosses.js';
 import { CALM, cdiv, type Vec3 } from '../shotPhysics.js';
 import { TICK_SHIFT } from '../turns.js';
 import { reshapeWalls } from '../walls.js';
+import { applyLevel, farmFinished, mayAttack, tickGift, tickPeople } from './economy.js';
 import { hitType, launchBalls, moveBall, movePredicted, shedBalls, straightBall } from './balls.js';
 import { KEY_PROTECTED, giveOrder, repairPace } from './orders.js';
 import { STATE, pump } from './queue.js';
+import { checkRound, palaceFell, superweaponFinished } from './round.js';
 import {
   CELL_REPAIRING, LAST_BLOCK, TYPE_FARM, TYPE_PALACE, TYPE_SUPERWEAPON, TYPE_TREASURY, WEAPON_STATE, addCell, addWeapon,
   barrel, cellAtWorld, cellCentre, count, enqueue, isComputer, muzzle, newSim, weaponCentre,
@@ -42,7 +44,9 @@ const CPU_FARMS = 3;
 const MAX_GOLD = 100000;
 
 export function createSim(setups: readonly CastleSetup[], inputs: SimInputs, seed: number): Sim {
-  return newSim(setups, inputs, seed, (type) => rangeEntry(inputs.shots, type, inputs.gravity));
+  const sim = newSim(setups, inputs, seed, (type) => rangeEntry(inputs.shots, type, inputs.gravity));
+  applyLevel(sim);
+  return sim;
 }
 
 function castleOf(sim: Sim, owner: number): SimCastle {
@@ -60,6 +64,7 @@ function reportRemoval(sim: Sim, events: readonly RemovalEvent[]): void {
     }
     if (what.kind === 'gold' && what.reshare) shareIncome(castleOf(sim, what.owner));
     sim.events.push({ kind: 'removal', what });
+    if (what.kind === 'cell' && what.type === TYPE_PALACE) palaceFell(sim, what.owner);
   }
 }
 
@@ -123,13 +128,9 @@ function endOrder(sim: Sim, a: OrderRecord): void {
       cell.flags &= ~CELL_REPAIRING;
     }
     if (cell.type <= LAST_BLOCK) reshapeWalls(castle, cell.b, cell.c);
-    if (cell.type === TYPE_FARM) {
-      castle.wealth.peopleRoom = count(castle, TYPE_FARM) * PEOPLE_PER_FARM;
-      castle.wealth.people += PEOPLE_PER_FARM;
-    }
+    if (cell.type === TYPE_FARM) farmFinished(sim, castle);
     sim.events.push({ kind: 'built', side: a.owner, type: cell.type });
-    // The finished Superwaffe wins the round for its builder (P5.8b).
-    if (cell.type === TYPE_SUPERWEAPON) for (const [i, other] of sim.castles.entries()) if (i !== a.owner) lose(sim, other, i);
+    if (cell.type === TYPE_SUPERWEAPON) superweaponFinished(sim, a.owner);
   }
 }
 
@@ -186,7 +187,7 @@ function findStruck(sim: Sim, owner: number, from: Vec3, to: Vec3): { target: nu
   for (let s = 1; s <= steps; s++) {
     const x = x0 + cdiv(dx * s, steps), y = y0 + cdiv(dy * s, steps), z = z0 + cdiv(dz * s, steps);
     for (const [target, castle] of sim.castles.entries()) {
-      if (target === owner || castle.lost) continue;
+      if (target === owner) continue;
       const cell = cellAtWorld(castle, x, z);
       // y grows downwards
       if (cell !== undefined && surfaceAt(sim.inputs.terrain, x, z) - y <= BLOCK_HEIGHT) return { target, cell, at: [x, y, z] };
@@ -277,7 +278,8 @@ function targetPoint(sim: Sim, w: SimWeapon): [number, number] | undefined {
  * its first weapon.
  */
 function chooseTarget(sim: Sim, owner: number): SimWeapon['target'] {
-  const enemy = sim.castles.findIndex((c, i) => i !== owner && !c.lost);
+  const { team } = castleOf(sim, owner);
+  const enemy = sim.castles.findIndex((c) => c.team !== team && !c.lost);
   if (enemy < 0) return undefined;
   const castle = castleOf(sim, enemy);
   const palace = castle.cells.findIndex((c) => c?.type === TYPE_PALACE);
@@ -311,7 +313,7 @@ function aimComputer(sim: Sim, owner: number, w: SimWeapon): void {
  */
 function fireComputer(sim: Sim, owner: number): void {
   const castle = castleOf(sim, owner);
-  if (count(castle, TYPE_FARM, true) < CPU_FARMS) return;
+  if (count(castle, TYPE_FARM, true) < CPU_FARMS || !mayAttack(sim)) return;
   for (const slot of [...castle.weaponOrder]) {
     const w = castle.weapons[slot]!;
     if (w.state !== WEAPON_STATE.ready) continue;
@@ -375,25 +377,6 @@ function clampGold(castle: SimCastle): void {
   if (kept > 0) shareIncome(castle);
 }
 
-function lose(sim: Sim, castle: SimCastle, side: number): void {
-  if (castle.lost) return;
-  castle.lost = true;
-  sim.events.push({ kind: 'lost', side });
-}
-
-/** Round check (0x4163f0): no palace, in Action no weapon, or out of time. */
-function checkRound(sim: Sim): void {
-  const units = sim.clock >> TICK_SHIFT;
-  for (const [i, castle] of sim.castles.entries()) {
-    const beaten = sim.inputs.rules.action ? castle.liveWeapons === 0 : count(castle, TYPE_PALACE) === 0;
-    if (beaten || (castle.limitMinutes > 0 && units > castle.limitMinutes * 60)) lose(sim, castle, i);
-  }
-  const losers = sim.castles.flatMap((c, i) => (c.lost ? [i] : []));
-  if (losers.length === 0 || sim.castles.length - losers.length > 1) return;
-  sim.over = true;
-  sim.events.push({ kind: 'over', losers });
-}
-
 /** Advances the match by one tick. Does nothing once the round is over. */
 export function tickSim(sim: Sim): void {
   if (sim.over) return;
@@ -419,8 +402,8 @@ export function tickSim(sim: Sim): void {
     checkRound(sim);
   }
   for (const [owner, castle] of sim.castles.entries()) {
-    const { wealth } = castle;
-    if (slow === 1) wealth.people = Math.max(0, Math.min(wealth.people, wealth.peopleRoom));
+    tickPeople(sim, castle);
+    tickGift(sim, castle);
     if (!sim.inputs.rules.action) clampGold(castle);
     if (!isComputer(castle) || castle.lost || sim.over) continue;
     if ((sim.clock & FIRE_MASK) === 0) fireComputer(sim, owner);
