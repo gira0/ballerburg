@@ -5,14 +5,15 @@ import {
   CHATTER, COMPARISONS, ENEMY_DAMAGED, ENEMY_ONE_SHOT, HINTS, SpeechGate, clipFile, hitSpeech, lossLine,
   readSpeechTables, speechChance, speechEvents, type SpeechTables,
 } from '../src/speech.js';
+import { campaignEvents } from '../src/speechCampaign.js';
 
 // Made-up tables: level 3 for every line, 32 ticks for every clip.
 const tables: SpeechTables = { level: () => 3, length: () => 32 };
 const low = () => 0;
 
 test('events: distinct ids, no overlap of their variants, all inside the chance rule', () => {
-  const events = speechEvents();
-  assert.equal(events.length, 67);
+  assert.deepEqual([speechEvents().length, campaignEvents().length], [69, 62]);
+  const events = [...speechEvents(), ...campaignEvents()].sort((a, b) => a.id - b.id);
   events.forEach((e, i) => {
     const next = events[i + 1];
     if (next) assert.ok(e.id + e.variants <= next.id, `${e.name} overlaps ${next.name}`);
@@ -77,7 +78,9 @@ test('chance rule: quiet time and counters', () => {
   assert.equal(speechChance(235, 2, 2), 33);
   assert.equal(speechChance(385, 1, 1), 50);
   assert.equal(speechChance(421, 9, 1), 100);
-  assert.throws(() => speechChance(10, 0, 3), RangeError);
+  assert.equal(speechChance(34, 0, 0), 100);
+  assert.equal(speechChance(34, 1, 3), 0);
+  assert.throws(() => speechChance(13, 0, 3), RangeError);
 });
 
 test('gate: silent for the first 160 ticks and for 160 ticks after a line', () => {
@@ -93,6 +96,16 @@ test('gate: nothing interrupts a running clip', () => {
   assert.notEqual(gate.request(ENEMY_DAMAGED, 160, 5), null);
   assert.equal(gate.request(ENEMY_DAMAGED, 560, 5), null); // ends at 560, and the game waits for a later tick
   assert.notEqual(gate.request(ENEMY_DAMAGED, 576, 5), null);
+});
+
+test('gate: a line of higher priority cuts off a running one, not the other way round', () => {
+  const gate = new SpeechGate({ level: () => 0, length: () => 4000 }, low);
+  const event = (id: number, priority: number) => ({ ...ENEMY_DAMAGED, id, priority });
+  assert.notEqual(gate.request(ENEMY_DAMAGED, 160, 5), null);
+  assert.notEqual(gate.request(event(0, 2), 161, 5), null);
+  assert.equal(gate.request(event(10, 2), 162, 5), null);
+  assert.notEqual(gate.request(event(35, 3), 163, 5), null);
+  assert.equal(gate.request(ENEMY_DAMAGED, 400, 5), null);
 });
 
 test('gate: a line above the comment level is not heard, but it counts', () => {

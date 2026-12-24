@@ -2,6 +2,7 @@
 # Runs inside the capture container: one traced match that a person plays over VNC (issue 334).
 #   play.sh <run_id> <display> <cpu_level 1-10> <mode action|schnell|taktik|strategie|frei> <wall_s> [break_addr,...]
 # The game screen is served on the unix socket /out/<run_id>/vnc.sock (x11vnc); the host connects with socat.
+# PLAY_WATCH (addr:len:w,... at most 4) and PLAY_HITS in the environment set watchpoints and the hit cap (P7.6).
 # Traces go to /out/<run_id>/trace.jsonl. Stop early with: touch /out/<run_id>/stop
 set -u
 export WINEDLLOVERRIDES='mscoree,mshtml=' LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=2 WINEDEBUG=-all
@@ -61,7 +62,7 @@ import -window root "$O/setup.png"
 
 # the tracer is armed before the match starts, then the human takes over the mouse
 PID=$(pid_of ballerburg.exe); [ -n "$PID" ] || fail "no game process"
-export TRACE_OUT=$O/trace.jsonl TRACE_SECONDS=100000 TRACE_SEED=- TRACE_WATCH=- TRACE_BREAK=$BREAK TRACE_HITS=400 TRACE_BUCKET_S=0
+export TRACE_OUT=$O/trace.jsonl TRACE_SECONDS=100000 TRACE_SEED=- TRACE_WATCH=${PLAY_WATCH:--} TRACE_BREAK=$BREAK TRACE_HITS=${PLAY_HITS:-400} TRACE_BUCKET_S=0
 timeout -s INT -k 10 "$WALL" gdb -q -nx -batch -ex "source /tool/gdb_trace.py" -p "$PID" >"$O/gdb.log" 2>&1 & G=$!
 for _ in $(seq 300); do grep -q '"ev": "armed"' "$O/trace.jsonl" 2>/dev/null && break; kill -0 $G 2>/dev/null || fail "gdb ended early"; sleep 0.1; done
 

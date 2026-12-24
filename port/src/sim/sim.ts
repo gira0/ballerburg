@@ -1,6 +1,6 @@
 // One tick of a real-time match (P8.3p; notes/P8.3p-real-time-match-core.md): the action pump 0x4079a0 with its
 // handlers, then the frame pass 0x414010 (reload and turning, income, round check, computer castles), then the clock.
-// The page calls tickSim about 15.3 times a second. Same seed and same orders give the same state (hash.ts).
+// The page calls tickSim about 16.1 times a second (62 ms, P8.3ja). Same seed and same orders give the same state (hash.ts).
 //
 // What a computer castle does is in cpu.ts, research in research.ts, spells in magic.ts, people and level rules in
 // economy.ts, who has won in round.ts.
@@ -26,7 +26,7 @@ import { applyImpact, strikeBuildings, struckCell, type ImpactResult } from './i
 import { magicSeconds, newMagic, runSpellRecord, shieldHit, type SpellRecord } from './magic.js';
 import { KEY_PROTECTED, repairPace } from './orders.js';
 import { STATE, pump } from './queue.js';
-import { endResearch, tickResearch, upgradePieces } from './research.js';
+import { endResearch, stopResearch, tickResearch, upgradePieces } from './research.js';
 import { checkRound, palaceFell, superweaponFinished } from './round.js';
 import {
   CELL_REPAIRING, LAST_BLOCK, TYPE_FARM, TYPE_PALACE, TYPE_POWDER_MILL, TYPE_SUPERWEAPON, TYPE_TREASURY, WEAPON_STATE, addCell, addWeapon,
@@ -59,7 +59,7 @@ function castleOf(sim: Sim, owner: number): SimCastle {
 // ---- building, repair, removal ----
 
 /** Passes the game's removal events on and refills the pots of a computer castle that lost gold (0x4189ce). */
-function reportRemoval(sim: Sim, events: readonly RemovalEvent[]): void {
+function reportRemoval(sim: Sim, events: readonly RemovalEvent[], fire = false): void {
   for (const what of events) {
     if (what.kind === 'weapon') {
       const castle = castleOf(sim, what.owner);
@@ -70,7 +70,7 @@ function reportRemoval(sim: Sim, events: readonly RemovalEvent[]): void {
     }
     if (what.kind === 'gold' && what.reshare) shareIncome(sim, what.owner);
     if (what.kind === 'effect') queueExplosion(sim, what);
-    sim.events.push({ kind: 'removal', what });
+    sim.events.push({ kind: 'removal', what, by: sim.attacker, ...(fire && { fire }) });
     if (what.kind === 'cell' && what.type === TYPE_PALACE) palaceFell(sim, what.owner);
   }
 }
@@ -97,6 +97,9 @@ function startOrder(sim: Sim, a: OrderRecord): void {
     case STATE.upgrade:
       upgradePieces(sim, a);
       break;
+    case STATE.cancelResearch:
+      stopResearch(sim, a);
+      break;
     case STATE.remove:
       sim.attacker = a.owner;
       if (isWeapon(a.type)) {
@@ -116,9 +119,10 @@ function tickOrder(sim: Sim, a: OrderRecord): void {
     stepConstruction(cell, sim.clock, castleOf(sim, a.owner).research);
   } else if (a.state === STATE.repair) {
     a.count += 1;
-    if (a.count >= repairPace(cell.type)) {
+    // By the type at the time of the order: a wall that Mauerausbau made better meanwhile loses its gain again (0x40a0f0).
+    if (a.count >= repairPace(a.type)) {
       a.count = 0;
-      cell.durability = Math.min(fullDurability(cell.type), cell.durability + 1);
+      cell.durability = Math.min(fullDurability(a.type), cell.durability + 1);
     }
   }
 }
@@ -161,7 +165,7 @@ function launchShot(sim: Sim, a: LaunchRecord): void {
   const { research, weapons, cellGrid } = castleOf(sim, a.owner);
   const w = weapons[a.index]!;
   const under = cellGrid[w.b * GRID_COLS + w.c]!;
-  for (const { wait, ball } of launchBalls(sim.inputs.shots, { type, from, heading, elevation, power }, research, sim.rng)) {
+  for (const { wait, ball } of launchBalls(sim.inputs.shots, { type, from, heading, elevation, power }, research, sim.rng, w.type)) {
     enqueue(sim, ballRecord({ ...a, under }, ball, sim.clock + wait));
   }
   sim.events.push({ kind: 'launch', side: a.owner, type, slot: a.index, shot: a.shot });
@@ -233,7 +237,7 @@ function startImpact(sim: Sim, a: ImpactRecord): void {
   if (a.attacker !== undefined) sim.attacker = a.attacker;
   const removals: RemovalEvent[] = [];
   const { blast } = applyImpact(sim, a.flag, a.at, a.type, removals, a.attacker);
-  sim.events.push({ kind: 'explosion', type: a.type, at: a.at, blast });
+  sim.events.push({ kind: 'explosion', type: a.type, at: a.at, blast, by: sim.attacker });
   reportRemoval(sim, removals);
 }
 
@@ -377,7 +381,7 @@ export function tickSim(sim: Sim): void {
   });
   const burnt: RemovalEvent[] = [];
   tickFires(sim, burnt);
-  reportRemoval(sim, burnt);
+  reportRemoval(sim, burnt, true);
   for (const castle of sim.castles) for (const w of castle.weapons) if (w) tickWeapon(w);
   magicSeconds(sim);
   const slow = sim.clock & SLOW_MASK;
