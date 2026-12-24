@@ -255,6 +255,20 @@ export function squareAt(start: CastleStart, size: number, b: number, c: number)
   return { x: Math.min(x0, x1), z: Math.min(z0, z1), size: size * CASTLE_CELL };
 }
 
+/** Cell of a castle whose footprint holds the world point (x, z). */
+export function cellAtWorld(castle: SimCastle, x: number, z: number): number | undefined {
+  const [ox, oz] = castleGridToWorld(castle.start, 0, 0);
+  const [ux, uz] = castleGridToWorld(castle.start, 1, 0);
+  const [vx, vz] = castleGridToWorld(castle.start, 0, 1);
+  const dx = x - ox, dz = z - oz;
+  const area = CASTLE_CELL * CASTLE_CELL;
+  const b = Math.floor((dx * (ux - ox) + dz * (uz - oz)) / area);
+  const c = Math.floor((dx * (vx - ox) + dz * (vz - oz)) / area);
+  if (b < 0 || b >= GRID_ROWS || c < 0 || c >= GRID_COLS) return undefined;
+  const index = castle.cellGrid[b * GRID_COLS + c]!;
+  return castle.cells[index] === undefined ? undefined : index;
+}
+
 /** Centre (x, z) of a weapon (0x41efb0 without a heading). */
 export function weaponCentre(castle: SimCastle, w: CastleWeapon): [number, number] {
   const half = footprint(w.type) / 2;

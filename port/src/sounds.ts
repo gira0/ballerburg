@@ -133,7 +133,7 @@ const panOf = (cell: readonly [number, number]): number =>
  */
 export function shotCues(shot: FiredShot, tables: SoundTables, roll: () => number): Cue[] {
   const cues: Cue[] = [];
-  const { flight, report, stage, struck } = shot;
+  const { flight, report, stage } = shot;
   const sounds = tables(shot.weapon);
   const seconds = flight.ticks * TICK_SECONDS;
   const until = stage === 'impact' ? 0 : seconds;
@@ -157,11 +157,12 @@ export function shotCues(shot: FiredShot, tables: SoundTables, roll: () => numbe
   if (kind !== null && impact !== undefined) {
     cues.push({ index: impactVariant(kind, impact, roll()), at: until, pan: to });
   }
-  if (struck && report?.removed) {
-    cues.push({ index: struck.type === EXPLODING_TYPE ? SOUND.bomb : SOUND.collapse, at: until, pan: to });
-  }
   return cues;
 }
+
+/** The sound of a lost building, whatever brought it down; `column` is the view column of its castle. */
+export const lossCue = (type: number, column: number): Cue =>
+  ({ index: type === EXPLODING_TYPE ? SOUND.bomb : SOUND.collapse, at: 0, pan: panOf([column, 0]) });
 
 /** Track number of the menu music; the numbers below it are the levels (Level00 to Level27). */
 export const MENU_TRACK = 0x1c;

@@ -34,7 +34,7 @@ test('a bought weapon is listed, with its platform under it', () => {
   const w = weaponsOf(g).at(-1)!;
   assert.equal(w.name, 'Katapult');
   assert.ok(cellsOf(g, HUMAN).some((c) => c.type === 0x1f && c.durability > 0));
-  assert.ok(freshEvents(g).includes('Type 34 is ready.'));
+  assert.ok(freshEvents(g).includes('Katapult is ready.'));
 });
 
 test('a weapon turns to the aim, fires once and reloads', () => {

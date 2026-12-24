@@ -35,7 +35,8 @@ Evidence, addresses and commands: [P8.4f](../../notes/P8.4f-battle-view-3d.md) (
 
 ## Port
 - `GameFiles` finds the three inputs in the folders the user picks. `loadLevel`, `levelCastles` and `loadCastles` give
-  plain data, `BattleView` draws it. None of them knows the match code; a match hands over `CastleInput` values.
+  plain data, `BattleView` draws it. None of them knows the match code; a match is turned into models by
+  `matchScene.ts` ([P8.4fa](../../notes/P8.4fa-3d-match.md)), which hands over `CastleInput` values.
 - State of a castle entry (`CastleItem`): `durability`, `unbuilt`, `destroyed`, `aim`, `elevation`, `sinceShot`, `flight`.
   `castleGroup` turns it into models, 1 to 4 ms for a whole level, so it can run for every picture.
 - `advance` (`motion.ts`) moves flags, sails and clouds on; `burnTrees` (`scenery.ts`) gives the trees after a hit.
@@ -47,4 +48,4 @@ Evidence, addresses and commands: [P8.4f](../../notes/P8.4f-battle-view-3d.md) (
   backdrop, and that the picture is not mirrored left to right.
 - Also unverified there: that trees tilt with the camera, the turning sense of aim and wind, the pace of the flags (the
   game counts drawn frames), and the blending of lit windows. The shadow's darkness by viewing angle is not ported.
-- Not drawn yet: smoke, dust, fire pots, craters and stars (P8.4fl), the match itself (P8.4fa).
+- Not drawn yet: smoke, dust, fire pots, craters and stars (P8.4fl). In a match, shots and impacts are plain marks (P8.4fg), and flags, clouds, trees and ruins do not change (P8.4fm).

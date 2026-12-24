@@ -3,9 +3,10 @@
 // reports what happens in the match. Without files, or before the first click, everything stays silent.
 
 import { cprRecords, relativeKey } from './assetFolder.js';
+import { VIEW_CENTRE } from './castles.js';
 import type { FiredShot, Game } from './play.js';
 import {
-  MENU_TRACK, SOUND, VOLUME_STEPS, effectGain, readSoundTables, shotCues, soundFiles, streamGain, trackFile,
+  MENU_TRACK, SOUND, VOLUME_STEPS, effectGain, lossCue, readSoundTables, shotCues, soundFiles, streamGain, trackFile,
   type Cue, type SoundTables,
 } from './sounds.js';
 import { mountSpeech, type PageSpeech } from './speechPlayer.js';
@@ -160,9 +161,13 @@ export function mountSounds(
     if (stage === 'impact') {
       for (const [source, of] of waiting) if (of.flight && of.id === id) source.stop();
     }
+    await playCues(shotCues(fired, tables, () => Math.floor(Math.random() * 4)), id);
+  }
+
+  async function playCues(cues: readonly Cue[], id?: number): Promise<void> {
+    if (context === null) return;
     const mine = scene;
     const heard = context.currentTime;
-    const cues = shotCues(fired, tables, () => Math.floor(Math.random() * 4));
     await Promise.all(cues.map(async (cue) => {
       const sound = await buffer(cue.index);
       if (sound === null || mine !== scene) return;
@@ -251,6 +256,19 @@ export function mountSounds(
       updateStream();
       game.onShot = (fired) => void shot(fired);
       speech.matchStarted(game);
+      const hear = game.onEvent;
+      let tick = -1;
+      let heard: number[] = []; // buildings that fall in the same tick sound once
+      game.onEvent = (e) => {
+        hear?.(e);
+        if (e.kind !== 'removal' || e.what.kind !== 'cell') return;
+        const { sim } = game.match;
+        const cue = lossCue(e.what.type, sim.castles[e.what.owner]!.start.col + VIEW_CENTRE);
+        if (sim.clock !== tick) [tick, heard] = [sim.clock, []];
+        if (heard.includes(cue.index)) return;
+        heard.push(cue.index);
+        void playCues([cue]);
+      };
     },
     matchOver() {
       track = MENU_TRACK;
