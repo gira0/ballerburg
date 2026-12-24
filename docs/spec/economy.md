@@ -66,6 +66,8 @@
 - `n` = finished buildings of the type before the removal. A destroyed Schatzkammer costs `(gold - 2000) / n` gold if
   that is positive. For a computer castle the gold is cash plus unassigned gold; its pots are emptied and filled again.
 - A destroyed Bauernhaus costs `people / n` people (one byte). Each finished Bauernhaus gives room for 10 people.
+  The room only limits growth; no order is refused at the limit. The manual calls this readout "Bauern"
+  ([P4.16a](../../notes/P4.16a-closed-blocked-tasks.md)).
 - Nothing is lost with a building under construction or one its owner tears down.
 
 ## Income and gold limit in a match (read from the code, [P8.3p](../../notes/P8.3p-real-time-match-core.md))
