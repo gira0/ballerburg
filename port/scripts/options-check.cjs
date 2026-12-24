@@ -106,6 +106,57 @@ const server = http.createServer((req, res) => {
   await page.keyboard.press('f');
   assert((await shots()) > idle, 'F fires');
 
+  // The original's keys (P8.5m): Ctrl goes eight times as far, the number pad doubles, R and P.
+  const at = await power();
+  await page.keyboard.press('Control+ArrowUp');
+  assert.equal(await power(), at + 8, 'Ctrl and up: eight units of powder');
+  await page.keyboard.press('Numpad2');
+  assert.equal(await power(), at + 7, 'the pad 2 takes one away');
+  const chosen = () => page.inputValue('#weapon');
+  const first = await chosen();
+  await page.keyboard.press('PageDown');
+  assert.notEqual(await chosen(), first, 'Page Down takes the next weapon');
+  await page.keyboard.press('1');
+  const head = await page.evaluate(() => { const c = window.ballerburgPlay.game().match.sim.castles[0]; return String(c.weaponOrder.find((at) => c.weapons[at])); });
+  assert.equal(await chosen(), head, "1 takes the first weapon of the game's list");
+  await page.keyboard.press('p');
+  const stopped = await page.evaluate(() => window.ballerburgPlay.game().match.sim.clock);
+  await page.waitForTimeout(500);
+  assert.equal(await page.evaluate(() => window.ballerburgPlay.game().match.sim.clock), stopped, 'P pauses');
+  await page.keyboard.press('p');
+  await page.waitForFunction((t) => window.ballerburgPlay.game().match.sim.clock > t, stopped);
+  await page.keyboard.press('F5'); // the page must not reload
+  assert(await page.evaluate(() => window.ballerburgPlay.game() !== null));
+  await page.keyboard.press('Escape'); // in the plain panel: nothing to leave, so the options
+  if (await page.isVisible('dialog [data-option="detail"]')) await page.keyboard.press('Escape');
+
+  // The battle screen: an F key works when its button does, and a right click goes back.
+  const screen = () => page.evaluate(() => [...document.querySelectorAll('.gamehud .left.open')].length);
+  await page.click('#hudBtn');
+  assert(await page.evaluate(() => document.body.classList.contains('hud')), 'the battle screen is on');
+  await page.keyboard.press('F1');
+  await page.keyboard.press('F3');
+  assert.equal(await screen(), 1, 'F3 opens the building list');
+  await page.click('#battle', { button: 'right', position: { x: 450, y: 250 } });
+  assert.equal(await screen(), 0, 'a right click goes back');
+  await page.keyboard.press('F4');
+  assert.equal(await screen(), 1, 'F4 opens the weapon list');
+  await page.keyboard.press('Escape');
+  assert.equal(await screen(), 0, 'Escape goes back');
+  await page.keyboard.press('F10');
+  assert(await page.isVisible('.gamehud .window'), 'F10 opens the options of the battle screen');
+  await page.keyboard.press('Escape');
+  assert(!(await page.isVisible('.gamehud .window')), 'Escape closes them');
+  const logged = () => page.evaluate(() => document.querySelector('.gamehud').innerHTML);
+  const shut = await logged();
+  await page.keyboard.press('i');
+  assert.notEqual(await logged(), shut, 'I opens the message log');
+  await page.keyboard.press('i');
+  await page.click('.gamehud [data-hud="castleView"]');
+  const before2 = await readout();
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await readout(), before2, 'in the castle view the arrows turn the view, not the weapon');
+
   // The box over the match: keys do nothing behind it, the match waits, detail changes at once.
   await page.click('#optionsBtn');
   assert(await page.isVisible('dialog [data-option="detail"]'));

@@ -34,7 +34,7 @@ nothing is checked against a run of the game.
 | 0x76 | Erdbeben | 500 | 4 s | 150 s | one enemy | at the end every wall and tower loses 6 to 30 |
 | 0x77 | Pesthauch | 500 | 6 s | 120 s | one enemy | 25 % of the people at the start leave, spread over the 6 s |
 | 0x7a | Königlicher Schild | 700 | 90 s | 200 s | own castle | the two shields in turn, 10 s each; income rate + 2 for every Forest castle |
-| 0x7b | Magischer Sand | 700 | 90 s | 200 s | enemy queens | Desert castles get a quarter of the gold value of the damage they do there |
+| 0x7b | Magischer Sand | 700 | 90 s | 200 s | enemy queens | Desert castles get a quarter of the gold value of the damage credited to them there, explosions included ([P8.3u](../../notes/P8.3u-magic-sand-explosions.md)) |
 | 0x7c | Eishauch | 700 | 90 s | 200 s | enemy queens | after 5 s, 12 impacts of shot type 0x15 in each castle and half income until the end |
 | 0x7d | Höllenquellen | 700 | 90 s | 200 s | enemy queens | 18 / max(2, castles) lava craters per castle, on free tiles; the rest vanish at the end |
 

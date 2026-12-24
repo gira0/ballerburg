@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**515 / 557 tasks done (92%)** `████████████████████████████░░`
+**517 / 560 tasks done (92%)** `████████████████████████████░░`
 
 **Game functions with an explained role: 1034 of 1034 (100.0%)** `██████████████████████████████`
 
@@ -21,7 +21,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 | P5 UI & content | `████████████████████` | 27/27 |
 | P6 Networking & side programs | `████████████████░░░░` | 18/22 |
 | P7 Dynamic verification | `████████████████████` | 11/11 |
-| P8 Port | `█████████████████░░░` | 159/182 |
+| P8 Port | `█████████████████░░░` | 161/185 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -536,6 +536,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P8.3s` Whole-tick comparison: the port's match against the emulated original, tick by tick (two human sides)
 - ⬜ `P8.3sa` Whole-tick comparison with computer castles: planner, pots and payment at the start tick (follow-up of P8.3s; after PRs 568 and 570)
 - ✅ `P8.3t` Automatic repair window: threshold, gold reserve and priorities, set by order (F5, panel button, form for touch)
+- ✅ `P8.3u` Port: Magischer Sand also pays for damage by explosions
 - ⬜ `P8.4` Rendering, UI, audio
 - ✅ `P8.4a` Port: level loader for .hmm, .pln and .alp files, checked against local media counts
 - ✅ `P8.4aa` Trace the one-step CPR name shift in the directory walk and confirm the loader's names from the EXE read path
@@ -601,6 +602,8 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P8.5ib` Port: find which volume the original uses for films (effect, speech or music)
 - ✅ `P8.5j` Port: scripted player finishes every mission and free-play mode (headless, fixed seeds, equal hashes)
 - ⬜ `P8.5ja` Port: scripted player flies the zeppelin (wins mission 4_1, after P8.3pg) and wins 4_2 and 4_8 without extra gold
+- ✅ `P8.5m` Port: the original's keys and right mouse button
+- ⬜ `P8.5ma` Port: rest of the original's input (placing ends without Shift, last-shot aim, weapon list order)
 - ⬜ `P8.6` Multiplayer (WebSocket/WebRTC) if protocol understood
 - ✅ `P8.6a` Multiplayer base: WebSocket relay and lockstep clients with a test simulation
 - ✅ `P8.6aa` Multiplayer: connect the real-time match core (P8.3p) through LockstepSim
