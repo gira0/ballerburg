@@ -3,11 +3,13 @@
 //   removeWeapon  0x406220  a weapon and, when it is 3 x 3, the platform cell below it (without a ruin)
 //   damageCell    0x4059dc..0x405bd9, 0x403c6a..0x403d38  durability, removal and the below-half rule
 // Checked against the original functions run in an emulator (tools_src/removal_port_vectors.py), not in play.
-// Not ported (the caller sees the removed cells in the report): wall pieces picking a new shape (0x42cff0),
-// gold and people lost with a building (0x4185d0), speech, models, the object map and the UI selection.
+// Neighbouring wall pieces pick a new shape (walls.ts); gold and people go with a building (removalLosses.ts).
+// Not ported (the caller sees the removed cells in the report): speech, models, the object map, the UI selection.
 
 import { Lcg } from './computerOpponent.js';
 import { applyDamage, isBelowHalfDurability } from './damage.js';
+import { loseWithBuilding, NO_WEALTH, type LossEvent, type Wealth } from './removalLosses.js';
+import { reshapeWalls } from './walls.js';
 
 /** Castle grid: 32 rows (`b`) of 24 columns (`c`), one byte per tile (0x2380104 cells, 0x2380404 weapons). */
 export const GRID_ROWS = 32;
@@ -31,6 +33,8 @@ export const COUNTER_GROUP: readonly number[] = [
 ];
 export const COUNTER_GROUPS = 18;
 
+/** Walls (0..11), towers (12, 13) and type 14: their removal changes the walls next to them (0x406162). */
+const LAST_WALL_NEIGHBOUR = 0x0e;
 const TYPE_CRATER = 0x10;
 const TYPE_SUPERWEAPON = 0x11;
 const TYPE_POWDER_MILL = 0x15;
@@ -53,6 +57,8 @@ export interface CastleCell {
   /** Second word of the record; the top two bits are 01 while the cell is under construction. */
   flags: number;
   durability: number;
+  /** Byte +5 is 1: its owner is tearing it down (0x4070c0). Nothing is lost with it then. */
+  demolished?: boolean;
 }
 
 export interface CastleWeapon {
@@ -95,6 +101,8 @@ export interface Castle {
   readonly building: Uint8Array;
   /** 0x2380a1a: effect timer, shared with two spells. */
   timer: number;
+  /** Gold and people. */
+  readonly wealth: Wealth;
 }
 
 /** Action record (64 bytes in the game): an order or a shot waiting for its time. */
@@ -119,6 +127,17 @@ export interface CastleWorld {
   statuePlayer: number;
   /** 0x2378c54: the game clock in ticks. The Statue seeds its random draws with it. */
   clock: number;
+  /** 0x23b4300 & 7: the player who causes the removal. */
+  attacker: number;
+  /**
+   * Word 0x2399944 of the level record: with 1 in its top two bits, the rest is a player whose lost people the
+   * attacker loses as well. Undefined when the level has no such rule.
+   */
+  sharedLossPlayer?: number;
+  /** Used entries (0..255) of the table 0x2397920 of people walking about. */
+  figures: number;
+  /** 0x53c3b8: the game's random state. A Statue seeds it with the clock; people who leave draw from it too. */
+  rng: Lcg;
 }
 
 /** What a removal did, in the game's order. */
@@ -126,6 +145,7 @@ export type RemovalEvent =
   | { kind: 'cell'; owner: number; cell: number; type: number }
   | { kind: 'weapon'; owner: number; slot: number; type: number }
   | { kind: 'ruin'; owner: number; ruin: number; type: number }
+  | LossEvent
   /** An effect starts at the cell: types 0x10 and 0x15 only. The effect itself is not decoded. */
   | { kind: 'effect'; owner: number; cell: number; type: number };
 
@@ -145,6 +165,7 @@ export function emptyCastle(): Castle {
     finished: new Uint8Array(COUNTER_GROUPS),
     building: new Uint8Array(COUNTER_GROUPS),
     timer: 0,
+    wealth: NO_WEALTH(),
   };
 }
 
@@ -230,10 +251,10 @@ function statueEffect(w: CastleWorld, events: RemovalEvent[]): void {
   if (victim < 0 || victim > 3) return;
   const castle = castleOf(w, victim);
   castle.timer = STATUE_TIMER;
-  const rng = new Lcg(w.clock);
+  w.rng = new Lcg(w.clock);
   for (let i = 0; i < STATUE_DRAWS; i++) {
     if (castle.liveBuildings === 0) continue;
-    const index = statuePick(castle, rng.below(castle.liveBuildings));
+    const index = statuePick(castle, w.rng.below(castle.liveBuildings));
     if (index === undefined) continue;
     const cell = castle.cells[index]!;
     if (cell.durability > STATUE_DAMAGE) cell.durability -= STATUE_DAMAGE;
@@ -265,11 +286,13 @@ export function removeCell(
     castle.cellGrid[t] = GRID_EMPTY;
     if (slot < RUIN_BASE) removeWeapon(w, owner, slot, events);
   }
+  loseWithBuilding(w, owner, cell, events);
   castle.cells[index] = undefined;
   castle.cellOrder = castle.cellOrder.filter((i) => i !== index);
   if (isCountedBuilding(type)) castle.liveBuildings = dec(castle.liveBuildings);
   else if (type === TYPE_SUPERWEAPON) castle.liveWeapons = dec(castle.liveWeapons);
   events.push({ kind: 'cell', owner, cell: index, type });
+  if (type <= LAST_WALL_NEIGHBOUR) reshapeWalls(castle, cell.b, cell.c);
   if (normal && type !== TYPE_CRATER) events.push({ kind: 'ruin', owner, ruin: addRuin(castle, cell), type });
   return events;
 }

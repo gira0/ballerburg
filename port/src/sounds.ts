@@ -129,19 +129,33 @@ export interface Cue {
 const panOf = (cell: readonly [number, number]): number =>
   Math.max(-1, Math.min(1, (cell[0] - VIEW_CENTRE) / VIEW_CENTRE));
 
+/** Launch and impact of one shot on the time line of its turn, in seconds. `end`: index of the path's last cell. */
+export interface ShotTime { start: number; until: number; end: number }
+
+/** Times of the shots of one turn, one shot after the other. */
+export function shotTimes(shots: readonly FiredShot[]): ShotTime[] {
+  let start = 0;
+  return shots.map(({ flight, struck }) => {
+    // The cells are passed at nearly constant speed, so a castle hit is timed by its place on the path.
+    const last = flight.cells.length - 1;
+    const end = struck ? flight.cells.findIndex(([c, r]) => c === struck.cell[0] && r === struck.cell[1]) : last;
+    const seconds = flight.ticks * TICK_SECONDS;
+    const time = { start, until: start + (last > 0 ? (seconds * end) / last : seconds), end };
+    start = time.until + SHOT_GAP_SECONDS;
+    return time;
+  });
+}
+
 /** The sounds of the shots of one turn, one shot after the other. `roll` returns 0..3 (impact variants). */
 export function shotCues(shots: readonly FiredShot[], tables: SoundTables, roll: () => number): Cue[] {
   const cues: Cue[] = [];
-  let start = 0;
-  for (const shot of shots) {
-    const { flight, report } = shot;
+  const times = shotTimes(shots);
+  shots.forEach((shot, i) => {
+    const { flight, report, struck } = shot;
+    const { start, until, end } = times[i]!;
     const sounds = tables(shot.weapon);
-    // The cells are passed at nearly constant speed, so a castle hit is timed by its place on the path.
     const last = flight.cells.length - 1;
-    const struck = shot.struck;
-    const end = struck ? flight.cells.findIndex(([c, r]) => c === struck.cell[0] && r === struck.cell[1]) : last;
     const seconds = flight.ticks * TICK_SECONDS;
-    const until = start + (last > 0 ? (seconds * end) / last : seconds);
     const from = panOf(flight.cells[0]!);
     const to = panOf(flight.cells[end]!);
 
@@ -161,8 +175,7 @@ export function shotCues(shots: readonly FiredShot[], tables: SoundTables, roll:
     if (struck && report?.removed) {
       cues.push({ index: struck.type === EXPLODING_TYPE ? SOUND.bomb : SOUND.collapse, at: until, pan: to });
     }
-    start = until + SHOT_GAP_SECONDS;
-  }
+  });
   return cues;
 }
 

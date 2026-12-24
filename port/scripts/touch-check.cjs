@@ -84,9 +84,10 @@ async function checkPhone(browser, name, options, errors) {
     `${name}: the bar covers the level after the start`);
 
   // Aim: a drag on the level turns toward the finger, from the player's own castle. It neither fires nor scrolls.
-  const castles = JSON.parse(fs.readFileSync(path.join(cprDir, 'castles.json'), 'utf8'));
-  const own = castles.levels.find((l) => l.level === 0).castles.find((c) => c.player === 0).centre;
-  const from = own.map((v) => Math.floor(v / 1024) + 64);
+  const castleLayout = await import(path.join(dist, 'src', 'castleLayout.js'));
+  const doc = castleLayout.parseLayoutDoc(JSON.parse(fs.readFileSync(path.join(cprDir, 'castle_layouts.json'), 'utf8')));
+  const castles = castleLayout.castlesForLevel(doc, 0);
+  const from = castles.anchors.human;
   const at = ([c, r]) => ({ x: box.x + ((c + 0.5) / 128) * box.width, y: box.y + ((r + 0.5) / 128) * box.height });
   const cellOf = ({ x, y }) => [Math.floor(((x - box.x) / box.width) * 128), Math.floor(((y - box.y) / box.height) * 128)];
   const scroll = await page.evaluate(() => scrollY);
@@ -129,7 +130,7 @@ async function checkPhone(browser, name, options, errors) {
   const gold = (await state(page)).cash;
   await page.tap('#buyBtn');
   s = await state(page);
-  assert(s.cash < gold && s.cellsAlive[0] === 4, `${name}: Buy did not buy (${gold} to ${s.cash} gold)`);
+  assert(s.cash < gold && s.cellsAlive[0] === castles.human.cells.length + 1, `${name}: Buy did not buy (${gold} to ${s.cash} gold)`);
   const spent = gold - s.cash;
   assert((await page.textContent('#hud')).includes(`Gold ${s.cash}.`), `${name}: gold is not in the bar`);
   // the shot leaves the castle the drag aimed from: the CPU palace is hit with the solver's aim
