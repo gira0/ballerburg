@@ -100,6 +100,22 @@ export class BattleHud {
     this.root.style.transform = `scale(${this.scale})`;
   }
 
+  /** Presses a button of the right panel, if it is on (the F keys, P8.5m). */
+  press(id: L.PanelId): boolean {
+    const el = this.root.querySelector<HTMLButtonElement>(`[data-hud="${id}"]`);
+    if (!el || el.disabled) return false;
+    el.click();
+    return true;
+  }
+
+  /** Closes the window over the screen; false when none is open. */
+  closeWindow(): boolean {
+    if (this.window === undefined) return false;
+    this.window = undefined;
+    this.host.redraw();
+    return true;
+  }
+
   show(screen: Screen): void {
     this.screen = screen;
     this.sure = false;

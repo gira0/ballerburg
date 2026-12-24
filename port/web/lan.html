@@ -83,8 +83,8 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   import { fullDurability } from '../src/damage.js';
   import { isBall } from '../src/sim/state.js';
   import { TICK_SECONDS } from '../src/sounds.js';
-  import { AIM_STEPS, stepAim } from '../src/touch.js';
-  import { actionFor, keyName, settings } from '../src/settings.js';
+  import { keyName, settings } from '../src/settings.js';
+  import { actionOf, aimKey, cycleSlot, isAimKey, weaponNumber } from '../src/originalKeys.js';
   import { mountOptionsButton } from '../src/ui/optionsPanel.js';
   import { aimAt, buildChoices, currentAim, preview, weaponsOf } from '../src/play.js';
   import { mountScore } from '../src/campaign/scorePanel.js';
@@ -506,18 +506,39 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     const heading = headingToward(from, to);
     if (heading !== undefined) setAim({ ...aim, heading });
   });
+  // The original's keys (P8.5m): aim, fire, choose a weapon, and Enter for the chat.
   window.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement) return;
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.metaKey || e.altKey) return;
+    const said = document.querySelector('#chat input');
     if (e.key === 'Enter' && e.target.closest?.('button, select')) return; // the keyboard works the panel
-    const action = actionFor(settings.current.keys, e.key);
+    if (e.key === 'Enter' && said && !said.disabled) {
+      e.preventDefault();
+      said.focus();
+      return;
+    }
+    const action = actionOf(settings.current.keys, e);
+    if (action === undefined || (e.ctrlKey && !isAimKey(action))) return;
     if (action === 'fire') {
       e.preventDefault();
       fire();
-    } else if (AIM_STEPS[action]) {
+    } else if (isAimKey(action)) {
       e.preventDefault();
+      const mine = client?.sim?.sim.castles[client.seat];
+      const weapon = mine?.weapons[slot()];
       if (zeppelin()) steer(action);
-      else setAim(stepAim(aim, action));
+      else if (weapon) setAim(aimKey(aim, action, weapon.type, mine.start.type, e.ctrlKey || (e.shiftKey && e.key.length > 1)));
+    } else if (client?.sim) {
+      const mine = client.sim.sim.castles[client.seat];
+      const list = mine.weaponOrder.filter((at) => mine.weapons[at]);
+      const number = weaponNumber(action);
+      const step = action === 'nextWeapon' ? 1 : action === 'prevWeapon' || action === 'weaponView' ? -1 : 0;
+      if (number === undefined && step === 0) return;
+      e.preventDefault();
+      const at = number === undefined ? cycleSlot(list, slot(), step) : list[number];
+      if (at === undefined) return;
+      $('weapon').value = String(at);
+      setAim(currentAim(client.sim.game, at, client.seat) ?? aim);
     }
   });
 
