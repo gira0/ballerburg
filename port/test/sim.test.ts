@@ -4,6 +4,7 @@ import { FLAG_COUNT, HEIGHT_COUNT } from '../src/collision.js';
 import { buildTicks } from '../src/construction.js';
 import { fullDurability } from '../src/damage.js';
 import type { ShotTables } from '../src/shotPhysics.js';
+import { freePlayRules } from '../src/sim/cpuState.js';
 import { hashSim } from '../src/sim/hash.js';
 import { giveOrder, price, type Order } from '../src/sim/orders.js';
 import { createSim, incomeOf, tickSim } from '../src/sim/sim.js';
@@ -210,7 +211,9 @@ test('a computer castle fires by itself; one with fewer than three farms does no
   const sim = match({ cpu: 8 });
   run(sim, 3000);
   assert.ok(launches(sim) > 3);
-  const poor = match({ cpu: 8, setup: { pieces: PIECES.filter(([type], i) => type !== TYPE_FARM || i > 2) } });
+  // It may build nothing, or it would soon have its three farms.
+  const rules = { ...freePlayRules(1).rules, buildings: 0 };
+  const poor = match({ cpu: 8, setup: { rules, pieces: PIECES.filter(([type], i) => type !== TYPE_FARM || i > 2) } });
   run(poor, 3000);
   assert.equal(launches(poor), 0);
 });

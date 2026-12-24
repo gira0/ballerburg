@@ -15,7 +15,10 @@ import { buildingCost } from '../economy.js';
 import { cdiv, type Vec3 } from '../shotPhysics.js';
 import { sandGold } from '../spells.js';
 import { BUILDING_TYPES, type Plane } from './faces.js';
-import { LAST_BLOCK, TILE_RESERVED, cellCentre, type CellRef, type LandedHit, type Sim, type SimCastle, type SimCell } from './state.js';
+import { LAST_BLOCK, TILE_RESERVED, cellCentre, type LandedHit, type Sim, type SimCastle, type SimCell } from './state.js';
+
+/** A cell of a castle. */
+export interface CellRef { readonly owner: number; readonly cell: number }
 
 /** Bit 29 of a hit flag: a building was struck, and the rest is its id. */
 export const FLAG_BUILDING = 0x20000000;
