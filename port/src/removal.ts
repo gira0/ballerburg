@@ -48,7 +48,7 @@ const TYPE_TRANSPORTER = 0x35;
 const STATUE_DRAWS = 5;
 const STATUE_DAMAGE = 10;
 const STATUE_TYPE_MASK = 0xf7c0000;
-const STATUE_TIMER = 4;
+export const STATUE_TIMER = 4;
 
 export interface CastleCell {
   type: number;
