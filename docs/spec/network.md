@@ -16,8 +16,8 @@ speak the original's protocol. Code: `port/server/`, `port/src/net/` ([P8.6a](..
 
 | Step | Rule |
 |---|---|
-| Join | `join {room, seats, level, data}`: the first player sets 2 to 4 seats, the level and the data fingerprint. A player with another level or fingerprint is refused. The match starts when all seats are taken; `start` carries the seed and the player's secret token. Nobody new can join a running match. |
-| Lobby | `list` answers with the rooms (name, level, seats, taken, running). `lobby {taken, seats}` tells a waiting room who is there. |
+| Join | `join {room, seats, level, data, setup}`: the first player sets 2 to 4 seats, the level, the data fingerprint and the match settings. A player with another level, fingerprint or settings is refused. The match starts when all seats are taken; `start` carries the seed and the player's secret token. Nobody new can join a running match. |
+| Lobby | `list` answers with the rooms (name, level, settings, seats, taken, running). `lobby {taken, seats}` tells a waiting room who is there. |
 | Order | `order {o}`: opaque to the relay, which stamps the sender's seat. It goes into the next turn. |
 | Turn | `turn {n, drops, orders}` every 520 ms. Clients apply drops, then orders, at tick `n * 8` and run 8 ticks. |
 | Ack | `ack {n, hash}`: `hash` of the match state every 32 ticks. Different hashes stop the room (`desync`). |
@@ -34,7 +34,8 @@ speak the original's protocol. Code: `port/server/`, `port/src/net/` ([P8.6a](..
 | Topic | Rule (the port's choice unless a note says otherwise) |
 |---|---|
 | Castles | Seat 0 gets the record's human slot of the level, the other seats the remaining castles in player order. A level with fewer castles than seats cannot be chosen. |
-| Start values | As a solo match of the port: 1500 gold, income factor 15, 8 weapons; no computer players, no time limit, no turns. |
+| Start values | As a solo match of the port: income factor 15, 8 weapons, no turns. |
+| Settings | Chosen by the room's creator ([P8.6ae](../../notes/P8.6ae-match-settings.md)), as `mode,minutes,gold,computers,level`: Freie Spiel mode (only Action changes the rules: no gold, no building), time limit 0 to 120 minutes (then every castle is out, a draw), start gold, 0 to 2 computer castles of level 1 to 10. People and computers together are at most 4; every castle is its own side. |
 | Drop | A player who leaves, or does not come back in time, has lost. What they ordered still happens. |
 | State | `src/net/snapshot.ts` writes every field that the hash covers, as JSON (under 50 KB in the tests; the relay takes 1 MiB). Terrain and shot values are not in it. |
 | Coming back | The page reconnects by itself every second for a minute (`src/net/lanLink.ts`), also when it hears nothing for 8 s. After a reload it offers "Back into the match"; the game files must be chosen again. Orders on their way when the connection broke are lost. |
@@ -46,7 +47,6 @@ Run it: `cd port && npm run build && node dist/server/main.js`, then open the pr
 
 ## Open
 - Only run on one machine; not yet over a real network between two computers (P8.6ad).
-- No choice of mode, time limit or start values, and no computer players (P8.6ae).
 - The page shows the 2D map only, without sound (P8.6af).
 - A match that every player has reloaded or closed is lost: the relay has no copy of the state. A restarted relay forgets its rooms.
 - No authentication, TLS or Internet hosting. A modified client can stop a room by reporting a wrong hash, and sees
