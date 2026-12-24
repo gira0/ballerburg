@@ -10,11 +10,13 @@ import { shieldCentre, type SpellRecord } from '../sim/magic.js';
 import { STATE } from '../sim/queue.js';
 import { cellCentre, isBall, squareAt, weaponCentre, type BallRecord, type Sim, type SimAction, type SimEvent } from '../sim/state.js';
 import { FIRST_WEAPON } from '../sim/tables.js';
-import { HALF } from './terrainMesh.js';
+import { WORLD_PER_UNIT } from './terrainMesh.js';
+
+/** The match and the shake map reach this far from the middle, half as far as the drawn land. Render units. */
+const FIELD = 0x8000 / WORLD_PER_UNIT;
 
 type Shaking = BallRecord | SpellRecord;
 const isQuake = (a: SimAction): a is SpellRecord => a.state === STATE.spell && a.type === SPELL.EARTHQUAKE;
-const NO_SHIFT: CameraPosition = [0, 0, 0];
 
 export class MatchShake {
   readonly map = new ShakeMap();
@@ -60,10 +62,14 @@ export class MatchShake {
     for (const shock of this.shocks.splice(0)) this.map.add(...shock);
   }
 
-  /** Offset of the next picture's camera from its resting place `eye`, render units. The map does not reach past the land. */
+  /**
+   * Offset of the next picture's camera from its resting place `eye`, render units. The port's camera can stand outside the
+   * field, as behind a castle at its rim; there the nearest cell of the field counts.
+   */
   shift(eye: CameraPosition): CameraPosition {
-    if (Math.abs(eye[0]) >= HALF || Math.abs(eye[2]) >= HALF) return NO_SHIFT;
-    const at = shakeCamera(this.map, eye, 'normal', this.rand);
-    return [at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]];
+    const inField = (v: number): number => Math.min(FIELD - 1, Math.max(-FIELD, v));
+    const from: CameraPosition = [inField(eye[0]), eye[1], inField(eye[2])];
+    const at = shakeCamera(this.map, from, 'normal', this.rand);
+    return [at[0] - from[0], at[1] - from[1], at[2] - from[2]];
   }
 }
