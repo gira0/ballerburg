@@ -55,6 +55,9 @@
   [P4.4h](../../notes/P4.4h-index-t-source.md)).
 - The radial height writer 0x4063c0 never ran in 12 traced matches
   ([P4.4f](../../notes/P4.4f-height-writer-runtime.md)).
+- Damage is credited to the player in one byte (0x23b4300): a ball's tick, a demolish order and a steering order set it.
+  Explosions and spells do not, so their damage, statistics and Magischer Sand gold go to whoever acted last. Explosions
+  emulated ([P8.3u](../../notes/P8.3u-magic-sand-explosions.md)), spells from the writers of the byte.
 - A destroyed Götterstatue (type 0x1c) punishes the attacker, not its owner: five lightning strikes of 10 durability on
   random buildings in the castle of the player whose shot was processed last (0x2378c70). For a direct hit that is always
   the shooter. If an explosion or a fire finishes the Statue, a later shot by somebody else changes who pays. Nothing

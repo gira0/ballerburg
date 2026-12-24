@@ -61,7 +61,7 @@ export function mountOptions(root: HTMLElement): void {
     }
     hint.textContent = waiting
       ? `Press the new key for "${ACTIONS[waiting].label}", or Escape to keep it.`
-      : 'Click a key to change it. Enter also fires and Escape cancels.';
+      : 'Click a key to change it. Enter also fires, Escape goes back, and the number pad works as in the original.';
   }
 
   for (const input of inputs) {

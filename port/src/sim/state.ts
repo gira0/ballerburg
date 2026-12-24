@@ -183,8 +183,6 @@ export interface ImpactRecord extends QueueRecord {
   readonly at: Vec3;
   /** What was hit (collision.ts, FLAG_BUILDING in impacts.ts). */
   readonly flag: number;
-  /** Player who gets the credit, if any. */
-  readonly attacker?: number;
 }
 export type SimAction = OrderRecord | LaunchRecord | BallRecord | ImpactRecord | SpellRecord;
 
