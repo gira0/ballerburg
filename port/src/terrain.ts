@@ -87,9 +87,13 @@ function pickMasked(rng: GameRand, mask: number, total: number): number {
   }
 }
 
-/** T[idx] with idx < 0 read as 0 (the zero-filled table; see scatterLayer). */
+/**
+ * T[-1], the dword in front of the malloc'd table: the heap header of the block. The running game (Wine) has 0x750064
+ * there (notes/P8.3ha-terrain-heap-word.md); any value of at least the prefix total gives the same result, row 0.
+ */
+const HEAP_WORD = 0x750064;
 function at(table: Uint32Array, idx: number): number {
-  return idx < 0 ? 0 : table[idx]!;
+  return idx < 0 ? HEAP_WORD : table[idx]!;
 }
 
 function scatterLayer(
@@ -116,11 +120,8 @@ function scatterLayer(
       k++;
     }
     if (k === 0) {
-      // The original reads T[-1]: the word before the malloc'd table, and for j >= 1 a never-written
-      // heap word. Neither is determined by the seed, so both are modelled as 0 (same as terrain_rng.py).
-      // About half the golden seeds reach it (2-4 times each). Five of the seven game-checked seeds
-      // (12345, 14839, 30000, 47173, 65535) do, and their placements match the game (notes/P8.3hb-terrain-k0-correction.md).
-
+      // The original reads T[-1], the heap header of the table. It is larger than any r, so the row is 0
+      // (notes/P8.3ha-terrain-heap-word.md). Rare: only for r <= T[0,0], which is 0 to 2 in the game's levels.
       counter.zeroReads++;
     }
     // row: first j with r <= T[k-1, j]
