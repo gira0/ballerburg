@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**469 / 527 tasks done (88%)** `███████████████████████████░░░`
+**470 / 527 tasks done (89%)** `███████████████████████████░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -17,7 +17,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | P1 Static inventory | `███████████████████░` | 77/82 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `███████████████████░` | 61/63 |
 | P3 Program structure | `███████████████████░` | 28/29 |
-| P4 Game logic | `██████████████████░░` | 121/135 |
+| P4 Game logic | `██████████████████░░` | 122/135 |
 | P5 UI & content | `████████████████████` | 27/27 |
 | P6 Networking & side programs | `████████████████░░░░` | 18/22 |
 | P7 Dynamic verification | `████████████████████` | 11/11 |
@@ -348,7 +348,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P4.20a` Decode AI build step FUN_0041c6a0 and the candidate order in FUN_0041aaa0
 - ✅ `P4.20b` Name the build-step window score and the AI counters 0x14..0x16 (FUN_0041c6a0, FUN_0041aaa0)
 - ✅ `P4.20c` Check build placement threshold (-2) and grid penalty at runtime
-- ⬜ `P4.20d` Runtime check of the CPU alarm level 0x237f49a and the doubled blast damage to the palace (local capture)
+- ✅ `P4.20d` Runtime check of the CPU alarm level 0x237f49a and the doubled blast damage to the palace (local capture)
 - ✅ `P4.21` Spielerverwaltung: create, select and delete player profiles and which record fields they set
 - ✅ `P4.21b` Spielerverwaltung: find the Spieler.dat save path and the delete-confirm trigger (screen 0x20)
 - ✅ `P4.21c` Spielerverwaltung: find the button code and screen that select table group 9 (state 0x20 delete trigger)
