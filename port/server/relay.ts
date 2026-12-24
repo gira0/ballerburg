@@ -3,13 +3,15 @@
 import { createReadStream, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname, resolve, sep } from 'node:path';
-import { WebSocketServer } from 'ws';
-import { MAX_CLIENT_BYTES } from '../src/net/protocol.js';
+import { WebSocketServer, type WebSocket } from 'ws';
+import { MAX_SNAPSHOT_BYTES } from '../src/net/protocol.js';
 import { Relay, type RelayOptions } from './room.js';
 
 export interface RunningRelay {
   readonly port: number;
   readonly relay: Relay;
+  /** Open sockets, for tests that cut one. */
+  sockets(): Iterable<WebSocket>;
   close(): Promise<void>;
 }
 
@@ -44,7 +46,7 @@ function serve(root: string | undefined, request: IncomingMessage, response: Ser
 export function startRelay({ host = '127.0.0.1', port = 0, pollMs = 10, root, ...options }: ListenOptions = {}): Promise<RunningRelay> {
   const relay = new Relay(options);
   const http = createServer((request, response) => serve(root, request, response));
-  const server = new WebSocketServer({ server: http, maxPayload: MAX_CLIENT_BYTES });
+  const server = new WebSocketServer({ server: http, maxPayload: MAX_SNAPSHOT_BYTES });
   server.on('connection', (socket) => {
     const connection = relay.connect(
       { send: (data) => socket.send(data), close: () => socket.close() },
@@ -67,6 +69,7 @@ export function startRelay({ host = '127.0.0.1', port = 0, pollMs = 10, root, ..
       listening({
         port: typeof address === 'object' && address !== null ? address.port : port,
         relay,
+        sockets: () => server.clients,
         close: () =>
           new Promise<void>((done) => {
             clearInterval(timer);

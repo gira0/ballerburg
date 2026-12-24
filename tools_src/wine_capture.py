@@ -168,6 +168,7 @@ def main():
     r.add_argument("--probes", help="JSON file name under ~/ballerburg-captures/runs/ with conditional probes and polls (gdb_probe.py)")
     r.add_argument("--state-s", type=float, default=0, help="log time-limit and loser bytes ('state' event) every N game seconds; 0 = off")
     r.add_argument("--limit-min", type=int, default=0, help="P7.7: write the time limit (minutes, all sides) once the level is loaded; 0 = the game's own value")
+    r.add_argument("--palace-dur", type=int, default=0, help="P7.7: write this durability to every palace cell once, at 5 game seconds; 0 = the game's own value")
     r.add_argument("--grid-s", type=float, default=0, help="snapshot the 128x128 height grid to <run>/grid/ every N game seconds and at each shot; 0 = off")
     r.add_argument("--mode", default="action", choices=("action", "schnell", "taktik", "strategie", "frei"),
                    help="game mode tab (Action has no building or research)")
@@ -195,6 +196,8 @@ def main():
             env.append("TRACE_PROBES=/out/" + a.probes)
         if a.limit_min:
             env.append("TRACE_LIMIT_MIN=%d" % a.limit_min)
+        if a.palace_dur:
+            env.append("TRACE_PALACE_DUR=%d" % a.palace_dur)
         return subprocess.run(command(a.id, a.display, a.level, a.seconds, a.seed, a.fire,
                                       a.watch, a.brk, a.input, a.hits, a.early, a.mode, a.nav, a.bucket,
                                       env=env)).returncode

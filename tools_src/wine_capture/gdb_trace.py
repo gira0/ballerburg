@@ -47,6 +47,7 @@ LEVEL_SRAND_RET = 0x40DE99                     # return address of the srand cal
 HEIGHT_GRID_PTR = 0x2398518                    # P4.2b: dword pointer to the 128x128 height grid (2-byte cells, row stride 0x80)
 GRID_BYTES = 0x8000
 LIMIT_BYTE = 0x239997F                         # P4.5l sec. 6: time limit in minutes per side, byte at + side*0x144
+PALACE_CELLS = 214                             # cell records of 12 bytes from REMOVAL_WORD up to the track records at 0x237ff00
 LOSER_FLAG = 0x2380A1D                         # per side + side*0x160c (P4.5l)
 
 
@@ -166,6 +167,9 @@ def trace():
     # P7.7: optional time limit in minutes, written to all four side bytes once the level is loaded (debugger poke,
     # same kind as TRACE_SEED). Unset = the game's own value. Used to reach the time-limit round end in a short run.
     limit_min = int(os.environ["TRACE_LIMIT_MIN"]) if os.environ.get("TRACE_LIMIT_MIN", "") else None
+    # P7.7: optional palace durability, written once at 5 game seconds to every palace cell (type 29) of every side
+    # (debugger poke like TRACE_LIMIT_MIN, logged as "palace_dur_set"), so that one hit removes a palace.
+    palace_dur = int(os.environ["TRACE_PALACE_DUR"]) if os.environ.get("TRACE_PALACE_DUR", "") else None
     grid_dir = os.path.join(os.path.dirname(os.environ["TRACE_OUT"]), "grid")
     def log_state():
         log("state", limit_min=[mem(LIMIT_BYTE + 0x144 * s, "B") for s in range(4)],
@@ -260,6 +264,14 @@ def trace():
                 if st["loaded"]:
                     st["frames"] += 1
                     st["game_s"] += mem(0x53BE6C, "f")
+                    if palace_dur is not None and st["game_s"] >= 5 and "palace_set" not in st:
+                        st["palace_set"] = 1
+                        for s in range(4):
+                            for cell in range(PALACE_CELLS):
+                                va = REMOVAL_WORD + s * P_STRIDE + cell * 12
+                                if mem(va, "H") >> 10 == 29:
+                                    log("palace_dur_set", side=s, cell=cell, before=mem(va + 4, "B"), value=palace_dur)
+                                    inf.write_memory(va + 4, bytes([palace_dur & 0xFF]))
                     if state_s and st["game_s"] >= st.get("next_state", 0):
                         st["next_state"] = st["game_s"] + state_s
                         log_state()
