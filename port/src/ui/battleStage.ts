@@ -8,9 +8,13 @@ import { BattleView } from '../render/battleView.js';
 import type { GameFiles } from '../render/gameFiles.js';
 import { castleGround, castleGroup, levelCastles, loadCastleModels, loadLevel, ModelCache, type LevelScene } from '../render/levelScene.js';
 import {
-  CastlePainter, MarkLayer, Marks, ShotMarks, campaignCastles, damageMarks, modelHeights, pick, pointerRay, type PickedPlace,
+  CastlePainter, MarkLayer, Marks, campaignCastles, damageMarks, modelHeights, pick, pointerRay, type PickedPlace,
 } from '../render/matchScene.js';
 import type { CastleInput } from '../render/castleModels.js';
+import { loadEffects, type EffectFiles } from '../render/effectFiles.js';
+import { effectsFor, type EffectLayer } from '../render/effectLayer.js';
+import { craterRuns, flashRuns, spriteRuns } from '../render/effectMesh.js';
+import { MatchEffects } from '../render/matchEffects.js';
 import { WORLD_PER_UNIT } from '../render/terrainMesh.js';
 import { MatchControls } from './matchControls.js';
 
@@ -23,12 +27,13 @@ const RIM = 0.35;
 
 interface Level {
   readonly scene: LevelScene;
+  readonly effects: EffectFiles;
   readonly plateaus: readonly CastleInput[];
   readonly models: Awaited<ReturnType<typeof loadCastleModels>>;
   readonly heights: ReadonlyMap<number, number>;
 }
 
-interface Running { readonly game: Game; readonly side: number; readonly painter: CastlePainter; readonly shots: ShotMarks }
+interface Running { readonly game: Game; readonly side: number; readonly painter: CastlePainter; readonly effects: MatchEffects }
 
 /** Pixels of a level's light picture, untouched by colour management. */
 async function decodeLight(jpeg: Uint8Array): Promise<Uint8ClampedArray> {
@@ -44,6 +49,8 @@ export class BattleStage {
   path: readonly Vec3[] | undefined;
   private readonly view: BattleView;
   private readonly marks: MarkLayer;
+  private readonly layer: EffectLayer;
+  private effects: Promise<EffectFiles> | undefined;
   private readonly models: ModelCache;
   private level: Level | undefined;
   private running: Running | undefined;
@@ -53,6 +60,7 @@ export class BattleStage {
   constructor(private readonly canvas: HTMLCanvasElement, private readonly files: GameFiles) {
     this.view = new BattleView(canvas);
     this.marks = new MarkLayer(canvas);
+    this.layer = effectsFor(this.view, canvas);
     this.models = new ModelCache(files);
   }
 
@@ -65,7 +73,8 @@ export class BattleStage {
     this.leave();
     this.level = undefined;
     const scene = await loadLevel(this.files, this.models, number);
-    const [models, castles, plateaus, light] = await Promise.all([
+    const [effects, models, castles, plateaus, light] = await Promise.all([
+      this.loadEffects(),
       loadCastleModels(this.models, scene.tables),
       levelCastles(this.files, scene.tables, number),
       campaignCastles(this.files, scene), decodeLight(scene.light),
@@ -75,23 +84,32 @@ export class BattleStage {
     this.view.setCastles(castleGroup(scene, models, castles));
     this.view.setHour(NOON);
     this.view.camera.lookAt(0, 0, MAP_DISTANCE);
-    this.level = { scene, plateaus, models, heights: modelHeights(models, scene.tables) };
+    this.layer.setPictures(effects.pictures);
+    this.level = { scene, effects, plateaus, models, heights: modelHeights(models, scene.tables) };
     return true;
+  }
+
+  /** Read once; a page that gets more files later reads them again with the next level. */
+  private async loadEffects(): Promise<EffectFiles> {
+    const known = await this.effects;
+    if (!known || known.missing.length > 0) this.effects = loadEffects(this.files, this.models);
+    return this.effects!;
   }
 
   /** Shows a match on the loaded level. `mine` is the castle of the person at this page. */
   start(game: Game, mine = HUMAN): void {
     if (!this.level) return;
-    const { scene, plateaus, models } = this.level;
+    const { scene, plateaus, models, effects: { recorded } } = this.level;
     const { sim } = game.match;
     const painter = new CastlePainter(sim, models, scene.tables, (c) => castleGround(scene, c), plateaus);
-    const shots = new ShotMarks(sim);
+    const effects = new MatchEffects(sim, { level: scene.level, recorded, damageStages: scene.tables.damageStages,
+      weaponModels: (side, w) => painter.weaponModels(side, w), sinceShot: (side, w) => painter.sinceShot(side, w) });
     const hear = game.onEvent; // the speech listens too
     game.onEvent = (e) => {
       hear?.(e);
-      shots.event(e, performance.now() / 1000);
+      effects.event(e);
     };
-    this.running = { game, side: mine, painter, shots };
+    this.running = { game, side: mine, painter, effects };
     this.controls = new MatchControls(game, mine);
     this.path = undefined;
     this.lookAtCastle(mine);
@@ -108,7 +126,7 @@ export class BattleStage {
     const { running } = this;
     for (let i = 0; i < ticks; i++) {
       step();
-      running?.shots.tick();
+      running?.effects.tick();
     }
   }
 
@@ -143,19 +161,30 @@ export class BattleStage {
     const { running } = this;
     const group = running?.painter.update();
     if (group) this.view.setCastles(group);
+    this.view.setMoving(running?.effects.ballModels(part) ?? [], this.level?.effects.balls ?? new Map());
     this.view.draw();
-    if (!running) return;
+    if (!running || !this.level) return;
+    this.drawEffects(running, this.level.effects);
     const { sim } = running.game.match;
     const marks = new Marks(this.view.camera, sim);
     for (const mark of damageMarks(sim, running.side)) marks.square(mark, RIM);
     for (const mark of this.controls?.marks() ?? []) marks.square(mark, this.controls?.placing ? 0 : RIM);
     if (this.path) marks.path(this.path);
-    running.shots.draw(marks, performance.now() / 1000, part);
     this.marks.draw(this.view.camera, marks);
   }
 
+  private drawEffects({ game, painter, effects }: Running, files: EffectFiles): void {
+    const { camera, groundLight } = this.view;
+    const view = camera.matrix(this.canvas.width / this.canvas.height);
+    this.layer.draw(view, craterRuns(effects.craters.list, game.match.sim.clock, groundLight), 'ground');
+    this.layer.draw(view, spriteRuns(effects.sprites(painter.placed), camera), 'air');
+    this.layer.draw(view, flashRuns(effects.flashModels(), files.flashes), 'air');
+  }
+
   /** Numbers for the headless check. */
-  counts(): { balls: number; impacts: number; shown: readonly string[] } {
-    return { shown: this.running?.painter.shown ?? [], balls: this.running?.shots.balls ?? 0, impacts: this.running?.shots.impactCount ?? 0 };
+  counts(): { balls: number; impacts: number; smoke: number; craters: number; missing: readonly string[]; shown: readonly string[] } {
+    const { painter, effects } = this.running ?? {};
+    return { shown: painter?.shown ?? [], balls: effects?.balls ?? 0, impacts: effects?.impacts ?? 0, smoke: effects?.smoke ?? 0,
+      craters: effects?.craters.list.length ?? 0, missing: this.level?.effects.missing ?? [] };
   }
 }

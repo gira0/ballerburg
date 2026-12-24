@@ -12,8 +12,10 @@ nothing is checked against a run of the game.
   more are researched, 30 s each and free: three drawn at random, then the queen's own. The player does not choose. In chapters 5 and from 7 on, the first draw is
   one of Schutzzauber, Metallschild, Nebel and Sturm and the second one of the four attacks.
 - A cast needs a Magierturm, a learned spell and a rested magician. The rest times are bytes at 0x53515a + id, in
-  seconds. A research without a finished tower is lost.
-- No spell can be cast before the level's magic delay is over.
+  seconds. A research without a finished tower is lost. After a finished or cancelled research a rest that still runs ends at
+  50 s ([P8.3rd](../../notes/P8.3rd-magic-and-research-menus.md)).
+- No spell can be cast before the level's delay for that side is over (record byte +0x100, in 10 s). The level also names the allowed
+  spells; Regen is always one of them ([P8.3pi](../../notes/P8.3pi-level-wind-spells-truce.md)).
 - The order debits a human's Girokonto at once; a computer player pays from its budget pots when the spell starts.
 - The spell starts 0x40 ticks after the cast and lasts `16 * byte 0x53517e[id]` ticks (16 ticks = 1 s).
 - Three handlers run it: start 0x40aed0, tick 0x40bb10 (every tick after the start, the end tick included) and
@@ -50,5 +52,4 @@ team that does not serve the caster's queen.
 
 ## Open
 - The visible parts (clouds, shield bubble, fog, screen shake) are not ported.
-- The allowed spells and magic delay of each campaign level; the port uses those of a free match.
 - Where a new crater goes in the cell list; the port puts it at the head.

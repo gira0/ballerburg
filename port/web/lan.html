@@ -35,6 +35,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     for <select id="seats"><option>2</option><option>3</option><option>4</option></select> players
     <button id="create" disabled>Create or join</button></div>
   <div>or join a waiting room: <button id="refresh">List rooms</button> <span id="rooms"></span></div>
+  <div id="backRow" hidden>You were in a running match: <button id="back" disabled>Back into the match</button></div>
 </div>
 <div id="status">Choose the cpr folder and Ballerburg.exe.</div>
 <div id="hud"></div>
@@ -69,6 +70,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   import { AIM_KEYS, stepAim } from '../src/touch.js';
   import { aimAt, buildChoices, currentAim, preview, weaponsOf } from '../src/play.js';
   import { NetClient } from '../src/net/client.js';
+  import { LanLink } from '../src/net/lanLink.js';
   import { LanPlayer } from '../src/net/lanPlayer.js';
   import { LanSim, lanCastles, lanDigest } from '../src/net/lanSim.js';
 
@@ -81,9 +83,9 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   const NAMES = ['blue', 'red', 'green', 'purple'];
 
   let files = null, folderBase = '', levels = [], layoutDoc = null, tables = null;
-  let socket = null, client = null, player = null, picture = null;
+  let link = null, client = null, player = null, picture = null;
   let aim = { heading: 2048, elevation: 418, power: 40 };
-  let clock = 0;
+  let clock = 0, shownStatus = '';
   const sounds = mountSounds($('sound'), $('folder'), $('exe'));
   const gameFiles = new GameFiles(); // the 3D picture's files, from all three inputs
   let stage = null, stageLevel = null, stageStarted = false;
@@ -134,10 +136,21 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     if (client?.sim) await loadThree(client.sim.data.level);
   });
 
-  const setupChanged = () => {
+  const buttons = () => {
     $('create').disabled = !ready() || client !== null;
+    $('backRow').hidden = saved() === null || client !== null;
+    $('back').disabled = !ready();
+  };
+  const setupChanged = () => {
+    buttons();
     if (ready() && client === null) say('Create a room, or list the waiting rooms.');
   };
+
+  // This tab's seat in a running match, so that a reload does not lose it. The files must be chosen again.
+  const SAVED = 'ballerburg-lan-seat';
+  const saved = () => JSON.parse(sessionStorage.getItem(SAVED) ?? 'null');
+
+  buttons();
 
   const file = (path) => {
     const f = files.get(folderBase + path);
@@ -180,22 +193,13 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     setupChanged();
   });
 
-  function connect(onOpen, onMessage, onClose) {
-    const ws = new WebSocket($('relay').value);
-    ws.onopen = () => onOpen(ws);
-    ws.onmessage = (e) => onMessage(String(e.data));
-    ws.onclose = onClose;
-    return ws;
-  }
-
   // A short connection of its own: ask, show, close.
   $('refresh').addEventListener('click', () => {
-    let lister;
-    const ws = connect(() => {
-      lister = new NetClient({ send: (d) => ws.send(d) }, () => { throw new Error('no match'); });
-      lister.list();
-    }, (data) => {
-      lister.receive(data);
+    const ws = new WebSocket($('relay').value);
+    const lister = new NetClient({ send: (d) => ws.send(d) }, () => { throw new Error('no match'); });
+    ws.onopen = () => lister.list();
+    ws.onmessage = (e) => {
+      lister.receive(String(e.data));
       if (!lister.rooms) return;
       ws.close();
       const open = lister.rooms.filter((r) => !r.running);
@@ -206,12 +210,19 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
         button.onclick = () => join(r.room, r.level, r.seats);
         return button;
       })));
-    }, () => {});
+    };
   });
 
   $('create').addEventListener('click', () => join($('room').value, $('level').value, Number($('seats').value)));
+  $('back').addEventListener('click', () => {
+    const seat = saved();
+    if (!seat) return;
+    $('relay').value = seat.relay;
+    join(seat.ticket.room, seat.ticket.level, seat.seats, seat.ticket);
+  });
 
-  async function join(room, level, seats) {
+  /** Joins a room, or with `ticket` takes the seat in its running match back. */
+  async function join(room, level, seats, ticket) {
     if (!ready() || client !== null) return;
     const pair = levels.find((l) => l.id === level);
     const castles = pair && lanCastles(layoutDoc, levelNumber(level), seats);
@@ -220,6 +231,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
       return;
     }
     $('create').disabled = true;
+    $('back').disabled = true;
     const [gridBytes, flagBytes] = await Promise.all([file(pair.grid), file(pair.flags)]);
     const data = { level, terrain: loadCollisionTables(gridBytes, flagBytes), shots: tables, castles };
     picture = new OffscreenCanvas(VIEW_SIZE, VIEW_SIZE);
@@ -230,43 +242,72 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     sounds.matchLeft();
     void loadThree(level);
     say('Connecting ...');
-    socket = connect((ws) => {
-      client = new NetClient({ send: (d) => { if (ws.readyState === WebSocket.OPEN) ws.send(d); } },
-        (seed, n) => new LanSim(data, seed, n));
-      player = new LanPlayer(client);
-      client.join(room, seats, level, lanDigest(data));
-    }, receive, () => {
-      if (!client?.sim?.sim.over && !client?.refused) say('Connection to the relay lost.');
-      client = null;
-      player = null;
-      stageStarted = false;
-      stage?.leave();
-      sounds.matchLeft();
-      $('create').disabled = !ready(); // the status keeps saying why the connection ended
+    const relay = $('relay').value;
+    client = new NetClient({ send: (d) => link.send(d) }, (seed, n, state) => new LanSim(data, seed, n, state));
+    player = new LanPlayer(client);
+    link = new LanLink(relay, {
+      open: (again) => {
+        if (again || ticket) {
+          // Orders on their way were lost with the connection.
+          player.waiting.clear();
+          client.rejoin(again ? client.ticket : ticket);
+        } else client.join(room, seats, level, lanDigest(data));
+      },
+      message: receive,
+      wanted: () => client.ticket !== undefined && !client.sim?.sim.over && !client.desync,
+      lost: () => { say(shownStatus = 'Connection to the relay lost. Trying to get back into the match ...'); draw(); },
+      ended: () => {
+        if (!client.sim?.sim.over && !client.refused && !client.desync) say('Connection to the relay lost.');
+        client = null;
+        player = null;
+        stageStarted = false;
+        stage?.leave();
+        sounds.matchLeft();
+        buttons(); // the status keeps saying why the connection ended
+      },
     });
+    link.relay = relay;
+  }
+
+  /** What the status line says about the match itself. */
+  function matchStatus() {
+    if (client.desync) return `The players' matches differ at tick ${client.desync.tick}; the match has stopped.`;
+    if (client.rejoining) return 'Back at the relay. Waiting for the match from another player ...';
+    if (client.sim === undefined) {
+      return client.seat >= 0 ? `In the room as player ${client.seat + 1}: ${client.taken} of ${client.seats} here.` : '';
+    }
+    const gone = client.away.map((seat) => `Player ${seat + 1} (${NAMES[seat]}) lost the connection and has a minute to come back.`);
+    return [`You are player ${client.seat + 1}, ${NAMES[client.seat]}.`, ...gone].join(' ');
   }
 
   function receive(data) {
-    if (!client) return;
-    const started = client.sim !== undefined;
-    client.receive(data);
-    if (client.refused) {
-      say(`Refused: ${client.refused}.`);
-      socket.close();
+    const before = client.sim;
+    try {
+      client.receive(data);
+    } catch (e) {
+      console.error(e);
+      link.close();
+      say('The match cannot go on: the relay sent something unexpected.');
       return;
     }
-    if (client.desync) say(`The players' matches differ at tick ${client.desync.tick}; the match has stopped.`);
-    else if (client.sim === undefined && client.seat >= 0) {
-      say(`In the room as player ${client.seat + 1}: ${client.taken} of ${client.seats} here.`);
+    if (client.refused) {
+      say(`Refused: ${client.refused}.`);
+      sessionStorage.removeItem(SAVED);
+      link.close();
+      return;
     }
-    if (!started && client.sim) {
+    if (client.sim !== before) {
+      sessionStorage.setItem(SAVED, JSON.stringify({ relay: link.relay, seats: client.seats, ticket: client.ticket }));
       clock = performance.now();
       sounds.matchStarted(client.sim.game, levelNumber(client.sim.data.level), client.seat);
       listening = true;
+      stageStarted = false; // after a rejoin the match is a new object
       startThree();
-      say(`You are player ${client.seat + 1}, ${NAMES[client.seat]}.`);
-      aim = currentAim(client.sim.game, weaponsOf(client.sim.game, client.seat)[0]?.slot, client.seat) ?? aim;
+      if (!before) aim = currentAim(client.sim.game, weaponsOf(client.sim.game, client.seat)[0]?.slot, client.seat) ?? aim;
     }
+    // Only when it changes, so that the answer to a button stays readable.
+    const text = matchStatus();
+    if (text !== shownStatus && text !== '') say(shownStatus = text);
     // A hidden tab's timers are slow, messages are not: catch up here.
     if (client.backlog > 2) run(() => client.backlog > 2);
   }
@@ -299,6 +340,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
 
   setInterval(() => {
     const step = TICK_SECONDS * 1000;
+    link?.check();
     clock = Math.max(clock, performance.now() - 1000);
     let due = Math.floor((performance.now() - clock) / step);
     clock += due * step;
@@ -307,7 +349,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
 
   const slot = () => Number($('weapon').value);
   const mine = () => client?.sim?.sim.castles[client.seat];
-  const playing = () => mine() !== undefined && !client.sim.sim.over && !mine().lost;
+  const playing = () => mine() !== undefined && link.online && !client.rejoining && !client.sim.sim.over && !mine().lost;
 
   function draw() {
     if (!picture) return;
@@ -356,6 +398,8 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     $('buyBtn').disabled = !playing();
     $('repair').disabled = !playing();
     if (lan.sim.over) {
+      if (saved()) client.over();
+      sessionStorage.removeItem(SAVED);
       $('result').textContent = (!mine().lost ? 'Your castle is standing: you win.'
         : lan.sim.castles.every((c) => c.lost) ? 'All castles fell: a draw.' : 'Your castle fell: you lose.')
         + ' Reload the page to play again.';
