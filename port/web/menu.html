@@ -36,6 +36,7 @@
   <input type="file" id="videos" webkitdirectory></label></p>
   <p id="kept"></p>
 </section>
+<section id="tutorials"><h2>Tutorials</h2><p>Three lessons that explain the game step by step.</p><div id="lessons"></div></section>
 <section id="campaign"><h2>Campaigns</h2><div id="campaigns"></div></section>
 <section id="free">
   <h2>Free play</h2>
@@ -56,6 +57,7 @@
   import { allowance, moneyFactor } from '../src/campaign/freePlay.js';
   import { CPU_LEVELS, FREE_MAPS, choiceQuery } from '../src/campaign/setup.js';
   import { entryFiles, freeRecordFile, missionFiles } from '../src/campaign/userRecords.js';
+  import { TUTORIAL_TOPICS } from '../src/campaign/tutorialPage.js';
   import { campaignMenu, freeModes } from '../src/menu/menuModel.js';
   import { relativeKey } from '../src/assetFolder.js';
   import { keepFiles } from '../src/fileShelf.js';
@@ -166,6 +168,10 @@
     } catch (e) { $('brief').replaceChildren(el('p', e.message)); }
   }
 
+  $('lessons').replaceChildren(...TUTORIAL_TOPICS.map((topic, i) => button(`${i + 1}. ${topic}`, () => open(() => [
+    `Tutorial ${i + 1}: ${topic}`,
+    [el('p', 'Follow the task above the picture. The question mark explains it.'), startButton(() => ({ kind: 'tutorial', tutorial: i + 1 }))],
+  ]))));
   $('modes').replaceChildren(...freeModes().map((m) => button(m.name, () => open(() => freeBrief(m.mode, m.name, m.parMinutes)))));
   for (let n = 1; n <= CPU_LEVELS; n++) $('cpu').add(new Option(n));
   for (const map of FREE_MAPS) $('map').add(new Option(`Level ${map}`, map));
