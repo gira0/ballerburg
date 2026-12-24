@@ -38,11 +38,13 @@ speak the original's protocol. Code: `port/server/`, `port/src/net/` ([P8.6a](..
 
 Run it: `cd port && npm run build && node dist/server/main.js`, then open the printed address in each browser
 (`HOST`, `PORT`, `TURN_MS`; this machine only by default). The relay also serves the page (`web/lan.html`).
+The page shows the match on the 2D map and, with the `Graphics` folder, in 3D, with sounds and the speech of the player's own
+castle ([notes/P8.6af-network-3d-sound.md](../../notes/P8.6af-network-3d-sound.md)).
 
 ## Open
 - Only run on one machine; not yet over a real network between two computers (P8.6ad).
 - No choice of mode, time limit or start values, and no computer players (P8.6ae).
-- The page shows the 2D map only, without sound (P8.6af).
+- The 3D picture and the sounds of the network page are checked in one headless browser only, not by a person.
 - A dropped player cannot come back; there is no state snapshot (P8.6ac).
 - No authentication, TLS or Internet hosting. A modified client can stop a room by reporting a wrong hash, and sees
   the whole match state, as every lockstep client does.
