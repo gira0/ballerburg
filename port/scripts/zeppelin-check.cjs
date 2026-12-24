@@ -137,7 +137,7 @@ async function play(browser, name, options, three, touch, errors) {
     await page.evaluate(({ slot, type }) => {
       const [me, cpu] = window.ballerburgPlay.game().match.sim.castles;
       const { flight } = me.weapons[slot];
-      cpu.weapons[2] = { ...me.weapons[slot], flight: { ...flight, moving: false, prev: flight.pos } };
+      cpu.weapons[2] = { ...me.weapons[slot], flight: { ...flight, moving: false, prev: flight.pos, goal: [flight.pos[0], flight.pos[2]] } };
       me.weapons[slot] = undefined;
       me.weaponOrder.splice(me.weaponOrder.indexOf(slot), 1);
       me.weapons.find((w) => w).type = type;

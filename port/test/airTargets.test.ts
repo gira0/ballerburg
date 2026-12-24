@@ -5,13 +5,15 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { FLAG_COUNT, HEIGHT_COUNT, collide, type ShotRecord } from '../src/collision.js';
 import { Lcg } from '../src/computerOpponent.js';
-import { GRID_COLS } from '../src/removal.js';
+import { GRID_COLS, type RemovalEvent } from '../src/removal.js';
 import { readShotTables, type ShotTables } from '../src/shotPhysics.js';
 import { airTargets, enterGift } from '../src/sim/airTargets.js';
 import { tickGift } from '../src/sim/economy.js';
-import { applyImpact, strikeBuildings, struckAir } from '../src/sim/impacts.js';
-import { createSim } from '../src/sim/sim.js';
-import { addCell, addWeapon, type CastleSetup, type Sim } from '../src/sim/state.js';
+import { FLAG_BUILDING, applyImpact, strikeBuildings, struckAir } from '../src/sim/impacts.js';
+import { giveOrder } from '../src/sim/orders.js';
+import { createSim, tickSim } from '../src/sim/sim.js';
+import { airText } from '../src/play.js';
+import { TYPE_PALACE, TYPE_TREASURY, addCell, addWeapon, type CastleSetup, type Sim } from '../src/sim/state.js';
 
 // The original walk and hit code run in an emulator (tools_src/air_hit_vectors.py) against the port.
 const root = fileURLToPath(new URL('../../../', import.meta.url)); // dist/test/ -> repository root
@@ -93,4 +95,60 @@ test('transporters fly and are hit as in the original, and the hits are counted 
     }
   }
   assert.ok(hits > 100, `${hits} hits`);
+});
+
+// The rules once more on hand-made castles, without game files.
+const flat = { heights: new Int16Array(HEIGHT_COUNT), flags: new Uint8Array(FLAG_COUNT) };
+const still: ShotTables = { speed: () => 60, drag: () => ({ num: 0, den: 1 }), muzzle: () => 130, elevation: () => 418 };
+const BALLISTA = 9, FIRE_BALLISTA = 10, STONE = 0;
+
+function withTransporter(): Sim {
+  const sim = createSim([-10, 10].map((col): CastleSetup => ({
+    start: { col, row: 0, type: 0 }, pieces: [[TYPE_PALACE, 12, 8], [TYPE_TREASURY, 0, 20]],
+    level: 0, kind: 0, gold: 3000, income: 0, tax: 0, people: 0, weaponCap: 8,
+  })), { terrain: flat, shots: still, gravity: 34, rules: { action: false, buildingLimit: 200 } }, 1);
+  assert.equal(giveOrder(sim, 0, { k: 'give', to: 1 }), undefined);
+  return sim;
+}
+
+/** What a ball does that has met the transporter of castle 0. */
+function shoot(sim: Sim, type: number): ReturnType<typeof applyImpact> & { removals: RemovalEvent[] } {
+  const { owner, slot, at } = [...airTargets(sim)][0]!;
+  const removals: RemovalEvent[] = [];
+  return { ...applyImpact(sim, FLAG_BUILDING | owner << 16 | slot, at, type, removals), removals };
+}
+
+test('three hits of a Ballista or one of a Feuerballista shoot a transporter down; other shots end there without harm', () => {
+  for (const [type, damage, needed] of [[BALLISTA, 4, 3], [FIRE_BALLISTA, 12, 1]] as const) {
+    const sim = withTransporter();
+    for (let n = 1; n <= needed; n++) {
+      const { air, blast, removals } = shoot(sim, type);
+      assert.deepEqual([air?.owner, air?.damage, air?.removed, blast], [0, damage, n === needed, []], `type ${type}, hit ${n}`);
+      assert.deepEqual(removals.map((r) => r.kind === 'weapon' && r.type), n === needed ? [0x35] : []);
+    }
+    assert.equal(sim.castles[0]!.gift, undefined);
+    assert.equal(sim.tally.castles.reduce((sum, t) => sum + t.hits, 0), 0, 'not counted as a hit');
+  }
+  const sim = withTransporter();
+  const { air } = shoot(sim, STONE);
+  assert.deepEqual([air?.damage, air?.removed, sim.castles[0]!.gift?.damage], [0, false, 0]);
+});
+
+test('the gold of a lost transporter reaches nobody, and the next one can go', () => {
+  const sim = withTransporter();
+  const gold = (): number[] => sim.castles.map((c) => c.wealth.gold);
+  const before = gold();
+  assert.equal(giveOrder(sim, 0, { k: 'give', to: 1 }), 'busy');
+  shoot(sim, FIRE_BALLISTA);
+  for (let i = 0; i < 50; i++) tickSim(sim);
+  assert.deepEqual(gold(), before);
+  assert.equal(giveOrder(sim, 0, { k: 'give', to: 1 }), undefined);
+});
+
+test('the log says what a shot did to a transporter', () => {
+  const who = (side: number): string => ['You', 'CPU'][side]!;
+  const hit = { owner: 1, slot: 255, shape: 0x1e, damage: 4, removed: false };
+  assert.equal(airText(hit, 0, who), "hit CPU's gold transporter for 4");
+  assert.equal(airText({ ...hit, owner: 0, damage: 12, removed: true }, 0, who), 'hit your gold transporter and shot it down');
+  assert.equal(airText({ ...hit, damage: 0 }, 0, who), "hit CPU's gold transporter without effect");
 });

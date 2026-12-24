@@ -18,6 +18,7 @@ import { BUILDING_COSTS } from './economy.js';
 import { pageHeading, type SteerOrder } from './flightControls.js';
 import { PALACE_TYPE, losers, newMatch, orderInMatch, tickMatch, type Match } from './match.js';
 import { type ShotTables, type Vec3 } from './shotPhysics.js';
+import { SHAPE_TRANSPORTER, type AirHit } from './sim/airTargets.js';
 import { movePredicted, straightBall } from './sim/balls.js';
 import { freePlayRules } from './sim/cpuState.js';
 import { START_TAX, allowed, levelNow } from './sim/economy.js';
@@ -433,12 +434,20 @@ export function hitText(
   return `hit ${castle} for ${hits.reduce((sum, h) => sum + h.damage, 0)}${lost}`;
 }
 
+/** What a shot did to something that flies, seen by the player `side`. */
+export function airText(air: AirHit, side: number, name: (side: number) => string): string {
+  const whose = air.owner === side ? 'your' : `${name(air.owner)}'s`;
+  const effect = air.removed ? ' and shot it down' : air.damage > 0 ? ` for ${air.damage}` : ' without effect';
+  return `hit ${whose} ${air.shape === SHAPE_TRANSPORTER ? 'gold transporter' : 'zeppelin'}${effect}`;
+}
+
 /** Text of one event of the match for the log; undefined for events the log leaves out. */
 export function describeEvent(
   e: SimEvent, who: (side: number) => string = (side) => (side === HUMAN ? 'You' : 'CPU'),
 ): string | undefined {
   switch (e.kind) {
     case 'landed':
+      if (e.air) return `${who(e.side)} ${airText(e.air, HUMAN, who)}.`;
       return `${who(e.side)} ${hitText(e.hit ? [e.hit, ...e.blast] : e.blast, e.side, HUMAN, who) ?? 'shot missed'}.`;
     case 'explosion': {
       const text = hitText(e.blast, undefined, HUMAN, who);
