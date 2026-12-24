@@ -78,6 +78,7 @@ Files are read here in your browser and never uploaded.<br>
 <input type="file" id="graphics" webkitdirectory></p>
 <p>4. Choose your <code>Ballerburg.exe</code> to fire (the shot speed and drag come from that file):<br>
 <input type="file" id="exe" accept=".exe"></p>
+<p id="kept"></p>
 <div id="status">Choose the cpr folder to load a level.</div>
 <p>Wind: <label>strength <input type="number" id="windStrength" min="0" max="8" value="0"></label>
 <label>change <input type="number" id="windChange" min="0" max="5" value="0"></label> (from the next start on)</p>
@@ -157,6 +158,7 @@ buttons to adjust, then tap Fire.</p>
   import { WORLD_PER_UNIT } from '../src/render/terrainMesh.js';
   import { mountSounds } from '../src/soundPlayer.js';
   import { mountLevel } from '../src/campaign/page.js';
+  import { keepFiles } from '../src/fileShelf.js';
   import { GameFiles } from '../src/render/gameFiles.js';
   import { BattleStage } from '../src/ui/battleStage.js';
   import { mountMagic } from '../src/ui/magicMenu.js';
@@ -759,6 +761,10 @@ buttons to adjust, then tap Fire.</p>
     await gameFiles.add([{ path: 'Ballerburg.exe', read: async () => bytes }]);
     await loadThree();
   });
+
+  keepFiles({ // P8.5fd
+    folder: folderInput, exe: exeInput, graphics: $('graphics'), sound: $('sound').querySelector('[data-sound="folder"]'),
+  }, $('kept'));
 </script>
 </body>
 </html>
