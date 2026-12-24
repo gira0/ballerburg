@@ -115,9 +115,12 @@ server.listen(0, '127.0.0.1', async () => {
     const peak = await page.evaluate(() => window.outputPeak);
     check(peak > 0.001, 'no signal at the output');
 
-    // To the end of the round, without waiting for the sounds in between.
-    const state = await page.evaluate(() => {
+    // To the end of the round, without waiting for the sounds in between. The page only remembers the newest sounds, so
+    // they are collected on the way.
+    const state = await page.evaluate(async () => {
       const play = window.ballerburgPlay;
+      window.heard = new Set();
+      window.collect = () => { for (const p of play.sounds.played) window.heard.add(p.index); };
       for (let i = 0; !play.state().over && i < 6000; i++) {
         for (const w of play.weapons()) {
           if (w.refusal !== undefined) continue;
@@ -125,13 +128,15 @@ server.listen(0, '127.0.0.1', async () => {
           play.fire(w.slot);
         }
         play.run(16);
+        if (i % 16 === 0) await new Promise((r) => { setTimeout(r); });
+        window.collect();
       }
       return play.state();
     });
     check(state.over, 'the round did not end');
     await trackIs('Menue.mp3');
     await page.waitForTimeout(500);
-    const heard = await page.evaluate(() => [...new Set(window.ballerburgPlay.sounds.played.map((p) => p.index))].sort((a, b) => a - b));
+    const heard = await page.evaluate(() => { window.collect(); return [...window.heard].sort((a, b) => a - b); });
     check(heard.includes(0x3d), 'no collapse sound at the lost palace');
     check(errors.length === 0, 'console errors');
     console.log(JSON.stringify({

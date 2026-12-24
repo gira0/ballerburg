@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Ballerburg port: level view</title>
+<title>Ballerburg port: match</title>
 <style>
   body { font-family: system-ui, sans-serif; margin: 1.5rem; background: #1b1d22; color: #e6e6e6; }
-  canvas { image-rendering: pixelated; box-sizing: border-box; width: 512px; max-width: 100%; aspect-ratio: 1; border: 1px solid #444; cursor: crosshair;
+  #view { image-rendering: pixelated; box-sizing: border-box; width: 512px; max-width: 100%; aspect-ratio: 1; border: 1px solid #444; cursor: crosshair;
     touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-  canvas:focus { outline: 2px solid #6aa3ff; }
+  #view:focus { outline: 2px solid #6aa3ff; }
   #status, #readout { margin: 0.5rem 0; min-height: 1.2em; }
   code { background: #2a2d34; padding: 0 0.25rem; }
   select:disabled, button:disabled { opacity: 0.5; }
@@ -23,7 +23,7 @@
   /* Touch bar (P8.7b): shown on touch screens, or once a finger touches the page. The match panel moves into it. */
   #touch { display: none; }
   body.touch { margin: 0.75rem; padding-bottom: var(--touch-height, 0); }
-  body.touch canvas { display: block; margin: 0 auto; width: min(512px, 100%, calc(100dvh - var(--touch-height, 0px) - 0.5rem)); }
+  body.touch #view { display: block; margin: 0 auto; width: min(512px, 100%, calc(100dvh - var(--touch-height, 0px) - 0.5rem)); }
   body.touch #touch { display: block; position: fixed; inset: auto 0 0 0; z-index: 1; background: #22252b;
     border-top: 1px solid #444; padding: 0.4rem 0.5rem calc(0.4rem + env(safe-area-inset-bottom)); }
   body.touch #aimPad { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.3rem; max-width: 32rem; margin: 0 auto; }
@@ -36,54 +36,95 @@
   body.touch #readout, body.touch #hud, body.touch #result { max-width: 32rem; margin: 0.3rem auto 0; font-size: 0.8rem; min-height: 0; }
   @media (orientation: landscape) and (max-height: 500px) {
     body.touch { padding-bottom: 0; padding-right: 20rem; }
-    body.touch canvas { width: min(512px, 100%, calc(100dvh - 0.5rem)); }
+    body.touch #view { width: min(512px, 100%, calc(100dvh - 0.5rem)); }
     body.touch #touch { inset: 0 0 0 auto; width: 19rem; box-sizing: border-box; overflow-y: auto; border: 0; border-left: 1px solid #444; }
     body.touch #aimPad { grid-template-columns: repeat(2, 1fr); }
   }
+  /* 3D match (P8.4fa): the picture fills the window above the controls, and the level map moves into its corner. */
+  [hidden] { display: none !important; }
+  #stage { position: relative; }
+  #battle, #views, #news { display: none; }
+  body.three #stage { height: calc(100dvh - 11rem); min-height: 16rem; }
+  body.three #battle { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none;
+    -webkit-touch-callout: none; }
+  body.three #battle:focus-visible { outline: 2px solid #6aa3ff; outline-offset: -2px; }
+  body.three #view, body.three.touch #view { position: absolute; top: 0.5rem; right: 0.5rem; width: clamp(5.5rem, 18vmin, 10rem); margin: 0;
+    opacity: 0.85; cursor: pointer; }
+  body.three #views { display: flex; flex-wrap: wrap; gap: 0.3rem; position: absolute; top: 0.5rem; left: 0.5rem; right: 11rem; }
+  body.three.touch #views { right: 6.5rem; }
+  body.three #views button { min-height: 2.25rem; margin: 0; background: #22252bd9; color: inherit; border: 1px solid #555;
+    border-radius: 4px; }
+  body.three #news { display: block; position: absolute; left: 0.5rem; bottom: 0.5rem; max-width: 80%; pointer-events: none;
+    text-shadow: 0 0 4px #000, 0 0 2px #000; font-size: 0.9rem; }
+  body.three #hud, body.three #result, body.three #readout { margin: 0.3rem 0; min-height: 0; }
+  body:not(.touch) #confirmBtn { display: none; }
+  body.three.touch #stage { height: calc(100dvh - var(--touch-height, 0px)); min-height: 0; margin: 0 -0.75rem; }
+  body.three.touch #views button { min-height: 44px; }
+  @media (orientation: landscape) and (max-height: 500px) { body.three.touch #stage { height: 100dvh; margin: 0; } }
   body.touch .key { display: none; }
   body.touch #fire { background: #b3261e; color: #fff; border: 1px solid #e0524c; border-radius: 4px; }
 </style>
 </head>
 <body>
-<h1>Level view</h1>
-<p>Draws one level from your own copy of the game (P8.5a, P8.7a). Colours are placeholders: same texture id, same colour.
-Brightness is the height. No game art is on this page, and no game file is served with it.</p>
-<p>Aim and fire (P8.5b). Shots hit the level's terrain (P8.5c). Gravity and the start cell are placeholders.</p>
+<h1>Ballerburg match</h1>
+<p>Plays a match on a level of your own copy of the game. No game art is on this page, and no game file is served with it.
+With the first and the last file you get a flat map in plain colours. The <code>Graphics</code> folder adds the 3D picture.</p>
 <p>1. Choose the folder your own copy produced with <code>npm run assets</code>: <code>extracted_out/port/cpr</code>.
 Files are read here in your browser and never uploaded.<br>
 <input type="file" id="folder" webkitdirectory></p>
 <p>2. Choose a level: <select id="level" disabled></select></p>
-<p>3. Choose your <code>Ballerburg.exe</code> to fire (the shot speed and drag come from that file):<br>
+<p>3. For the 3D picture, choose the <code>Graphics</code> folder of the installed game
+(<code>extracted/installer/app/Graphics</code>):<br>
+<input type="file" id="graphics" webkitdirectory></p>
+<p>4. Choose your <code>Ballerburg.exe</code> to fire (the shot speed and drag come from that file):<br>
 <input type="file" id="exe" accept=".exe"></p>
 <div id="status">Choose the cpr folder to load a level.</div>
-<canvas id="view" width="512" height="512" tabindex="0"></canvas>
-<div id="readout"></div>
-
-<h2>Match (P8.5e, P8.3p)</h2>
-<p>Placeholder art: you are the blue castle, the CPU the red one, and the match runs in real time. Fire
-turns the chosen weapon (the yellow dot) to your aim and shoots once; then it reloads. Both castles are the game's
-own (P8.5ef), read from your folder; the bright square is the palace. The <a href="menu.html">menu</a> starts missions and
-free play here (P8.5fa). Without <code>castle_layouts.json</code> in the folder
-they are small placeholders. A bought building or weapon takes the free place nearest to your palace.</p>
 <p>Wind: <label>strength <input type="number" id="windStrength" min="0" max="8" value="0"></label>
 <label>change <input type="number" id="windChange" min="0" max="5" value="0"></label> (from the next start on)</p>
 <p>
   <button id="start" disabled>Start match</button>
   <button id="restart" disabled>Restart</button>
 </p>
+<div id="stage">
+  <canvas id="battle" tabindex="0" aria-label="3D view of the match. Drag to turn, right drag to move, wheel to zoom. Click your weapon, then a target."></canvas>
+  <canvas id="view" width="512" height="512" tabindex="0"></canvas>
+  <div id="views">
+    <button data-look="0">My castle</button>
+    <button data-look="1">Enemy</button>
+    <button id="toTop">Menu</button>
+  </div>
+  <div id="news" role="status"></div>
+</div>
+<div id="hud"></div>
+<div id="result"></div>
+<div id="readout"></div>
 <div class="panel">
   <div>Weapon: <select id="weapon" disabled></select>
   <button id="fire" disabled>Fire<span class="key"> (Space)</span></button></div>
-  <div>Buy: <select id="buy" disabled></select> <button id="buyBtn" disabled>Buy</button></div>
+  <div id="buyRow">Buy: <select id="buy" disabled></select> <button id="placeBtn" hidden>Choose place</button>
+  <button id="buyBtn" disabled title="Buys it on the free place nearest to your palace">Buy</button></div>
+  <div id="placeRow" hidden><span id="placeText"></span> <button id="turnBtn">Turn<span class="key"> (R)</span></button>
+  <button id="confirmBtn">Build here</button> <button id="cancelBtn">Done<span class="key"> (Esc)</span></button></div>
+  <div id="chosenRow" hidden><span id="chosenText"></span> <button id="repairBtn">Repair</button>
+  <button id="tearBtn">Tear down</button></div>
 </div>
 <div class="panel" id="chosenLevel" hidden></div>
+<div class="panel" id="magic" hidden></div>
 <div class="panel" id="sound"></div>
-<div id="hud"></div>
-<div id="result"></div>
 <div id="log"></div>
+<h2>How to play</h2>
+<p>You are the blue castle on the map, the CPU the red one, and the match runs in real time. Fire turns the chosen weapon to
+your aim and shoots once; then it reloads. Both castles are the game's own, read from your folder. Without
+<code>castle_layouts.json</code> in the folder they are small placeholders. The <a href="menu.html">menu</a> starts missions and
+free play here.</p>
+<p>3D picture: click or tap one of your weapons, then a target, then Fire. The white line shows the way of the shot. Click or tap
+one of your buildings to repair it or tear it down; damaged ones have a yellow or red ground. To buy, choose a piece and press
+Choose place: green ground is free. With the mouse a click builds; on a touch screen tap the place, then Build here.
+Drag to turn the view, use the right button or two fingers to move it, the wheel or two fingers to zoom. A click on the small
+map goes there.</p>
 <p>Keys: &larr; &rarr; heading, &uarr; &darr; elevation, <code>[</code> <code>]</code> power, Space or Enter fires.
-Mouse: move over the level to aim, click to fire.
-Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
+Without the 3D picture, move the mouse over the map to aim and click to fire, or drag a finger on the map to aim, hold the
+buttons to adjust, then tap Fire.</p>
 <div id="touch">
   <div id="aimPad">
     <button data-step="left" aria-label="Turn left">&#9664;&#xFE0E;</button>
@@ -99,7 +140,7 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
   import { levelToRgba, VIEW_SIZE } from '../src/levelView.js';
   import { readShotTables } from '../src/shotPhysics.js';
   import { loadCollisionTables } from '../src/collision.js';
-  import { START_CELL, clampAim, flight, headingToward, SHOT_TYPE } from '../src/aim.js';
+  import { START_CELL, cellToWorld, clampAim, flight, headingToward, SHOT_TYPE } from '../src/aim.js';
   import { findLevels, relativeKey } from '../src/assetFolder.js';
   import { anchorsForLevel, levelNumber, parseCastleDoc } from '../src/castles.js';
   import { castlesForLevel, parseLayoutDoc } from '../src/castleLayout.js';
@@ -110,11 +151,17 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
   import { TICK_SECONDS } from '../src/sounds.js';
   import { AIM_KEYS, HoldRepeat, clickFires, stepAim } from '../src/touch.js';
   import {
-    CPU, HUMAN, MATCH_START, aimAt, buildChoices, buy, cellsOf, currentAim, fireWeapon, freshEvents, isOver, newGame, preview,
+    CPU, HUMAN, MATCH_START, aimAt, buy, cellsOf, currentAim, fireWeapon, freshEvents, isOver, newGame, pieceName, preview,
     status as matchStatus, tickGame, viewCellOf, weaponAim, weaponsOf,
   } from '../src/play.js';
+  import { WORLD_PER_UNIT } from '../src/render/terrainMesh.js';
   import { mountSounds } from '../src/soundPlayer.js';
   import { mountLevel } from '../src/campaign/page.js';
+  import { GameFiles } from '../src/render/gameFiles.js';
+  import { BattleStage } from '../src/ui/battleStage.js';
+  import { mountMagic } from '../src/ui/magicMenu.js';
+  import { buyMenu } from '../src/ui/matchControls.js';
+  import { mountGestures } from '../src/ui/viewGestures.js';
 
   const status = document.getElementById('status');
   const readout = document.getElementById('readout');
@@ -147,6 +194,9 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
   const sounds = mountSounds($('sound'), folderInput, exeInput); // P8.4b
   const chosenLevel = mountLevel($('chosenLevel'), location.search, localStorage, (line) => logLines([line])); // P8.5fa
   $('chosenLevel').hidden = location.search === '';
+  const gameFiles = new GameFiles(); // the 3D picture's files, from all three inputs
+  let stage = null; // the 3D picture (battleStage.ts), null until its files are there
+  const three = () => document.body.classList.contains('three');
 
   const paint = (cells, colour) => {
     ctx.fillStyle = colour;
@@ -170,6 +220,7 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
     if (ready()) {
       const path = game ? preview(game, HUMAN, slot(), aim) : flight(tables, terrain, aim);
       if (path) paint(path.cells, 'rgba(255, 255, 255, 0.45)');
+      if (stage) stage.path = game && chosen() && !isOver(game) ? path?.track : undefined;
     }
     if (fired) paint(fired.cells, 'rgba(255, 80, 80, 0.7)');
     if (game) paintMatch();
@@ -235,6 +286,8 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
     $('fire').disabled = game ? !weapon || game.waiting.has(weapon.slot) || !['turning', undefined].includes(weapon.refusal) : !ready();
     buySelect.disabled = !playing;
     $('buyBtn').disabled = !playing || buySelect.length === 0;
+    $('placeBtn').disabled = $('buyBtn').disabled;
+    updateControls(playing);
     const seconds = s ? Math.floor(s.tick * TICK_SECONDS) : 0;
     const each = (values) => s.names.map((name, i) => `${i === HUMAN ? 'you' : name} ${values[i]}`).join(', ');
     $('hud').textContent = s
@@ -245,7 +298,36 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
     chosenLevel.follow(game);
   }
 
+  /** The rows for a purchase that waits for its place, and for the chosen building. */
+  function updateControls(playing) {
+    const controls = playing && three() ? stage.controls : undefined;
+    const placing = controls?.placing;
+    const picked = placing ? undefined : controls?.selection();
+    $('placeBtn').hidden = !controls;
+    $('buyRow').hidden = Boolean(placing || picked);
+    $('placeRow').hidden = !placing;
+    if (placing) {
+      $('placeText').textContent = pieceName(placing.type);
+      $('confirmBtn').disabled = !placing.at;
+    }
+    $('chosenRow').hidden = !picked;
+    if (picked) {
+      $('chosenText').textContent = `${picked.name} ${picked.durability}/${picked.full}`;
+      $('repairBtn').textContent = picked.repair === undefined ? 'Repair' : `Repair (${picked.repair})`;
+      $('repairBtn').disabled = picked.repair === undefined;
+    } else {
+      askTear(false);
+    }
+  }
+
+  // Tearing down cannot be undone: the button asks once more.
+  function askTear(sure) {
+    $('tearBtn').dataset.sure = sure ? 'yes' : '';
+    $('tearBtn').textContent = sure ? 'Really?' : 'Tear down';
+  }
+
   function logLines(lines) {
+    if (lines.length > 0) $('news').textContent = lines.at(-1);
     const log = $('log');
     for (const line of lines) {
       const div = document.createElement('div');
@@ -266,7 +348,7 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
     const seed = Date.now() >>> 0;
     const planned = chosenLevel.start(terrain, tables, seed, levelSelect.value, wind);
     game = planned ?? newGame(terrain, tables, seed, castles ?? anchors, wind);
-    buySelect.replaceChildren(...buildChoices(game).map((b) => new Option(`${b.name}, ${b.cost} gold`, b.type)));
+    buySelect.replaceChildren(...buyMenu(game).map((b) => new Option(`${b.name}, ${b.cost} gold`, b.type)));
     clock = performance.now();
     sounds.matchStarted(game, number);
     const hear = game.onShot;
@@ -282,16 +364,18 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
         : anchors ? 'Castles: placeholders on the start cells from the game (castles.json).' : 'Castles: placeholders (no castles.json in the folder).',
     ]);
     status.textContent = `Match on ${levelSelect.value}. Choose a weapon, aim, and fire.`;
+    if (three()) stage.start(game);
     delete weaponSelect.dataset.key;
     listWeapons();
     draw();
-    if (document.body.classList.contains('touch')) canvas.scrollIntoView();
+    if (document.body.classList.contains('touch') || three()) $('stage').scrollIntoView();
   }
 
   /** Runs the match and shows what happened. */
   function run(ticks) {
     if (game === null || isOver(game)) return;
-    tickGame(game, ticks);
+    if (stage) stage.run(ticks, () => tickGame(game));
+    else tickGame(game, ticks);
     logLines(freshEvents(game));
     listWeapons();
     if (isOver(game)) {
@@ -359,10 +443,121 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
   let pointerType = 'mouse';
   canvas.addEventListener('pointerdown', (event) => {
     pointerType = event.pointerType;
-    if (event.isPrimary) aimAtPointer(event);
+    if (event.isPrimary && three()) lookFromMap(event);
+    else if (event.isPrimary) aimAtPointer(event);
   });
-  canvas.addEventListener('pointermove', (event) => { if (event.isPrimary) aimAtPointer(event); });
-  canvas.addEventListener('click', () => { if (clickFires(pointerType)) fire(); });
+  canvas.addEventListener('pointermove', (event) => {
+    if (!event.isPrimary) return;
+    if (!three()) aimAtPointer(event);
+    else if (event.buttons & 1) lookFromMap(event);
+  });
+  canvas.addEventListener('click', () => { if (!three() && clickFires(pointerType)) fire(); });
+
+  /** With the 3D picture the map is an overview: it moves the camera. */
+  function lookFromMap(event) {
+    const [x, z] = cellToWorld(...cellAt(event));
+    stage.camera?.lookAt(x / WORLD_PER_UNIT, z / WORLD_PER_UNIT);
+  }
+
+  // ---- the 3D picture ----
+
+  /** Shows the level in 3D once all its files are chosen. Without them the map stays the main picture. */
+  async function loadThree() {
+    const number = levelNumber(levelSelect.value);
+    if (gameFiles.missing().length > 0 || terrain === null || number === undefined) return;
+    if (game !== null) {
+      status.textContent = '3D picture ready: choose the level again to use it.';
+      return;
+    }
+    status.textContent = `loading the 3D picture of ${levelSelect.value} ...`;
+    try {
+      stage ??= new BattleStage($('battle'), gameFiles);
+      if (!await stage.load(number)) return;
+      document.body.classList.add('three');
+      status.textContent = `${levelSelect.value} in 3D. ${ready() ? 'Start the match.' : 'Choose your Ballerburg.exe to play.'}`;
+    } catch (err) {
+      document.body.classList.remove('three');
+      status.textContent = `No 3D picture (${err.message}). The map still works.`;
+      console.warn(err);
+    }
+    draw();
+  }
+
+  /** Tells the player why an order was refused, or what was done. */
+  function answer(result, done) {
+    if (!result.ok) sounds.error();
+    logLines([result.ok ? done : result.reason]);
+    draw();
+  }
+
+  function buildHere() {
+    const { placing } = stage.controls;
+    if (placing) answer(stage.controls.confirm(), `Bought: ${pieceName(placing.type)}.`);
+  }
+
+  function stopPlacing() {
+    stage?.controls?.stopPlacing();
+    stage?.controls?.deselect();
+    draw();
+  }
+
+  function tapBattle(x, y, pointer) {
+    const { controls } = stage;
+    const hit = controls && stage.pickAt(x, y);
+    if (!hit) return;
+    const tap = controls.tap(hit, slot());
+    askTear(false);
+    if (tap.kind === 'weapon') {
+      weaponSelect.value = String(tap.slot);
+      chooseWeapon();
+    } else if (tap.kind === 'target') {
+      setAim(tap.aim);
+    } else if (tap.kind === 'place' && clickFires(pointer)) {
+      buildHere(); // a finger hides the place, so a tap only chooses it
+    }
+    draw();
+  }
+
+  mountGestures($('battle'), {
+    camera: () => stage?.camera,
+    tap: tapBattle,
+    hover(at) {
+      if (stage?.controls?.placing) stage.controls.point(at && stage.pickAt(...at)?.at);
+    },
+  });
+  for (const button of document.querySelectorAll('[data-look]')) {
+    button.addEventListener('click', () => stage?.lookAtCastle(Number(button.dataset.look)));
+  }
+  $('toTop').addEventListener('click', () => window.scrollTo(0, 0));
+  $('placeBtn').addEventListener('click', () => {
+    stage.controls.startPlacing(Number(buySelect.value));
+    draw();
+  });
+  $('turnBtn').addEventListener('click', () => stage.controls.turnPlacing());
+  $('confirmBtn').addEventListener('click', buildHere);
+  $('cancelBtn').addEventListener('click', stopPlacing);
+  $('repairBtn').addEventListener('click', () => answer(stage.controls.repair(), 'Repair ordered.'));
+  $('tearBtn').addEventListener('click', () => {
+    if ($('tearBtn').dataset.sure !== 'yes') {
+      askTear(true);
+      return;
+    }
+    answer(stage.controls.tearDown(), 'Torn down.');
+    askTear(false);
+  });
+  mountMagic($('magic'), undefined); // the orders exist (sim/magic.ts); the menu for them is P8.3rd
+
+  const CAMERA_KEYS = {
+    q: (c) => c.turn(-0.1, 0), e: (c) => c.turn(0.1, 0), w: (c) => c.pan(0, 0.05), s: (c) => c.pan(0, -0.05),
+    a: (c) => c.pan(-0.05, 0), d: (c) => c.pan(0.05, 0), '+': (c) => c.zoom(0.9), '-': (c) => c.zoom(1.1),
+  };
+
+  let live = true; // the headless check draws its own frames
+  function frame() {
+    if (live && three()) stage.draw(Math.min(1, (performance.now() - clock) / (TICK_SECONDS * 1000)));
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
 
   // Touch bar: the aim buttons, and the match panel (weapon, Fire, Buy) moved next to them.
   const hold = new HoldRepeat({ set: (run, ms) => window.setTimeout(run, ms), clear: (id) => window.clearTimeout(id) });
@@ -386,8 +581,21 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
   if (window.matchMedia('(pointer: coarse)').matches) useTouch();
   window.addEventListener('pointerdown', (event) => { if (event.pointerType === 'touch') useTouch(); });
 
+  // A button clicked with the pointer gives the focus back, so that Space goes on firing.
+  document.addEventListener('click', (event) => {
+    if (event.detail > 0 && event.target.closest('button')) (three() ? $('battle') : canvas).focus({ preventScroll: true });
+  });
+
   window.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (three()) {
+      const move = CAMERA_KEYS[event.key];
+      if (event.key === 'Escape') stopPlacing();
+      else if (event.key === 'r') stage.controls?.turnPlacing();
+      else if (move && stage.camera && !event.target.closest('select, input')) move(stage.camera);
+    }
     if (event.key === ' ' || event.key === 'Enter') {
+      if (event.target.closest('.panel button, select, input')) return; // the keyboard works the panel
       event.preventDefault();
       fire();
       return;
@@ -401,6 +609,7 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
   folderInput.addEventListener('change', async () => {
     const picked = [...folderInput.files];
     if (picked.length === 0) return;
+    await addGameFiles(picked);
     files = new Map(picked.map((f) => [relativeKey(f.webkitRelativePath), f]));
     const manifests = new Map();
     for (const [key, file] of files) {
@@ -440,7 +649,19 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
 
   levelSelect.addEventListener('change', () => loadLevel(levelSelect.value));
 
-  for (const b of buildChoices()) buySelect.add(new Option(`${b.name}, ${b.cost} gold`, b.type));
+  /** Hands picked files to the 3D picture as well. */
+  const addGameFiles = (list) => gameFiles.add(list.map((f) => ({
+    path: relativeKey(f.webkitRelativePath || f.name),
+    read: async () => new Uint8Array(await f.arrayBuffer()),
+  })));
+
+  $('graphics').addEventListener('change', async () => {
+    await addGameFiles([...$('graphics').files]);
+    if (gameFiles.missing().length > 0) status.textContent = `For the 3D picture, still choose: ${gameFiles.missing().join('; ')}.`;
+    await loadThree();
+  });
+
+  for (const b of buyMenu()) buySelect.add(new Option(`${b.name}, ${b.cost} gold`, b.type));
   weaponSelect.addEventListener('change', () => { chooseWeapon(); draw(); });
   $('start').addEventListener('click', startMatch);
   $('restart').addEventListener('click', startMatch);
@@ -466,6 +687,10 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
       return fireMatch();
     },
     run,
+    // The 3D picture for scripts/match3d-check.cjs: frames on demand instead of the page's own.
+    stage: () => stage,
+    game: () => game,
+    hold() { live = false; },
     sounds,
     log: () => [...$('log').children].map((d) => d.textContent),
   };
@@ -484,6 +709,8 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
     fired = null;
     if (game) aim = FREE_AIM;
     game = null;
+    stage?.leave();
+    document.body.classList.remove('three');
     listWeapons();
     sounds.matchLeft();
     $('log').innerHTML = '';
@@ -502,6 +729,7 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
       status.textContent = `${id}: ${VIEW_SIZE} x ${VIEW_SIZE} cells, ${fills} fill cells, terrain loaded. `
         + (tables ? 'Shot tables read from your file.' : 'Choose your Ballerburg.exe to fire.');
       draw();
+      await loadThree();
     } catch (err) {
       if (token !== loadToken) return;
       status.textContent = `No ${id} loaded (${err.message}).`;
@@ -528,6 +756,8 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
     status.textContent = `Shot tables read from your file (type 0x${SHOT_TYPE.toString(16)}, speed ${speed}).`
       + (terrain ? '' : ' Choose a level to fire.');
     draw();
+    await gameFiles.add([{ path: 'Ballerburg.exe', read: async () => bytes }]);
+    await loadThree();
   });
 </script>
 </body>
