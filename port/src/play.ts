@@ -69,6 +69,9 @@ export interface Game {
   lines: string[];
   /** Called for every launch, and for every ball of a shot that comes down (the page's sounds, soundPlayer.ts). */
   onShot?: (shot: FiredShot) => void;
+  /** Every event of the match and the end of every tick (the page's speech, speechPlayer.ts). */
+  onEvent?: (e: SimEvent) => void;
+  onTick?: () => void;
 }
 
 /** A plan of the placeholder castle whose palace has its centre in a view cell. */
@@ -351,7 +354,9 @@ export function tickGame(g: Game, ticks = 1): void {
       const line = describeEvent(e);
       if (line !== undefined) g.lines.push(line);
       report(g, e);
+      g.onEvent?.(e);
     }
+    g.onTick?.();
   }
 }
 
