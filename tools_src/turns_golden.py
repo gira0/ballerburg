@@ -56,7 +56,7 @@ def dumps_after(ev, i):
 
 def extract(run, mode):
     ev = load(run)
-    turns, end = [], None
+    turns, end, winner = [], None, None
     limit_forced = any(e["ev"] == "limit_set" for e in ev)
     limit = next(e["limit_min"][0] for e in ev if e["ev"] == "state")   # record of side 0 = [0x2378c77] in these runs
     if limit_forced:
@@ -79,8 +79,9 @@ def extract(run, mode):
             eip = int(e["regs"]["eip"], 16)
             if eip in LAST_SIDE_EIPS:
                 va = LAST_SIDE_WRITE
-                win = next(x for x in ev[i:] if x["ev"] == "watch" and x["value"] == 1)
-                side = (set(range(4)) - inactive - {(int(win["at"], 16) - FLAG) // STRIDE}).pop()
+                win = next(x for x in ev[i:] if x["ev"] == "watch" and x["value"] == 1 and int(x["regs"]["eip"], 16) == LAST_SIDE_WRITE + 7)
+                winner = (int(win["at"], 16) - FLAG) // STRIDE
+                side = (set(range(4)) - inactive - {winner}).pop()
             else:
                 va = next(v for v, (after, _) in FLAG_WRITES.items() if after == eip)
             tick = None
@@ -99,7 +100,8 @@ def extract(run, mode):
             sys.exit("%s: loser flag without the results screen" % run)
         d = dumps_after(ev, res)
         end["flags_at_results"] = [d[FLAG + s * STRIDE] for s in range(4)]
-        end["winner_side"] = end["flags_at_results"].index(1) if 1 in end["flags_at_results"] else None
+        end["winner_side"] = winner       # empty slots can carry 1 as well (same team byte), so not read from the flags
+        end["empty_slots"] = sorted(inactive)
     return turns, end
 
 
@@ -138,7 +140,9 @@ def selfcheck():
             n += 1
     kinds = {"time": 0, "palace": 0, "weapons": 0}
     for e in g["round_ends"]:
-        assert e["flags_at_results"][e["loser_side"]] == 0xFF and e["flags_at_results"].count(0xFF) == 3, e
+        flags, other = e["flags_at_results"], (set(range(4)) - set(e["empty_slots"]) - {e["loser_side"]}).pop()
+        assert len(e["empty_slots"]) == 2 and flags[e["loser_side"]] == 0xFF, e
+        assert flags[other] == (0 if e["winner_side"] is None else 1) and e["winner_side"] in (None, other), e
         assert (e["winner_side"] is not None) == (e["writer_eip"] == hex(LAST_SIDE_WRITE)), e
         assert e["tick"] is None or e["tick"] % 32 == 0, e
         if e["writer_eip"] == "0x41657e":
@@ -146,6 +150,8 @@ def selfcheck():
             kinds["weapons"] += 1
         elif e["palace_removed"] is not None:
             assert e["loser_side"] == e["palace_removed"] and 0 < e["tick"] - e["palace_tick"] <= 32, e
+            if e["active_player"] is not None:     # HotSeat: the side on turn is checked, it loses or it is the last one left
+                assert (e["winner_side"] is None) == (e["active_player"] == e["loser_side"]), e
             kinds["palace"] += 1
         else:      # first check (every 32 ticks) with tick >> 4 above limit * 60; the side on turn loses
             assert e["tick"] == e["limit_byte"] * 960 + 32 and e["loser_side"] == e["active_player"], e

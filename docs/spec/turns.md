@@ -16,9 +16,9 @@
   seed and orders give the same hash on every tick, and scripted matches end on all 28 levels.
 - Removing a player's palace (cell type 0x1d) ends the round with that player as loser; the win/lose check is
   0x4163f0 ([P4.5l](../../notes/P4.5l-palace-removal-capture.md)). It runs every 32 ticks. Seen in two Schnellspiel
-  matches and one HotSeat match; when the checked side is the only one left it gets the win flag 1
-  ([P7.7](../../notes/P7.7-exact-ticks-round-end.md)).
-- HotSeat turns change at tick 480 * n exactly (30 of 30 captured turns). Golden vectors: `tools_src/golden/turns.json`
+  and four HotSeat matches. In HotSeat the side on turn is checked: it loses without a win flag for the other side, or, as
+  the only side left, gets the win flag 1. So a palace that falls just after the turn change shows "verloren" ([P7.7](../../notes/P7.7-exact-ticks-round-end.md)).
+- HotSeat turns change at tick 480 * n exactly (44 of 44 captured turns). Golden vectors: `tools_src/golden/turns.json`
   ([P7.7](../../notes/P7.7-exact-ticks-round-end.md)).
 - Time limit: the check compares `tick >> 4` with `minutes * 60`, so 16 ticks count as one second. In HotSeat the side on
   turn loses at the first check above the limit, tick 960 * minutes + 32; the other side gets no win flag (3 of 3 runs,
@@ -54,4 +54,3 @@
   ([P4.5l](../../notes/P4.5l-palace-removal-capture.md), section 6).
 - LAN turn sync is known from static reading only ([P6.5](../../notes/P6.5-lan-messages.md)); no session was captured.
 - Three and four sides in HotSeat are not checked at runtime.
-- HotSeat: a palace that falls just after the turn has changed was not captured.
