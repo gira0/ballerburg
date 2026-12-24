@@ -1,7 +1,12 @@
 // Plays a scripted real-time match on every level with the game's own castles (P8.5ef, P8.3p), twice with the same seed
-// and orders: both runs must have the same state hash after every 256 ticks, and every match must end. The player fires
+// and orders: both runs must have the same state hash after every 256 ticks. A match that does not end is a stalemate (the
+// computer mends its palace as fast as the player hits it): printed, but no error. The player fires
 // every loaded weapon at the enemy palace; a player without a weapon buys one. Prints counts only.
-// Needs `npm run assets` and `npm run build`. Usage: node scripts/castle-match-check.mjs [seed]
+// Then the same for half an hour in which nobody can win: a palace never falls below half, and the player fires one weapon
+// a minute. In that time the computer must buy, build, repair and research on every level (P8.3qa). Both castles have more
+// people here, because the match does not let them grow yet (P8.3pb) and a poor castle only saves for its next shot.
+// Needs `npm run assets` and `npm run build`. The levels can be split over several runs:
+// node scripts/castle-match-check.mjs [seed] [part] [parts]
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { castlesForLevel, parseLayoutDoc } from '../dist/src/castleLayout.js';
@@ -11,9 +16,16 @@ import { readShotTables } from '../dist/src/shotPhysics.js';
 import { hashSim } from '../dist/src/sim/hash.js';
 import { TICK_SECONDS } from '../dist/src/sounds.js';
 
-const seed = Number(process.argv[2] ?? 1);
+const [seed, part, parts] = [1, 0, 1].map((byDefault, i) => Number(process.argv[2 + i] ?? byDefault));
 const TREBUCHET = 0x26;
+const CPU = 1;
+const FIRST_WEAPON = 0x22;
 const MAX_TICKS = 100000;
+const SIEGE_TICKS = 30 * 60 / TICK_SECONDS;
+const SIEGE_PAUSE = 60 / TICK_SECONDS;
+const TYPE_PALACE = 0x1d;
+const PALACE_FLOOR = 100;
+const SIEGE_PEOPLE = 100;
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const cpr = `${root}extracted_out/port/cpr/`;
 const read = (path) => new Uint8Array(readFileSync(path));
@@ -22,36 +34,63 @@ const doc = parseLayoutDoc(json(`${cpr}castle_layouts.json`));
 const files = new Map(json(`${cpr}manifest.json`).records.filter((r) => r.status === 'entry').map((r) => [r.name, cpr + r.file]));
 const shots = readShotTables(read(`${root}extracted/exe/Ballerburg.exe`));
 
-function play(terrain, level) {
+function play(terrain, level, siege) {
   const g = newGame(terrain, shots, seed, castlesForLevel(doc, level));
   const start = status(g);
   const aims = new Map();
   const hashes = [];
-  while (!isOver(g) && status(g).tick < MAX_TICKS) {
+  const did = { shots: 0, buys: 0, builds: 0, repairs: 0, research: 0 };
+  g.onEvent = (e) => {
+    if (e.side !== CPU) return;
+    if (e.kind === 'launch') did.shots += 1;
+    if (e.kind === 'built') did[e.type >= FIRST_WEAPON ? 'buys' : 'builds'] += 1;
+    if (e.kind === 'repaired') did.repairs += 1;
+    if (e.kind === 'researched') did.research += 1;
+  };
+  const { castles } = g.match.sim;
+  if (siege) for (const { wealth } of castles) wealth.people = SIEGE_PEOPLE;
+  let nextShot = 0;
+  while (!isOver(g) && status(g).tick < (siege ? SIEGE_TICKS : MAX_TICKS)) {
+    if (siege) {
+      for (const { cells } of castles) {
+        const palace = cells.find((cell) => cell?.type === TYPE_PALACE);
+        palace.durability = Math.max(palace.durability, PALACE_FLOOR);
+      }
+    }
     const weapons = weaponsOf(g);
     if (weapons.length === 0) buy(g, TREBUCHET);
     for (const { slot, type, refusal } of weapons) {
-      if (refusal !== undefined) continue;
+      if (refusal !== undefined || status(g).tick < nextShot) continue;
       const key = `${slot} ${type}`;
       if (!aims.has(key)) aims.set(key, aimAt(g, slot, g.anchors.cpu));
       fireWeapon(g, slot, aims.get(key));
+      if (siege) nextShot = status(g).tick + SIEGE_PAUSE;
     }
     tickGame(g);
     if (status(g).tick % 256 === 0 || isOver(g)) hashes.push(hashSim(g.match.sim));
   }
-  return { start, end: status(g), hashes };
+  return { start, end: status(g), hashes, did };
 }
 
 let bad = 0;
-for (const { level, record } of doc.levels) {
+for (const { level, record } of doc.levels.filter((_, i) => i % parts === part)) {
   const name = `Level\\Level${String(level).padStart(2, '0')}`;
   const terrain = loadCollisionTables(read(files.get(`${name}.pln`)), read(files.get(`${name}.hmm`)));
-  const { start, end, hashes } = play(terrain, level);
-  const same = play(terrain, level).hashes.join() === hashes.join();
-  if (!end.over || !same) bad += 1;
-  console.log(`level ${level} (${record ?? 'default'}): buildings ${start.cellsAlive.join('/')}, weapons ${start.weapons.join('/')}, `
-    + `shots ${end.fired.join('/')}, ${(end.tick * TICK_SECONDS / 60).toFixed(1)} min, palace ${end.palaceHp.join('/')}, `
-    + `hash ${hashes.at(-1).toString(16).padStart(8, '0')}${end.over ? '' : ' NOT OVER'}${same ? '' : ' RUNS DIFFER'}`);
+  for (const siege of [false, true]) {
+    const { start, end, hashes, did } = play(terrain, level, siege);
+    const problems = [
+      play(terrain, level, siege).hashes.join() !== hashes.join() && 'RUNS DIFFER',
+      siege && end.over && 'OVER',
+      siege && Object.values(did).includes(0) && 'COMPUTER IDLE',
+    ].filter(Boolean);
+    bad += problems.length;
+    console.log(`level ${level} ${siege ? 'siege' : 'match'} (${record ?? 'default'}): `
+      + `buildings ${start.cellsAlive.join('/')} -> ${end.cellsAlive.join('/')}, `
+      + `weapons ${start.weapons.join('/')} -> ${end.weapons.join('/')}, player's shots ${end.fired[0]}, `
+      + `computer ${Object.entries(did).map(([kind, n]) => `${kind} ${n}`).join(' ')}, `
+      + `${(end.tick * TICK_SECONDS / 60).toFixed(1)} min, palace ${end.palaceHp.join('/')}, `
+      + `hash ${hashes.at(-1).toString(16).padStart(8, '0')} ${siege || end.over ? '' : 'stalemate '}${problems.join(', ')}`.trimEnd());
+  }
 }
-console.log(`${doc.levels.length - bad} of ${doc.levels.length} matches ended and gave the same hashes twice`);
+console.log(bad === 0 ? 'all levels ok: every run gave the same hashes twice' : `${bad} problems`);
 process.exit(bad === 0 ? 0 : 1);

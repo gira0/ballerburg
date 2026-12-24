@@ -39,8 +39,9 @@
   [P4.14](../../notes/P4.14-research-effects.md)).
 - Mauerausbau (id 91) at completion clears the basic wall ids 0-5 and tower 12 from the per-level
   allowed-build mask 0x23999b4 (`& 0x3fffefc0`). A new wall job gets class +6 only while the castle's
-  research bit 0x2 is set (the only reader, 0x40868a). Existing walls are not rewritten at completion
-  ([P4.14a](../../notes/P4.14a-wall-aim-counters.md)).
+  research bit 0x2 is set (0x40868a). One tick after completion the standing walls and towers change too, and gain the
+  difference in durability; other research ids do the same for weapons (0x4074b0, 0x409610,
+  [P8.3qa](../../notes/P8.3qa-cpu-in-match.md), which corrects [P4.14a](../../notes/P4.14a-wall-aim-counters.md)).
 - Weapon cap: placement is refused when cap (0x237f497) <= WEAPON_ADDED (0x237f496) + WEAPON_REMOVED
   (0x237f495); both counters are per player, stride 0x160c ([P4.14a](../../notes/P4.14a-wall-aim-counters.md)).
 - Placing a weapon (ids 0x22 to 0x35) does not change the people counter (0x237f4a8). The code subtracts a per-type

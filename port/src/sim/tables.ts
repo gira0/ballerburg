@@ -31,11 +31,6 @@ export const MUZZLE = [
 ] as const;
 /** Height of a wall, tower or gate (types 0..14) under a weapon: int16 at 0x534f18 + 2 * type. */
 export const BLOCK_TOP = [751, 751, 751, 751, 751, 751, 1023, 1023, 1023, 1023, 1023, 1023, 945, 1266, 945] as const;
-/**
- * Planning period of a computer castle per level 1..10, in units of 16 ticks: byte at 0x519293 + 2 * level. Player p
- * plans on the ticks with tick % (period * 16) == 2 * p (0x415631..0x415654).
- */
-export const PLAN_PERIOD = [0, 15, 13, 11, 10, 9, 7, 7, 6, 6, 5] as const;
 /** Largest share of its gold a computer castle spends on one shot, percent per kind 0..2: byte at 0x5354d7 + 20 * kind. */
 export const SHOT_GOLD_SHARE = [50, 70, 60] as const;
 

@@ -14,9 +14,11 @@ import {
   type Castle, type CastleCell, type CastleWeapon, type CastleWorld, type RemovalEvent,
 } from '../removal.js';
 import { PEOPLE_PER_FARM } from '../removalLosses.js';
+import { NO_TARGET, type TargetRef } from '../cpuTargets.js';
 import { SINE, cdiv, type ShotTables, type Vec3 } from '../shotPhysics.js';
 import { reshapeWalls } from '../walls.js';
 import type { Ball } from './balls.js';
+import { freePlayRules, markFortification, newCpuMemory, type CastleRules, type CpuMemory } from './cpuState.js';
 import { insert, STATE, type QueueRecord } from './queue.js';
 import {
   BLOCK_TOP, ELEVATION_RANGE, MUZZLE, TYPE_ROCKET, TYPE_ROCKET_SPLIT, isWeapon, of,
@@ -51,8 +53,6 @@ export interface SimCell extends CastleCell {
   construction?: Construction;
 }
 
-export interface CellRef { owner: number; cell: number }
-
 export interface SimWeapon extends CastleWeapon {
   /** WEAPON_STATE. */
   state: number;
@@ -69,9 +69,9 @@ export interface SimWeapon extends CastleWeapon {
   demolished: boolean;
   /** Memory of a computer castle's aim between shots. */
   track: AimTrack;
-  /** Cell a computer castle aims at, and the one of its last shot. */
-  target?: CellRef;
-  lastOwner?: number;
+  /** What a computer castle aims at with it, and what its last shot aimed at (cpuTargets.ts). */
+  target: TargetRef;
+  lastTarget: TargetRef;
 }
 
 export interface SimCastle extends Castle {
@@ -86,8 +86,13 @@ export interface SimCastle extends Castle {
   readonly level: number;
   /** Player kind 0..2 (0x237f487): row of the income and shot gold tables. */
   readonly kind: number;
-  /** Finished research, bits of 0x237f42c. */
+  /** Finished research, bits of 0x237f42c, and the id of the running one or 0 (0x237f4b1). */
   research: number;
+  researching: number;
+  /** What the level allows the castle. A person's build orders are not checked against it. */
+  readonly rules: CastleRules;
+  /** What a computer castle remembers. */
+  readonly cpu: CpuMemory;
   /** Most weapons the castle may have (0x237f497). */
   weaponCap: number;
   /** Income factor of the level record (0x2399930). */
@@ -143,6 +148,7 @@ export type SimEvent =
     ticks: number; end: 'ground' | 'castle' | 'left'; flagged: boolean; at: Vec3; hit?: LandedHit;
   }
   | { kind: 'repaired'; side: number; cell: number }
+  | { kind: 'researched'; side: number; id: number }
   | { kind: 'removal'; what: RemovalEvent }
   | { kind: 'lost'; side: number }
   | { kind: 'over'; losers: number[] };
@@ -171,6 +177,8 @@ export interface CastleSetup {
   readonly people: number;
   readonly weaponCap: number;
   readonly research?: number;
+  /** Defaults to the rules of a Taktik match (cpuState.ts). */
+  readonly rules?: CastleRules;
   readonly limitMinutes?: number;
 }
 
@@ -271,6 +279,7 @@ export function addCell(
     ...(construction && { construction }),
   };
   castle.cellOrder.unshift(index);
+  markFortification(castle.cpu.marks, type, b, c);
   for (const t of footprintTiles(type, b, c)) castle.cellGrid[t] = index;
   const counter = construction ? castle.building : castle.finished;
   counter[COUNTER_GROUP[type]!]! += 1;
@@ -298,6 +307,7 @@ export function addWeapon(castle: SimCastle, type: number, b: number, c: number,
   castle.weapons[slot] = {
     type, b, c, state: WEAPON_STATE.ready, countdown: 0, heading, wantHeading: heading, elevation, wantElevation: elevation,
     power: FIRST_POWER[type] ?? rangePower(), demolished: false, track: newTrack(),
+    target: NO_TARGET, lastTarget: NO_TARGET,
   };
   castle.weaponOrder.unshift(slot);
   for (const t of footprintTiles(type, b, c)) castle.weaponGrid[t] = slot;
@@ -305,7 +315,7 @@ export function addWeapon(castle: SimCastle, type: number, b: number, c: number,
   return slot;
 }
 
-function newCastle(setup: CastleSetup, inputs: SimInputs, rangePower: (type: number) => number): SimCastle {
+function newCastle(setup: CastleSetup, owner: number, inputs: SimInputs, rangePower: (type: number) => number): SimCastle {
   const palace = setup.pieces.find(([type]) => type === TYPE_PALACE) ?? setup.pieces[0];
   const [, pb, pc] = palace ?? [0, GRID_ROWS / 2, GRID_COLS / 2];
   const [gx, gz] = castleGridToWorld(setup.start, pb + 1, pc + 1);
@@ -319,6 +329,9 @@ function newCastle(setup: CastleSetup, inputs: SimInputs, rangePower: (type: num
     level: setup.level,
     kind: setup.kind,
     research: setup.research ?? 0,
+    researching: 0,
+    rules: { ...(setup.rules ?? freePlayRules(owner).rules) },
+    cpu: newCpuMemory(owner),
     weaponCap: setup.weaponCap,
     income: setup.income,
     tax: setup.tax,
@@ -352,7 +365,7 @@ export function newSim(
     return ranges.get(type)!.power;
   };
   return {
-    castles: setups.map((s) => newCastle(s, inputs, rangePower)),
+    castles: setups.map((s, owner) => newCastle(s, owner, inputs, rangePower)),
     actions: [],
     statuePlayer: -1,
     clock: 0,

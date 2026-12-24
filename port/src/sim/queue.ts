@@ -6,7 +6,7 @@
 import type { CastleAction } from '../removal.js';
 
 /** States of a record (byte +0x0c), the index into the game's handler tables 0x5184a0, 0x5184d8 and 0x518510. */
-export const STATE = { build: 0, weapon: 1, repair: 3, remove: 4, ball: 6, launch: 10 } as const;
+export const STATE = { build: 0, weapon: 1, upgrade: 2, repair: 3, remove: 4, ball: 6, research: 9, launch: 10 } as const;
 
 export interface QueueRecord extends CastleAction {
   /** Tick of the start handler. */

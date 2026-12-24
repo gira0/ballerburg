@@ -15,6 +15,7 @@ import { BUILDING_COSTS } from './economy.js';
 import { PALACE_TYPE, losers, newMatch, orderInMatch, tickMatch, type Match } from './match.js';
 import { CALM, type ShotTables, type Vec3 } from './shotPhysics.js';
 import { movePredicted, straightBall } from './sim/balls.js';
+import { freePlayRules } from './sim/cpuState.js';
 import { fireRefusal, price, type Refusal } from './sim/orders.js';
 import {
   TYPE_FARM, WEAPON_STATE, barrel, cellCentre, muzzle, weaponCentre, type CastleSetup, type SimCastle, type SimCell,
@@ -69,6 +70,8 @@ export interface Game {
   lines: string[];
   /** Called for every launch, and for every ball of a shot that comes down (the page's sounds, soundPlayer.ts). */
   onShot?: (shot: FiredShot) => void;
+  /** Called for every event of the match (scripts/castle-match-check.mjs counts them). */
+  onEvent?: (e: SimEvent) => void;
 }
 
 /** A plan of the placeholder castle whose palace has its centre in a view cell. */
@@ -77,7 +80,8 @@ export function placeholderPlan([col, row]: readonly [number, number]): CastlePl
   return { start: { col: col - VIEW_CENTRE - 3, row: VIEW_CENTRE - 3 - row, type: 0 }, pieces: PLACEHOLDER_PIECES };
 }
 
-const setupFor = (plan: CastlePlan, level: number, kind: number): CastleSetup => ({ ...plan, ...MATCH_START, level, kind });
+const setupFor = (plan: CastlePlan, side: number, level: number, kind: number): CastleSetup =>
+  ({ ...plan, ...MATCH_START, ...freePlayRules(side, true), level, kind });
 
 /** A new match on the given terrain. `castles` are the game's own layouts; bare anchors give placeholder castles. */
 export function newGame(
@@ -101,8 +105,8 @@ export function newGame(
       gravity,
       seed,
       castles: [
-        setupFor(real?.human ?? placeholderPlan(anchors.human), 0, 0),
-        setupFor(real?.cpu ?? placeholderPlan(anchors.cpu), CPU_LEVEL, 1),
+        setupFor(real?.human ?? placeholderPlan(anchors.human), HUMAN, 0, 0),
+        setupFor(real?.cpu ?? placeholderPlan(anchors.cpu), CPU, CPU_LEVEL, 1),
       ],
     }),
     waiting: new Set(),
@@ -238,7 +242,7 @@ const REASONS: Readonly<Record<Refusal | 'turn', string>> = {
   mode: 'This mode has no building.', 'unknown type': 'That cannot be bought.', limit: 'The castle is full.',
   'no place': 'No free place in the castle.', gold: 'Not enough gold.', missing: 'It is gone.', busy: 'It is being worked on.',
   intact: 'It is not damaged.', reloading: 'The weapon is reloading.', turning: 'The weapon is turning.',
-  power: 'The power must be 1 to 255.',
+  power: 'The power must be 1 to 255.', known: 'That is known already.',
 };
 
 const result = (refusal: Refusal | 'turn' | undefined): OrderResult =>
@@ -314,6 +318,8 @@ export function describeEvent(e: SimEvent): string | undefined {
       return `${who(e.side)} hit ${who(e.hit.target)}'s castle for ${e.hit.damage}${e.hit.removed ? ', cell destroyed' : ''}.`;
     case 'built':
       return e.side === HUMAN ? `Type ${e.type} is ready.` : undefined;
+    case 'researched':
+      return e.side === HUMAN ? `Research ${e.id} is done.` : undefined;
     case 'over':
       return 'Round over.';
     default:
@@ -351,6 +357,7 @@ export function tickGame(g: Game, ticks = 1): void {
       const line = describeEvent(e);
       if (line !== undefined) g.lines.push(line);
       report(g, e);
+      g.onEvent?.(e);
     }
   }
 }
