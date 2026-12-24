@@ -193,6 +193,9 @@ export function strikeBuildings(sim: Sim, rec: ShotRecord, step: WalkSegment, un
 
 // ---- damage ----
 
+/** Hit type of a zeppelin bomb (zeppelin.ts); its damage is counted on its own (0x403c37, 0x404640, 0x4047a2). */
+const BOMB_HIT = 0x17;
+
 export interface ImpactResult {
   /** The building that the shot struck. */
   hit?: LandedHit;
@@ -204,20 +207,20 @@ export interface ImpactResult {
 
 /** Damages a building by the rules of its registered or present type and says what happened to it. */
 function damageBuilding(
-  sim: Sim, { owner, cell }: CellRef, damage: number, type: number, removals: RemovalEvent[],
+  sim: Sim, { owner, cell }: CellRef, damage: number, type: number, removals: RemovalEvent[], bomb = false,
 ): LandedHit {
   const { cells } = sim.castles[owner]!;
   const before = cells[cell]!;
   const { x, z, size, durability } = before;
-  countDamage(sim, type, Math.min(damage, durability));
+  countDamage(sim, type, Math.min(damage, durability), bomb);
   removals.push(...damageCell(sim, owner, cell, damage, type));
   const removed = cells[cell] !== before;
   return { target: owner, type: before.type, x, z, size, damage: removed ? durability : durability - before.durability, removed, before: durability };
 }
 
 /** Damage at a place in a castle that goes down over time or with a blast: by the type the building was ordered as. */
-export const damagePlaced = (sim: Sim, placed: Placed, damage: number, removals: RemovalEvent[]): LandedHit =>
-  damageBuilding(sim, placed, damage, placed.building.shape.type, removals);
+export const damagePlaced = (sim: Sim, placed: Placed, damage: number, removals: RemovalEvent[], bomb = false): LandedHit =>
+  damageBuilding(sim, placed, damage, placed.building.shape.type, removals, bomb);
 
 /** Gold for damage to a castle under Magischer Sand, paid before the damage is applied (0x4038f6, 0x4043ba). */
 function sandShare(sim: Sim, shooter: number | undefined, victim: number, type: number, damage: number): void {
@@ -238,11 +241,12 @@ export function applyImpact(
   // It takes all of the hit: no blast, and the statistics do not count it (0x403fcf..0x404010).
   if (flying) return { blast: [], air: strikeAir(sim, flying.owner, flying.slot, hitType, removals) };
   const struck = struckCell(flag);
+  const bomb = hitType === BOMB_HIT;
   if (struck) {
     countHit(sim);
     const { type } = sim.castles[struck.owner]!.cells[struck.cell]!;
     sandShare(sim, shooter, struck.owner, type, directDamage(hitType));
-    result.hit = damageBuilding(sim, struck, directDamage(hitType), type, removals);
+    result.hit = damageBuilding(sim, struck, directDamage(hitType), type, removals, bomb);
   }
   const radius = BLAST_RADIUS[hitType]!;
   // Nothing happens around a hit on water or outside of the world.
@@ -262,7 +266,7 @@ export function applyImpact(
     let damage = blastDamage({ level, alarm }, building.shape.type, full - cdiv(full * distance, radius));
     if ((castle.research & RESEARCH_BLAST) !== 0) damage >>= 1;
     sandShare(sim, shooter, placed.owner, building.shape.type, damage);
-    result.blast.push(damagePlaced(sim, placed, damage, removals));
+    result.blast.push(damagePlaced(sim, placed, damage, removals, bomb));
   }
   return result;
 }
