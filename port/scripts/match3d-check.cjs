@@ -270,7 +270,8 @@ async function toTheEnd(page) {
     await picture(page, `${name}-end`);
     assert(end.over, 'the match does not end');
     assert(end.changed > 0, 'the picture never changes');
-    for (const [key, n] of Object.entries(end.most)) assert(n > 0, `no ${key} in the picture`);
+    // Not every match hits a tree; match-day-check.cjs burns some on purpose.
+    for (const [key, n] of Object.entries(end.most)) assert(n > 0 || key === 'burnt', `no ${key} in the picture`);
     assert(errors.length === 0, errors.join(' | '));
     await page.context().close();
     console.log(`${name}: placed, repaired, tore down, bought a Katapult; aim ${miss.toFixed(1)} cells from the palace; `

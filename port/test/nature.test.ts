@@ -47,10 +47,8 @@ test('dawn, noon and night stand still, and a new stage keeps the clock', () => 
     const day = new DayClock(kind, 500);
     day.tick(kind);
     assert.equal(day.hour(kind), hour);
-    assert.equal(day.night(kind), kind === DAY_TIME.night);
   }
   const day = new DayClock(DAY_TIME.passes, 0x1500);
-  assert.ok(day.night(DAY_TIME.passes));
   day.tick(DAY_TIME.dawn);
   assert.deepEqual([day.clock, day.hour(DAY_TIME.dawn)], [0x1500, 0xf0]);
 });
@@ -192,6 +190,9 @@ test('the camera shakes over a moving cell only, turns nowhere, and comes back',
   camera.axes().down.forEach((v, k) => assert.ok(Math.abs(v - axes.down[k]!) < 1e-9));
   camera.shift = [0, 0, 0];
   assert.deepEqual([...camera.matrix(1)], matrix);
-  assert.deepEqual(shake.shift([1500, 0, 0]), [0, 0, 0], 'off the land');
+  assert.deepEqual(shake.shift([1500, 0, 0]), [0, 0, 0]);
+  shake.map.add(32000, 0, 60);
+  assert.notDeepEqual(shake.shift([1500, 0, 0]), [0, 0, 0], 'outside the field its rim counts');
+  assert.deepEqual(shake.shift([-1500, 0, 0]), [0, 0, 0], 'and not the other side');
   assert.ok(cellsOf(g, HUMAN).every((c) => cellCentre(c).every(Number.isFinite)));
 });

@@ -30,10 +30,4 @@ export class DayClock {
   hour(kind: number): number {
     return FIXED_HOURS[kind] ?? (this.clock % (kind === DAY_TIME.fast ? DAY_TICKS / 8 : DAY_TICKS)) * (kind === DAY_TIME.fast ? 8 : 1) / 32;
   }
-
-  /** Night for the rules of the match (0x4079a0..0x4079de). The pictures go by `hour`. */
-  night(kind: number): boolean {
-    const now = this.clock % DAY_TICKS;
-    return kind === DAY_TIME.night || (now > 0x1400 && now < 0x1c00);
-  }
 }
