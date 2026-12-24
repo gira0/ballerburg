@@ -11,9 +11,10 @@ import { FIRST_RESEARCH, RESEARCH_COST } from '../cpuPlannerTables.js';
 import { repairOrder } from '../repair.js';
 import { blockedByRain } from '../spells.js';
 import { allowed, isTax, sendGold } from './economy.js';
-import { cast, learn, type MagicRefusal } from './magic.js';
+import { cancelLearning, cast, learn, type MagicRefusal } from './magic.js';
 import { STATE } from './queue.js';
-import { KEY_RESEARCH, researchRefusal, researchTicks } from './research.js';
+import { KEY_RESEARCH, cancelResearch, researchRefusal, researchTicks } from './research.js';
+import { readyFor } from './researchMenu.js';
 import {
   CELL_BUILDING, CELL_REPAIRING, LAST_BLOCK, TILE_RESERVED, TYPE_PALACE, TYPE_POWDER_MILL, TYPE_SUPERWEAPON,
   WEAPON_STATE, barrel, clearRuins, count, enqueue, isComputer, muzzle, platformFor,
@@ -40,6 +41,9 @@ export type Order =
   | { k: 'cast'; spell: number; target: number }
   /** Research id 0x5a..0x6d (cpuPlannerTables.ts). */
   | { k: 'research'; id: number }
+  /** Stop the running research (half the price comes back) or the magician's. */
+  | { k: 'stopResearch' }
+  | { k: 'stopLearning' }
   /** Tax in percent, 0..80 in steps of 5. */
   | { k: 'tax'; tax: number }
   /** 1000 gold for castle `to`. */
@@ -48,7 +52,7 @@ export type Order =
 /** Why an order was refused. */
 export type Refusal =
   | 'over' | 'lost' | 'malformed' | 'mode' | 'unknown type' | 'limit' | 'no place' | 'gold' | 'missing' | 'busy'
-  | 'intact' | 'reloading' | 'turning' | 'power' | 'known' | 'rain' | 'flying' | 'no bomb' | MagicRefusal;
+  | 'intact' | 'reloading' | 'turning' | 'power' | 'known' | 'not ready' | 'rain' | 'flying' | 'no bomb' | MagicRefusal;
 
 /** Queue records with this bit in the key survive the removal of their cell (0x4077d0). */
 export const KEY_PROTECTED = 0x40;
@@ -180,6 +184,7 @@ function research(sim: Sim, owner: number, id: number): Refusal | undefined {
   if (sim.inputs.rules.action) return 'mode';
   const refusal = researchRefusal(castle, id);
   if (refusal !== undefined) return refusal;
+  if (!isComputer(castle) && !readyFor(castle, id)) return 'not ready';
   const cost = RESEARCH_COST[id - FIRST_RESEARCH]!;
   if (spendable(castle) < cost) return 'gold';
   pay(castle, cost, POT.research);
@@ -288,6 +293,7 @@ function fire(sim: Sim, owner: number, slot: number): Refusal | undefined {
 const NUMBERS: Readonly<Record<Order['k'], readonly string[]>> = {
   build: ['type', 'b', 'c'], repair: ['cell'], demolish: ['cell'], dismiss: ['slot'],
   aim: ['slot', 'heading', 'elevation', 'power'], fire: ['slot'], steer: ['slot', 'heading', 'go'], learn: [], cast: ['spell', 'target'], research: ['id'],
+  stopResearch: [], stopLearning: [],
   tax: ['tax'], give: ['to'],
 };
 
@@ -317,6 +323,11 @@ export function giveOrder(sim: Sim, owner: number, o: unknown): Refusal | undefi
     case 'learn': return learn(sim, owner, o.spell);
     case 'cast': return cast(sim, owner, o.spell, o.target);
     case 'research': return research(sim, owner, o.id);
+    case 'stopResearch':
+      if (castle.researching === 0) return 'nothing to cancel';
+      cancelResearch(sim, owner, true);
+      return undefined;
+    case 'stopLearning': return cancelLearning(sim, owner);
     case 'give': return sendGold(sim, owner, o.to);
     case 'tax':
       if (!isTax(o.tax)) return 'malformed';

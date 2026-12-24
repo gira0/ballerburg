@@ -12,6 +12,7 @@ import { aimAtZeppelin } from '../flightControls.js';
 import { BALLISTAS } from '../cpuTargets.js';
 import type { Colour, Mark, PickedPlace } from '../render/matchScene.js';
 import { fits, price, repairOffer, spendable } from '../sim/orders.js';
+import { unlocked } from '../sim/researchMenu.js';
 import type { SimCastle, SimCell } from '../sim/state.js';
 
 const FREE: Colour = [0.3, 0.9, 0.4, 0.22], GOOD: Colour = [0.35, 1, 0.45, 0.65], BAD: Colour = [1, 0.25, 0.2, 0.6];
@@ -19,9 +20,10 @@ const CHOSEN: Colour = [1, 0.82, 0.12, 0.45];
 
 const FIRST_LARGE_WALL = 6, LAST_WALL = 11;
 
-/** The buy menu. A wall's shape follows its neighbours, so each wall size is one entry. */
+/** The buy menu, without what still needs a research. A wall's shape follows its neighbours, so each wall size is one entry. */
 export function buyMenu(game?: Game): { type: number; cost: number; name: string }[] {
   return buildChoices(game).filter(({ type }) => type > LAST_WALL || type === 0 || type === FIRST_LARGE_WALL)
+    .filter(({ type }) => game === undefined || unlocked(castleOf(game, HUMAN), type))
     .map((choice) => ({ ...choice, name: pieceName(choice.type) }));
 }
 

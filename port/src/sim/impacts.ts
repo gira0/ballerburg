@@ -9,6 +9,7 @@
 import { gridWindow, pickPlayer, type PlayerBox } from '../areaWalk.js';
 import { CASTLE_CELL, type CastleStart } from '../castles.js';
 import { CELL, FLAG_HIT, s16, type ShotRecord, type WalkSegment } from '../collision.js';
+import { blastDamage } from '../cpuPlanner.js';
 import { directDamage } from '../damage.js';
 import { GRID_COLS, GRID_EMPTY, GRID_ROWS, damageCell, type RemovalEvent } from '../removal.js';
 import { buildingCost } from '../economy.js';
@@ -82,12 +83,18 @@ function squaresOf(type: number, x: number, z: number): number[] {
   return [own, ...(dx ? [own + dx] : []), ...(dz ? [own + dz] : []), ...(dx && dz ? [own + dx + dz] : [])];
 }
 
-/** Raises the height of the squares under a new building. The game never lowers it again. */
-export function raiseSquares(tops: Record<number, number>, cell: SimCell): void {
+/**
+ * Enters a building in the map by its shape (0x402f30): it becomes the newest one, and the height of its squares goes up
+ * to its own. The game never lowers that height again.
+ */
+export function enterMap(castle: SimCastle, index: number): void {
+  const { tops } = castle;
+  const cell = castle.cells[index]!;
+  castle.mapOrder = [index, ...castle.mapOrder.filter((i) => i !== index && castle.cells[i] !== undefined)];
   raiseSquaresAt(tops, cell.shape.type, ...cellCentre(cell));
 }
 
-/** The same for a shape with its centre at (x, z). */
+/** Raises the height of the squares under a shape with its centre at (x, z). */
 export function raiseSquaresAt(tops: Record<number, number>, shape: number, x: number, z: number): void {
   for (const s of squaresOf(shape, x, z)) tops[s] = Math.max(tops[s] ?? 0, BUILDING_TOP[shape]!);
 }
@@ -95,10 +102,10 @@ export function raiseSquaresAt(tops: Record<number, number>, shape: number, x: n
 export interface Placed extends CellRef { castle: SimCastle; building: SimCell; x: number; z: number }
 
 /** Buildings that touch a square, newest first. One that falls while the caller goes through them is left out. */
-function* buildingsOn(sim: Sim, at: number): Generator<Placed> {
+export function* buildingsOn(sim: Sim, at: number): Generator<Placed> {
   for (const [owner, castle] of sim.castles.entries()) {
     if (castle.tops[at] === undefined) continue;
-    for (const cell of [...castle.cellOrder]) {
+    for (const cell of castle.mapOrder) {
       const building = castle.cells[cell];
       if (building === undefined) continue;
       const [x, z] = cellCentre(building);
@@ -202,7 +209,7 @@ function damageBuilding(
   countDamage(sim, type, Math.min(damage, durability));
   removals.push(...damageCell(sim, owner, cell, damage, type));
   const removed = cells[cell] !== before;
-  return { target: owner, type: before.type, x, z, size, damage: removed ? durability : durability - before.durability, removed };
+  return { target: owner, type: before.type, x, z, size, damage: removed ? durability : durability - before.durability, removed, before: durability };
 }
 
 /** Damage at a place in a castle that goes down over time or with a blast: by the type the building was ordered as. */
@@ -248,7 +255,8 @@ export function applyImpact(
     if (distance >= radius || behindWall(castle, at, [placed.x, placed.z])) continue;
     done.add(cellId(placed));
     const full = BLAST_DAMAGE[hitType]!;
-    let damage = full - cdiv(full * distance, radius);
+    const { level, cpu: { alarm } } = castle;
+    let damage = blastDamage({ level, alarm }, building.shape.type, full - cdiv(full * distance, radius));
     if ((castle.research & RESEARCH_BLAST) !== 0) damage >>= 1;
     sandShare(sim, shooter, placed.owner, building.shape.type, damage);
     result.blast.push(damagePlaced(sim, placed, damage, removals));
