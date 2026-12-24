@@ -699,8 +699,3 @@ export function sandGold(shooter: SpellPlayer, victim: SpellPlayer, cost: number
   if (victim.sand === 0 || shooter.queen !== Queen.DESERT) return 0;
   return Math.trunc(Math.trunc((cost * damage) / fullDurability(type)) / 4);
 }
-
-/** Nebel on the computer opponent (FUN_00422960): one aim level worse, and it no longer allows for the wind. */
-export function fogAim(weather: Weather, level: number): { level: number; seesWind: boolean } {
-  return { level: weather.fogCount > 0 ? level - 1 : level, seesWind: !weather.fog };
-}

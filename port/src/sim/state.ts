@@ -21,6 +21,7 @@ import { reshapeWalls } from '../walls.js';
 import type { AirHit } from './airTargets.js';
 import type { Ball } from './balls.js';
 import { freePlayRules, markFortification, newCpuMemory, type CastleRules, type CpuMemory } from './cpuState.js';
+import type { Daytime } from './daytime.js';
 import type { Fire } from './fires.js';
 import { enterMap } from './impacts.js';
 import type { Magic, SpellRecord } from './magic.js';
@@ -241,6 +242,8 @@ export type SimEvent =
 export interface Sim extends CastleWorld {
   readonly castles: readonly SimCastle[];
   readonly inputs: SimInputs;
+  /** Time of day (daytime.ts). */
+  day: Daytime;
   /** Burning fires, newest first (list head 0x534e9e). */
   fires: Fire[];
   /** Magicians, running spell effects and weather (magic.ts). */
@@ -509,6 +512,7 @@ export function newSim(
     figures: 0,
     rng: new Lcg(seed),
     inputs,
+    day: { clock: 0, night: false },
     fires: [],
     nextShot: 1,
     over: false,
