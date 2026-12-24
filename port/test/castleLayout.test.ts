@@ -28,7 +28,7 @@ const shots: ShotTables = { speed: () => 60, drag: () => ({ num: 0, den: 1 }), m
 const terrain: CollisionTables = { heights: new Int16Array(HEIGHT_COUNT), flags: new Uint8Array(FLAG_COUNT) };
 const castles = castlesForLevel(doc, 3)!;
 const game = () => newGame(terrain, shots, 1, castles);
-const flightOver = (...track: Vec3[]): Flight => ({ cells: [], track, end: 'hit', ticks: track.length });
+const flightOver = (...track: Vec3[]): Flight => ({ cells: [], track, end: 'hit', ticks: track.length, impact: track.at(-1) ?? [0, 0, 0] });
 
 test('the shape of castle_layouts.json is checked', () => {
   assert.equal(parseLayoutDoc(structuredClone(doc)).levels.length, 1);
