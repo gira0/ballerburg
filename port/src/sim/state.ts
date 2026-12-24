@@ -18,11 +18,13 @@ import { PEOPLE_PER_FARM } from '../removalLosses.js';
 import { NO_TARGET, type TargetRef } from '../cpuTargets.js';
 import { SINE, cdiv, type ShotTables, type Vec3, type Wind } from '../shotPhysics.js';
 import { reshapeWalls } from '../walls.js';
+import type { AirHit } from './airTargets.js';
 import type { Ball } from './balls.js';
 import { freePlayRules, markFortification, newCpuMemory, type CastleRules, type CpuMemory } from './cpuState.js';
 import type { Fire } from './fires.js';
 import { enterMap } from './impacts.js';
 import type { Magic, SpellRecord } from './magic.js';
+import { newTally, type Tally } from './tally.js';
 import { insert, STATE, type QueueRecord } from './queue.js';
 import {
   BLOCK_TOP, ELEVATION_RANGE, MUZZLE, TYPE_ROCKET, TYPE_ROCKET_SPLIT, isWeapon, of,
@@ -83,6 +85,9 @@ export interface SimWeapon extends CastleWeapon {
   lastTarget: TargetRef;
 }
 
+/** A gold transporter: where it is and where it goes (x, z), the castle it goes to, and the damage it has taken. */
+export interface Gift { to: number; x: number; z: number; goalX: number; goalZ: number; damage: number }
+
 export interface SimCastle extends Castle {
   readonly cells: (SimCell | undefined)[];
   readonly weapons: (SimWeapon | undefined)[];
@@ -120,7 +125,7 @@ export interface SimCastle extends Castle {
   /** Growth of the people (0x237f4aa, economy.ts). */
   growth: number;
   /** The gold transporter on its way to another castle. */
-  gift?: { to: number; x: number; z: number };
+  gift?: Gift;
   /** Minutes until the castle loses, 0 for none (turns.ts). */
   readonly limitMinutes: number;
   lost: boolean;
@@ -190,7 +195,7 @@ export type SimEvent =
   | { kind: 'ball'; side: number; type: number; shot: number; at: Vec3 }
   | {
     kind: 'landed'; side: number; type: number; shot: number; trail: readonly (readonly [number, number])[];
-    ticks: number; end: 'ground' | 'castle' | 'left' | 'shield'; flagged: boolean; at: Vec3; hit?: LandedHit;
+    ticks: number; end: 'ground' | 'castle' | 'left' | 'shield' | 'air'; flagged: boolean; at: Vec3; hit?: LandedHit; air?: AirHit;
     blast: readonly LandedHit[];
   }
   /** Explosion of a fallen building, or falling ice; `type` as the hit types of impacts.ts. `by` gets the credit. */
@@ -226,6 +231,8 @@ export interface Sim extends CastleWorld {
   owed: number[][];
   /** What happened, oldest first. The reader may empty it. */
   events: SimEvent[];
+  /** Counters for the score. They decide nothing in the match and are not part of the hash. */
+  readonly tally: Tally;
   /** Range tables per weapon type: a function of the inputs, computed once. */
   readonly ranges: Map<number, RangeEntry>;
 }
@@ -464,6 +471,7 @@ export function newSim(
     truce: castles[0]?.rules.spellMinutes ?? 0,
     owed: [],
     events: [],
+    tally: newTally(setups.length),
     ranges,
   };
 }

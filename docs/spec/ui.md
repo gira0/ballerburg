@@ -34,5 +34,7 @@ Evidence: [notes/P5.1-ui-layout.md](../../notes/P5.1-ui-layout.md). Numbers: `py
 ## Port: the match page ([P8.4fa](../../notes/P8.4fa-3d-match.md))
 - `port/web/index.html` plays the match in 3D. The controls are the port's own: press a weapon, press a target, Fire; press a building to
   repair it or tear it down; Choose place puts a purchase on free ground. Mouse and touch do the same things.
+- After the match a table shows the score, the values behind it and the par time ([P8.5ff](../../notes/P8.5fe-score-and-transporter.md)). The game's own
+  result screen is not rebuilt.
 - The game's own battle screen (panels, buttons) is not rebuilt yet (P8.4fh). The match page has plain panels for magic
   and research with the rows of the game's menus ([P8.3rd](../../notes/P8.3rd-magic-and-research-menus.md)).

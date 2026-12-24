@@ -56,7 +56,7 @@ export class World<S extends LockstepSim = TestSim> {
     };
   }
 
-  add(seats: number, makeSim: SimFactory<S> = this.factory, level?: string, data?: string): Player<S> {
+  add(seats: number, makeSim: SimFactory<S> = this.factory, level?: string, data?: string, setup?: string): Player<S> {
     let send = (_: string): void => {};
     const newClient = (): NetClient<S> => new NetClient<S>({ send: (text) => send(text) }, makeSim);
     const connect = (): void => {
@@ -99,7 +99,7 @@ export class World<S extends LockstepSim = TestSim> {
     };
     connect();
     this.players.push(player);
-    player.client.join('room', seats, level, data);
+    player.client.join('room', seats, level, data, setup);
     return player;
   }
 
