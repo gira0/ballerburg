@@ -147,6 +147,11 @@ const server = http.createServer((req, res) => {
   assert(await page.isVisible('.gamehud .window'), 'F10 opens the options of the battle screen');
   await page.keyboard.press('Escape');
   assert(!(await page.isVisible('.gamehud .window')), 'Escape closes them');
+  const logged = () => page.evaluate(() => document.querySelector('.gamehud').innerHTML);
+  const shut = await logged();
+  await page.keyboard.press('i');
+  assert.notEqual(await logged(), shut, 'I opens the message log');
+  await page.keyboard.press('i');
   await page.click('.gamehud [data-hud="castleView"]');
   const before2 = await readout();
   await page.keyboard.press('ArrowLeft');

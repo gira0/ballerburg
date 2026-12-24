@@ -129,7 +129,7 @@ export class BattleHud {
   }
 
   /** Presses a button of the right panel, if it is on (the F keys, P8.5m). */
-  press(id: L.PanelId): boolean {
+  press(id: L.PanelId | 'log'): boolean {
     const el = this.root.querySelector<HTMLButtonElement>(`[data-hud="${id}"]`);
     if (!el || el.disabled) return false;
     el.click();

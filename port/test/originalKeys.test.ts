@@ -7,7 +7,7 @@ import { ACTIONS, DEFAULTS, actionFor, parseSettings, type Action } from '../src
 test('the default keys are the original ones, and no key does two things', () => {
   const original: Partial<Record<Action, string>> = {
     castleView: 'F1', weaponView: 'F2', prevWeapon: 'PageUp', nextWeapon: 'PageDown', buildMenu: 'F3', weaponMenu: 'F4', autoRepair: 'F5',
-    research: 'F6', magic: 'F7', mission: 'F8', support: 'F9', options: 'F10', reset: 'Home', impact: 'End', repair: 'r', pause: 'p',
+    research: 'F6', magic: 'F7', mission: 'F8', support: 'F9', options: 'F10', reset: 'Home', impact: 'End', repair: 'r', pause: 'p', messages: 'i',
   };
   for (const [action, key] of Object.entries(original)) assert.equal(DEFAULTS.keys[action as Action], key, action);
   for (let n = 1; n <= 8; n++) assert.equal(weaponNumber(actionFor(DEFAULTS.keys, String(n))!), n - 1);

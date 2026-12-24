@@ -45,6 +45,7 @@ export const ACTIONS = {
   options: { label: 'Options', key: 'F10' },
   repair: { label: 'Repair; turns a piece being placed', key: 'r' },
   pause: { label: 'Pause', key: 'p' },
+  messages: { label: 'Message log', key: 'i' },
   turnLeft: { label: 'Turn view left', key: 'q' },
   turnRight: { label: 'Turn view right', key: 'e' },
   forward: { label: 'Move view forward', key: 'w' },
@@ -60,7 +61,7 @@ export const ACTIONS = {
 const ADDED: readonly (keyof typeof ACTIONS)[] = [
   'reset', 'impact', 'castleView', 'weaponView', 'prevWeapon', 'nextWeapon', 'weapon1', 'weapon2', 'weapon3', 'weapon4', 'weapon5',
   'weapon6', 'weapon7', 'weapon8', 'buildMenu', 'weaponMenu', 'autoRepair', 'research', 'magic', 'mission', 'support', 'options',
-  'repair', 'pause',
+  'repair', 'pause', 'messages',
 ];
 
 export type Action = keyof typeof ACTIONS;
