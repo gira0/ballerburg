@@ -12,7 +12,7 @@ import type { CollisionTables } from './collision.js';
 import type { ShotTables, Wind } from './shotPhysics.js';
 import { giveOrder, type Refusal } from './sim/orders.js';
 import { createSim, tickSim } from './sim/sim.js';
-import { TYPE_PALACE, type CastleSetup, type Sim, type SimRules } from './sim/state.js';
+import { TYPE_PALACE, noAutoRepair, type CastleSetup, type Sim, type SimRules } from './sim/state.js';
 import { SLOTS, stepTurn, turnsEnabled, type TurnState } from './turns.js';
 
 export { VIEW_CENTRE } from './castles.js';
@@ -66,14 +66,16 @@ export function newMatch(cfg: MatchConfig): Match {
   if (castles.length < 1 || castles.length > SLOTS) throw new RangeError('1..4 sides');
   const action = cfg.rules?.action ?? (mode !== undefined && modeRules(mode).mode === FREE_MODE.action);
   const setups = action ? castles.map((c) => ({ ...c, gold: 0 })) : castles;
+  const sim = createSim(setups, {
+    terrain, shots, gravity, ...(cfg.wind && { wind: cfg.wind }),
+    rules: { stagedSpells: chapter >= 5 && chapter !== 6, ...(cfg.rules ?? { action, buildingLimit: BUILDING_LIMIT }) },
+  }, cfg.seed);
+  if (turnsEnabled(chapter, level)) for (const castle of sim.castles) castle.autoRepair = noAutoRepair();
   return {
     chapter,
     level,
     mode,
-    sim: createSim(setups, {
-      terrain, shots, gravity, ...(cfg.wind && { wind: cfg.wind }),
-      rules: { stagedSpells: chapter >= 5 && chapter !== 6, ...(cfg.rules ?? { action, buildingLimit: BUILDING_LIMIT }) },
-    }, cfg.seed),
+    sim,
     turn: { turn: 0, current: 0, alive: Array.from({ length: SLOTS }, (_, k) => k < castles.length) },
   };
 }
@@ -87,9 +89,11 @@ export function orderInMatch(m: Match, side: number, order: unknown): Refusal | 
 /** Advances the match by one game tick. Returns true when the round is over. */
 export function tickMatch(m: Match): boolean {
   if (m.sim.over) return true;
-  tickSim(m.sim);
+  const tick = m.sim.clock;
+  tickSim(m.sim, turnsEnabled(m.chapter, m.level) ? m.turn.current : undefined);
   const alive = m.turn.alive.map((_, k) => m.sim.castles[k]?.lost === false);
-  m.turn = stepTurn({ ...m.turn, alive }, m.sim.clock, m.chapter, m.level);
+  // The turn passes at the end of its tick, after the round check (0x415012, then 0x41583a).
+  m.turn = stepTurn({ ...m.turn, alive }, tick, m.chapter, m.level);
   return m.sim.over;
 }
 

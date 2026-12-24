@@ -16,6 +16,8 @@ export const MAX_FIGURES = 255;
 export interface Wealth {
   /** 0x237f420: gold, int32. */
   gold: number;
+  /** 0x237f428: price of a person's orders that have not started yet, 0 or negative; they pay when they start. */
+  account: number;
   /** 0x237f424: gold of a computer castle that is not in a pot yet (`base` in income.ts), int32. */
   unassigned: number;
   /** 0x237f4e0, 0x237f4dc, 0x237f4e4, 0x237f4e8: pots 1..4 of a computer castle, as in income.ts. */
@@ -37,7 +39,7 @@ export type LossEvent =
   | { kind: 'people'; owner: number; lost: number; figures: number };
 
 export const NO_WEALTH = (): Wealth => ({
-  gold: 0, unassigned: 0, pots: [0, 0, 0, 0], usesPots: false, people: 0, peopleRoom: 0, peopleLost: 0,
+  gold: 0, account: 0, unassigned: 0, pots: [0, 0, 0, 0], usesPots: false, people: 0, peopleRoom: 0, peopleLost: 0,
 });
 
 const int16 = (v: number): number => (v << 16) >> 16;

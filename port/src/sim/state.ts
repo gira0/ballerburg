@@ -11,18 +11,20 @@ import { HEADING_STEPS, newTrack, type AimTrack, type RangeEntry } from '../cpuA
 import { fullDurability } from '../damage.js';
 import { direction } from '../direction.js';
 import {
-  COUNTER_GROUP, GRID_COLS, GRID_EMPTY, GRID_ROWS, RUIN_BASE, clearRuin, emptyCastle, footprint, footprintTiles,
+  COUNTER_GROUP, GRID_COLS, GRID_EMPTY, GRID_ROWS, RUIN_BASE, clearRuin, emptyCastle, footprint, footprintTiles, takeIndex,
   type Castle, type CastleCell, type CastleWeapon, type CastleWorld, type RemovalEvent,
 } from '../removal.js';
 import { PEOPLE_PER_FARM } from '../removalLosses.js';
 import { NO_TARGET, type TargetRef } from '../cpuTargets.js';
 import { SINE, cdiv, type ShotTables, type Vec3, type Wind } from '../shotPhysics.js';
 import { reshapeWalls } from '../walls.js';
+import type { AirHit } from './airTargets.js';
 import type { Ball } from './balls.js';
 import { freePlayRules, markFortification, newCpuMemory, type CastleRules, type CpuMemory } from './cpuState.js';
 import type { Fire } from './fires.js';
 import { enterMap } from './impacts.js';
 import type { Magic, SpellRecord } from './magic.js';
+import { newTally, type Tally } from './tally.js';
 import { insert, STATE, type QueueRecord } from './queue.js';
 import {
   BLOCK_TOP, ELEVATION_RANGE, MUZZLE, TYPE_ROCKET, TYPE_ROCKET_SPLIT, isWeapon, of,
@@ -83,6 +85,29 @@ export interface SimWeapon extends CastleWeapon {
   lastTarget: TargetRef;
 }
 
+/** What a player sets for the automatic repair (0x237f434..0x237f441). */
+export interface AutoRepair {
+  /** Two bits per building type, 16 types to a word: 0 never, 3 first. */
+  priority: [number, number, number];
+  /** Repairs from 100 minus this percentage of damage on. */
+  threshold: number;
+  /** Hundreds of gold that stay untouched. */
+  keep: number;
+}
+
+/** Nothing is repaired: a HotSeat match, where every castle has only its own turn. */
+export const noAutoRepair = (): AutoRepair => ({ priority: [0, 0, 0], threshold: 100, keep: 5 });
+
+/** Settings a match starts with (0x4a0510): everything alike, except for some types. */
+export function startAutoRepair(action: boolean): AutoRepair {
+  return action
+    ? { priority: [0x15555555, 0x40000000, 1], threshold: 100, keep: 0 }
+    : { priority: [0x55555555, 0x44551554, 1], threshold: 100, keep: 5 };
+}
+
+/** A gold transporter: where it is and where it goes (x, z), the castle it goes to, and the damage it has taken. */
+export interface Gift { to: number; x: number; z: number; goalX: number; goalZ: number; damage: number }
+
 export interface SimCastle extends Castle {
   readonly cells: (SimCell | undefined)[];
   readonly weapons: (SimWeapon | undefined)[];
@@ -119,8 +144,10 @@ export interface SimCastle extends Castle {
   tax: number;
   /** Growth of the people (0x237f4aa, economy.ts). */
   growth: number;
+  /** What the Steinmetz repairs by himself (autoRepair.ts); off until createSim sets the start values. */
+  autoRepair: AutoRepair;
   /** The gold transporter on its way to another castle. */
-  gift?: { to: number; x: number; z: number };
+  gift?: Gift;
   /** Minutes until the castle loses, 0 for none (turns.ts). */
   readonly limitMinutes: number;
   lost: boolean;
@@ -190,7 +217,7 @@ export type SimEvent =
   | { kind: 'ball'; side: number; type: number; shot: number; at: Vec3 }
   | {
     kind: 'landed'; side: number; type: number; shot: number; trail: readonly (readonly [number, number])[];
-    ticks: number; end: 'ground' | 'castle' | 'left' | 'shield'; flagged: boolean; at: Vec3; hit?: LandedHit;
+    ticks: number; end: 'ground' | 'castle' | 'left' | 'shield' | 'air'; flagged: boolean; at: Vec3; hit?: LandedHit; air?: AirHit;
     blast: readonly LandedHit[];
   }
   /** Explosion of a fallen building, or falling ice; `type` as the hit types of impacts.ts. `by` gets the credit. */
@@ -226,6 +253,8 @@ export interface Sim extends CastleWorld {
   owed: number[][];
   /** What happened, oldest first. The reader may empty it. */
   events: SimEvent[];
+  /** Counters for the score. They decide nothing in the match and are not part of the hash. */
+  readonly tally: Tally;
   /** Range tables per weapon type: a function of the inputs, computed once. */
   readonly ranges: Map<number, RangeEntry>;
 }
@@ -325,9 +354,10 @@ export function platformFor(type: number): number | undefined {
   return type < 0x26 ? PLATFORM_CATAPULT : PLATFORM_LARGE;
 }
 
-function firstFree(list: readonly unknown[], size: number): number {
-  for (let i = 0; i < size; i++) if (list[i] === undefined) return i;
-  throw new RangeError('castle is full');
+function newIndex(list: readonly unknown[], freed: number[], size: number): number {
+  const index = takeIndex(list, freed, size);
+  if (index === undefined) throw new RangeError('castle is full');
+  return index;
 }
 
 export const MAX_CELLS = 200;
@@ -345,7 +375,7 @@ export function clearRuins(castle: Castle, tiles: readonly number[]): void {
 export function addCell(
   castle: SimCastle, type: number, b: number, c: number, turn: number, construction?: Construction,
 ): number {
-  const index = firstFree(castle.cells, MAX_CELLS);
+  const index = newIndex(castle.cells, castle.freedCells, MAX_CELLS);
   const cell: SimCell = {
     type, b, c,
     flags: (construction ? CELL_BUILDING : 0) | ((turn & 3) << 12),
@@ -377,7 +407,7 @@ function firstElevation(type: number): number {
 const FIRST_POWER: Readonly<Record<number, number>> = { 0x22: 38, 0x23: 40, 0x2b: 127, 0x2c: 127, 0x2e: 48 };
 
 export function addWeapon(castle: SimCastle, type: number, b: number, c: number, rangePower: () => number): number {
-  const slot = firstFree(castle.weapons, MAX_WEAPONS);
+  const slot = newIndex(castle.weapons, castle.freedWeapons, MAX_WEAPONS);
   const elevation = firstElevation(type);
   // It looks from its place at the middle of the map (0x409133..0x409181).
   const [x, z] = weaponCentre(castle, { type, b, c });
@@ -418,6 +448,7 @@ function newCastle(setup: CastleSetup, owner: number, inputs: SimInputs, rangePo
     income: setup.income,
     tax: setup.tax,
     growth: 0,
+    autoRepair: noAutoRepair(),
     limitMinutes: setup.limitMinutes ?? 0,
     lost: false,
   };
@@ -464,6 +495,7 @@ export function newSim(
     truce: castles[0]?.rules.spellMinutes ?? 0,
     owed: [],
     events: [],
+    tally: newTally(setups.length),
     ranges,
   };
 }

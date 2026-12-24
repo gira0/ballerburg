@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ballerburg port: options</title>
+<style>
+  body { font: 16px/1.4 system-ui, sans-serif; max-width: 28rem; margin: 1rem auto; padding: 0 1rem; background: #1b1d22; color: #e6e6e6; }
+  a { color: #6aa3ff; }
+</style>
+</head>
+<body>
+<h1>Options</h1>
+<p><a href="menu.html">Back to the menu</a></p>
+<div id="options"></div>
+<script type="module">
+  import { mountOptions } from '../src/ui/optionsPanel.js';
+  mountOptions(document.getElementById('options'));
+</script>
+</body>
+</html>
