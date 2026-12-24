@@ -16,6 +16,11 @@
   seed and orders give the same hash on every tick, and scripted matches end on all 28 levels.
 - Removing a player's palace (cell type 0x1d) ends the round with that player as loser; the win/lose check is
   0x4163f0 (seen in one clean runtime case, [P4.5l](../../notes/P4.5l-palace-removal-capture.md)).
+- Levels (static reading, [P8.5fa](../../notes/P8.5fa-play-missions-and-modes.md)): the goals of the level record decide every 32 ticks. A computer castle whose palace falls is out
+  and the match goes on for the others. The Superwaffe wins for its builder's team.
+- Second stage (0x4174b0): only the record changes, and with it goals, teams, debts, income factor and permissions. The clock, the
+  castles, gold and people go on.
+- Ported: `port/src/sim/round.ts`; a headless test starts all 32 missions and the four modes and wins each through all stages.
 - LAN ghost mode (static reading): a defeated player gets screen 0x10, which only watches. The defeat check
   0x4163f0 runs every 32 ticks; in its network branch, `flag[local side] == 0xff` opens the screen (0x41744c to
   0x417466). Left click shows the next castle, right drag turns, both buttons zoom. No message type is involved, and

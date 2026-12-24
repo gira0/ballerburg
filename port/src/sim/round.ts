@@ -1,0 +1,107 @@
+// Who has won or lost a match (P8.5fa; notes/P8.5fa-play-missions-and-modes.md): 0x4163f0 judges a level by its record,
+// 0x4174b0 ends the round or goes on to the level's next stage. A match without a level record ends when one side is left.
+
+import { judgeAction } from '../campaign/freePlay.js';
+import { FREE_CHAPTER, judge, type Verdict } from '../campaign/goals.js';
+import { FIRST_BUILDING, BUILDING_BITS } from '../campaign/levelRecord.js';
+import { TICK_SHIFT } from '../turns.js';
+import { applyLevel, levelNow } from './economy.js';
+import { TYPE_PALACE, count, type Sim, type SimCastle } from './state.js';
+
+function lose(sim: Sim, side: number): void {
+  const castle = sim.castles[side]!;
+  if (castle.lost) return;
+  castle.lost = true;
+  sim.events.push({ kind: 'lost', side });
+}
+
+function endRound(sim: Sim): void {
+  if (sim.over) return;
+  sim.over = true;
+  sim.events.push({ kind: 'over', losers: sim.castles.flatMap((c, i) => (c.lost ? [i] : [])) });
+}
+
+const humanOf = (sim: Sim): number => {
+  const side = levelNow(sim)!.human;
+  return sim.castles.findIndex((c) => c.side === side);
+};
+
+/** A team has won (0x4174b0): the next stage of the level if it is the human's and there is one, else the end. */
+function teamWins(sim: Sim, team: number): void {
+  const { goals } = sim.inputs.rules;
+  if (goals && sim.castles[humanOf(sim)]!.team === team && sim.stage + 1 < goals.records.length) {
+    // Only the record changes: the clock, the castles and their gold and people go on as they are.
+    sim.stage += 1;
+    applyLevel(sim);
+    sim.events.push({ kind: 'stage', stage: sim.stage });
+    return;
+  }
+  for (const [i, castle] of sim.castles.entries()) if (castle.team !== team) lose(sim, i);
+  endRound(sim);
+}
+
+function humanLoses(sim: Sim): void {
+  lose(sim, humanOf(sim));
+  endRound(sim);
+}
+
+/** The finished Superwaffe wins the round for its builder's team (0x40883d, P5.8b). */
+export const superweaponFinished = (sim: Sim, owner: number): void => teamWins(sim, sim.castles[owner]!.team);
+
+/** A palace fell to `sim.attacker` (0x4186af..0x4187bc). In Action that loses the match for the attacker. */
+export function palaceFell(sim: Sim, owner: number): void {
+  const { action, goals } = sim.inputs.rules;
+  if (goals === undefined || sim.over) return;
+  if (!action) {
+    if (sim.castles[owner]!.level > 0) lose(sim, owner);
+    return;
+  }
+  if (sim.attacker === owner) {
+    // The game does not offer to tear down a palace; an order that does is a surrender here.
+    lose(sim, owner);
+    endRound(sim);
+    return;
+  }
+  teamWins(sim, sim.castles[owner]!.team);
+}
+
+/** Building types a castle has finished, among those a goal can name. */
+const standing = (castle: SimCastle): number[] =>
+  Array.from({ length: BUILDING_BITS }, (_, n) => FIRST_BUILDING + n).filter((type) => count(castle, type) > 0);
+
+function judgeLevel(sim: Sim): Verdict {
+  const { action, goals } = sim.inputs.rules;
+  const { chapter, level } = goals!;
+  const human = humanOf(sim);
+  if (action && chapter === FREE_CHAPTER) {
+    for (const [i, c] of sim.castles.entries()) if (i !== human && c.liveWeapons === 0) lose(sim, i);
+    return judgeAction(human, sim.castles.map((c) => ({ present: true, team: c.team, weapons: c.liveWeapons })));
+  }
+  for (const [i, c] of sim.castles.entries()) if (c.level > 0 && count(c, TYPE_PALACE) === 0) lose(sim, i);
+  const sides = [];
+  for (const c of sim.castles) sides[c.side] = { palace: count(c, TYPE_PALACE) > 0, buildings: standing(c) };
+  const own = sim.castles[human]!;
+  return judge(levelNow(sim)!, {
+    units: sim.clock >> TICK_SHIFT, sides, gold: own.wealth.gold, people: own.wealth.people, research: own.research,
+    owed: sim.owed,
+  }, chapter, level);
+}
+
+/** Round check, every 32 ticks. */
+export function checkRound(sim: Sim): void {
+  if (sim.over) return;
+  if (sim.inputs.rules.goals) {
+    const { outcome } = judgeLevel(sim);
+    if (outcome === 'won') teamWins(sim, sim.castles[humanOf(sim)]!.team);
+    else if (outcome === 'lost') humanLoses(sim);
+    return;
+  }
+  // No palace, in Action no weapon, or out of time.
+  const units = sim.clock >> TICK_SHIFT;
+  for (const [i, castle] of sim.castles.entries()) {
+    const beaten = sim.inputs.rules.action ? castle.liveWeapons === 0 : count(castle, TYPE_PALACE) === 0;
+    if (beaten || (castle.limitMinutes > 0 && units > castle.limitMinutes * 60)) lose(sim, i);
+  }
+  const left = sim.castles.filter((c) => !c.lost);
+  if (left.length < sim.castles.length && new Set(left.map((c) => c.team)).size <= 1) endRound(sim);
+}

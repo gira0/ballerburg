@@ -30,6 +30,9 @@ What exists:
   shot and the castle cells with your own folder (`notes/P8.7ad-level-picker-headless.md`). Same arguments as `play-smoke.cjs`.
 - `src/touch.ts` and the touch bar of the page: aim, fire and buy on a phone (`notes/P8.7b-touch-controls.md`).
   `scripts/touch-check.cjs` plays with emulated touch input. Same arguments as `play-smoke.cjs`.
+- `web/menu.html`, `src/campaign/`: players, the 32 missions and the free play. Start opens the battle page with the chosen level;
+  a won mission opens the next one (`notes/P8.5fa-play-missions-and-modes.md`). `scripts/level-start-check.cjs` starts every
+  mission and mode from the menu headless. Same arguments as `play-smoke.cjs`.
 - `src/assetIndex.ts`, `src/assetsCli.ts`: run our Python extractors and write `assets.json`, an index
   of the decoded images by archive name. Level file names are shifted by one step (`notes/P2.4e-pln-tre-size-mismatch.md`).
 - `server/`, `src/net/` and `web/lan.html`: a network match of 2 to 4 players in lockstep over a relay that also serves

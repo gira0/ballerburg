@@ -5,6 +5,7 @@
 import { castleGridToWorld, CASTLE_CELL, type CastleStart } from '../castles.js';
 import { surfaceAt, type CollisionTables } from '../collision.js';
 import { Lcg } from '../computerOpponent.js';
+import type { LevelRecord } from '../campaign/levelRecord.js';
 import type { Construction } from '../construction.js';
 import { HEADING_STEPS, newTrack, type AimTrack, type RangeEntry } from '../cpuAim.js';
 import { fullDurability } from '../damage.js';
@@ -97,15 +98,24 @@ export interface SimCastle extends Castle {
   research: number;
   researching: number;
   /** What the level allows the castle. A person's build orders are not checked against it. */
-  readonly rules: CastleRules;
+  /** What it may buy and do; a level record replaces it (economy.ts applyLevel). */
+  rules: CastleRules;
   /** What a computer castle remembers. */
   readonly cpu: CpuMemory;
   /** Most weapons the castle may have (0x237f497). */
   weaponCap: number;
+  /** Slot in the level record (0..3). The list of castles leaves empty slots out and has the human first. */
+  readonly side: number;
+  /** Castles of one team are allies (0x2380a1c). */
+  team: number;
   /** Income factor of the level record (0x2399930); spells change it for a while. */
   income: number;
   /** Tax in percent (0x237f4b0). */
   tax: number;
+  /** Growth of the people (0x237f4aa, economy.ts). */
+  growth: number;
+  /** The gold transporter on its way to another castle. */
+  gift?: { to: number; x: number; z: number };
   /** Minutes until the castle loses, 0 for none (turns.ts). */
   readonly limitMinutes: number;
   lost: boolean;
@@ -149,6 +159,8 @@ export interface SimRules {
   readonly buildingLimit: number;
   /** A person draws the spells in two steps (chapters 5 and from 7 on; spells.ts researchPool). */
   readonly stagedSpells?: boolean;
+  /** The level that is played: its records, one per stage, decide who wins (round.ts). */
+  readonly goals?: { readonly chapter: number; readonly level: number; readonly records: readonly LevelRecord[] };
 }
 
 export interface SimInputs {
@@ -182,6 +194,8 @@ export type SimEvent =
   | { kind: 'magic'; side: number; spell: number; what: 'learnt' | 'cast' | 'start' | 'end' }
   /** Rain puts out the ordinary fires. */
   | { kind: 'extinguish' }
+  /** The human's team reached the next stage of the level. */
+  | { kind: 'stage'; stage: number }
   | { kind: 'over'; losers: number[] };
 
 export interface Sim extends CastleWorld {
@@ -194,6 +208,10 @@ export interface Sim extends CastleWorld {
   /** Number of the next shot. */
   nextShot: number;
   over: boolean;
+  /** Stage of the level that is played (0x2378c77). */
+  stage: number;
+  /** Gold owed between the slots of the level, [from][to] in hundreds, negative while owed (0x23998a4). */
+  owed: number[][];
   /** What happened, oldest first. The reader may empty it. */
   events: SimEvent[];
   /** Range tables per weapon type: a function of the inputs, computed once. */
@@ -217,12 +235,14 @@ export interface CastleSetup {
   readonly limitMinutes?: number;
   /** The queen the castle serves, 0..3 (spells.ts Queen). */
   readonly queen?: number;
-  /** Castles of one team are not enemies for spells; by default every castle is its own team. */
+  /** Castles of one team are allies; by default every castle is its own team. A level record decides instead. */
   readonly team?: number;
   /** Spells the level allows (0x239995c); by default all of a free match. */
   readonly spells?: number;
   /** Seconds at the start in which no spell can be cast. */
   readonly magicDelay?: number;
+  /** Slot in the level record; without one the castle's place in the list. */
+  readonly side?: number;
 }
 
 // ---- places ----
@@ -366,8 +386,11 @@ function newCastle(setup: CastleSetup, owner: number, inputs: SimInputs, rangePo
     rules: { ...(setup.rules ?? freePlayRules(owner).rules) },
     cpu: newCpuMemory(owner),
     weaponCap: setup.weaponCap,
+    side: setup.side ?? owner,
+    team: setup.team ?? setup.side ?? owner,
     income: setup.income,
     tax: setup.tax,
+    growth: 0,
     limitMinutes: setup.limitMinutes ?? 0,
     lost: false,
   };
@@ -409,6 +432,8 @@ export function newSim(
     fires: [],
     nextShot: 1,
     over: false,
+    stage: 0,
+    owed: [],
     events: [],
     ranges,
   };

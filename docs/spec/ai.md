@@ -49,8 +49,8 @@ All rules here are ported (`port/src/cpuPlanner.ts`) and equal the original func
 ## Port
 - `port/src/computerOpponent.ts` plays one CPU castle with this rule (`port/src/cpuAim.ts`, identical to the original on all test vectors).
   In a match `port/src/sim/cpu.ts` runs the castle at the game's pace: targets, orders, repair, income and shots. In Action it only shoots.
-- `port/scripts/castle-match-check.mjs` plays all 28 levels: the computer buys, builds, repairs and researches on each, and two runs give the same
-  hashes. There is no zeppelin, and no wind, night or fog in the aim yet (P8.3qc, P8.3qd).
+- `port/scripts/castle-match-check.mjs` plays all 28 levels: the computer buys, builds and repairs on each and researches on 25, and two runs give the same
+  hashes. There is no zeppelin and no night yet (P8.3qc, P8.3qd); the aim allows for wind and fog.
 - Checked from castle to castle on all 28 level maps: the heading change is in the game's band for nearly all pairs, power depends on the castle
   distance ([P8.3mb](../../notes/P8.3mb-castle-cell-band.md)), the landing shift is **below the band** on most pairs (P8.3mf).
 - Power limit, start height, gravity and elevation follow the game; the port's power equals the game's within 1 unit on all 16
