@@ -32,3 +32,6 @@ What exists:
   `scripts/touch-check.cjs` plays with emulated touch input. Same arguments as `play-smoke.cjs`.
 - `src/assetIndex.ts`, `src/assetsCli.ts`: run our Python extractors and write `assets.json`, an index
   of the decoded images by archive name. Level file names are shifted by one step (`notes/P2.4e-pln-tre-size-mismatch.md`).
+- `server/`, `src/net/` and `web/lan.html`: a network match of 2 to 4 players in lockstep over a relay that also serves
+  the page (`docs/spec/network.md`). `node dist/server/main.js` after `npm run build`. `scripts/lan-match-check.mjs`
+  checks all levels, `scripts/lan-smoke.cjs <cpr folder> <Ballerburg.exe>` plays a match in two browser tabs.

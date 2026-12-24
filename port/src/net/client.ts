@@ -1,6 +1,6 @@
 // Lockstep client (P8.6a; docs/spec/network.md). It owns no socket and no timer: feed it the frames from the
 // relay with receive(), and call step() once per game tick. Works in Node and in the browser.
-import { HASH_TICKS, NET_TURN_TICKS, PROTOCOL_VERSION, type ClientMsg, type ServerMsg } from './protocol.js';
+import { HASH_TICKS, NET_TURN_TICKS, PROTOCOL_VERSION, type ClientMsg, type RoomInfo, type ServerMsg } from './protocol.js';
 
 /**
  * What the network layer needs from a match core. It must be deterministic: the same seed, seat count and
@@ -29,6 +29,9 @@ export class NetClient<S extends LockstepSim> {
   /** Ticks simulated so far. */
   ticks = 0;
   refused: string | undefined;
+  /** Seats taken while the room waits for players. */
+  taken = 0;
+  rooms: RoomInfo[] | undefined;
   desync: { tick: number; seats: number[]; hashes: number[] } | undefined;
   /** Seats that have left, with the tick at which the drop was applied. */
   readonly dropped: { seat: number; tick: number }[] = [];
@@ -40,8 +43,13 @@ export class NetClient<S extends LockstepSim> {
     private readonly makeSim: SimFactory<S>,
   ) {}
 
-  join(room: string, seats: number): void {
-    this.post({ t: 'join', v: PROTOCOL_VERSION, room, seats });
+  join(room: string, seats: number, level?: string, data?: string): void {
+    this.post({ t: 'join', v: PROTOCOL_VERSION, room, seats, level, data });
+  }
+
+  /** Ask for the relay's rooms; they arrive in `rooms`. */
+  list(): void {
+    this.post({ t: 'list' });
   }
 
   /** Give an order. It takes effect on every peer in a later turn packet, not now. */
@@ -59,6 +67,12 @@ export class NetClient<S extends LockstepSim> {
       case 'joined':
         this.seat = m.seat;
         this.seats = m.seats;
+        break;
+      case 'lobby':
+        this.taken = m.taken;
+        break;
+      case 'rooms':
+        this.rooms = m.rooms;
         break;
       case 'start':
         this.seat = m.seat;
