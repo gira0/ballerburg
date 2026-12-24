@@ -30,6 +30,9 @@ Evidence: [notes/P5.1-ui-layout.md](../../notes/P5.1-ui-layout.md). Numbers: `py
   ([notes/P8.5fa](../../notes/P8.5fa-play-missions-and-modes.md)).
 - The game files are chosen once: both pages keep copies in the browser's storage until the user forgets them
   ([notes/P8.5fd](../../notes/P8.5fd-keep-picked-files.md)).
+- The intro plays on the menu page, a mission's weapon clip after Start, and the campaign film after winning mission 8,
+  from the user's converted files; each can be skipped ([notes/P8.4g](../../notes/P8.4g-videos.md)). The event table is
+  [notes/P5.8](../../notes/P5.8-event-video-map.md), from static reading.
 
 ## Port: the match page ([P8.4fa](../../notes/P8.4fa-3d-match.md))
 - `port/web/index.html` plays the match in 3D. The controls are the port's own: press a weapon, press a target, Fire; press a building to
