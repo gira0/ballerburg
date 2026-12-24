@@ -33,6 +33,8 @@ What exists:
   `node scripts/speech-check.cjs` checks them headless.
 - `scripts/level-picker-check.cjs`: chooses every level in the page headless and compares the files read, the picture, one
   shot and the castle cells with your own folder (`notes/P8.7ad-level-picker-headless.md`). Same arguments as `play-smoke.cjs`.
+- `scripts/speed-report.mjs`: time per tick, scene build time, draw calls and triangles on a small and a large level with
+  2 and 4 castles, with limits on the counts (`notes/P8.7d-speed.md`).
 - `src/touch.ts` and the touch bar of the page: aim, fire and buy on a phone (`notes/P8.7b-touch-controls.md`).
   `scripts/touch-check.cjs` plays with emulated touch input. Same arguments as `play-smoke.cjs`.
 - `web/menu.html`, `src/campaign/`: players, the 32 missions and the free play. Start opens the battle page with the chosen level;
