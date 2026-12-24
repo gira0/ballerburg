@@ -1,7 +1,7 @@
 # P2.4f: link the loader's height table (FUN_00436330, 4 + 0x8000 + 0x8000 bytes) to the Main.cpr entry
-# named Level<nn>.hmm (65540 bytes). Shows that the 16384 shorts after the 4-byte header are the height grid
+# named Level<nn>.pln (65540 bytes; named .hmm before P8.7aa). Shows that the 16384 shorts after the 4-byte header are the height grid
 # (contiguous, row-major 128 x 128), and that the P2.4c "lo/hi cell" reading is a misreading of the same bytes.
-# Input: the directory written by tools_src/cpr_extract.py (extracted_out/cpr/Main/entries/*_Level<nn>.hmm.bin).
+# Input: the directory written by tools_src/cpr_extract.py (extracted_out/cpr/Main/entries/*_Level<nn>.pln.bin).
 # Usage (run with -I):
 #   python3 -I tools_src/terrain_table_link.py [entries dir]
 #   python3 -I tools_src/terrain_table_link.py --selfcheck [entries dir]
@@ -21,7 +21,7 @@ DEFAULT = os.path.join('extracted_out', 'cpr', 'Main', 'entries')
 
 def entries_of(entries_dir):
     out = {}
-    for path in glob.glob(os.path.join(entries_dir, '*_Level*.hmm.bin')):
+    for path in glob.glob(os.path.join(entries_dir, '*_Level*.pln.bin')):
         name = os.path.basename(path)
         n = int(name.split('_Level')[1][:2])
         out[n] = path
@@ -55,28 +55,23 @@ def layouts(payload):
 
 def selfcheck(entries_dir):
     found = entries_of(entries_dir)
-    assert len(found) == 28, 'expected 28 .hmm entries, found %d' % len(found)
-    good = 0
+    assert len(found) == 28, 'expected 28 .pln entries, found %d' % len(found)
     for n in sorted(found):
         with open(found[n], 'rb') as fh:
             data = fh.read()
-        if len(data) != GOOD_LEN:
-            assert n == 7, 'level %d: %d bytes, only Level07 is anomalous' % (n, len(data))
-            continue
-        good += 1
+        assert len(data) == GOOD_LEN, 'level %d: %d bytes' % (n, len(data))
         count = struct.unpack_from('<I', data, 0)[0]
         assert count == CELLS, 'level %d count %d' % (n, count)
         a, lo, hi = layouts(data)
         # Table A is 16384 signed shorts; sign varies per level (Level03 has negatives), so no sign check here.
         ra, rl, rh = roughness(a), roughness(lo), roughness(hi)
         assert ra < rl and ra < rh, 'level %d: table A not the smoothest layout (%.1f, %.1f, %.1f)' % (n, ra, rl, rh)
-    assert good == 27, 'expected 27 levels of 65540 bytes, got %d' % good
     # Level00 numbers quoted in notes/P2.4f-terrain-table-link.md
     with open(found[0], 'rb') as fh:
         a, lo, hi = layouts(fh.read())
     assert (min(a), max(a)) == (1007, 6818), 'Level00 table A range %r' % ((min(a), max(a)),)
     assert round(roughness(a), 2) == 87.89, 'Level00 table A roughness %.2f' % roughness(a)
-    print('terrain_table_link selfcheck: 27 levels of 65540 bytes; table A is the smoothest layout in all 27;'
+    print('terrain_table_link selfcheck: 28 levels of 65540 bytes; table A is the smoothest layout in all 28;'
           ' Level00 A range 1007..6818, roughness A %.2f vs lo %.2f, hi %.2f' % (roughness(a), roughness(lo), roughness(hi)))
 
 

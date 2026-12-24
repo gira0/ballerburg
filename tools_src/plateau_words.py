@@ -34,57 +34,55 @@ def fields(w):
     return {'op': (w >> 16) & 0x3F, 'x': (w >> 10) & 0x1F, 'y': (w >> 4) & 0x1F, 'hi': w >> 22, 'lo': w & 0xF}
 
 
-def scan(out_dir):
+def lists(out_dir):
+    """(name, status, stored bytes) of every plateau list: packed ('entry') or stored as it is ('raw-table')."""
     with open(os.path.join(out_dir, 'manifest.json'), encoding='utf-8') as f:
         man = json.load(f)
+    out = []
+    for r in man['records']:
+        if r['name'].startswith(PLATEAU_PREFIX) and r['status'] in ('entry', 'raw-table'):
+            with open(os.path.join(out_dir, r['file']), 'rb') as f:
+                out.append((r['name'], r['status'], f.read()))
+    return out
+
+
+def scan(out_dir):
     ops = collections.Counter()
-    entries = 0
+    status = collections.Counter()
+    size_max = 0
     terminated = 0
     words_total = 0
     hi_nonzero = 0
     xy_max = [0, 0]
     over_opcode = 0
-    for e in man['entries']:
-        for n in e.get('names', []):
-            if not n.startswith(PLATEAU_PREFIX):
-                continue
-            with open(os.path.join(out_dir, e['file']), 'rb') as f:
-                data = f.read()
-            words, term = decode_words(data)
-            entries += 1
-            terminated += term
-            for w in words:
-                fd = fields(w)
-                words_total += 1
-                ops[fd['op']] += 1
-                hi_nonzero += fd['hi'] != 0
-                if fd['op'] >= OPCODES:
-                    over_opcode += 1
-                xy_max = [max(xy_max[0], fd['x']), max(xy_max[1], fd['y'])]
-    return {'entries': entries, 'terminated': terminated, 'words': words_total,
+    for _, st, data in lists(out_dir):
+        words, term = decode_words(data)
+        status[st] += 1
+        size_max = max(size_max, len(data))
+        terminated += term
+        for w in words:
+            fd = fields(w)
+            words_total += 1
+            ops[fd['op']] += 1
+            hi_nonzero += fd['hi'] != 0
+            if fd['op'] >= OPCODES:
+                over_opcode += 1
+            xy_max = [max(xy_max[0], fd['x']), max(xy_max[1], fd['y'])]
+    return {'entries': sum(status.values()), 'packed': status['entry'], 'raw': status['raw-table'],
+            'size_max': size_max, 'terminated': terminated, 'words': words_total,
             'words_hi_bits_nonzero': hi_nonzero, 'words_opcode_ge_0x36': over_opcode,
             'x_max': xy_max[0], 'y_max': xy_max[1], 'opcodes': ops}
 
 
 def selfcheck(out_dir):
     s = scan(out_dir)
-    # Counts from the P2.3 manifest and the reader's 0x400 slot size.
-    assert s['entries'] == 126, s
-    # 125 entries end with 0xffffffff inside their first 0x400 bytes. The one exception is plateau.99
-    # (16,364 bytes, no terminator in the slot): it is not decoded as an op list (see notes/P4.1-plateau-reader.md).
-    assert s['terminated'] == 125, s
-    assert s['words_hi_bits_nonzero'] == 252 and s['words_opcode_ge_0x36'] == 225, s  # all of them in plateau.99
-    big = [n for n in man_names(out_dir) if n[1] > SLOT]
-    assert [n for n, _ in big] == ['Data\\Plateaus\\plateau.99'], big
-    assert s['x_max'] <= 0x1F and s['y_max'] <= 0x1F
+    assert (s['entries'], s['packed'], s['raw']) == (145, 128, 17), s
+    # Every list, plateau.99 included, fits the reader's slot and ends with 0xffffffff inside it. The 16,364-byte
+    # body that older notes call plateau.99 is Images\\Fonts\\0640FontNumber.tga (notes/P2.2m-outdated-selfchecks.md).
+    assert s['size_max'] == 580 <= SLOT and s['terminated'] == 145, s
+    assert s['words'] == 9153 and s['words_hi_bits_nonzero'] == 0 and s['words_opcode_ge_0x36'] == 0, s
+    assert (s['x_max'], s['y_max']) == (31, 23), s         # the 32 x 24 cell grid
     print('selfcheck ok', {k: v for k, v in s.items() if k != 'opcodes'})
-
-
-def man_names(out_dir):
-    with open(os.path.join(out_dir, 'manifest.json'), encoding='utf-8') as f:
-        man = json.load(f)
-    return [(n, e['declared']) for e in man['entries'] for n in e.get('names', [])
-            if n.startswith(PLATEAU_PREFIX)]
 
 
 DEFAULT_OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'extracted_out', 'cpr', 'Main')

@@ -13,10 +13,9 @@ Finding this tool checks (local media only, prints counts, no game bytes):
   3. Flags: the loader reads Level/Level%.2d.hmm as 0x1000 bytes straight into the flag table.
   4. The walk's index formulas (cell index with +0x1020 and the 0x7fff/0x8000 origin, flag index
      ((z+0x8000)>>10)*64 + ((x+0x8000)>>10)) equal the plain floor formulas on random points.
-  5. With extracted_out/cpr/Main/manifest.json (tools_src/cpr_extract.py): the CPR entry that
-     the loader reads as .hmm (flags) is the entry stored as .him (4096 bytes), and the entry
-     read as .pln (heights) is stored as .hmm (65540 bytes, u32 16384 header). Exceptions are
-     the ones already listed in tools_src/level_size_rotation.py (EXPECTED_BAD).
+  5. With extracted_out/cpr/Main/manifest.json (tools_src/cpr_extract.py): for all 28
+     levels the CPR entry .hmm (flags) has 4096 bytes and the entry .pln (heights) has 65540
+     bytes with the u32 header 16384, as the loader reads them.
 
 Usage:
   python3 -I tools_src/collision_tables.py [--exe PATH] [--manifest PATH]
@@ -52,15 +51,7 @@ FORMAT_STRINGS = {
     0x528DF4: b"Level/Level%.2d.pln\x00",
     0x528984: b"Level/Level%.2d.hmm\x00",
 }
-# Stored CPR name S holds the data the loader reads as NEXT[S] (notes/P2.4e).
-NEXT = {"alp": "him", "him": "hmm", "hmm": "pln", "pln": "tre", "tre": "alp"}
 LOADER_SIZE = {"pln": 0x4 + 0x8000 + 0x8000, "hmm": 0x1000}
-EXPECTED_BAD = {
-    (7, "hmm"): 12288,
-    (7, "pln"): 106,
-    (8, "him"): None,
-    (27, "tre"): 2546199,
-}
 
 
 def file_off(va):
@@ -122,23 +113,19 @@ def check_cpr(manifest_path):
             found[(int(m.group(1)), m.group(2))] = os.path.join(base, r["file"])
     flags_ok, heights_ok, bad = 0, 0, []
     for lv in range(28):
-        for s, loader in NEXT.items():
-            if loader not in LOADER_SIZE:
-                continue
+        for s, want in LOADER_SIZE.items():
             p = found.get((lv, s))
-            size = os.path.getsize(p) if p else None
-            if size == LOADER_SIZE[loader]:
-                if loader == "hmm":
-                    flags_ok += 1
-                else:
-                    with open(p, "rb") as fh:
-                        head = fh.read(4)
-                    if struct.unpack("<I", head)[0] == 16384:
-                        heights_ok += 1
-                    else:
-                        bad.append((lv, s))
-            elif EXPECTED_BAD.get((lv, s), "x") != size:
+            if not p or os.path.getsize(p) != want:
                 bad.append((lv, s))
+            elif s == "hmm":
+                flags_ok += 1
+            else:
+                with open(p, "rb") as fh:
+                    head = fh.read(4)
+                if struct.unpack("<I", head)[0] == 16384:
+                    heights_ok += 1
+                else:
+                    bad.append((lv, s))
     return flags_ok, heights_ok, bad
 
 
@@ -154,13 +141,12 @@ def main():
     print(f"index math: {n} random points, height and flag index equal floor formulas")
     if os.path.exists(a.manifest):
         flags_ok, heights_ok, bad = check_cpr(a.manifest)
-        print(f"cpr: flags (stored .him, 4096 bytes) {flags_ok} of 28 levels "
-              f"(Level08 him missing); heights (stored .hmm, u32 16384 header) {heights_ok} of 28 "
-              f"(Level07 hmm is a 12288-byte payload)")
+        print(f"cpr: flags (.hmm, 4096 bytes) {flags_ok} of 28 levels; "
+              f"heights (.pln, 65540 bytes, u32 16384 header) {heights_ok} of 28")
         if bad:
             print(f"cpr: unexpected entries {bad}")
-            if a.selfcheck:
-                raise SystemExit(1)
+        if a.selfcheck and (bad or (flags_ok, heights_ok) != (28, 28)):
+            raise SystemExit(1)
     elif a.selfcheck:
         print("cpr: manifest missing, run tools_src/cpr_extract.py (CPR check skipped)")
     if a.selfcheck:
