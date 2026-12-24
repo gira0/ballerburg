@@ -155,3 +155,11 @@ export function judgeAction(human: number, sides: readonly ActionSide[]): Verdic
 export function judgeActionPalace(human: number, team: readonly number[], shooter: number): Verdict {
   return team[shooter] === team[human] ? { outcome: 'lost' } : { outcome: 'won' };
 }
+
+/** Research bits of the weapon limit (0x42a490): fixed in Action and Schnellspiel, else by the computer's level. */
+export function limitBits(mode: Mode, level: number, startWeapons: number): number {
+  if (mode < 2) return 0x40000;
+  const byLevel = level < 3 ? 2 : level < 5 ? 3 : level < 7 ? 4 : level < 8 ? 6 : 8;
+  const n = Math.max(byLevel, startWeapons);
+  return (n > 2 ? 0x10000 : 0) | (n > 3 ? 0x20000 : 0) | (n > 4 ? 0x40000 : 0) | (n > 6 ? 0x80000 : 0);
+}

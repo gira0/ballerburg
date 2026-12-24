@@ -4,7 +4,7 @@
 // port the sequencer is a relay server, not one of the players. The bytes are the port's own, not the EXE's.
 // Used by the server (port/server/) and by clients; no Node or DOM APIs here.
 
-export const PROTOCOL_VERSION = 5;
+export const PROTOCOL_VERSION = 6;
 /** Ticks covered by one turn packet (DAT_0052F078 = 8, P6.5 section 4). */
 export const NET_TURN_TICKS = 8;
 /** Clients report a state hash every this many ticks (the original sends castle status every 0x20 ticks). */
