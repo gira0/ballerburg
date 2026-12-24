@@ -9,6 +9,7 @@ import { WINDOW_TEXTURE, type CastleGroup, type CastleModels, type LevelScene } 
 import { type MeshPart } from './models.js';
 import { STILL, type MotionState } from './motion.js';
 import { type Tree } from './scenery.js';
+import { HourColours } from './hourColours.js';
 import { skyColours, skyMesh } from './sky.js';
 import { GRID, groundAt, terrainColours } from './terrainMesh.js';
 import { type TextureImage } from './texFile.js';
@@ -303,6 +304,10 @@ export class BattleView {
   /** Light at each grid corner, four bytes in one number. */
   private cornerLight: Uint32Array = new Uint32Array(GRID * GRID);
   private hour = 0x40;
+  /** The level whose colours are those of `hour`. */
+  private lit: LevelDraw | null = null;
+  private readonly groundHours = new HourColours();
+  private readonly skyHours = new HourColours();
   private detail: Detail = 'high';
 
   constructor(private readonly canvas: HTMLCanvasElement) {
@@ -330,6 +335,8 @@ export class BattleView {
     this.setMoving([], new Map());
     this.level?.own.free();
     this.level = null;
+    this.groundHours.clear();
+    this.skyHours.clear();
     const gl = this.gl, own = new Owned(gl);
     // Terrain and ground pictures fill their faces exactly once; repeating would bleed in the opposite edge.
     const once = new Set([...scene.terrain.runs.map((r) => r.texture), ...GROUND_TEXTURES]);
@@ -424,18 +431,21 @@ export class BattleView {
     });
   }
 
-  /** Time of day as a tile of the light picture, 0..255: 0x40 is noon, 0xc0 midnight. */
+  /** Time of day as a tile of the light picture, 0 up to 256: 0x40 is noon, 0xc0 midnight. Between two tiles the light is mixed. */
   setHour(hour: number): void {
-    this.hour = ((Math.floor(hour) % 256) + 256) % 256;
+    const next = ((hour % 256) + 256) % 256;
+    if (next === this.hour && this.lit === this.level) return;
+    this.hour = next;
+    this.lit = this.level;
     const level = this.level;
     if (!level) return;
     const gl = this.gl, { corners } = level.scene.terrain;
-    const byCorner = new Uint32Array(terrainColours(level.light, level.scene.alpha, this.hour).buffer, 0, GRID * GRID);
+    const byCorner = new Uint32Array(this.groundHours.at(this.hour, (tile) => terrainColours(level.light, level.scene.alpha, tile)).buffer);
     this.cornerLight = byCorner;
     gl.bindBuffer(gl.ARRAY_BUFFER, level.terrainColours);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, Uint32Array.from(corners, (c) => byCorner[c]!));
     gl.bindBuffer(gl.ARRAY_BUFFER, level.skyColours);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, skyColours(level.scene.sky, this.hour));
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.skyHours.at(this.hour, (tile) => skyColours(level.scene.sky, tile)));
   }
 
   draw(): void {
@@ -535,7 +545,7 @@ export class BattleView {
     gl.stencilFunc(gl.EQUAL, 0, 0xff);
     gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR);
     gl.polygonOffset(-4, -4);
-    for (const { model, layer, count } of this.shown) {
+    for (const { model, layer, count } of [...this.shown, ...this.moving]) {
       if (layer !== 'shadow') continue;
       for (const d of model.draws) {
         gl.bindVertexArray(d.vao);
