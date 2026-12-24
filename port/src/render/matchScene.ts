@@ -28,7 +28,7 @@ export const MATCH_TYPES: readonly number[] = [
 ];
 const LAST_WALL_SHAPE = 11;
 
-const toUnits = (v: Vec3): Vec3 => [v[0] / WORLD_PER_UNIT, v[1] / WORLD_PER_UNIT, v[2] / WORLD_PER_UNIT];
+export const toUnits = (v: Vec3): Vec3 => [v[0] / WORLD_PER_UNIT, v[1] / WORLD_PER_UNIT, v[2] / WORLD_PER_UNIT];
 
 /**
  * Every castle that some record of a level uses, and plateau 0 for levels without a record. A level can have several

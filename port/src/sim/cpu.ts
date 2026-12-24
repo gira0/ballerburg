@@ -12,10 +12,8 @@ import {
   NO_TARGET, assignTargets, chooseOpponent, compassTo, indexOf, isCellRef, isTarget, ownerOf, walkTargets,
   type Rival, type TargetCastle, type TargetMemory, type TargetRules, type TargetWorld,
 } from '../cpuTargets.js';
-import { fullDurability } from '../damage.js';
-import { buildingCost } from '../economy.js';
 import { applyIncome } from '../income.js';
-import { CALM, isqrt } from '../shotPhysics.js';
+import { CALM } from '../shotPhysics.js';
 import { fogAim } from '../spells.js';
 import { castPlanned, magicRules, magicianView } from './cpuMagic.js';
 import { castleBox, type CastleRules } from './cpuState.js';
@@ -23,7 +21,7 @@ import { POT, countsAsBuilding, countsAsWeapon, giveOrder, orderRepair, pending 
 import {
   TYPE_FARM, TYPE_PALACE, WEAPON_STATE, cellCentre, count, weaponCentre, type Sim, type SimCastle, type SimWeapon,
 } from './state.js';
-import { WEAPON_COST, of } from './tables.js';
+import { strengthSeen } from './strength.js';
 import { windAt } from './wind.js';
 
 /** A computer castle fires every 16 ticks, once it has three farms (0x415449). */
@@ -132,21 +130,9 @@ export function shareIncome(sim: Sim, owner: number): void {
   for (const [i, gold] of next.pots.entries()) wealth.pots[i as 0 | 1 | 2 | 3] = gold;
 }
 
-/**
- * How strong a castle looks to the others, after 0x417770: the state of its buildings, weapons, gold and people. The game
- * adds a little for research, damage and hits of the past, which the match does not count. It only matters with three or
- * more castles.
- */
-function strengthOf(castle: SimCastle): number {
-  const buildings = castle.cells.reduce((sum, cell) => sum + (cell === undefined ? 0
-    : Math.trunc(((buildingCost(cell.type) ?? 0) * cell.durability) / fullDurability(cell.type))), 0);
-  const weapons = castle.weapons.reduce((sum, w) => sum + (w === undefined ? 0 : of(WEAPON_COST, w.type)), 0);
-  const { gold, people } = castle.wealth;
-  return isqrt(Math.max(0, gold)) + Math.trunc(buildings / 100) + Math.trunc(weapons / 100) + people;
-}
-
-const rivalsOf = (sim: Sim): Rival[] => sim.castles.map((castle) => ({
-  strength: strengthOf(castle), team: castle.team, defeated: castle.lost,
+/** The castles as 0x41f780 sees them. */
+export const rivalsOf = (sim: Sim): Rival[] => sim.castles.map((castle, owner) => ({
+  strength: strengthSeen(sim, owner), team: castle.team, defeated: castle.lost,
 }));
 
 // ---- orders ----

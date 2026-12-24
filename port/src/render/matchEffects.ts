@@ -135,6 +135,7 @@ export class MatchEffects {
     const type = e.type - FIRST_WEAPON;
     if (e.end === 'shield') this.shield(e.type, e.at);
     else if (e.end === 'castle') this.strike(type, 'castle', e.at, areaDamageForType(e.hit?.type ?? 0) > 0);
+    else if (e.end === 'air') this.strike(type, 'castle', e.at, false); // a hit in the air leaves no crater
     else if (e.flagged) this.strike(type, hasLava(this.source.level) ? 'lava' : 'liquid', e.at, false);
     else this.strike(type, 'ground', e.at);
   }

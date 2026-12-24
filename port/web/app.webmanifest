@@ -1,0 +1,11 @@
+{
+  "name": "Ballerburg port",
+  "short_name": "Ballerburg",
+  "description": "Needs the files of your own copy of the game.",
+  "start_url": "menu.html",
+  "scope": "../",
+  "display": "standalone",
+  "background_color": "#1b1d22",
+  "theme_color": "#1b1d22",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
