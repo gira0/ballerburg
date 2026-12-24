@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**423 / 506 tasks done (83%)** `█████████████████████████░░░░░`
+**428 / 517 tasks done (82%)** `█████████████████████████░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -21,7 +21,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | P5 UI & content | `███████████████████░` | 25/27 |
 | P6 Networking & side programs | `████████████████░░░░` | 18/22 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `██████████████░░░░░░` | 93/133 |
+| P8 Port | `██████████████░░░░░░` | 98/144 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -512,12 +512,23 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P8.3ph` Compare impacts, fires and explosions of the port with one captured match of the running game
 - ⬜ `P8.3pi` Take wind strength and change of a campaign level from its level record (0x2399970, 0x2399971) instead of the page
 - ✅ `P8.3q` Port the computer opponent's castle decisions: purchase, walls and towers, economy buildings, research, spells, repair, tax and alarm
-- ⬜ `P8.3qa` Port: carry out the CPU's castle decisions in the match (action queue 0x406730, 0x4072d0, 0x406af0, 0x4071c0, payment, building time, blastDamage)
-- ⬜ `P8.3qb` Port the CPU's target choice: opponent 0x41f780, cell scores 0x41f9d0 and 0x4204e0, weapon to target 0x41fde0 and 0x4202d0
+- ✅ `P8.3qa` Port: carry out the CPU's castle decisions in the match (action queue 0x406730, 0x4072d0, 0x406af0, 0x4071c0, payment, building time, blastDamage)
+- ✅ `P8.3qb` Port the CPU's target choice: opponent 0x41f780, cell scores 0x41f9d0 and 0x4204e0, weapon to target 0x41fde0 and 0x4202d0
+- ⬜ `P8.3qc` Port: wind, night and fog in the computer's aim and target choice once the match has them (cpuAim.ts, sim/cpu.ts CpuWorld)
+- ⬜ `P8.3qd` Port: the zeppelin flies in a match, and the ballistas 0x2b and 0x2c shoot at it (target word without bit 8, 0x41fde0)
+- ⬜ `P8.3qe` Port: a computer castle at alarm level 2 does double blast damage to a palace (0x404385), after the splash damage P8.3pa
+- ⬜ `P8.3qf` Port: castle strength with the terms for research, damage and past hits (0x417770, 0x417e30) for matches of three and four castles
+- ⬜ `P8.3qg` Port: research on the match page, and cancelling it with half the price back (0x409f60)
+- ⬜ `P8.3qh` Emulator vectors for the end of a research and the upgrade of standing walls and weapons (0x409bf0, 0x409610)
 - ✅ `P8.3r` Port the 13 spells: cost, rest, targets, start, tick and end (port/src/spells.ts)
 - ⬜ `P8.3ra` Check spell effects against the original in play (durability after Erdbeben, Blitz, Gewitter; rain, fog, craters)
-- ⬜ `P8.3rb` Wire spells into the browser match: magic menu, shields in the flight loop, rain lock, Eishauch area hits, sand gold
-- ⬜ `P8.3rc` Research order of spells (0x415f90) and the menu's gold test for casting
+- ✅ `P8.3rb` Wire spells into the browser match: magic menu, shields in the flight loop, rain lock, Eishauch area hits, sand gold
+- ✅ `P8.3rc` Research order of spells (0x415f90) and the menu's gold test for casting
+- ⬜ `P8.3rd` Magic menu in the page: learn and cast through giveOrder, show magician state, shields, weather and craters
+- ✅ `P8.3re` Line of sight of splash damage (0x4048f0), for Eishauch impacts and shot splash (with P8.3pa)
+- ⬜ `P8.3rf` Computer castles research and cast in a match (carry out the planner's magic decisions, with P8.3qa)
+- ⬜ `P8.3rg` Cancel a research (magic menu row 17, 0x48209x)
+- ⬜ `P8.3rh` Allowed spells and magic delay of each level record (0x239995c, 0x2399980) passed into the match
 - ⬜ `P8.4` Rendering, UI, audio
 - ✅ `P8.4a` Port: level loader for .hmm, .pln and .alp files, checked against local media counts
 - ✅ `P8.4aa` Trace the one-step CPR name shift in the directory walk and confirm the loader's names from the EXE read path
