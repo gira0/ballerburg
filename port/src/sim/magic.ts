@@ -210,7 +210,7 @@ function apply(sim: Sim, events: readonly SpellEvent[], report: Report): void {
         const start = sim.clock + 1;
         const record: ImpactRecord = {
           state: STATE.impact, owner: e.owner, key: e.owner | KEY, index: GRID_EMPTY, type: e.shotType,
-          start, end: start, at: [e.x, e.y, e.z], flag: FLAG_HIT, attacker: e.owner,
+          start, end: start, at: [e.x, e.y, e.z], flag: FLAG_HIT,
         };
         enqueue(sim, record);
         break;
@@ -237,7 +237,6 @@ function apply(sim: Sim, events: readonly SpellEvent[], report: Report): void {
 /** The handlers of a spell record: start 0x40aed0, tick 0x40bb10, end 0x40c480. */
 export function runSpellRecord(sim: Sim, record: SpellRecord, phase: 'start' | 'tick' | 'end', report: Report): void {
   const { spell } = record;
-  sim.attacker = spell.caster;
   if (phase === 'start') endTruce(sim);
   const world = load(sim);
   const events = phase === 'start' ? startSpell(world, spell)
