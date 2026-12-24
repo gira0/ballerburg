@@ -88,6 +88,9 @@ test('the computer taxes 30 percent until its farms are full, then 40', () => {
   assert.equal(computerTax(c), 30);
   c.wealth.people = 20;
   assert.equal(computerTax(c), 40);
+  const s = sim(free, [castle(-30, { tax: 40 }), castle(30, { level: 5, tax: 40 })]);
+  run(s, 2000);
+  assert.deepEqual(s.castles.map((k) => k.tax), [40, 30], 'only the computer sets its own tax');
 });
 
 test('a gift walks to the other castle and pays the debt of the level', () => {

@@ -20,7 +20,7 @@ import { SAFE_GOLD } from '../removalLosses.js';
 import { CALM, cdiv, type Vec3 } from '../shotPhysics.js';
 import { TICK_SHIFT } from '../turns.js';
 import { reshapeWalls } from '../walls.js';
-import { applyLevel, farmFinished, mayAttack, tickGift, tickPeople } from './economy.js';
+import { applyLevel, computerTax, farmFinished, mayAttack, tickGift, tickPeople } from './economy.js';
 import { hitType, launchBalls, moveBall, movePredicted, shedBalls, straightBall } from './balls.js';
 import { KEY_PROTECTED, giveOrder, repairPace } from './orders.js';
 import { STATE, pump } from './queue.js';
@@ -407,7 +407,9 @@ export function tickSim(sim: Sim): void {
     if (!sim.inputs.rules.action) clampGold(castle);
     if (!isComputer(castle) || castle.lost || sim.over) continue;
     if ((sim.clock & FIRE_MASK) === 0) fireComputer(sim, owner);
-    if (sim.clock % (PLAN_PERIOD[castle.level]! << TICK_SHIFT) === 2 * castle.side) shareIncome(castle);
+    const plan = sim.clock % (PLAN_PERIOD[castle.level]! << TICK_SHIFT);
+    if (plan === 2 * castle.side) shareIncome(castle);
+    else if (plan === 2 * castle.side + 1) castle.tax = computerTax(castle);
   }
   sim.clock += 1;
 }

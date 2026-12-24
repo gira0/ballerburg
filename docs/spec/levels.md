@@ -31,5 +31,6 @@
 
 ## Unverified or open
 - The height lookup is not part of the golden vectors ([P7.3b](../../notes/P7.3b-terrain-seeds-ai-stats.md)).
-- Meaning of most fields of the 324-byte level records
+- Start values, goals and permissions of the 324-byte level records are decoded
+  ([P8.5fa](../../notes/P8.5fa-play-missions-and-modes.md), [P8.5f](../../notes/P8.5f-menus-campaign-modes.md)); some fields are still open
   ([P2.5](../../notes/P2.5-level-record-fields.md)).

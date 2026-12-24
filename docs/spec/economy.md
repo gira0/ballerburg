@@ -67,13 +67,23 @@
 - A shot costs the int16 at 0x534fc4 + 2 * type, half as much again without a finished Munitionsfabrik; it is free in Action
   (0x4241f0).
 
+## People and tax (read from the code, [P8.5fa](../../notes/P8.5fa-play-missions-and-modes.md))
+- People change on tick 1 of every 32 by an even share of `40 - tax` people per 64 rounds: four times as many with a finished
+  Windmühle, twice as many leave when the tax is above 40 (0x4180a0, 0x414d03). A finished Bauernhaus has room for 10.
+- A finished Bauernhaus brings 5 people (record byte +0xf9, 0x4087d4).
+- Tax starts at 30, moves in steps of 5 and is at most 80. A computer castle takes 30, or 40 when its farms are full (0x418130).
+- Start gold, people, income factor, research and permissions come from the level record (0x4a0510). The weapon limit comes from its
+  research bits: 8, 6, 4, 3 or 2 weapons.
+- Player kind: the record's character byte goes through table 0x5192bc, so only kinds 0..2 occur (0x42d600).
+- Ported in `port/src/sim/economy.ts` and `port/src/campaign/setup.ts`.
+
 ## Unverified or open
 - Start value and meaning of WEAPON_REMOVED (0x237f495) at turn start: runtime only (P7).
 - Gold cap 2000 without a Schatzkammer: found only for the start gold on the Freies Spiel options page. 0x46cf40 clamps it when the
   start building Schatzkammer (+0x14d) is switched off ([P4.13](../../notes/P4.13-mode-start-sets.md)). The in-match cap is at 0x4150ac (above).
 - Start gold, build, weapon and magic permissions per Freies Spiel mode come from the records Lv8_1 to Lv8_4 (static reading,
   [P4.13](../../notes/P4.13-mode-start-sets.md)).
-- Tax 40 %: manual only, no constant found ([P4.22a](../../notes/P4.22a-hit-types-caps.md), [P0.4](../../notes/P0.4-manual-readme.md)).
-- Income: the per-turn routine is FUN_00418fc0 (0x4191ca) with four pots capped at 3000. Its percentages come from a per-player kind row at 0x5354ce (kinds 0..2 verified; kinds 3..7 open). The gates are CountBuildings (FUN_004210e0, counter groups from 0x536520) and NextUnmetBuildCode (FUN_0041aaa0, returns 0x11 when the build order is complete); see [P8.3cb](../../notes/P8.3cb-income-mode-gates.md), arithmetic in `port/src/income.ts`. Open: the letter-mask loop and its count (follow-up P8.3cc).
+- The manual's advice of 40 % tax fits the code: 40 is where the people neither come nor go ([P4.22a](../../notes/P4.22a-hit-types-caps.md), [P0.4](../../notes/P0.4-manual-readme.md)).
+- Income: the per-turn routine is FUN_00418fc0 (0x4191ca) with four pots capped at 3000. Its percentages come from a per-player kind row at 0x5354ce (kinds 0..2; no others occur, see above). The gates are CountBuildings (FUN_004210e0, counter groups from 0x536520) and NextUnmetBuildCode (FUN_0041aaa0, returns 0x11 when the build order is complete); see [P8.3cb](../../notes/P8.3cb-income-mode-gates.md), arithmetic in `port/src/income.ts`. Open: the letter-mask loop and its count (follow-up P8.3cc).
 - Types 14 and 23: no writer of a cell with these types was found; names stay open ([P8.3ca](../../notes/P8.3ca-repair-income.md)).
 - No golden vectors for the economy (task P7.6).
