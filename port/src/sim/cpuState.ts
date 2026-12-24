@@ -36,6 +36,11 @@ const QUEEN_RESEARCH = [1 << 13, 1 << 11, 1 << 14, 1 << 15] as const;
 const ZEPPELIN_WEAPON = 1 << 18;
 const ZEPPELIN_RESEARCH = 1;
 
+/** The match cannot fly a zeppelin yet (P8.3pg), so nobody may research or build one. */
+export const withoutZeppelin = (rules: CastleRules): CastleRules => ({
+  ...rules, weapons: (rules.weapons & ~ZEPPELIN_WEAPON) >>> 0, research: (rules.research & ~ZEPPELIN_RESEARCH) >>> 0,
+});
+
 /**
  * Rules of a Freies Spiel for the castle `side`, which serves the queen of the same number: the masks and limits of the
  * records Lv8_2_1 (`quick`, Schnellspiel) and Lv8_3_1 (Taktik; Strategie has the same). `research` is what is known at the

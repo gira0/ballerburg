@@ -103,7 +103,7 @@ function potsOf({ wealth: { pots } }: SimCastle): CpuCastle['pots'] {
 const viewOf = (sim: Sim): TargetWorld => ({
   castles: sim.castles.map((_, owner) => new CastleView(sim, owner)),
   tick: sim.clock,
-  // Night and fire are not part of the match yet.
+  // Night is not part of the match yet (P8.3qc), and the computer does not see the fires.
   night: false,
   fires: [],
   weaponsDecide: sim.inputs.rules.action,
@@ -138,8 +138,8 @@ function strengthOf(castle: SimCastle): number {
   return isqrt(Math.max(0, gold)) + Math.trunc(buildings / 100) + Math.trunc(weapons / 100) + people;
 }
 
-const rivalsOf = (sim: Sim): Rival[] => sim.castles.map((castle, team) => ({
-  strength: strengthOf(castle), team, defeated: castle.lost,
+const rivalsOf = (sim: Sim): Rival[] => sim.castles.map((castle) => ({
+  strength: strengthOf(castle), team: castle.team, defeated: castle.lost,
 }));
 
 // ---- orders ----
@@ -226,7 +226,7 @@ export function tickComputer(sim: Sim, owner: number): void {
   const { action } = sim.inputs.rules;
   const w = viewOf(sim);
   const rules = rulesOf(sim, castle);
-  const due = dueSteps(sim.clock, owner, castle.level);
+  const due = dueSteps(sim.clock, castle.side, castle.level);
   walkTargets(w, owner, rules);
   if (due.plan) {
     assignTargets(w, owner, rules);

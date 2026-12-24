@@ -2,8 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FLAG_COUNT, HEIGHT_COUNT } from '../src/collision.js';
 import {
-  FREE_MODE, FREE_MODE_RULES, PALACE_TYPE, losers, modeRules, newMatch, orderInMatch, tickMatch, weaponFactor, type Match,
-  type MatchConfig,
+  FREE_MODE, PALACE_TYPE, losers, modeRules, newMatch, orderInMatch, tickMatch, type Match, type MatchConfig,
 } from '../src/match.js';
 import type { ShotTables } from '../src/shotPhysics.js';
 import { TURN_TICKS } from '../src/turns.js';
@@ -77,45 +76,19 @@ test('gate economy: Schnellspiel, Taktik and Strategie keep the gold and pay inc
   }
 });
 
-test('gate time limit: each mode ends the round after its minutes; a limit of the castle comes first', () => {
+test('the minutes of a mode are a par time and end nothing; a limit of the castle does', () => {
   // Minutes are 60 units of 16 ticks, compared on every 32nd tick (0x4163f0).
   const endTick = (minutes: number): number => (minutes * 60 + 2) * 16 + 1;
-  FREE_MODE_RULES.forEach((rules, mode) => {
-    const m = newMatch(config({ mode }));
-    while (!tickMatch(m)) assert.ok(m.sim.clock < 100_000);
-    assert.equal(m.sim.clock, endTick(rules.limitMinutes), rules.name);
-  });
-  const cfg = config({ mode: FREE_MODE.strategie });
-  const m = newMatch({ ...cfg, castles: [{ ...cfg.castles[0]!, limitMinutes: 2 }, cfg.castles[1]!] });
-  while (!tickMatch(m)) assert.ok(m.sim.clock < 100_000);
-  assert.deepEqual([m.sim.clock, losers(m)], [endTick(2), [0]]);
-});
-
-test('gate weapon factor: 1 in Action; (n + 1) / 2 for 1, 2, 3 enemies in the other modes', () => {
-  for (const enemies of [1, 2, 3]) {
-    assert.equal(weaponFactor(FREE_MODE.action, enemies), 1, `action ${enemies}`);
-    for (const mode of [FREE_MODE.schnell, FREE_MODE.taktik, FREE_MODE.strategie]) {
-      assert.equal(weaponFactor(mode, enemies), (enemies + 1) / 2, `mode ${mode} ${enemies}`);
-    }
-  }
-  assert.equal(weaponFactor(FREE_MODE.schnell, 2), 1.5);
-  assert.equal(weaponFactor(FREE_MODE.schnell, 3), 2);
-  assert.throws(() => weaponFactor(FREE_MODE.schnell, 0), RangeError);
-  assert.throws(() => weaponFactor(FREE_MODE.schnell, 4), RangeError);
-});
-
-test('gate allowance: Action and Schnellspiel share a table; Taktik and Strategie differ at 0x25 and 0x29', () => {
-  const action = modeRules(FREE_MODE.action).allowance;
-  assert.deepEqual(modeRules(FREE_MODE.schnell).allowance, action);
-  assert.equal(action[0x25], 8);
-  assert.equal(modeRules(FREE_MODE.taktik).allowance[0x25], 6);
-  assert.equal(modeRules(FREE_MODE.strategie).allowance[0x25], 3);
-  assert.equal(modeRules(FREE_MODE.taktik).allowance[0x29], 1);
-  assert.equal(modeRules(FREE_MODE.strategie).allowance[0x29], 1);
+  const cfg = config({ mode: FREE_MODE.action });
+  const m = newMatch(cfg);
+  run(m, endTick(modeRules(FREE_MODE.action).parMinutes) + 32);
+  assert.equal(m.sim.over, false);
+  const limited = newMatch({ ...cfg, castles: [{ ...cfg.castles[0]!, limitMinutes: 2 }, cfg.castles[1]!] });
+  while (!tickMatch(limited)) assert.ok(limited.sim.clock < 100_000);
+  assert.deepEqual([limited.sim.clock, losers(limited)], [endTick(2), [0]]);
 });
 
 test('gate index: only 0..3 are modes (Frei has no index yet); other values throw', () => {
-  assert.equal(FREE_MODE_RULES.length, 4);
   assert.equal(modeRules(FREE_MODE.strategie).name, 'Strategie');
   assert.throws(() => modeRules(4), RangeError);
   assert.throws(() => modeRules(-1), RangeError);
