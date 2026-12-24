@@ -217,7 +217,7 @@ function addRuin(castle: Castle, cell: CastleCell): number {
 }
 
 /** The `r`-th finished or unfinished cell of a type in the Statue's mask, going round the list (0x418c20). */
-function statuePick(castle: Castle, r: number): number | undefined {
+export function statuePick(castle: Castle, r: number): number | undefined {
   const inMask = (type: number): boolean => type < 32 && ((STATUE_TYPE_MASK >>> type) & 1) !== 0;
   // The game returns "none" when no such building is finished, but counts unfinished ones in the walk.
   if (!COUNTER_GROUP.some((g, type) => inMask(type) && castle.finished[g] !== 0)) return undefined;
