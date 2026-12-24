@@ -165,6 +165,7 @@ def main():
     r.add_argument("--early", action="store_true", help="attach gdb in the main menu, before level setup")
     r.add_argument("--nav", default="-", help="menu script under ~/ballerburg-captures/runs/ that replaces the Freies Spiel menu steps; it must call start_match")
     r.add_argument("--bucket", type=float, default=0, help="count every watch/break hit per (point, eip, game-time bucket of this many seconds); 0 = off")
+    r.add_argument("--probes", help="JSON file name under ~/ballerburg-captures/runs/ with conditional probes and polls (gdb_probe.py)")
     r.add_argument("--state-s", type=float, default=0, help="log time-limit and loser bytes ('state' event) every N game seconds; 0 = off")
     r.add_argument("--limit-min", type=int, default=0, help="P7.7: write the time limit (minutes, all sides) once the level is loaded; 0 = the game's own value")
     r.add_argument("--palace-dur", type=int, default=0, help="P7.7: write this durability to every palace cell once, at 5 game seconds; 0 = the game's own value")
@@ -189,6 +190,10 @@ def main():
         podman("rm", "-f", "-t", "2", NAME)
     elif a.cmd == "run":
         env = ["TRACE_STATE_S=%g" % a.state_s, "TRACE_GRID_S=%g" % a.grid_s]
+        if a.probes:
+            if "/" in a.probes or not os.path.isfile(os.path.join(OUT, a.probes)):
+                sys.exit("--probes: plain file name of a JSON file under " + OUT)
+            env.append("TRACE_PROBES=/out/" + a.probes)
         if a.limit_min:
             env.append("TRACE_LIMIT_MIN=%d" % a.limit_min)
         if a.palace_dur:
