@@ -1,9 +1,9 @@
 # Economy and building
 
 ## Verified
-- Money is gold: one signed int32 per player at 0x237f420 + p * 0x160c, the number on the HUD. The dword at 0x237f428
+- Money is gold: one signed int32 per player at 0x237f420 + p * 0x160c. The HUD shows it plus the dword at 0x237f428 (0x4514fe). That dword
   is not a second purse: an order subtracts its price there and the payment adds it back, so it is 0 or negative and
-  gold + that dword is what can still be spent ([P7.6](../../notes/P7.6-economy-played-match.md), runtime).
+  the sum is what can still be spent ([P7.6](../../notes/P7.6-economy-played-match.md), runtime).
 - A person pays for a building, weapon, research or spell when it starts, one tick after the order (0x408271, 0x40895a, 0x409b3f,
   0x40b07c); repairs and shots are paid with the order. The port does the same (`wealth.account`,
   [P8.3s](../../notes/P8.3s-whole-tick-comparison.md)).
@@ -65,10 +65,10 @@
 
 ## Unterstützen: sending gold (verified by code and emulation, [P4.18e](../../notes/P4.18e-unterstuetzen-recipient-credit.md))
 - Needs a finished Schatzkammer. Each player can have one transfer under way at a time; the amount is 1000.
-- The sender pays at once, at most the cash they have. A transporter walks from the sender's Schatzkammer to the
-  recipient's Palast at 40 units per tick (1024 units per cell).
+- The sender pays at once, at most the cash they have. A transporter flies from the sender's Schatzkammer to the
+  recipient's Palast at 40 units per tick (1024 units per cell), 3584 units above the ground. The goal is fixed at the start.
 - On arrival the recipient's cash grows by the full 1000, even if the sender paid less. A transporter destroyed on the
-  way (12 damage points) pays nobody (code reading only).
+  way pays nobody, see [damage.md](damage.md).
 
 ## Losses with a building (0x4185d0, emulated original code, [P8.3lcc](../../notes/P8.3lcc-removal-losses.md))
 - `n` = finished buildings of the type before the removal. A destroyed Schatzkammer costs `(gold - 2000) / n` gold if
