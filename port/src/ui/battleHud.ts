@@ -114,8 +114,9 @@ export class BattleHud {
 
   /** Closes the window over the screen; false when none is open. */
   closeWindow(): boolean {
-    if (this.window === undefined) return false;
+    if (this.window === undefined && !this.repairWindow.open) return false;
     this.window = undefined;
+    this.repairWindow.close();
     this.host.redraw();
     return true;
   }

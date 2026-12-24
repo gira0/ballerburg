@@ -233,7 +233,7 @@ Research: a Universalgenie makes weapons and walls better, one research at a tim
 larger steps, <span data-keyname="fire">Space</span> fires. In the castle view of the battle screen the arrows turn the view.
 <span data-keyname="castleView">F1</span> my castle, <span data-keyname="weaponView">F2</span> weapons,
 <span data-keyname="buildMenu">F3</span>/<span data-keyname="weaponMenu">F4</span> build,
-<span data-keyname="research">F6</span> research, <span data-keyname="magic">F7</span> magic,
+<span data-keyname="autoRepair">F5</span> automatic repair, <span data-keyname="research">F6</span> research, <span data-keyname="magic">F7</span> magic,
 <span data-keyname="support">F9</span> send gold, <span data-keyname="options">F10</span> options,
 1 to 8 a weapon, <span data-keyname="repair">R</span> repairs, <span data-keyname="pause">P</span> pauses. The number pad
 doubles these, its + and &minus; set the tax. The Options button below changes keys, volumes and picture detail. A browser
@@ -958,6 +958,10 @@ buttons to adjust, then tap Fire.</p>
     panel: (id) => shownHud()?.press(id) ?? false,
     close() {
       if (shownHud()?.closeWindow()) return true;
+      if (!$('autoRepair').hidden) {
+        $('autoRepairBtn').click();
+        return true;
+      }
       if (!$('magic').hidden || !$('research').hidden) {
         menus.close();
         return true;

@@ -40,7 +40,7 @@ export interface KeyPage {
   repair(): void;
   tax(by: number): void;
   /** Presses a button of the plain panel, when it is there and on. */
-  click(id: 'magicBtn' | 'researchBtn' | 'optionsBtn'): void;
+  click(id: 'magicBtn' | 'researchBtn' | 'autoRepairBtn' | 'optionsBtn'): void;
   /** Brings a part of the plain panel into view. */
   reveal(id: 'buy' | 'giveTo' | 'chosenLevel'): void;
   lookAtCastle(): void;
@@ -199,6 +199,9 @@ export function handleKey(event: KeyboardEvent, page: KeyPage): void {
     case 'repair':
       page.repair();
       break;
-    // autoRepair: its window is P8.3t. The key is kept from the browser, which would reload the page on F5.
+    case 'autoRepair':
+      // The key is kept from the browser either way, which would reload the page on F5.
+      if (!page.panel('autorepair')) page.click('autoRepairBtn');
+      break;
   }
 }
