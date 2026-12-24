@@ -27,7 +27,10 @@ export const newCpuMemory = (owner: number): CpuMemory => ({
   marks: new Uint8Array(GRID_ROWS * GRID_COLS),
 });
 
-/** What the level record allows one castle. Research changes the masks of buildings and weapons. */
+/**
+ * What the level record allows one castle. Research changes the masks of buildings and weapons. A match does not
+ * read `spells` and `spellStart` here, but what sim.magic has (cpuMagic.ts).
+ */
 export type CastleRules = CpuRules & Omit<TargetRules, 'action'>;
 
 // One bit per queen: her weapon (type - 0x22) and the research for it (id - 0x5a).

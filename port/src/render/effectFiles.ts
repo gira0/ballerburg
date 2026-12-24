@@ -15,7 +15,7 @@ export const CRATER_PICTURE = 0x110;
 
 /** File per picture number: table 0x51d5c8, then the port's own numbers for sky and craters. */
 const PICTURES: ReadonlyMap<number, string> = new Map([
-  [0, `${S}rauch3.tga`], [1, `${S}rauch4.tga`], [7, `${S}schildtreffer2.tga`], [8, `${S}schildtreffer1.tga`], [16, `${S}rauch4.tga`],
+  [0, `${S}rauch3.tga`], [1, `${S}rauch4.tga`], [3, `${S}pestwolke.tga`], [4, `${S}regenwolke.tga`], [7, `${S}schildtreffer2.tga`], [8, `${S}schildtreffer1.tga`], [16, `${S}rauch4.tga`],
   [20, `${P}erdbrocken.tga`], [23, `${P}streakexplo.tga`], [24, `${P}woelkchen.tga`], [44, `${P}wassergischt.tga`], [45, `${P}wasserstamm.tga`],
   ...Array.from({ length: 11 }, (_, i): [number, string] => [33 + i, `${P}exp.00${two(i)}.bmp`]),
   ...Array.from({ length: 4 }, (_, i): [number, string] => [46 + i, `${P}stein.00${two(i)}.tga`]),

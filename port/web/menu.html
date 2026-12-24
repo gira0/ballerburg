@@ -36,6 +36,7 @@
   <input type="file" id="videos" webkitdirectory></label></p>
   <p id="kept"></p>
 </section>
+<section id="movies"><h2>Extras: movies</h2><p>Clips unlock when you win the mission they belong to. The Intro is always here.</p><div id="movieList"></div><p id="movieStatus" role="status"></p></section>
 <section id="tutorials"><h2>Tutorials</h2><p>Three lessons that explain the game step by step.</p><div id="lessons"></div></section>
 <section id="campaign"><h2>Campaigns</h2><div id="campaigns"></div></section>
 <section id="free">
@@ -45,6 +46,7 @@
   Landscape: <select id="map"><option value="">Random</option></select>
   Your realm: <select id="queen"><option value="">Random</option></select></p>
   <div id="modes"></div>
+  <p><a href="own-rules.html">Your own rules</a>: choose what is allowed and what each castle starts with.</p>
 </section>
 <section><h2 id="brief-title">Briefing</h2><div id="brief">Choose a mission or a mode.</div></section>
 <p>Start opens the <a href="index.html">battle page</a> with these files. It asks only for what you did not choose here.</p>
@@ -64,6 +66,7 @@
   import { keepFiles } from '../src/fileShelf.js';
   import { mountVideos } from '../src/videoPlayer.js';
   import { INTRO, missionClip } from '../src/videos.js';
+  import { listedMovies } from '../src/movieList.js';
 
   const $ = (id) => document.getElementById(id);
   let profiles = loadProfiles(localStorage);
@@ -109,7 +112,13 @@
       return span;
     }));
     const profile = profiles.list[profiles.active];
-    if (!profile) { $('campaigns').replaceChildren(el('p', 'Add a player to see the missions.')); return; }
+    if (!profile) { $('campaigns').replaceChildren(el('p', 'Add a player to see the missions.')); $('movieList').replaceChildren(); return; }
+    $('movieList').replaceChildren(...listedMovies(profile.mask ?? 0).map((m) =>
+      button(m.clip, async () => {
+        $('movieStatus').textContent = '';
+        const played = await videos.play(m.clip);
+        if (played === 'missing') $('movieStatus').textContent = 'Choose the videos folder above to play this clip.';
+      })));
     $('campaigns').replaceChildren(...campaignMenu(profile).map((c) => {
       const div = el('div');
       div.append(el('h3', c.name));
