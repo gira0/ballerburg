@@ -2,9 +2,10 @@
 """Compare the level loader's read sizes (Ballerburg.exe) with the decoded
 sizes of the Level*.{alp,him,hmm,pln,tre,jpg} entries in Main.cpr (P2.4e).
 
-Finding this tool checks: the entry the CPR directory names S holds the bytes the
-loader reads under the name NEXT[S], in the cycle alp -> him -> hmm -> pln -> tre -> alp.
-Same-name sizes never match (0 of 140).
+Finding this tool checks: every entry has the size the loader reads under the same name
+(140 of 140). The one-step rotation of notes/P2.4e (alp -> him -> hmm -> pln -> tre -> alp,
+136 of 140 with four exceptions) came from the extractor's old record order, which gave each
+name the data of the next record (notes/P8.7aa-level-picker-names.md); it now fits 0 of 140.
 
 Inputs (local media only, nothing from the game is printed or embedded):
   extracted/exe/Ballerburg.exe       read instruction bytes at the loader call sites
@@ -47,16 +48,8 @@ FORMAT_STRINGS = {
 # Loader read size per suffix (bytes), from the table above. pln = 4 + 0x8000 + 0x8000.
 LOADER_SIZE = {"pln": 0x4 + 0x8000 + 0x8000, "tre": 0x3000, "hmm": 0x1000,
                "him": 0x1800, "alp": 0x4000}
-# Stored entry S is read by the loader under the name NEXT[S] (decoded size equals
-# LOADER_SIZE[NEXT[S]]) in 136 of 140 level slots.
+# The rotation of the old record order, kept as a counter-check.
 NEXT = {"alp": "him", "him": "hmm", "hmm": "pln", "pln": "tre", "tre": "alp"}
-# Known exceptions, keyed by stored name S (each is in notes/P2.4e-pln-tre-size-mismatch.md).
-EXPECTED_BAD = {
-    (7, "hmm"): 12288,      # Level07.hmm holds a tre-sized payload
-    (7, "pln"): 106,        # Level07.pln is a 106-byte raw record
-    (8, "him"): None,       # Level08.him is missing (empty record)
-    (27, "tre"): 2546199,   # Level27.tre is a 2.5 MB JPEG
-}
 
 
 def read_exe_pushes(exe_path):
@@ -92,20 +85,12 @@ def level_entries(manifest_path):
 
 
 def analyse(found):
-    """Stored entry S is the data the loader reads under the name NEXT[S]."""
-    ok, bad = 0, {}
-    for lv in range(28):
-        for s, loader_name in NEXT.items():
-            size = found.get((lv, s))
-            if size is None:
-                bad[(lv, s)] = None
-            elif size == LOADER_SIZE[loader_name]:
-                ok += 1
-            else:
-                bad[(lv, s)] = size
-    identity_ok = sum(1 for lv in range(28) for name in LOADER_SIZE
-                      if found.get((lv, name)) == LOADER_SIZE[name])
-    return ok, bad, identity_ok
+    """(slots whose size fits their own name, the slots that do not, slots that fit the old rotation)."""
+    bad = {(lv, s): found.get((lv, s)) for lv in range(28) for s in LOADER_SIZE
+           if found.get((lv, s)) != LOADER_SIZE[s]}
+    rotated = sum(1 for lv in range(28) for s, other in NEXT.items()
+                  if found.get((lv, s)) == LOADER_SIZE[other])
+    return 28 * len(LOADER_SIZE) - len(bad), bad, rotated
 
 
 def main():
@@ -120,25 +105,19 @@ def main():
         if pushes[va] != expect:
             raise SystemExit(f"{va:#x} ({what}): push {pushes[va]:#x}, expected {expect:#x}")
     found = level_entries(a.manifest)
-    rot_ok, bad, ident_ok = analyse(found)
+    same_ok, bad, rotated = analyse(found)
 
-    print(f"loader reads (bytes): " + ", ".join(f"{k}={v}" for k, v in LOADER_SIZE.items()))
-    print(f"stored S matches loader NEXT[S]: {rot_ok} of 140 level slots")
-    print(f"same-name match: {ident_ok} of 140")
+    print("loader reads (bytes): " + ", ".join(f"{k}={v}" for k, v in LOADER_SIZE.items()))
+    print(f"same-name match: {same_ok} of 140 level slots")
+    print(f"old one-step rotation: {rotated} of 140")
     print("exceptions:", sorted(bad.items(), key=lambda kv: kv[0]))
 
     if a.selfcheck:
         assert len(LOADER_READS) == 7 and len(FORMAT_STRINGS) == 6
         assert LOADER_SIZE["pln"] == 65540 and LOADER_SIZE["tre"] == 12288
-        assert ident_ok == 0, ident_ok
-        assert rot_ok == 136, rot_ok
-        assert bad == EXPECTED_BAD, bad
-        # Stored sizes of the five suffixes match the loader sizes for each level,
-        # i.e. the stored hmm, pln, tre, him and alp decoded sizes are the set
-        # {65540, 12288, 16384, 4096, 6144}.
-        stored = {found[(lv, s)] for lv in range(28) for s in NEXT if (lv, s) in found}
-        assert {65540, 12288, 16384, 4096, 6144} <= stored
-        print("selfcheck ok: 7 loader reads, 6 format strings, 136 of 140 rotated matches, 4 exceptions")
+        assert same_ok == 140 and not bad, bad
+        assert rotated == 0, rotated
+        print("selfcheck ok: 7 loader reads, 6 format strings, 140 of 140 same-name matches")
     return 0
 
 

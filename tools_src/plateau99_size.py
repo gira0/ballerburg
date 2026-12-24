@@ -3,7 +3,8 @@
 # Checks three things on the local media (no game bytes are printed or stored):
 #   1. For every plateau name record with a chain/LZ entry, the record's size field equals the packed
 #      extent of its block chain plus 4 (sum of 4 + B over the chain's blocks, plus 4).
-#   2. plateau.99 unpacks to 16,364 bytes (the chain header's A) with the LZ chain decoder.
+#   2. plateau.99 is one LZ block that unpacks to 228 bytes. The chain at 0x1f520 (16,364 bytes) that older notes give
+#      to it is the next record, Images\Fonts\0640FontNumber.tga (notes/P2.2m-outdated-selfchecks.md).
 #   3. No shipped level file (Data\Kampagne\Lv*.odn) has id 99 in its id bytes 0xAC..0xAF.
 #
 # Usage (run with -I; game media stays out of git):
@@ -27,10 +28,10 @@ from cpr_lz_chain import decode_chain  # noqa: E402
 FULL = 0x1A00
 PLATEAU_NAME = re.compile(rb'Data\\Plateaus\\plateau\.(-?\d+)\x00')
 LV_ID_OFFSETS = range(0xAC, 0xB0)
-EXPECTED_CHAIN_OFF = 0x1F520
-EXPECTED_PLATEAU99_SIZE = 6464
-EXPECTED_PLATEAU99_UNPACKED = 16364
-EXPECTED_PLATEAU99_BLOCKS = [6656, 6656, 3052]
+EXPECTED_PLATEAU99_OFF = 0x1F460
+EXPECTED_PLATEAU99_SIZE = 188
+EXPECTED_PLATEAU99_BLOCKS = [228]
+FONT_RECORD = ('Images\\Fonts\\0640FontNumber.tga', 0x1F520, 6464)  # the record after plateau.99
 
 
 def chain_extent(d, off):
@@ -50,10 +51,11 @@ def chain_extent(d, off):
 
 
 def plateau_records(d):
+    # A name page record is off | size | kind | name (notes/P8.4ab-name-page-walk.md).
     rows = []
     for m in PLATEAU_NAME.finditer(d):
         n = int(m.group(1))
-        off, size = struct.unpack_from('<II', d, m.end())
+        off, size = struct.unpack_from('<II', d, m.start() - 12)
         rows.append((n, off, size))
     return rows
 
@@ -87,11 +89,12 @@ def run(cpr, out, selfcheck):
     rows = plateau_records(d)
     ids = sorted(set(n for n, _, _ in rows))
     assert len(ids) == len(rows) == 257, (len(ids), len(rows))  # 256 ids plus plateau.-1
-    matched = 0
+    matched = placeholders = 0
     other = []
     for n, off, size in rows:
         if size == 4 and off and struct.unpack_from('<I', d, off)[0] == 0xFFFFFFFF:
-            continue  # placeholder record
+            placeholders += 1
+            continue
         try:
             ext, _ = chain_extent(d, off)
         except (ValueError, struct.error):
@@ -102,9 +105,9 @@ def run(cpr, out, selfcheck):
         else:
             other.append((n, hex(off), size, ext))
     print(f'size == chain extent + 4: {matched} records')
-    print(f'other (not chain/LZ or not matching): {len(other)}')
+    print(f'placeholders: {placeholders}; other (stored raw): {len(other)}')
 
-    # 2. plateau.99 decodes to 16,364 bytes
+    # 2. plateau.99
     p99 = [r for r in rows if r[0] == 99][0]
     n, off, size = p99
     text, blocks = decode_chain(d, off)
@@ -117,13 +120,15 @@ def run(cpr, out, selfcheck):
     print(f'level id values used: {len(lv)}, id 99 used: {lv.get(99, 0)}')
 
     if selfcheck:
-        assert off == EXPECTED_CHAIN_OFF, f'plateau.99 offset {off:#x}'
+        assert off == EXPECTED_PLATEAU99_OFF, f'plateau.99 offset {off:#x}'
         assert size == EXPECTED_PLATEAU99_SIZE, f'size {size}'
         assert ext + 4 == size, 'size rule broken for plateau.99'
-        assert len(text) == EXPECTED_PLATEAU99_UNPACKED, f'unpacked {len(text)}'
         assert [b[2] for b in chain_blocks] == EXPECTED_PLATEAU99_BLOCKS, 'block sizes'
-        assert sum(b[2] for b in chain_blocks) == EXPECTED_PLATEAU99_UNPACKED
-        assert matched >= 120, f'only {matched} records match the size rule'
+        assert len(text) == sum(EXPECTED_PLATEAU99_BLOCKS), f'unpacked {len(text)}'
+        name, font_off, font_size = FONT_RECORD
+        at = d.index(name.encode() + b'\0')
+        assert struct.unpack_from('<II', d, at - 12) == (font_off, font_size), 'record after plateau.99'
+        assert (matched, placeholders, len(other)) == (128, 112, 17), (matched, placeholders, len(other))
         assert lv.get(99, 0) == 0, 'id 99 is selected by a level'
         print('selfcheck ok')
 

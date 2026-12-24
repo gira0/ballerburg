@@ -1,9 +1,9 @@
 # Levels and terrain
 
 ## Verified
-- Each level has five data records plus a background JPEG. Archive names are shifted by one step against the
-  content: the loader's `.pln` is the record we name `.hmm` ([P2.4e](../../notes/P2.4e-pln-tre-size-mismatch.md),
-  exceptions for levels 7, 8, 27 in [P2.4g](../../notes/P2.4g-level-exceptions.md)).
+- Each level has five data records plus a background JPEG. All 28 levels have the sizes that the loader reads under the
+  same names: `.pln` 65540, `.tre` 12288, `.hmm` 4096, `.him` 6144, `.alp` 16384 bytes. The name shift and the
+  exceptions for levels 7, 8 and 27 in older notes came from the extractor ([P2.2m](../../notes/P2.2m-outdated-selfchecks.md)).
 - Height table: 128 x 128 int16, negated on load; lookup 0x401540 with a triangle split
   ([P4.2b](../../notes/P4.2b-terrain-height-lookup.md)).
 - Second table: texture id (low byte) and orientation (high byte) per cell
@@ -17,7 +17,8 @@
   of the level record is the start-table level ([P8.5ee](../../notes/P8.5ee-castle-grid-frame.md)).
 - Castle layouts (`Data\Plateaus`): u32 words with a building type and a cell
   ([P4.1](../../notes/P4.1-plateau-reader.md), [P4.5h](../../notes/P4.5h-palace-cell-writer.md)). 145 lists: 128 packed,
-  17 raw ([P2.2k](../../notes/P2.2k-cpr-header-order.md)).
+  17 raw ([P2.2k](../../notes/P2.2k-cpr-header-order.md)). Each ends inside the 0x400 bytes read and has one palace
+  ([P2.2m](../../notes/P2.2m-outdated-selfchecks.md)).
 - Byte 1 of a campaign record is the human's castle slot, bytes 2..5 are the computer levels per slot (0 = human or
   empty). The browser match takes castles and slot from the record ([P8.5ef](../../notes/P8.5ef-real-castle-layouts.md)).
 - Campaign: four campaigns of eight levels, goals listed in [P2.9](../../notes/P2.9-campaign-goals.md).
