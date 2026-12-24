@@ -7,7 +7,7 @@ No game data is committed; assets come from your own copy of the game.
 cd port
 npm ci
 npm test          # needs no game files: replays tools_src/golden/shots.json
-npm run assets    # needs extracted/ (./setup.sh) and Python with Pillow; writes ../extracted_out/port/
+npm run assets    # needs extracted/ (./setup.sh), Python with Pillow and, for the videos, ffmpeg; writes ../extracted_out/port/
 ```
 
 What exists:
@@ -33,15 +33,23 @@ What exists:
   `node scripts/speech-check.cjs` checks them headless.
 - `scripts/level-picker-check.cjs`: chooses every level in the page headless and compares the files read, the picture, one
   shot and the castle cells with your own folder (`notes/P8.7ad-level-picker-headless.md`). Same arguments as `play-smoke.cjs`.
+- `scripts/speed-report.mjs`: time per tick, scene build time, draw calls and triangles on a small and a large level with
+  2 and 4 castles, with limits on the counts (`notes/P8.7d-speed.md`).
 - `src/touch.ts` and the touch bar of the page: aim, fire and buy on a phone (`notes/P8.7b-touch-controls.md`).
   `scripts/touch-check.cjs` plays with emulated touch input. Same arguments as `play-smoke.cjs`.
 - `web/menu.html`, `src/campaign/`: players, the 32 missions and the free play. Start opens the battle page with the chosen level;
   a won mission opens the next one (`notes/P8.5fa-play-missions-and-modes.md`). `scripts/level-start-check.cjs` starts every
   mission and mode from the menu headless. Same arguments as `play-smoke.cjs`.
+- `src/videos.ts`, `src/videoPlayer.ts`: the intro, the weapon clips at the start of a mission and the film at the end of a
+  campaign, from `extracted_out/port/videos`, which `npm run assets` writes with ffmpeg (`notes/P8.4g-videos.md`).
+  `node scripts/video-check.cjs ../extracted_out/port/videos` checks them headless.
 - `src/fileShelf.ts`: the menu and the battle page keep the chosen game files in the browser's own storage, so they are chosen
   once (`notes/P8.5fd-keep-picked-files.md`). `scripts/keep-files-check.cjs` checks it headless.
 - `src/assetIndex.ts`, `src/assetsCli.ts`: run our Python extractors and write `assets.json`, an index
   of the decoded images by archive name. Level file names are shifted by one step (`notes/P2.4e-pln-tre-size-mismatch.md`).
+- `web/sw.js`, `web/app.webmanifest`: the pages can be installed and start without network after one visit (localhost or
+  https; `notes/P8.7c-offline-package.md`, `scripts/offline-check.cjs`). `npm run package` writes `dist/ballerburg-port.zip`
+  with the page, the relay and start commands and no game data; `scripts/package-check.mjs ../extracted` proves that.
 - `server/`, `src/net/` and `web/lan.html`: a network match of 2 to 4 players in lockstep over a relay that also serves
   the page (`docs/spec/network.md`). `node dist/server/main.js` after `npm run build`. `scripts/lan-match-check.mjs`
   checks all levels, `scripts/lan-smoke.cjs <cpr folder> <Ballerburg.exe>` plays a match in two browser tabs.

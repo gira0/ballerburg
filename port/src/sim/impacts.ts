@@ -15,21 +15,30 @@ import { GRID_COLS, GRID_EMPTY, GRID_ROWS, damageCell, type RemovalEvent } from 
 import { buildingCost } from '../economy.js';
 import { cdiv, type Vec3 } from '../shotPhysics.js';
 import { sandGold } from '../spells.js';
-import { BUILDING_TYPES, type Plane } from './faces.js';
+import { SHAPE_TRANSPORTER, TYPE_TRANSPORTER, airTargets, strikeAir, type AirHit } from './airTargets.js';
+import { BUILDING_TYPES, type Face, type Plane } from './faces.js';
+import { countDamage, countHit } from './tally.js';
 import { LAST_BLOCK, TILE_RESERVED, cellCentre, type LandedHit, type Sim, type SimCastle, type SimCell } from './state.js';
 
 /** A cell of a castle. */
 export interface CellRef { readonly owner: number; readonly cell: number }
 
+/** What a shot of its own passes: the building below the weapon, or the flying weapon itself (0x4fe164). */
+export type Under = { readonly owner: number; readonly cell?: number; readonly slot?: number };
+
 /** Bit 29 of a hit flag: a building was struck, and the rest is its id. */
 export const FLAG_BUILDING = 0x20000000;
-/** Id of a cell in the game's map: class 0x100000, owner in bits 16 and 17, cell index below. */
-const ID_CLASS = 0x100000;
+/** Id of a cell in the game's map: class 0x100000, owner in bits 16 and 17, cell index below. Class 0 is a flying weapon. */
+const ID_CLASS = 0x100000, CLASS_MASK = 0xf00000;
 const cellId = ({ owner, cell }: CellRef): number => ID_CLASS | (owner << 16) | cell;
 
 /** The building that a hit flag names. */
 export const struckCell = (flag: number): CellRef | undefined =>
-  ((flag & FLAG_BUILDING) !== 0 ? { owner: (flag >> 16) & 3, cell: flag & 0xffff } : undefined);
+  ((flag & FLAG_BUILDING) !== 0 && (flag & CLASS_MASK) === ID_CLASS ? { owner: (flag >> 16) & 3, cell: flag & 0xffff } : undefined);
+
+/** The flying target that a hit flag names (airTargets.ts). */
+export const struckAir = (flag: number): { owner: number; slot: number } | undefined =>
+  ((flag & FLAG_BUILDING) !== 0 && (flag & CLASS_MASK) === 0 ? { owner: (flag >> 16) & 3, slot: flag & 0xffff } : undefined);
 
 /** Height of a building per type 0..0x21, for the height of a square and the aim point of a blast: word 0 of the
  * 18-byte records at 0x518238. The faces of a few types are higher. */
@@ -82,8 +91,12 @@ export function enterMap(castle: SimCastle, index: number): void {
   const { tops } = castle;
   const cell = castle.cells[index]!;
   castle.mapOrder = [index, ...castle.mapOrder.filter((i) => i !== index && castle.cells[i] !== undefined)];
-  const top = BUILDING_TOP[cell.shape.type]!;
-  for (const s of squaresOf(cell.shape.type, ...cellCentre(cell))) tops[s] = Math.max(tops[s] ?? 0, top);
+  raiseSquaresAt(tops, cell.shape.type, ...cellCentre(cell));
+}
+
+/** Raises the height of the squares under a shape with its centre at (x, z). */
+export function raiseSquaresAt(tops: Record<number, number>, shape: number, x: number, z: number): void {
+  for (const s of squaresOf(shape, x, z)) tops[s] = Math.max(tops[s] ?? 0, BUILDING_TOP[shape]!);
 }
 
 export interface Placed extends CellRef { castle: SimCastle; building: SimCell; x: number; z: number }
@@ -140,32 +153,41 @@ const side = ([nx, ny, nz, d]: Plane, [x, y, z]: Vec3): number => (nx * x + ny *
 const distance2 = ([x, y, z]: Vec3, [u, v, w]: Vec3): number =>
   (Math.imul(x - u, x - u) + Math.imul(y - v, y - v) + Math.imul(z - w, z - w)) | 0;
 
+/** Moves the hit in `rec` to the nearest of the `faces` around `centre` that the step crosses. */
+function strikeFaces(rec: ShotRecord, { from, to }: WalkSegment, faces: readonly Face[], centre: Vec3, flag: number): void {
+  const local = (p: Vec3): Vec3 => [p[0] - centre[0], p[1] - centre[1], p[2] - centre[2]];
+  const a = local(from), b = local(to);
+  for (const { plane, edges } of faces) {
+    const before = side(plane, a) >> 14, after = side(plane, b) >> 14;
+    if ((before ^ after) >= 0) continue;
+    const cut = (i: 0 | 1 | 2): number => cdiv(Math.imul(before, to[i] - from[i]), before - after) + a[i];
+    const point: Vec3 = [cut(0), cut(1), cut(2)];
+    if (edges.some((edge) => side(edge, point) > 0)) continue;
+    const hit: Vec3 = [point[0] + centre[0], point[1] + centre[1], point[2] + centre[2]];
+    if (rec.flag !== 0 && distance2(rec.hit, from) <= distance2(hit, from)) continue;
+    rec.flag = flag;
+    rec.hit = [s16(hit[0]), s16(hit[1]), s16(hit[2])];
+  }
+}
+
 /**
  * Tests one step of a ball against the faces of the buildings on the square where the step starts, and moves the hit
  * in `rec` to the nearest one. `under` is the building below the weapon that fired: its own shots pass it.
  */
-export function strikeBuildings(sim: Sim, rec: ShotRecord, step: WalkSegment, under: CellRef): void {
+export function strikeBuildings(sim: Sim, rec: ShotRecord, step: WalkSegment, under: Under): void {
   const { from, to } = step;
   const faces = sim.inputs.shots.faces;
   const at = square(from[0], from[2]);
   const top = Math.max(0, ...sim.castles.map((c) => c.tops[at] ?? 0));
   if (faces === undefined || top === 0 || (from[1] <= step.fromSurface - top && to[1] <= step.toSurface - top)) return;
+  for (const { owner, slot, shape, turn, at: centre } of airTargets(sim)) {
+    if ((owner === under.owner && slot === under.slot) || !squaresOf(shape, centre[0], centre[2]).includes(at)) continue;
+    strikeFaces(rec, step, faces(shape, turn, 0xff), centre, FLAG_BUILDING | (owner << 16) | slot);
+  }
   for (const { owner, cell, castle, building, x, z } of buildingsOn(sim, at)) {
     if (building.shape.type >= BUILDING_TYPES || (owner === under.owner && cell === under.cell)) continue;
-    const centre: Vec3 = [x, castle.ground, z];
-    const local = (p: Vec3): Vec3 => [p[0] - centre[0], p[1] - centre[1], p[2] - centre[2]];
-    const a = local(from), b = local(to);
-    for (const { plane, edges } of faces(building.shape.type, building.shape.turn, building.durability)) {
-      const before = side(plane, a) >> 14, after = side(plane, b) >> 14;
-      if ((before ^ after) >= 0) continue;
-      const cut = (i: 0 | 1 | 2): number => cdiv(Math.imul(before, to[i] - from[i]), before - after) + a[i];
-      const point: Vec3 = [cut(0), cut(1), cut(2)];
-      if (edges.some((edge) => side(edge, point) > 0)) continue;
-      const hit: Vec3 = [point[0] + centre[0], point[1] + centre[1], point[2] + centre[2]];
-      if (rec.flag !== 0 && distance2(rec.hit, from) <= distance2(hit, from)) continue;
-      rec.flag = FLAG_BUILDING | cellId({ owner, cell });
-      rec.hit = [s16(hit[0]), s16(hit[1]), s16(hit[2])];
-    }
+    strikeFaces(rec, step, faces(building.shape.type, building.shape.turn, building.durability), [x, castle.ground, z],
+      FLAG_BUILDING | cellId({ owner, cell }));
   }
 }
 
@@ -174,6 +196,8 @@ export function strikeBuildings(sim: Sim, rec: ShotRecord, step: WalkSegment, un
 export interface ImpactResult {
   /** The building that the shot struck. */
   hit?: LandedHit;
+  /** The flying target that the shot struck. */
+  air?: AirHit;
   /** Buildings that the blast damaged. */
   blast: LandedHit[];
 }
@@ -185,6 +209,7 @@ function damageBuilding(
   const { cells } = sim.castles[owner]!;
   const before = cells[cell]!;
   const { x, z, size, durability } = before;
+  countDamage(sim, type, Math.min(damage, durability));
   removals.push(...damageCell(sim, owner, cell, damage, type));
   const removed = cells[cell] !== before;
   return { target: owner, type: before.type, x, z, size, damage: removed ? durability : durability - before.durability, removed, before: durability };
@@ -209,8 +234,18 @@ export function applyImpact(
   sim: Sim, flag: number, at: Vec3, hitType: number, removals: RemovalEvent[], shooter?: number,
 ): ImpactResult {
   const result: ImpactResult = { blast: [] };
+  const flying = struckAir(flag);
+  // It takes all of the hit: no blast, and the statistics do not count it (0x403fcf..0x404010).
+  if (flying) {
+    const { owner, slot } = flying;
+    const air = strikeAir(sim, owner, slot, hitType);
+    // Sound and speech treat a transporter as a weapon that is lost (0x403ffa).
+    if (air.removed && air.shape === SHAPE_TRANSPORTER) removals.push({ kind: 'weapon', owner, slot, type: TYPE_TRANSPORTER, left: sim.castles[owner]!.liveWeapons });
+    return { blast: [], air };
+  }
   const struck = struckCell(flag);
   if (struck) {
+    countHit(sim);
     const { type } = sim.castles[struck.owner]!.cells[struck.cell]!;
     sandShare(sim, shooter, struck.owner, type, directDamage(hitType));
     result.hit = damageBuilding(sim, struck, directDamage(hitType), type, removals);

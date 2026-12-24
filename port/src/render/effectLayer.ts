@@ -3,7 +3,7 @@
 // their texture flags is 0 (alpha) or 3 (add), not 4 (d3d_Dll 0x502a340).
 import type { BattleView } from './battleView.js';
 import { addsLight } from './effectFiles.js';
-import { CORNER, spriteRuns, type Run } from './effectMesh.js';
+import { CORNER, mergeAdding, spriteRuns, type Run } from './effectMesh.js';
 import { starSky, starsAt } from './stars.js';
 import type { TextureImage } from './texFile.js';
 
@@ -78,10 +78,15 @@ export class EffectLayer {
     }
   }
 
-  /** Runs without a picture are left out. Leaves WebGL as BattleView expects it. */
+  /**
+   * Runs without a picture are left out. BattleView draws the sky with blending, face culling and depth writes off, and
+   * leaves culling and depth writes on after a frame. Both are put back without asking WebGL: a query makes the page wait
+   * for the graphics card (P8.7d).
+   */
   draw(view: Float32Array, runs: readonly Run[], depth: Depth): void {
     const { gl } = this;
-    const shown = runs.filter((r) => r.corners.length > 0 && this.textures.has(r.picture));
+    const shown = mergeAdding(runs.filter((r) => r.corners.length > 0 && this.textures.has(r.picture)),
+      (picture) => this.textures.get(picture)!.adds);
     if (shown.length === 0) return;
     const data = new Float32Array(shown.reduce((sum, r) => sum + r.corners.length, 0));
     let to = 0;
@@ -94,7 +99,6 @@ export class EffectLayer {
     gl.bindVertexArray(this.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW);
-    const blend = gl.isEnabled(gl.BLEND), cull = gl.isEnabled(gl.CULL_FACE), writes = gl.getParameter(gl.DEPTH_WRITEMASK) as boolean;
     gl.enable(gl.BLEND);
     gl.disable(gl.CULL_FACE);
     gl.depthMask(false);
@@ -113,9 +117,11 @@ export class EffectLayer {
     }
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.disable(gl.POLYGON_OFFSET_FILL);
-    gl.depthMask(writes);
-    if (cull) gl.enable(gl.CULL_FACE);
-    if (!blend) gl.disable(gl.BLEND);
+    if (depth !== 'sky') {
+      gl.depthMask(true);
+      gl.enable(gl.CULL_FACE);
+    }
+    gl.disable(gl.BLEND);
     gl.bindVertexArray(null);
   }
 }
