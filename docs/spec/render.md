@@ -19,6 +19,9 @@ Evidence, addresses and commands: [P8.4f](../../notes/P8.4f-battle-view-3d.md) (
   light travels along (1, 1, 1).
 - A `.7do` model is a row of blocks, each ended by record 10; the header counts them. Record 22 replaces the texture
   corners of metal and gems by half of the normal (mirror texture).
+- A `.6do` model stores positions and normals in groups of four (4 x, 4 y, 4 z), padded with zeros; the header holds the
+  real vertex count. The 7 models with normals are lit on all faces, the other 126 on none
+  ([P2.4n](../../notes/P2.4n-chunk-draw-path.md)).
 - Castles: the same frame as in [levels.md](levels.md); ground height is that of the start cell; a weapon on a wall or
   tower stands at the height from the table at 0x534f18.
 - Trees: 666 of each of three kinds, set by the density table `LevelNN.tre`, as pictures that face the viewer
