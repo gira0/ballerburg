@@ -155,7 +155,8 @@ const server = http.createServer((req, res) => {
   assert.equal(holders[0].length, 0, 'a HotSeat match sets no single player record');
   // When the side on turn is beaten nobody has won (P7.7), so no record is set.
   assert.deepEqual([...new Set(holders[1])].sort(), / has won\.$/.test(end.result) ? ['Ada', 'Bo'] : []);
-  assert.ok(end.fired.every((n) => n > 0), 'both sides have fired');
+  // The second player shoots first here and can win at once; the first one shoots in the turn after that.
+  assert.ok(end.fired[1] > 0 && (end.sides.length < 2 || end.fired[0] > 0), `who had a turn has fired: ${JSON.stringify(end)}`);
   end.sides.forEach((side, i) => assert.equal(side, i % 2, 'the sides alternate'));
   assert.match(await page.textContent('#score'), /Ada.*Bo|Bo.*Ada/s);
   s = await look();
