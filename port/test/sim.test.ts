@@ -234,3 +234,23 @@ test('orders with wrong fields are refused and change nothing', () => {
   assert.equal(giveOrder(sim, 5, { k: 'fire', slot: 0 }), 'lost');
   assert.equal(hashSim(sim), before);
 });
+
+test('an order sets from which damage on and down to how much gold the Steinmetz repairs by himself', () => {
+  const MASON = 20;
+  const after = (threshold: number, keep: number): number => {
+    const sim = match({ setup: { pieces: [...PIECES, [MASON, 8, 4]] } });
+    const palace = cellOf(sim, TYPE_PALACE);
+    palace.durability -= 40; // a fifth
+    assert.equal(giveOrder(sim, 0, { k: 'autoRepair', threshold, keep }), undefined);
+    run(sim, 400);
+    return palace.durability;
+  };
+  const full = fullDurability(TYPE_PALACE);
+  assert.equal(after(100, 5), full);
+  assert.equal(after(80, 5), full);
+  assert.equal(after(75, 5), full - 40, 'less than 25 percent of damage');
+  assert.equal(after(100, 20), full - 40, 'the castle has less than 2000 gold');
+  for (const [threshold, keep] of [[101, 5], [-5, 5], [52, 5], [100, 100], [100, -1]]) {
+    assert.equal(giveOrder(match(), 0, { k: 'autoRepair', threshold, keep }), 'malformed');
+  }
+});

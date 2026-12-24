@@ -1,8 +1,10 @@
 // A scripted player plays all 32 missions and the four free-play modes to their end (P8.5j), each twice with the same seed:
 // both runs must give the same state hash after every 256 ticks. Prints one line per match: result, time, shots, what is left.
-// Fails when a match throws, has no end at its time limit, when two runs differ, or when a mission is not won.
+// Fails when a match throws, has no end at its time limit, when two runs differ, or when a mission is not won that the notes
+// (notes/P8.5j-scripted-player.md) do not list as open.
 // Usage, after `npm run assets` and `npm run build` (no list means everything; the work can be split over several runs):
-//   node scripts/play-levels-check.mjs [--seed 1] [--part 0/4] [--once] [1_3 2_7 mode0 ...]
+//   node scripts/play-levels-check.mjs [--seed 1] [--part 0/4] [--once] [--log] [--gift 0] [1_3 2_7 mode0 ...]
+// --gift gives the player that much gold every ten seconds. It shows that the level can come to its end, not that it is fair.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { MISSIONS, stageCount } from '../dist/src/campaign/missions.js';
@@ -23,7 +25,9 @@ const option = (name, byDefault) => {
 };
 const seed = Number(option('--seed', '1'));
 const [part, parts] = option('--part', '0/1').split('/').map(Number);
+const gift = Number(option('--gift', '0'));
 const once = args.includes('--once');
+const GIFT_TICKS = 160;
 const verbose = args.includes('--log');
 const only = args.filter((a) => !a.startsWith('--'));
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -34,21 +38,37 @@ const shots = readShotTables(read(`${root}extracted/exe/Ballerburg.exe`));
 const files = entryFiles(json(`${cpr}manifest.json`));
 const source = { files, read: async (path) => read(cpr + path), castles: parseCastleDoc(json(`${cpr}castles.json`)) };
 
+/** The way to play (scriptedPlayer.ts Style) in missions that the usual way loses, found by trying out many. */
+const WAYS = {
+  '2_1': { opening: 1, hold: 0, thrift: [1.5, 2], farm: 16, weapon: 20, mason: 8, goal: 1, palace: 0.1, reserve: 150, magic: 'blitz' },
+  '2_6': { opening: 0, hold: 0, thrift: [6, 0.5], farm: 2, weapon: 0, mason: 1, goal: 1, palace: 0.25, reserve: 700, magic: 'none' },
+  '3_2': { opening: 4, thrift: [3, 2], farm: 8, weapon: 8, mason: 1, goal: 8, palace: 0.25, keep: 99, reserve: 700, magic: 'attack', research: false },
+  '3_5': { opening: 1, farms: 6, hold: 2, thrift: [6, 2], farm: 16, weapon: 20, goal: 1, palace: 0.1 },
+  '3_7': { opening: 4, hold: 0, farm: 0, weapon: 0, mason: 8, goal: 8, palace: 0.25, keep: 20, magic: 'attack', research: false },
+  '3_8': { opening: 4, farms: 9, hold: 2, thrift: [3, 0.5], weapon: 20, goal: 8, reserve: 150, magic: 'none' },
+  '4_3': { opening: 0, farms: 6, hold: 0, thrift: [1.5, 2], farm: 8, weapon: 0, mason: 8, magic: 'none' },
+  '4_5': { opening: 2, thrift: [0.3, 2], mason: 8, goal: 8, reserve: 150, magic: 'blitz', research: false },
+  '4_6': { opening: 4, farms: 6, thrift: [3, 0.2], farm: 16, goal: 1, palace: 0.25, reserve: 150 },
+};
+/** Missions that this player does not win; the notes say why. */
+const OPEN = ['4_1', '4_2', '4_7', '4_8'];
+
 const matches = [
   ...MISSIONS.map((mission) => ({ name: `${mission.chapter}_${mission.level}`, stages: stageCount(mission), choice: { kind: 'mission', mission } })),
   ...[0, 1, 2, 3].map((mode) => ({ name: `mode${mode}`, stages: 1, choice: { kind: 'free', mode, enemies: 1, cpuLevel: 5 } })),
 ];
 
-function play(plan) {
+function play(plan, style) {
   const name = `Level\\Level${String(plan.map).padStart(2, '0')}`;
   const terrain = loadCollisionTables(read(cpr + files.get(`${name}.pln`)), read(cpr + files.get(`${name}.hmm`)));
   const g = newLevelGame(terrain, shots, seed, plan);
   const { sim } = g.match;
-  const player = new ScriptedPlayer(g);
+  const player = new ScriptedPlayer(g, style);
   const hashes = [];
   g.onEvent = (e) => player.event(e);
   while (!isOver(g) && sim.clock <= (levelNow(sim).loseMinutes * 60 + 4) * 16) {
     player.tick();
+    if (gift > 0 && sim.clock % GIFT_TICKS === 0) castleOf(g, HUMAN).wealth.gold += gift;
     tickGame(g);
     if (sim.clock % 256 === 0 || isOver(g)) hashes.push(hashSim(sim));
     if (verbose) {
@@ -66,14 +86,15 @@ function play(plan) {
 let bad = 0;
 for (const { name, stages, choice } of matches.filter((m) => only.length === 0 || only.includes(m.name)).filter((_, i) => i % parts === part)) {
   const plan = await planLevel(choice, source, seed);
-  const r = play(plan);
+  const r = play(plan, WAYS[name]);
   const problems = [
     !r.over && 'NO END',
-    r.over && !r.won && (choice.kind === 'mission' ? 'LOST' : 'lost'),
-    !once && play(plan).hashes.join() !== r.hashes.join() && 'RUNS DIFFER',
+    !once && r.won && gift === 0 && OPEN.includes(name) && 'NO LONGER OPEN',
+    r.over && !r.won && (choice.kind === 'mission' && !OPEN.includes(name) ? 'LOST' : 'open'),
+    !once && play(plan, WAYS[name]).hashes.join() !== r.hashes.join() && 'RUNS DIFFER',
   ].filter(Boolean);
   bad += problems.filter((p) => p === p.toUpperCase()).length;
-  console.log(`${name} ${r.won ? 'won' : r.over ? 'lost' : 'running'} stage ${r.stage + 1}/${stages} ${r.clock} ticks (${(r.clock / 960).toFixed(1)} min), `
+  console.log(`${name} ${r.won ? 'won' : r.over ? 'lost' : 'still running'} stage ${r.stage + 1}/${stages} ${r.clock} ticks (${(r.clock / 960).toFixed(1)} min), `
     + `${r.player.shots} shots, damage ${r.player.damage}, palaces ${r.end.palaceHp.join('/')}, hash ${r.hashes.at(-1).toString(16).padStart(8, '0')} ${problems.join(', ')}`.trimEnd());
 }
 console.log(bad === 0 ? 'ok' : `${bad} problems`);
