@@ -62,7 +62,8 @@ All rules here are ported (`port/src/cpuPlanner.ts`) and equal the original func
   in `tools_src/golden/ai_stats.json` ([P7.3b](../../notes/P7.3b-terrain-seeds-ai-stats.md)).
 
 ## Unverified or open
-- The doubled blast damage to the palace at alarm level 2 and the planner's period are ported from the disassembly only.
+- The planner's period is ported from the disassembly only. The alarm level and the doubled blast damage were seen in play
+  ([P4.20d](../../notes/P4.20d-alarm-level-runtime.md)).
 - The time gate (side byte times 60 against tick >> 4) has no unit confirmed at runtime.
 - Why the landing shift of the port is smaller than the game's (P8.3mf), and the source of the steep shots in the statistics.
 - Levels 2 to 4 and 6 to 9 have no statistics.

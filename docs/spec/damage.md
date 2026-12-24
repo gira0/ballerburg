@@ -10,7 +10,7 @@
   reduced; otherwise the cell goes to the removal path, 0x405c20
   ([P4.4b](../../notes/P4.4b-castle-cell-damage-path.md)).
 - Blast damage (byte `[0x5356f8 + 10*t]`, falls with distance) to the palace of a CPU castle at alarm level 2 is doubled (0x404385), before the
-  shield halves it ([P1.10](../../notes/P1.10-open-functions.md), section 2; not checked in play, not ported).
+  shield halves it ([P1.10](../../notes/P1.10-open-functions.md), section 2; seen in play, [P4.20d](../../notes/P4.20d-alarm-level-runtime.md)).
 - Timed area damage (0x405670) is the byte `[0x535190 + cell type]`, one less with player flag 0x40, and reaches
   castle cells only ([P4.4b](../../notes/P4.4b-castle-cell-damage-path.md)).
 - Area damage per cell type is the full 64-byte table at 0x535190; the reduction applies only to values above 1
