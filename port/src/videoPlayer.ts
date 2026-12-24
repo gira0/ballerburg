@@ -1,4 +1,5 @@
 // Plays one clip over the whole page (P8.4g). Skip with the button, a click on the picture, Escape, Enter or Space.
+// A film is heard at its own level: none of the three volumes of the options acts on it, as in the original (P8.5ib).
 
 import { findClip } from './videos.js';
 

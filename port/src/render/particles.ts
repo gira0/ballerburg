@@ -30,8 +30,9 @@ export interface Particle extends Sprite {
   ax: number;
   ay: number;
   az: number;
-  /** Growth of both half sizes. */
+  /** Growth of both half sizes, or of the width alone where `growH` gives that of the height. */
   grow: number;
+  growH?: number;
   dr: number;
   dg: number;
   db: number;
@@ -66,7 +67,7 @@ export class Particles {
       p.y += p.vy;
       p.z += p.vz + wind[1] * drift;
       p.w += p.grow;
-      p.h += p.grow;
+      p.h += p.growH ?? p.grow;
       p.r = (p.r + p.dr) & 0xff;
       p.g = (p.g + p.dg) & 0xff;
       p.b = (p.b + p.db) & 0xff;

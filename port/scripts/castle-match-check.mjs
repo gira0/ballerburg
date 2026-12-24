@@ -4,7 +4,7 @@
 // every loaded weapon at the enemy palace; a player without a weapon buys one. Prints counts only.
 // Then the same for half an hour in which nobody can win: a palace never falls below half, and the player fires one weapon
 // a minute. In that time the computer must shoot, buy, build and repair on every level (P8.3qa), and research on most: on
-// three levels its gold goes into repairs for the whole time. Both castles start with more people here, because a poor
+// some levels its gold goes into repairs for the whole time. It must cast spells on some. Both castles start with more people here, because a poor
 // castle only saves for its next shot.
 // Last, a short match with wind has to give the same hashes twice, other ones than without wind. The player aims once per
 // weapon and does not allow for wind, so the other matches are calm.
@@ -29,6 +29,8 @@ const SIEGE_PAUSE = 60 / TICK_SECONDS;
 const TYPE_PALACE = 0x1d;
 const PALACE_FLOOR = 100;
 const SIEGE_PEOPLE = 100;
+/** What a computer castle does not get to in half an hour on every level. */
+const RARE = ['research', 'learnt', 'casts'];
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const cpr = `${root}extracted_out/port/cpr/`;
 const read = (path) => new Uint8Array(readFileSync(path));
@@ -42,13 +44,15 @@ function play(terrain, level, { siege = false, wind, ticks = siege ? SIEGE_TICKS
   const start = status(g);
   const aims = new Map();
   const hashes = [];
-  const did = { shots: 0, buys: 0, builds: 0, repairs: 0, research: 0 };
+  const did = { shots: 0, buys: 0, builds: 0, repairs: 0, research: 0, learnt: 0, casts: 0 };
   g.onEvent = (e) => {
     if (e.side !== CPU) return;
     if (e.kind === 'launch') did.shots += 1;
     if (e.kind === 'built') did[e.type >= FIRST_WEAPON ? 'buys' : 'builds'] += 1;
     if (e.kind === 'repaired') did.repairs += 1;
     if (e.kind === 'researched') did.research += 1;
+    if (e.kind === 'magic' && e.what === 'learnt') did.learnt += 1;
+    if (e.kind === 'magic' && e.what === 'cast') did.casts += 1;
   };
   const { castles } = g.match.sim;
   if (siege) for (const { wealth } of castles) wealth.people = SIEGE_PEOPLE;
@@ -76,7 +80,7 @@ function play(terrain, level, { siege = false, wind, ticks = siege ? SIEGE_TICKS
 }
 
 let bad = 0;
-const researching = [], withoutResearch = [];
+const researching = [], withoutResearch = [], casting = [], withoutSpell = [];
 for (const { level, record } of doc.levels.filter((_, i) => i % parts === part)) {
   const name = `Level\\Level${String(level).padStart(2, '0')}`;
   const terrain = loadCollisionTables(read(files.get(`${name}.pln`)), read(files.get(`${name}.hmm`)));
@@ -85,10 +89,11 @@ for (const { level, record } of doc.levels.filter((_, i) => i % parts === part))
     const problems = [
       play(terrain, level, { siege }).hashes.join() !== hashes.join() && 'RUNS DIFFER',
       siege && end.over && 'OVER',
-      siege && Object.entries(did).some(([kind, n]) => n === 0 && kind !== 'research') && 'COMPUTER IDLE',
+      siege && Object.entries(did).some(([kind, n]) => n === 0 && !RARE.includes(kind)) && 'COMPUTER IDLE',
     ].filter(Boolean);
     bad += problems.length;
     if (siege) (did.research > 0 ? researching : withoutResearch).push(level);
+    if (siege) (did.casts > 0 ? casting : withoutSpell).push(level);
     console.log(`level ${level} ${siege ? 'siege' : 'match'} (${record ?? 'default'}): `
       + `buildings ${start.cellsAlive.join('/')} -> ${end.cellsAlive.join('/')}, `
       + `weapons ${start.weapons.join('/')} -> ${end.weapons.join('/')}, player's shots ${end.fired[0]}, `
@@ -106,6 +111,11 @@ if (researching.length <= withoutResearch.length) {
   bad += 1;
   console.log('NO RESEARCH ON MOST LEVELS');
 }
+if (casting.length === 0) {
+  bad += 1;
+  console.log('NO SPELLS ON ANY LEVEL');
+}
+if (withoutSpell.length > 0) console.log(`no spell in half an hour on level ${withoutSpell.join(', ')}`);
 if (withoutResearch.length > 0) console.log(`no research in half an hour on level ${withoutResearch.join(', ')}`);
 console.log(bad === 0 ? 'all levels ok: every run gave the same hashes twice' : `${bad} problems`);
 process.exit(bad === 0 ? 0 : 1);

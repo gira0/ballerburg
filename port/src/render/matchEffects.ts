@@ -8,7 +8,6 @@ import type { Vec3 } from '../shotPhysics.js';
 import { shotClass } from '../spells.js';
 import { castleBox } from '../sim/cpuState.js';
 import type { Fire } from '../sim/fires.js';
-import { BLAST_RADIUS } from '../sim/impacts.js';
 import { cellCentre, isBall, type BallRecord, type Sim, type SimCastle, type SimEvent, type SimWeapon } from '../sim/state.js';
 import { windAt } from '../sim/wind.js';
 import { buildingSmoke, smokes, weaponSmoke } from './castleSmoke.js';
@@ -18,10 +17,15 @@ import { damageStage, durabilityShare } from './damageLooks.js';
 import type { FlashModel } from './effectFiles.js';
 import { FLAME, FLAME_PICTURES, Flames, Particles, type Sprite } from './particles.js';
 import { isOver, playedSprites, type Playing, type RecordedEffect } from './recordedEffects.js';
+import { SpellClouds } from './spellClouds.js';
 import { ballModel, fireFlames, fireSmoke, hasLava, impactOf, trailParticles, type Struck } from './shotEffects.js';
 import { WORLD_PER_UNIT } from './terrainMesh.js';
 
 const FIRST_WEAPON = 0x22;
+/** Half side of the crater and reach of the fire on trees per hit type, world units: word at 0x5356f2 + 10 * type (0x40ad8e). */
+export const SCORCH_RADIUS = [
+  450, 600, 700, 512, 600, 0, 0, 0, 0, 0, 300, 300, 600, 600, 100, 1200, 600, 120, 1536, 0, 1536, 900, 1536, 1536, 1152,
+] as const;
 /** Types from here on are the ground under weapons and carry no smoke of their own. */
 const PLATFORMS = 0x1e;
 
@@ -48,6 +52,8 @@ export interface EffectSource {
   /** Models of a weapon as it stands now, and the ticks since its last shot (CastlePainter). */
   weaponModels(side: number, w: SimWeapon): readonly PlacedModel[];
   sinceShot(side: number, w: SimWeapon): number | undefined;
+  /** Told where a hit leaves a crater: trees burn there too (MatchNature.scorch). */
+  scorch?(type: number, x: number, z: number, radius: number): void;
 }
 
 export class MatchEffects {
@@ -60,9 +66,11 @@ export class MatchEffects {
   private readonly flights = new Map<BallRecord, Flight>();
   private playing: Playing[] = [];
   private flashes: Flash[] = [];
+  private readonly clouds: SpellClouds;
 
   constructor(private readonly sim: Sim, private readonly source: EffectSource) {
     this.craters = new Craters(sim.inputs.terrain);
+    this.clouds = new SpellClouds(sim);
   }
 
   private readonly rand = (): number => this.rng.next();
@@ -85,6 +93,7 @@ export class MatchEffects {
     this.follow();
     this.burn();
     for (const castle of sim.castles) this.smokeOver(castle);
+    for (const p of this.clouds.tick(this.rand)) this.particles.add(p);
   }
 
   private follow(): void {
@@ -130,6 +139,7 @@ export class MatchEffects {
   }
 
   event(e: SimEvent): void {
+    this.clouds.event(e);
     if (e.kind === 'explosion') this.strike(e.type, 'ground', e.at);
     if (e.kind !== 'landed' || e.end === 'left') return;
     const type = e.type - FIRST_WEAPON;
@@ -146,8 +156,10 @@ export class MatchEffects {
     const { effects, flash } = impactOf(type, struck);
     for (const effect of effects) this.playing.push({ ...effect, x, y, z, turn: (this.rand() / 0x8000) * 2 * Math.PI, since: clock });
     if (flash) this.flashes.push({ model: 'explosion', since: clock, x, y, z, tilt: 0, yaw: 0 });
-    const radius = BLAST_RADIUS[type] ?? 0;
-    if (burns && radius > 0) this.craters.add(at[0], at[2], radius, clock);
+    const radius = SCORCH_RADIUS[type] ?? 0;
+    if (!burns || radius === 0) return;
+    this.craters.add(at[0], at[2], radius, clock);
+    this.source.scorch?.(type, at[0], at[2], radius);
   }
 
   /** The shot shows on the shield it met, turned outwards from the middle of the castle. */
