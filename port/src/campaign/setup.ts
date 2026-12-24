@@ -9,14 +9,16 @@ import { START_TAX } from '../sim/economy.js';
 import type { CastleSetup, SimRules } from '../sim/state.js';
 import { isWeapon } from '../sim/tables.js';
 import { allowance, moneyFactor, msvcRand, plateauIndex, plateauWords, thinPlateau, type Mode, type Slot } from './freePlay.js';
-import { FREE_CHAPTER } from './goals.js';
+import { FREE_CHAPTER, TUTORIAL_CHAPTER } from './goals.js';
 import { NO_PLATEAU, PALACE_BIT, SIDES, parseLevelRecord, type LevelRecord } from './levelRecord.js';
-import { stageCount, type Mission } from './missions.js';
+import { recordName, stageCount, type Mission } from './missions.js';
 import { freeRecordFile, missionFiles, plateauFile } from './userRecords.js';
 
 /** What the player chose in the menu. */
 export type Choice =
   | { readonly kind: 'mission'; readonly mission: Mission }
+  /** Tutorial 1..3 (tutorial.ts). */
+  | { readonly kind: 'tutorial'; readonly tutorial: number }
   | {
     readonly kind: 'free'; readonly mode: Mode;
     /** 1..3 computer castles, all of one team. */
@@ -102,6 +104,19 @@ async function planMission(choice: Extract<Choice, { kind: 'mission' }>, source:
   if (paths === null) throw new Error(`The level records of mission ${chapter}.${level} are not in the folder.`);
   const records = await Promise.all(paths.map(async (p) => parseLevelRecord(await source.read(p))));
   if (records.length !== stageCount(choice.mission)) throw new Error('a stage is missing');
+  return planRecords(choice, source, chapter, level, records);
+}
+
+/** The game sets up a tutorial like a mission, from the one record Lv6_<tutorial>_1 (0x40dac8). */
+async function planTutorial(choice: Extract<Choice, { kind: 'tutorial' }>, source: LevelSource): Promise<LevelPlan> {
+  const path = source.files.get(recordName(TUTORIAL_CHAPTER, choice.tutorial, 1));
+  if (path === undefined) throw new Error('The level record of this tutorial is not in the folder.');
+  return planRecords(choice, source, TUTORIAL_CHAPTER, choice.tutorial, [parseLevelRecord(await source.read(path))]);
+}
+
+async function planRecords(
+  choice: Choice, source: LevelSource, chapter: number, level: number, records: readonly LevelRecord[],
+): Promise<LevelPlan> {
   const first = records[0]!;
   const castles = await Promise.all(withHumanFirst(first.human, first.present).map(async (side) => setupOf(
     first, side, startOf(source.castles, first.map, side), listed(await plateau(source, first.plateau[side]!)),
@@ -206,13 +221,15 @@ async function planFree(choice: Extract<Choice, { kind: 'free' }>, source: Level
 
 /** Reads the user's files of the chosen level and sets up its match. `seed` decides the draws of the free play. */
 export const planLevel = (choice: Choice, source: LevelSource, seed: number): Promise<LevelPlan> =>
-  (choice.kind === 'mission' ? planMission(choice, source) : planFree(choice, source, seed));
+  (choice.kind === 'mission' ? planMission(choice, source)
+    : choice.kind === 'tutorial' ? planTutorial(choice, source) : planFree(choice, source, seed));
 
 // ---- the choice in a link ----
 
 /** Query of the battle page for a choice, for example `mission=1_3` or `mode=2&enemies=3&cpu=5`. */
 export function choiceQuery(c: Choice): string {
   if (c.kind === 'mission') return `mission=${c.mission.chapter}_${c.mission.level}`;
+  if (c.kind === 'tutorial') return `tutorial=${c.tutorial}`;
   const q = new URLSearchParams({ mode: String(c.mode), enemies: String(c.enemies), cpu: String(c.cpuLevel) });
   if (c.map !== undefined) q.set('map', String(c.map));
   if (c.queen !== undefined) q.set('queen', String(c.queen));
@@ -224,6 +241,8 @@ export function parseChoice(search: string): Choice | undefined {
   const q = new URLSearchParams(search);
   const mission = /^([1-4])_([1-8])$/.exec(q.get('mission') ?? '');
   if (mission) return { kind: 'mission', mission: { chapter: Number(mission[1]), level: Number(mission[2]) } };
+  const tutorial = /^[1-3]$/.exec(q.get('tutorial') ?? '');
+  if (tutorial) return { kind: 'tutorial', tutorial: Number(tutorial[0]) };
   const within = (name: string, low: number, high: number): number | undefined => {
     const text = q.get(name) ?? '';
     const n = Number(text);

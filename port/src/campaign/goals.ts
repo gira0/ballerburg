@@ -8,6 +8,8 @@ import { BUILDING_BITS, FIRST_BUILDING, SIDES, type LevelRecord } from './levelR
 export const WALD2_RESEARCH_BIT = 0x400;
 /** Chapter of the free-play records, Lv8_*. */
 export const FREE_CHAPTER = 8;
+/** Mode byte 6 of the game (0x2378c75): the tutorials, records Lv6_<tutorial>_1. */
+export const TUTORIAL_CHAPTER = 6;
 
 export interface SideState {
   /** The palace (type 0x1d) stands. */
