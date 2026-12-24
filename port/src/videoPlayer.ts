@@ -1,5 +1,7 @@
 // Plays one clip over the whole page (P8.4g). Skip with the button, a click on the picture, Escape, Enter or Space.
 
+import { effectGain } from './sounds.js';
+import { settings } from './settings.js';
 import { findClip } from './videos.js';
 
 export type Played = 'ended' | 'skipped' | 'missing' | 'failed';
@@ -12,6 +14,11 @@ export interface PageVideos {
 /** `input` is the folder input for the converted clips; its files are read at the time of each call. */
 export function mountVideos(input: HTMLInputElement): PageVideos {
   let queue: Promise<unknown> = Promise.resolve(); // one clip after the other
+  let playing: HTMLVideoElement | null = null;
+
+  // A film is heard at the effect volume of the options page (P8.5i), also when that changes during the film.
+  const level = (video: HTMLVideoElement, step: number): void => { video.volume = effectGain(step); };
+  settings.follow((s) => { if (playing) level(playing, s.effects); });
 
   function show(file: File): Promise<Played> {
     return new Promise((done) => {
@@ -38,6 +45,7 @@ export function mountVideos(input: HTMLInputElement): PageVideos {
         over = true;
         window.removeEventListener('keydown', key, true);
         video.pause();
+        if (playing === video) playing = null;
         box.remove();
         URL.revokeObjectURL(url);
         done(how);
@@ -54,6 +62,8 @@ export function mountVideos(input: HTMLInputElement): PageVideos {
       video.addEventListener('ended', () => end('ended'));
       video.addEventListener('error', () => end('failed'));
 
+      level(video, settings.current.effects);
+      playing = video;
       video.src = url;
       box.append(video, skip);
       document.body.append(box);
