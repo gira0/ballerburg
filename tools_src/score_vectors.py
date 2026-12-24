@@ -180,7 +180,7 @@ def main(argv):
     return 0
 
 
-COUNTS = (176, 1936, 9, 464, 0)
+COUNTS = (176, 1936, 9, 464)
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))
