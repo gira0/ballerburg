@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**466 / 527 tasks done (88%)** `███████████████████████████░░░`
+**468 / 527 tasks done (88%)** `███████████████████████████░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -17,11 +17,11 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | P1 Static inventory | `███████████████████░` | 77/82 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `███████████████████░` | 61/63 |
 | P3 Program structure | `███████████████████░` | 28/29 |
-| P4 Game logic | `██████████████████░░` | 119/135 |
+| P4 Game logic | `██████████████████░░` | 120/135 |
 | P5 UI & content | `████████████████████` | 27/27 |
 | P6 Networking & side programs | `████████████████░░░░` | 18/22 |
 | P7 Dynamic verification | `████████████████████` | 11/11 |
-| P8 Port | `████████████████░░░░` | 120/153 |
+| P8 Port | `████████████████░░░░` | 121/153 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -316,7 +316,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P4.13` Freie Spiel modes Action, Schnellspiel, Taktik, Strategie, Frei: weapon sets, build and magic rules, win conditions
 - ✅ `P4.13a` Freie Spiel modes: win conditions per mode, Frei index, allowance meaning
 - ✅ `P4.13b` Freie Spiel: name the destroy-queue owner (0x23a431c) and the 0xc4 event; confirm winner side
-- 🟥 `P4.13c` Freie Spiel: runtime check of 0xc4 winner side and the state-0x11 writer
+- ✅ `P4.13c` Freie Spiel: runtime check of 0xc4 winner side and the state-0x11 writer
 - ✅ `P4.14` Research effects: what each Universalgenie research (weapon, Mauerausbau, Zielgenauigkeit, Splitterschutz, Feuerschutz) changes
 - ✅ `P4.14a` Research follow-ups: Mauerausbau wall upgrade table, weapon-count counters, aim function name
 - ⬜ `P4.14b` Trace Mauerausbau existing-wall handling and WEAPON_REMOVED start value at runtime
@@ -497,7 +497,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.3mc` Port shot inputs from the measured shots: power limit above 60, start height per weapon type, gravity per player, elevation 242 for type 47
 - ✅ `P8.3md` Port the CPU aim routine FUN_00422960 (power from distance, error by level, correction from the last impact) in place of the fitted noise and the vertical lob
 - ✅ `P8.3me` Port the spread of each ball at launch (0x407dbd: base spread 0x5352b2, halved by Zielgenauigkeit) and the balls per salvo (0x5351ee) for both sides
-- ⬜ `P8.3mf` Capture CPU target cells and aim corrections per salvo to explain why the port's landing shift is below the game's band
+- ✅ `P8.3mf` Capture CPU target cells and aim corrections per salvo to explain why the port's landing shift is below the game's band
 - ✅ `P8.3n` Port: Freie Spiel mode gates (Action, Schnellspiel, Taktik, Strategie) in match.ts, with a test per gate
 - ⬜ `P8.3na` Runtime check: Action win rule, Schnell weapon factor on Taktik/Strategie, allowance 0x25/0x29 meaning
 - ✅ `P8.3nb` Port: Freies Spiel start castles, Action weapon win rule, gold and income factor, score par time (notes/P4.13-mode-start-sets.md)
