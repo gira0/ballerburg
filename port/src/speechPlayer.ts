@@ -5,14 +5,12 @@
 import { relativeKey } from './assetFolder.js';
 import { TUTORIAL_CHAPTER } from './campaign/goals.js';
 import { HUMAN, type Game } from './play.js';
+import { settings } from './settings.js';
 import { VOLUME_STEPS, effectGain } from './sounds.js';
 import { MatchSpeech } from './speechMatch.js';
 import {
   ACTION_COMMENT_LEVEL, MAX_COMMENT_LEVEL, SpeechGate, readSpeechTables, type SpeechEvent, type SpeechTables,
 } from './speech.js';
-
-/** Placeholder: slider position at the start, as for the other volumes. */
-const START_VOLUME = 4;
 
 export interface PageSpeech {
   /** Follows the match through its `onEvent` and `onTick`. */
@@ -37,8 +35,8 @@ export function mountSpeech(
 
   const box = document.createElement('div');
   box.innerHTML = `
-    <label>Speech <input type="range" data-speech="volume" min="0" max="${VOLUME_STEPS}" step="1" value="${START_VOLUME}"></label>
-    <label>Comments <input type="range" data-speech="level" min="0" max="${MAX_COMMENT_LEVEL}" step="1" value="${MAX_COMMENT_LEVEL}"></label>
+    <label>Speech <input type="range" data-speech="volume" min="0" max="${VOLUME_STEPS}" step="1"></label>
+    <label>Comments <input type="range" data-speech="level" min="0" max="${MAX_COMMENT_LEVEL}" step="1"></label>
     <span data-speech="status"></span>`;
   panel.append(box);
   const part = <T extends HTMLElement>(name: string): T => box.querySelector<T>(`[data-speech="${name}"]`)!;
@@ -55,9 +53,13 @@ export function mountSpeech(
     release();
   }
 
-  const setVolume = (): void => { voice.volume = effectGain(Number(volume.value)); };
-  volume.addEventListener('input', setVolume);
-  setVolume();
+  volume.addEventListener('input', () => settings.update({ speech: Number(volume.value) }));
+  level.addEventListener('input', () => settings.update({ comments: Number(level.value) }));
+  settings.follow((s) => {
+    volume.value = String(s.speech);
+    level.value = String(s.comments);
+    voice.volume = effectGain(s.speech);
+  });
 
   function newGate(): void {
     gate = tables && new SpeechGate(tables, () => Math.floor(Math.random() * 0x8000));

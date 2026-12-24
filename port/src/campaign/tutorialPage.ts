@@ -24,7 +24,7 @@ const HERE: readonly (readonly string[])[] = [
     'Turn the picture until you look at the enemy castle: drag it, or press Enemy. Without the 3D picture, aim at the castle.',
     'Click one of your buildings, and click the small map.',
     'Click one of your weapons, or choose it in the weapon list.',
-    'Click the enemy windmill, or turn the weapon with the arrow keys.',
+    'Click the enemy windmill, or turn the weapon with its turn keys.',
     'Press Fire, then Enemy above the picture.',
     'Fire at the windmill until it falls.',
     'Choose your other weapon.',

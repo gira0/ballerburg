@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ELEVATION_MAX, POWER_MAX, POWER_MIN } from '../src/aim.js';
-import { AIM_KEYS, HOLD_DELAY, HOLD_FAST, HOLD_INTERVAL, HOLD_SLOW_STEPS, HoldRepeat, clickFires, stepAim } from '../src/touch.js';
+import { HOLD_DELAY, HOLD_FAST, HOLD_INTERVAL, HOLD_SLOW_STEPS, HoldRepeat, clickFires, stepAim } from '../src/touch.js';
 
 /** Fake clock: runs due timers in order. */
 class Clock {
@@ -39,7 +39,6 @@ test('aim steps change one value, wrap the heading and clamp the rest', () => {
   assert.equal(stepAim({ ...aim, elevation: 0 }, 'down').elevation, 0);
   assert.equal(stepAim({ ...aim, power: POWER_MAX }, 'stronger').power, POWER_MAX);
   assert.equal(stepAim({ ...aim, power: POWER_MIN }, 'weaker').power, POWER_MIN);
-  assert.equal(new Set(Object.values(AIM_KEYS)).size, 6, 'every step has a key');
 });
 
 test('a held button steps at once, repeats after the delay and stops on release', () => {
