@@ -182,7 +182,7 @@ function startBall(sim: Sim, a: BallRecord): void {
 function findStruck(sim: Sim, owner: number, from: Vec3, to: Vec3): { target: number; cell: number; at: Vec3 } | undefined {
   const [x0, y0, z0] = from, [x1, y1, z1] = to;
   const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
-  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / SAMPLE));
+  const steps = Math.max(1, Math.ceil(Math.sqrt(dx * dx + dz * dz) / SAMPLE));
   for (let s = 1; s <= steps; s++) {
     const x = x0 + cdiv(dx * s, steps), y = y0 + cdiv(dy * s, steps), z = z0 + cdiv(dz * s, steps);
     for (const [target, castle] of sim.castles.entries()) {
