@@ -33,6 +33,9 @@ Evidence: [notes/P5.1-ui-layout.md](../../notes/P5.1-ui-layout.md). Numbers: `py
 - The intro plays on the menu page, a mission's weapon clip after Start, and the campaign film after winning mission 8,
   from the user's converted files; each can be skipped ([notes/P8.4g](../../notes/P8.4g-videos.md)). The event table is
   [notes/P5.8](../../notes/P5.8-event-video-map.md), from static reading.
+- The original starts an outside player (`binkplay`) without a volume argument, so its three volumes do not act on a
+  film; the port plays films at full level ([notes/P8.5ib](../../notes/P8.5ib-film-volume.md)). Not heard in the
+  running game.
 
 ## Port: the match page ([P8.4fa](../../notes/P8.4fa-3d-match.md))
 - `port/web/index.html` plays the match in 3D. The controls are the port's own: press a weapon, press a target, Fire; press a building to
