@@ -61,6 +61,7 @@ export function tickResearch(sim: Sim, a: OrderRecord): void {
 export function endResearch(sim: Sim, a: OrderRecord): void {
   const castle = sim.castles[a.owner]!;
   const id = a.type;
+  sim.tally.castles[a.owner]!.research += RESEARCH_COST[id - FIRST_RESEARCH]!;
   castle.researching = 0;
   castle.research |= bitOf(id);
   castle.rules.buildings &= BUILDINGS_LEFT[id] ?? -1;

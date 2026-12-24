@@ -20,6 +20,7 @@ import {
   type OrderRecord, type Sim, type SimAction, type SimCastle, type SimWeapon,
 } from './state.js';
 import { BALL_DELAY, ELEVATION_RANGE, RELOAD, SHOT_COST, SHOT_GOLD_SHARE, WEAPON_COST, isWeapon, of } from './tables.js';
+import { countShot } from './tally.js';
 
 export type Order =
   /** A building or weapon with its grid corner at (b, c). */
@@ -245,6 +246,7 @@ function fire(sim: Sim, owner: number, slot: number): Refusal | undefined {
   } else {
     wealth.gold -= cost;
   }
+  countShot(sim, owner, w.type, wealth.usesPots ? 4 * (cost >> 2) : cost);
   w.state = WEAPON_STATE.firing;
   w.countdown = 0;
   const start = sim.clock + 1;
