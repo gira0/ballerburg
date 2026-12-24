@@ -6,7 +6,7 @@ import { world } from './goldenCastle.js';
 import { COUNTER_GROUP, GRID_COLS, emptyCastle, footprintTiles, type Castle } from '../src/removal.js';
 import {
   Queen, READY, SPELL, SPELLS, SPELL_COST_TABLE_VA, SPELL_DURATION_TABLE_VA, SPELL_RECOVERY_TABLE_VA,
-  blockedByRain, castRefusal, castSpell, endSpell, fogAim, magicianSecond, newMagician, newWeather, runSpell,
+  blockedByRain, castRefusal, castSpell, endSpell, magicianSecond, newMagician, newWeather, runSpell,
   sandGold, shieldStop, shotClass, spellInfo, startSpell, tickSpell,
   type ActiveSpell, type SpellEvent, type SpellId, type SpellPlayer, type SpellWorld,
 } from '../src/spells.js';
@@ -155,12 +155,12 @@ test('Regen: fires go out and guns stop 0x40 ticks after the start', () => {
   assert.equal(w.weather.rain, 0);
 });
 
-test('Nebel: fog from start to end, the CPU aims worse and ignores the wind', () => {
+test('Nebel: fog from start to end', () => {
   const w = setup();
   run(w, SPELL.FOG, roll(), (t) => {
-    if (t < 640) assert.deepEqual(fogAim(w.weather, 4), { level: 3, seesWind: false });
+    if (t < 640) assert.deepEqual([w.weather.fogCount, w.weather.fog], [1, true]);
   });
-  assert.deepEqual(fogAim(w.weather, 4), { level: 4, seesWind: true });
+  assert.deepEqual([w.weather.fogCount, w.weather.fog], [0, false]);
 });
 
 test('Blitz: nothing until the end, then 37 damage under one weapon', () => {

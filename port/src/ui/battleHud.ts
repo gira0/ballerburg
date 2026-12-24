@@ -61,6 +61,8 @@ export interface HudHost {
   person(side: number): string;
   restart(): void;
   usePanel(): void;
+  /** Puts the talking head into the compass (P8.4j). */
+  head?(compass: HTMLElement, disc: string): void;
 }
 
 export type Screen = 'castle' | 'weapon' | 'buildings' | 'weapons';
@@ -259,6 +261,7 @@ export class BattleHud {
   private buildCompass(): void {
     const side = this.group('compass');
     this.picture(side, L.COMPASS.disc);
+    this.host.head?.(side, this.art.sheets.compass.url);
     const [mark, mx, my, mw, mh] = L.COMPASS.marker;
     const { at, size } = L.COMPASS.turning;
     const to = this.canvas(side, 'compass', at, size, size);
@@ -766,7 +769,8 @@ export class BattleHud {
     starts[this.me] = me.start;
     const w = this.screen === 'weapon' ? this.weapon() : undefined;
     const heading = w ? this.host.aim().heading : Math.round((this.host.yaw() * 2048) / Math.PI);
-    const side = facedCastle(starts, this.me, { heading, ...(w && !w.flight && { from: weaponSpot(me, w) }) });
+    // A press on this map sets a zeppelin's course (the port's own control), so its map is never empty.
+    const side = facedCastle(starts, this.me, { heading, ...(w && !w.flight && { from: weaponSpot(me, w) }), always: w?.flight !== undefined });
     if (side === undefined) return undefined;
     const castle = castleOf(game, side);
     return { side, castle, turn: mapTurn(me.start, castle.start) };

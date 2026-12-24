@@ -219,7 +219,7 @@ async function checkShown(page) {
 /** Every weapon fires at the enemy palace until the round is over. Draws some frames on the way. */
 async function toTheEnd(page) {
   let frames = 0, last = null, changed = 0;
-  const most = { impacts: 0, smoke: 0, craters: 0 };
+  const most = { impacts: 0, smoke: 0, craters: 0, ruins: 0, burnt: 0, shaking: 0 };
   for (let i = 0; i < 400 && !(await state(page)).over; i++) {
     await page.evaluate(() => {
       const play = window.ballerburgPlay;
@@ -270,11 +270,12 @@ async function toTheEnd(page) {
     await picture(page, `${name}-end`);
     assert(end.over, 'the match does not end');
     assert(end.changed > 0, 'the picture never changes');
-    for (const [key, n] of Object.entries(end.most)) assert(n > 0, `no ${key} in the picture`);
+    // Not every match hits a tree; match-day-check.cjs burns some on purpose.
+    for (const [key, n] of Object.entries(end.most)) assert(n > 0 || key === 'burnt', `no ${key} in the picture`);
     assert(errors.length === 0, errors.join(' | '));
     await page.context().close();
     console.log(`${name}: placed, repaired, tore down, bought a Katapult; aim ${miss.toFixed(1)} cells from the palace; `
-      + `${end.fired.join('/')} shots, ${end.tick} ticks, palace ${end.palaceHp.join('/')}, ${end.frames} frames, up to ${end.most.impacts} impacts, ${end.most.smoke} puffs of smoke, ${end.most.craters} craters. ${end.result}`);
+      + `${end.fired.join('/')} shots, ${end.tick} ticks, palace ${end.palaceHp.join('/')}, ${end.frames} frames, up to ${end.most.impacts} impacts, ${end.most.smoke} puffs of smoke, ${end.most.craters} craters, ${end.most.ruins} ruins, ${end.most.burnt} burnt trees, shake up to ${end.most.shaking}. ${end.result}`);
   };
   try {
     await play('mouse', { viewport: { width: 1000, height: 700 } }, false);

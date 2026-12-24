@@ -41,6 +41,9 @@ export function windTable(seed: number, { strength, change, angle: first = 0 }: 
   return table;
 }
 
+/** Wind that the aim of a computer castle allows for (0x422d04, 0x4255d3): none in fog. The balls meet it all the same. */
+export const windSeen = (sim: Sim): Wind => (sim.magic.weather.fog ? CALM : windAt(sim, sim.clock));
+
 /** Wind that a ball meets at a tick (0x4a0090). */
 export function windAt(sim: Sim, tick: number): Wind {
   const [x, z] = sim.inputs.wind?.[(tick >> 5) & (ENTRIES - 1)] ?? CALM;
