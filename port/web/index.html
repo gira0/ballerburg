@@ -94,7 +94,7 @@ Files are read here in your browser and never uploaded.<br>
 <p id="kept"></p>
 <div id="status">Choose the cpr folder to load a level.</div>
 <p>Wind: <label>strength <input type="number" id="windStrength" min="0" max="8" value="0"></label>
-<label>change <input type="number" id="windChange" min="0" max="5" value="0"></label> (from the next start on)</p>
+<label>change <input type="number" id="windChange" min="0" max="5" value="0"></label> (from the next start on; a level chosen in the menu has its own)</p>
 <p>
   <button id="start" disabled>Start match</button>
   <button id="restart" disabled>Restart</button>
@@ -308,7 +308,7 @@ buttons to adjust, then tap Fire.</p>
   function weaponText(w) {
     if (!w) return 'No weapon.';
     const seconds = Math.ceil(w.reload * TICK_SECONDS);
-    const state = { reloading: seconds > 0 ? `reloading, ${seconds} s` : 'firing', turning: 'turning', gold: 'too little gold' };
+    const state = { reloading: seconds > 0 ? `reloading, ${seconds} s` : 'firing', turning: 'turning', gold: 'too little gold', 'too early': 'too early to attack' };
     return `${w.name}: ${game.waiting.has(w.slot) ? 'turning' : state[w.refusal === 'turning' ? undefined : w.refusal] ?? 'ready'}.`;
   }
 
@@ -383,7 +383,9 @@ buttons to adjust, then tap Fire.</p>
     const setting = (id) => Math.min(Number($(id).max), Math.max(0, Math.trunc($(id).valueAsNumber) || 0));
     const wind = { strength: setting('windStrength'), change: setting('windChange') };
     const seed = Date.now() >>> 0;
-    const planned = chosenLevel.start(terrain, tables, seed, levelSelect.value, wind);
+    const planned = chosenLevel.start(terrain, tables, seed, levelSelect.value);
+    // A level from the menu has its own wind.
+    for (const id of ['windStrength', 'windChange']) $(id).disabled = planned !== undefined;
     game = planned ?? newGame(terrain, tables, seed, castles ?? anchors, wind);
     listBuys();
     menus.close();
