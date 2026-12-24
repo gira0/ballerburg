@@ -1,0 +1,137 @@
+// The real match behind the lockstep client (P8.6aa; docs/spec/network.md): 2 to 4 players, one castle each, on
+// the same level data. Everything that decides a tick comes from LanData and the relay's seed, so peers that agree
+// on lanDigest(data) and get the same turn packets stay equal. No Node or DOM APIs here.
+
+import { matchGravity } from '../aim.js';
+import { palaceCell, type CastlePlan, type LayoutDoc } from '../castleLayout.js';
+import type { CollisionTables } from '../collision.js';
+import { Lcg } from '../computerOpponent.js';
+import { MATCH_START, PLAY_CHAPTER, PLAY_LEVEL, describeEvent, type Game } from '../play.js';
+import { newMatch, tickMatch } from '../match.js';
+import type { ShotTables } from '../shotPhysics.js';
+import { giveOrder } from '../sim/orders.js';
+import { hashSim } from '../sim/hash.js';
+import type { SimEvent } from '../sim/state.js';
+import type { LockstepSim } from './client.js';
+
+/** What every player of a match must have alike. It comes from each player's own copy of the game. */
+export interface LanData {
+  /** Level id, such as "Level07". */
+  readonly level: string;
+  readonly terrain: CollisionTables;
+  readonly shots: ShotTables;
+  /** One castle per seat, seat 0 first. */
+  readonly castles: readonly CastlePlan[];
+}
+
+/**
+ * The castles of a `seats` player match on a level: the record's human slot first, then the others in player
+ * order. Undefined when the level is absent or has fewer castles.
+ */
+export function lanCastles(doc: LayoutDoc, level: number, seats: number): CastlePlan[] | undefined {
+  const lv = doc.levels.find((l) => l.level === level);
+  if (!lv || lv.castles.length < seats) return undefined;
+  const order = [...lv.castles].sort((a, b) =>
+    Number(a.player !== lv.human) - Number(b.player !== lv.human) || a.player - b.player);
+  return order.slice(0, seats).map((start) => ({ start, pieces: doc.plateaus[start.plateau]! }));
+}
+
+/** Types whose shot values are compared: every index the match can ask for. */
+const SHOT_TYPES = 0x40;
+
+/**
+ * Fingerprint of the data a match runs on: level, terrain, the shot values read from the EXE and the castles.
+ * The relay refuses a player whose fingerprint differs from the room's. It catches accidents, not cheating.
+ */
+export function lanDigest(data: LanData): string {
+  let a = 0x811c9dc5, b = 0x01000193;
+  const mix = (v: number): void => {
+    a = Math.imul(a ^ (v | 0), 0x01000193) >>> 0;
+    b = Math.imul(b ^ (v | 0) ^ (b >>> 13), 0x5bd1e995) >>> 0;
+  };
+  const list = (values: ArrayLike<number>): void => {
+    mix(values.length);
+    for (let i = 0; i < values.length; i++) mix(values[i]!);
+  };
+  list(Array.from(data.level, (c) => c.charCodeAt(0)));
+  list(data.terrain.heights);
+  list(data.terrain.flags);
+  const { shots } = data;
+  for (let t = 0; t < SHOT_TYPES; t++) {
+    const drag = shots.drag(t);
+    list([shots.speed(t), drag.num, drag.den, shots.muzzle(t), shots.elevation(t)]);
+  }
+  mix(data.castles.length);
+  for (const { start, pieces } of data.castles) {
+    list([start.col, start.row, start.type]);
+    for (const piece of pieces) list(piece);
+  }
+  return a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0');
+}
+
+/** A match of `seats` people. Seat i owns castle i. */
+export class LanSim implements LockstepSim {
+  /** The match in the page's terms (play.ts), so the page can draw it and preview shots. */
+  readonly game: Game;
+  /** What happened since the reader last emptied it; bounded, and not part of the state. */
+  readonly events: SimEvent[] = [];
+
+  constructor(readonly data: LanData, seed: number, seats: number) {
+    if (data.castles.length < seats) throw new RangeError(`${data.level} has no ${seats} castles`);
+    const { terrain, shots } = data;
+    const gravity = matchGravity(new Lcg(seed).next());
+    const castles = data.castles.slice(0, seats);
+    this.game = {
+      terrain,
+      shots,
+      gravity,
+      anchors: { human: palaceCell(castles[0]!), cpu: palaceCell(castles[1] ?? castles[0]!) },
+      match: newMatch({
+        chapter: PLAY_CHAPTER, level: PLAY_LEVEL, terrain, shots, gravity, seed,
+        castles: castles.map((c) => ({ ...c, ...MATCH_START, level: 0, kind: 0 })),
+      }),
+      waiting: new Set(),
+      fired: [0, 0],
+      lines: [],
+    };
+  }
+
+  get sim() {
+    return this.game.match.sim;
+  }
+
+  /** The relay stamps the seat; the core ignores orders its rules do not allow. */
+  applyOrder(seat: number, order: unknown): void {
+    giveOrder(this.sim, seat, order);
+  }
+
+  /** A player who left has lost. What they already started still happens. */
+  dropSeat(seat: number): void {
+    const castle = this.sim.castles[seat];
+    if (!castle || castle.lost || this.sim.over) return;
+    castle.lost = true;
+    this.events.push({ kind: 'lost', side: seat });
+  }
+
+  tick(): void {
+    tickMatch(this.game.match);
+    this.events.push(...this.sim.events.splice(0));
+    if (this.events.length > 500) this.events.splice(0, this.events.length - 500);
+  }
+
+  hash(): number {
+    return hashSim(this.sim);
+  }
+
+  /** Log text of an event, seen from `seat`. */
+  describe(e: SimEvent, seat: number): string | undefined {
+    const who = (side: number): string => (side === seat ? 'You' : `Player ${side + 1}`);
+    if (e.kind === 'landed') {
+      if (!e.hit) return `${who(e.side)}: shot missed.`;
+      return `${who(e.side)}: hit ${e.hit.target === seat ? 'your' : `Player ${e.hit.target + 1}'s`} castle for ${e.hit.damage}`
+        + `${e.hit.removed ? ', cell destroyed' : ''}.`;
+    }
+    if (e.kind === 'lost') return `${who(e.side)} ${e.side === seat ? 'are' : 'is'} out.`;
+    return e.kind === 'built' && e.side !== seat ? undefined : describeEvent(e);
+  }
+}
