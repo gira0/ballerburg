@@ -27,6 +27,13 @@
   <h1>Ballerburg 3D view</h1>
   <label>Level <select id="level" disabled></select></label>
   <label>Time <input type="range" id="hour" min="0" max="255" value="64" disabled></label>
+  <label>Damage <input type="range" id="damage" min="0" max="100" value="0" disabled></label>
+  <label>Aim <input type="range" id="aim" min="-180" max="180" value="0" disabled></label>
+  <button id="fire" disabled>Fire</button>
+  <label>Trees <select id="trees" disabled>
+    <option value="0">whole</option><option value="1">burnt</option><option value="2">burnt down</option>
+  </select></label>
+  <label><input type="checkbox" id="motion" disabled> Motion</label>
   <span id="castles"></span>
 </header>
 <details id="files" open>
@@ -44,9 +51,14 @@
 <div id="status" role="status">Choose the game files to start.</div>
 <canvas id="view" tabindex="0" aria-label="3D view. Drag to turn, right drag to move, wheel to zoom, arrow keys to move, Q and E to turn, plus and minus to zoom."></canvas>
 <script type="module">
+import { FULL_DURABILITY } from '../src/damage.js';
 import { BattleView } from '../src/render/battleView.js';
+import { FIRST_WEAPON } from '../src/render/castleModels.js';
 import { GameFiles } from '../src/render/gameFiles.js';
-import { castleCentre, levelCastles, loadCastles, loadLevel, ModelCache, textureUses } from '../src/render/levelScene.js';
+import { castleCentre, castleGroup, levelCastles, loadCastleModels, loadLevel, ModelCache, textureUses }
+  from '../src/render/levelScene.js';
+import { advance, STILL } from '../src/render/motion.js';
+import { burnTrees } from '../src/render/scenery.js';
 
 const $ = (id) => document.getElementById(id);
 const status = (text) => { $('status').textContent = text; };
@@ -57,12 +69,51 @@ const CASTLE_VIEW = 220;
 let view = null;
 let loading = 0;
 let frame = 0;
+/** What is shown: the level, its castles as built, and the state the controls give them. */
+let shown = null;
+let motion = STILL;
+let lastShot = null;
+let before = 0;
+/** This page has no match: a steady wind and the game's 62 ms per tick stand in for it. */
+const WIND = { x: 1, z: 0.4, strength: 2 };
+const TICKS_PER_SECOND = 1000 / 62;
+const LONGEST_RELOAD = 500;
+const WHOLE_MAP = 200000;
 
 for (let n = 0; n < LEVELS; n++) $('level').add(new Option(String(n).padStart(2, '0'), String(n)));
 
 function redraw() {
   if (frame || !view) return;
-  frame = requestAnimationFrame(() => { frame = 0; view.draw(); });
+  frame = requestAnimationFrame((now) => {
+    frame = 0;
+    const seconds = Math.min(0.1, (now - before) / 1000);
+    before = now;
+    const moving = $('motion').checked, firing = lastShot !== null;
+    if (moving) motion = advance(motion, seconds, WIND);
+    if (firing && (lastShot += seconds * TICKS_PER_SECOND) > LONGEST_RELOAD) lastShot = null;
+    if (moving || firing) pose();
+    view.draw();
+    if (moving || firing) redraw();
+  });
+}
+
+/** The castles as the controls want them. A match would fill in the same fields from its own state. */
+function pose() {
+  if (!shown) return;
+  const damage = Number($('damage').value) / 100;
+  const castles = shown.castles.map((castle) => ({ ...castle, items: castle.items.map((item) => (item.type < FIRST_WEAPON
+    ? { ...item, durability: Math.ceil(FULL_DURABILITY[item.type] * (1 - damage)), destroyed: damage === 1 }
+    : { ...item, destroyed: damage === 1, aim: Number($('aim').value),
+      sinceShot: lastShot === null ? undefined : Math.floor(lastShot) })) }));
+  const group = castleGroup(shown.scene, shown.models, castles, motion);
+  view.setCastles(group);
+  view.setMotion(motion);
+  return group;
+}
+
+function setTrees() {
+  const state = Number($('trees').value);
+  if (shown) view.setTrees(state ? burnTrees(shown.scene.trees, 0, 0, WHOLE_MAP, state) : shown.scene.trees);
 }
 
 /** Pixels of the level's light picture, untouched by colour management. */
@@ -81,10 +132,12 @@ async function show(level) {
     view ??= new BattleView($('view'));
     const scene = await loadLevel(files, models, level);
     const castles = await levelCastles(files, scene.tables, level);
-    const [group, light] = await Promise.all([loadCastles(models, scene, castles), decodeLight(scene.light)]);
+    const [castleModels, light] = await Promise.all([loadCastleModels(models, scene.tables), decodeLight(scene.light)]);
     if (turn !== loading) return; // another level was chosen meanwhile
     view.setLevel(scene, light);
-    view.setCastles(group);
+    shown = { scene, castles, models: castleModels };
+    const group = pose();
+    setTrees();
     view.setHour(Number($('hour').value));
     view.camera.lookAt(0, 0, 1500);
     $('castles').replaceChildren(...castles.map((castle) => {
@@ -98,7 +151,7 @@ async function show(level) {
       return button;
     }));
     const lost = textureUses(scene, group).filter((u) => !u.found);
-    status(`Level ${level}: ${castles.length} castles, ${group.placed.length} models, ${scene.textures.size} textures.`
+    status(`Level ${level}: ${castles.length} castles, ${group.placed.length} models, ${scene.trees.length} trees, ${scene.textures.size} textures.`
       + (lost.length ? ` No texture for: ${lost.map((u) => `${u.id ?? 'empty slot'} (${u.by})`).join(', ')}.` : ''));
     redraw();
     document.body.dataset.shown = String(level);
@@ -107,6 +160,9 @@ async function show(level) {
     console.error(error);
   }
 }
+
+const CONTROLS = ['level', 'hour', 'damage', 'aim', 'fire', 'trees', 'motion'];
+$('motion').checked = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 async function pick(input) {
   // Without a folder path (single files) the name is all there is.
@@ -119,13 +175,17 @@ async function pick(input) {
     status(`Still needed: ${missing.join('; ')}.`);
     return;
   }
-  $('level').disabled = $('hour').disabled = false;
+  for (const id of CONTROLS) $(id).disabled = false;
   $('files').open = false;
   await show(Number($('level').value));
 }
 $('folder').onchange = () => pick($('folder'));
 $('single').onchange = () => pick($('single'));
 $('level').onchange = () => show(Number($('level').value));
+$('damage').oninput = $('aim').oninput = () => { pose(); redraw(); };
+$('trees').onchange = () => { setTrees(); redraw(); };
+$('motion').onchange = () => { before = performance.now(); redraw(); };
+$('fire').onclick = () => { lastShot = 0; before = performance.now(); pose(); redraw(); };
 $('hour').oninput = () => { view?.setHour(Number($('hour').value)); redraw(); };
 
 const canvas = $('view');
@@ -174,8 +234,21 @@ canvas.onkeydown = (e) => {
 };
 canvas.addEventListener('webglcontextlost', () => status('The browser dropped the 3D picture. Reload the page to go on.'));
 new ResizeObserver(redraw).observe(canvas);
-// For scripts/view3d-check.cjs: a frame on demand, with the camera and time it asks for.
-window.view3d = { draw: () => view.draw(), camera: () => view.camera, setHour: (h) => view.setHour(h) };
+// For scripts/view3d-check.cjs: a frame on demand, with the camera, time and state it asks for.
+window.view3d = {
+  draw: () => view.draw(), camera: () => view.camera, setHour: (h) => view.setHour(h),
+  /** Castle entries as shown, by castle. */
+  castles: () => shown.castles,
+  set: ({ damage = 0, aim = 0, trees = 0, shot = null, seconds = 0 }) => {
+    $('damage').value = damage;
+    $('aim').value = aim;
+    $('trees').value = trees;
+    lastShot = shot;
+    motion = advance(STILL, seconds, WIND);
+    setTrees();
+    return pose().placed.length;
+  },
+};
 </script>
 </body>
 </html>

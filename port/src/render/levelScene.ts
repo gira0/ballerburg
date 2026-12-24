@@ -2,13 +2,15 @@
 import { castleGridToWorld } from '../castles.js';
 import { loadCollisionTables, type CollisionTables } from '../collision.js';
 import { parseHmm, type HmmGrid } from '../levelFiles.js';
-import { castleScene, parseLevelRecord, parsePlateau, type CastleInput, type PlacedModel } from './castleModels.js';
+import { castleModelNames, castleScene, parseLevelRecord, parsePlateau, type CastleInput, type PlacedModel } from './castleModels.js';
 import { LEVELS, readRenderTables, type RenderTables } from './exeTables.js';
 import { type GameFiles } from './gameFiles.js';
 import { parseModel, type MeshPart } from './models.js';
+import { STILL, type MotionState } from './motion.js';
+import { plantTrees, treePictures, type Tree } from './scenery.js';
 import { SKY_BYTES } from './sky.js';
 import { buildTerrain, CELL_UNITS, groundAt, WORLD_PER_UNIT, type TerrainMesh } from './terrainMesh.js';
-import { parseTexFile, type TextureImage } from './texFile.js';
+import { decodeImage, parseTexFile, type TextureImage } from './texFile.js';
 
 /** Level looks; the building and ground sets are named after them. */
 export function themeOf(level: number): string {
@@ -34,12 +36,20 @@ export interface LevelScene {
   /** Level\LevelNN.him: sky colours over the day. */
   readonly sky: Uint8Array;
   readonly backdrop: readonly MeshPart[];
-  readonly clouds: readonly MeshPart[];
+  /** Three layers that drift apart. */
+  readonly clouds: readonly (readonly MeshPart[])[];
+  /** Whole trees; hand burnt ones to BattleView.setTrees. */
+  readonly trees: readonly Tree[];
+  /** Pictures by Tree.picture. */
+  readonly treePictures: readonly TextureImage[];
 }
+
+export type CastleModels = ReadonlyMap<string, readonly MeshPart[]>;
 
 export interface CastleGroup {
   readonly placed: readonly PlacedModel[];
-  readonly models: ReadonlyMap<string, readonly MeshPart[]>;
+  /** The models of `placed`, and maybe more. */
+  readonly models: CastleModels;
   /** Building types without a known model, with how often they occur. */
   readonly unknown: ReadonlyMap<number, number>;
 }
@@ -62,14 +72,19 @@ export class ModelCache {
 
 const two = (n: number): string => String(n).padStart(2, '0');
 
-export async function loadLevel(files: GameFiles, models: ModelCache, level: number): Promise<LevelScene> {
+/** The picture on lit windows; an id of its own, loaded from an image file instead of a texture set (0x437be7). */
+export const WINDOW_TEXTURE = 0x63f;
+const WINDOW_PICTURE = 'images\\special\\beleuchtung.bmp';
+
+/** `seed` decides where the trees stand; the game takes it from the clock (terrain.ts, levelSeed). */
+export async function loadLevel(files: GameFiles, models: ModelCache, level: number, seed = 0): Promise<LevelScene> {
   const theme = themeOf(level);
   const tables = readRenderTables(await files.program());
   const stage = tables.stages[level]!;
   const name = `level\\level${two(level)}`;
-  const [pln, hmm, alpha, sky, light, backdrop, ...clouds] = await Promise.all([
+  const [pln, hmm, alpha, sky, light, density, backdrop, ...clouds] = await Promise.all([
     files.record(`${name}.pln`), files.record(`${name}.hmm`), files.record(`${name}.alp`), files.record(`${name}.him`),
-    files.record(`${name}.jpg`), models.get(`objects\\buehnen\\${stage}.6do`), ...CLOUD_MODELS.map((m) => models.get(m)),
+    files.record(`${name}.jpg`), files.record(`${name}.tre`), models.get(`objects\\buehnen\\${stage}.6do`), ...CLOUD_MODELS.map((m) => models.get(m)),
   ]);
   if (sky.length < SKY_BYTES) throw new RangeError(`${name}.him has ${sky.length} bytes`);
   const sets = [`${stage}.tex`, 'Wolken.tex', `Level${two(level)}.tex`, `GebaeudeSet_${theme}.tex`, `BodenSet_${theme}.tex`,
@@ -78,9 +93,14 @@ export async function loadLevel(files: GameFiles, models: ModelCache, level: num
   for (const set of await Promise.all(sets.map((s) => files.texture(s)))) {
     for (const [id, image] of parseTexFile(set)) textures.set(id, image);
   }
-  const grid = parseHmm(pln);
-  return { level, tables, grid, collision: loadCollisionTables(pln, hmm), terrain: buildTerrain(grid, tables.corners),
-    textures, light, alpha, sky, backdrop, clouds: clouds.flat() };
+  // Archives converted before all names of Main.cpr were known (P2.2l) lack it: textureUses reports that.
+  if (files.has(WINDOW_PICTURE)) {
+    textures.set(WINDOW_TEXTURE, decodeImage(WINDOW_TEXTURE, await files.record(WINDOW_PICTURE)));
+  }
+  const pictures = await Promise.all(treePictures(level).map((n) => files.record(n)));
+  const grid = parseHmm(pln), collision = loadCollisionTables(pln, hmm);
+  return { level, tables, grid, collision, terrain: buildTerrain(grid, tables.corners), textures, light, alpha, sky,
+    backdrop, clouds, trees: plantTrees(density, collision, seed), treePictures: pictures.map((b, i) => decodeImage(i, b)) };
 }
 
 /** Ground height of a castle: that of its start corner (FUN_00480a40). */
@@ -88,17 +108,30 @@ export function castleGround(scene: LevelScene, castle: CastleInput): number {
   return groundAt(scene.collision, castle.start.col * CELL_UNITS, -castle.start.row * CELL_UNITS);
 }
 
-export async function loadCastles(models: ModelCache, scene: LevelScene, castles: readonly CastleInput[]): Promise<CastleGroup> {
+/** Loads every model a castle can need in a match: damaged ones, ruins, shadows, lit windows. */
+export async function loadCastleModels(models: ModelCache, tables: RenderTables): Promise<CastleModels> {
+  const names = castleModelNames(tables.damageStages);
+  const parts = await Promise.all(names.map((n) => models.get(n)));
+  return new Map(names.map((n, i) => [n, parts[i]!]));
+}
+
+/** What to draw for castles in their present state. Cheap enough to call for every picture. */
+export function castleGroup(scene: LevelScene, models: CastleModels, castles: readonly CastleInput[],
+  motion: MotionState = STILL): CastleGroup {
   const placed: PlacedModel[] = [];
   const unknown = new Map<number, number>();
+  const alien = themeOf(scene.level) === 'Alien';
   for (const castle of castles) {
-    const part = castleScene(castle, castleGround(scene, castle), scene.tables);
+    const part = castleScene(castle, castleGround(scene, castle), scene.tables, { motion, alien });
     placed.push(...part.models);
     for (const [type, n] of part.unknown) unknown.set(type, (unknown.get(type) ?? 0) + n);
   }
-  const names = [...new Set(placed.map((p) => p.model))];
-  const parts = await Promise.all(names.map((n) => models.get(n)));
-  return { placed, models: new Map(names.map((n, i) => [n, parts[i]!])), unknown };
+  return { placed, models, unknown };
+}
+
+/** Both of the above in one step. */
+export async function loadCastles(models: ModelCache, scene: LevelScene, castles: readonly CastleInput[]): Promise<CastleGroup> {
+  return castleGroup(scene, await loadCastleModels(models, scene.tables), castles);
 }
 
 /**
@@ -142,12 +175,13 @@ export function textureUses(scene: LevelScene, castles: CastleGroup): TextureUse
   const uses: TextureUse[] = [];
   const found = (id: number | null): boolean => id !== null && scene.textures.has(id);
   for (const run of scene.terrain.runs) uses.push({ id: run.texture, by: 'terrain', models: [], found: found(run.texture) });
-  for (const [by, parts] of [['backdrop', scene.backdrop], ['clouds', scene.clouds]] as const) {
+  for (const [by, parts] of [['backdrop', scene.backdrop], ['clouds', scene.clouds.flat()]] as const) {
     for (const id of new Set(parts.map((p) => p.texture))) uses.push({ id, by, models: [], found: found(id) });
   }
   const byId = new Map<number | null, Set<string>>();
-  for (const [name, parts] of castles.models) {
-    for (const p of parts) byId.set(p.texture, (byId.get(p.texture) ?? new Set()).add(name));
+  for (const [name, layer] of new Map(castles.placed.map((p) => [p.model, p.layer]))) {
+    if (layer === 'shadow') continue; // black, without a picture
+    for (const p of castles.models.get(name) ?? []) byId.set(p.texture, (byId.get(p.texture) ?? new Set()).add(name));
   }
   for (const [id, names] of byId) uses.push({ id, by: 'castles', models: [...names].sort(), found: found(id) });
   return uses;
