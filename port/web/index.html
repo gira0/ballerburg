@@ -97,6 +97,9 @@ Files are read here in your browser and never uploaded.<br>
 <input type="file" id="graphics" webkitdirectory></p>
 <p>4. Choose your <code>Ballerburg.exe</code> to fire (the shot speed and drag come from that file):<br>
 <input type="file" id="exe" accept=".exe"></p>
+<p>For the film at the end of a campaign: the <code>videos</code> folder that <code>npm run assets</code> wrote
+(<code>extracted_out/port/videos</code>):<br>
+<input type="file" id="videos" webkitdirectory></p>
 <p id="kept"></p>
 <div id="status">Choose the cpr folder to load a level.</div>
 <p>Wind: <label>strength <input type="number" id="windStrength" min="0" max="8" value="0"></label>
@@ -181,6 +184,8 @@ buttons to adjust, then tap Fire.</p>
   } from '../src/play.js';
   import { WORLD_PER_UNIT } from '../src/render/terrainMesh.js';
   import { mountSounds } from '../src/soundPlayer.js';
+  import { mountVideos } from '../src/videoPlayer.js';
+  import { chapterEndClip } from '../src/videos.js';
   import { mountLevel } from '../src/campaign/page.js';
   import { mountScore } from '../src/campaign/scorePanel.js';
   import { airTargets } from '../src/sim/airTargets.js';
@@ -221,7 +226,13 @@ buttons to adjust, then tap Fire.</p>
   const weaponSelect = $('weapon');
   const buySelect = $('buy');
   const sounds = mountSounds($('sound'), folderInput, exeInput); // P8.4b
-  const chosenLevel = mountLevel($('chosenLevel'), location.search, localStorage, (line) => logLines([line])); // P8.5fa
+  const videos = mountVideos($('videos')); // P8.4g
+  const chosenLevel = mountLevel($('chosenLevel'), location.search, localStorage, (line) => logLines([line]), (choice) => { // P8.5fa
+    const clip = choice.kind === 'mission' ? chapterEndClip(choice.mission) : undefined;
+    if (clip === undefined) return;
+    // After the match has finished its own bookkeeping, so that music and speech stay quiet for the film.
+    setTimeout(async () => { sounds.film(true); await videos.play(clip); sounds.film(false); });
+  });
   $('chosenLevel').hidden = location.search === '';
   const score = mountScore($('score')); // P8.5ff
   const gameFiles = new GameFiles(); // the 3D picture's files, from all three inputs
@@ -814,6 +825,7 @@ buttons to adjust, then tap Fire.</p>
 
   keepFiles({ // P8.5fd
     folder: folderInput, exe: exeInput, graphics: $('graphics'), sound: $('sound').querySelector('[data-sound="folder"]'),
+    videos: $('videos'),
   }, $('kept'));
 </script>
 </body>
