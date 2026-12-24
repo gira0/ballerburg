@@ -14,9 +14,11 @@ import {
   type Castle, type CastleCell, type CastleWeapon, type CastleWorld, type RemovalEvent,
 } from '../removal.js';
 import { PEOPLE_PER_FARM } from '../removalLosses.js';
-import { SINE, cdiv, type ShotTables, type Vec3 } from '../shotPhysics.js';
+import { CALM, SINE, cdiv, type ShotTables, type Vec3, type Wind } from '../shotPhysics.js';
 import { reshapeWalls } from '../walls.js';
 import type { Ball } from './balls.js';
+import type { Fire } from './fires.js';
+import { raiseSquares } from './impacts.js';
 import { insert, STATE, type QueueRecord } from './queue.js';
 import {
   BLOCK_TOP, ELEVATION_RANGE, MUZZLE, TYPE_ROCKET, TYPE_ROCKET_SPLIT, isWeapon, of,
@@ -47,6 +49,8 @@ export interface SimCell extends CastleCell {
   readonly x: number;
   readonly z: number;
   readonly size: number;
+  /** Type as ordered and turn on the map: what shots, blasts and fires go by. A new wall shape does not change it. */
+  readonly shape: { type: number; turn: number };
   /** Set while the cell is being built (construction.ts). */
   construction?: Construction;
 }
@@ -80,6 +84,8 @@ export interface SimCastle extends Castle {
   /** Live weapon slots, newest first (list head 0x237f493). */
   weaponOrder: number[];
   readonly start: CastleStart;
+  /** Height that shots must be below on each square of the map before its buildings are tested (impacts.ts). */
+  readonly tops: Record<number, number>;
   /** Ground height of the castle, y down (word +2 at 0x237f478). */
   readonly ground: number;
   /** 0 for a person, else the level 1..10 of the computer (0x237f498). */
@@ -112,10 +118,18 @@ export interface BallRecord extends QueueRecord {
   ball: Ball;
   /** Number of the shot; its balls share it. */
   shot: number;
+  /** Cell below the weapon that fired: the ball passes it. */
+  readonly under: number;
   /** For the page only: view cells passed so far. Not part of the hash. */
   trail: [number, number][];
 }
-export type SimAction = OrderRecord | LaunchRecord | BallRecord;
+/** What happens on the tick after a hit: a fire starts, or a fallen building of type 0x10 or 0x15 explodes. */
+export interface ImpactRecord extends QueueRecord {
+  readonly at: Vec3;
+  /** What was hit (collision.ts, FLAG_BUILDING in impacts.ts). */
+  readonly flag: number;
+}
+export type SimAction = OrderRecord | LaunchRecord | BallRecord | ImpactRecord;
 
 export interface SimRules {
   /** Action mode: shots are free, there is no income and no building, and a castle without weapons loses. */
@@ -130,6 +144,8 @@ export interface SimInputs {
   readonly rules: SimRules;
   /** 33..40 (aim.ts matchGravity). */
   readonly gravity: number;
+  /** Wind of the match (wind.ts windTable); calm without it. */
+  readonly wind?: readonly Wind[];
 }
 
 export interface LandedHit { target: number; type: number; x: number; z: number; size: number; damage: number; removed: boolean }
@@ -140,8 +156,10 @@ export type SimEvent =
   | { kind: 'ball'; side: number; type: number; shot: number; at: Vec3 }
   | {
     kind: 'landed'; side: number; type: number; shot: number; trail: readonly (readonly [number, number])[];
-    ticks: number; end: 'ground' | 'castle' | 'left'; flagged: boolean; at: Vec3; hit?: LandedHit;
+    ticks: number; end: 'ground' | 'castle' | 'left'; flagged: boolean; at: Vec3; hit?: LandedHit; blast: readonly LandedHit[];
   }
+  /** Explosion of a fallen building. */
+  | { kind: 'explosion'; at: Vec3; blast: readonly LandedHit[] }
   | { kind: 'repaired'; side: number; cell: number }
   | { kind: 'removal'; what: RemovalEvent }
   | { kind: 'lost'; side: number }
@@ -150,6 +168,10 @@ export type SimEvent =
 export interface Sim extends CastleWorld {
   readonly castles: readonly SimCastle[];
   readonly inputs: SimInputs;
+  /** Burning fires, newest first (list head 0x534e9e). */
+  fires: Fire[];
+  /** Added to the wind of the match (0x2399868): the storm spell. */
+  baseWind: Wind;
   /** Number of the next shot. */
   nextShot: number;
   over: boolean;
@@ -184,27 +206,13 @@ export function squareAt(start: CastleStart, size: number, b: number, c: number)
   return { x: Math.min(x0, x1), z: Math.min(z0, z1), size: size * CASTLE_CELL };
 }
 
-/** Cell of a castle whose footprint holds the world point (x, z). */
-export function cellAtWorld(castle: SimCastle, x: number, z: number): number | undefined {
-  const [ox, oz] = castleGridToWorld(castle.start, 0, 0);
-  const [ux, uz] = castleGridToWorld(castle.start, 1, 0);
-  const [vx, vz] = castleGridToWorld(castle.start, 0, 1);
-  const dx = x - ox, dz = z - oz;
-  const area = CASTLE_CELL * CASTLE_CELL;
-  const b = Math.floor((dx * (ux - ox) + dz * (uz - oz)) / area);
-  const c = Math.floor((dx * (vx - ox) + dz * (vz - oz)) / area);
-  if (b < 0 || b >= GRID_ROWS || c < 0 || c >= GRID_COLS) return undefined;
-  const index = castle.cellGrid[b * GRID_COLS + c]!;
-  return castle.cells[index] === undefined ? undefined : index;
-}
-
 /** Centre (x, z) of a weapon (0x41efb0 without a heading). */
 export function weaponCentre(castle: SimCastle, w: CastleWeapon): [number, number] {
   const half = footprint(w.type) / 2;
   return castleGridToWorld(castle.start, w.b + half, w.c + half);
 }
 
-export function cellCentre(cell: SimCell): [number, number] {
+export function cellCentre(cell: Pick<SimCell, 'x' | 'z' | 'size'>): [number, number] {
   return [cell.x + cell.size / 2, cell.z + cell.size / 2];
 }
 
@@ -263,13 +271,16 @@ export function addCell(
   castle: SimCastle, type: number, b: number, c: number, turn: number, construction?: Construction,
 ): number {
   const index = firstFree(castle.cells, MAX_CELLS);
-  castle.cells[index] = {
+  const cell: SimCell = {
     type, b, c,
     flags: (construction ? CELL_BUILDING : 0) | ((turn & 3) << 12),
     durability: construction ? 0 : fullDurability(type),
     ...squareAt(castle.start, footprint(type), b, c),
+    shape: { type, turn: (castle.start.type + turn) & 3 },
     ...(construction && { construction }),
   };
+  castle.cells[index] = cell;
+  raiseSquares(castle.tops, cell);
   castle.cellOrder.unshift(index);
   for (const t of footprintTiles(type, b, c)) castle.cellGrid[t] = index;
   const counter = construction ? castle.building : castle.finished;
@@ -315,6 +326,7 @@ function newCastle(setup: CastleSetup, inputs: SimInputs, rangePower: (type: num
     weapons: [],
     weaponOrder: [],
     start: setup.start,
+    tops: {},
     ground: surfaceAt(inputs.terrain, gx, gz),
     level: setup.level,
     kind: setup.kind,
@@ -360,6 +372,8 @@ export function newSim(
     figures: 0,
     rng: new Lcg(seed),
     inputs,
+    fires: [],
+    baseWind: CALM,
     nextShot: 1,
     over: false,
     events: [],

@@ -13,7 +13,13 @@
   castle cells only ([P4.4b](../../notes/P4.4b-castle-cell-damage-path.md)).
 - Area damage per cell type is the full 64-byte table at 0x535190; the reduction applies only to values above 1
   (0x405939..0x40594c). Full durability per type is the table at 0x53516c; a cell below half of it (`>> 1`) takes
-  the half-durability branch (0x403c80 direct, 0x405a06 area). Read in [P8.3i](../../notes/P8.3i-area-table-durability.md). The caller walk 0x405670 that visits the cells is open (P8.3la).
+  the half-durability branch (0x403c80 direct, 0x405a06 area). Read in [P8.3i](../../notes/P8.3i-area-table-durability.md).
+- Blast: every hit on the ground or on a building also damages the buildings around it, falling off evenly to the reach of
+  the hit type (10-byte records at 0x5356f0). Walls, towers and gates in between take the blast. The own castle is not spared
+  ([P8.3pa](../../notes/P8.3pa-shot-impacts.md)).
+- Fire: Feuerkatapult, Heisse Gina, Feuerballista and weapon 0x31 start a fire that damages buildings within 460 units every
+  64 ticks and can spread. A powder mill or crater that falls explodes one tick later ([P8.3pa](../../notes/P8.3pa-shot-impacts.md)).
+- Ported in `port/src/sim/impacts.ts` and `port/src/sim/fires.ts`: 4000 hits and 4500 battle ticks equal the emulated original.
 - Area hit with zero damage skips the cell (0x405950 `je 0x405bdb`), even at durability 0; direct hit with zero damage removes a cell at durability 0 ([P8.3l](../../notes/P8.3l-area-hit-port.md)).
 - Ported: `port/src/damage.ts` (tables, `applyDirectHit`, `applyAreaHit`, `isBelowHalfDurability`), tests in
   `port/test/damage.test.ts`, table reader `tools_src/cell_damage_tables.py --selfcheck`.
@@ -49,4 +55,4 @@
   ([P4.5d](../../notes/P4.5d-palace-damage-routine.md)); its effect in play is not verified (task P4.19).
 - Palace structure points 200 and fire damage classes come from the manual only
   ([P0.4](../../notes/P0.4-manual-readme.md)).
-- No golden vectors for damage (task P7.5).
+- Damage is checked against the emulated original, not against a running game (task P7.5, P8.3ph).

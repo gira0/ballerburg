@@ -146,8 +146,8 @@ export type RemovalEvent =
   | { kind: 'weapon'; owner: number; slot: number; type: number }
   | { kind: 'ruin'; owner: number; ruin: number; type: number }
   | LossEvent
-  /** An effect starts at the cell: types 0x10 and 0x15 only. The effect itself is not decoded. */
-  | { kind: 'effect'; owner: number; cell: number; type: number };
+  /** The cell explodes on the next tick (sim.ts queueExplosion): types 0x10 and 0x15 only. */
+  | { kind: 'effect'; owner: number; cell: number; type: number; b: number; c: number };
 
 export function emptyCastle(): Castle {
   return {
@@ -278,7 +278,7 @@ export function removeCell(
   counter[group] = dec(counter[group]!);
   if (normal && type === TYPE_STATUE) statueEffect(w, events);
   if (normal && (type === TYPE_CRATER || type === TYPE_POWDER_MILL)) {
-    events.push({ kind: 'effect', owner, cell: index, type });
+    events.push({ kind: 'effect', owner, cell: index, type, b: cell.b, c: cell.c });
   }
   cancelActions(w, owner | 8, index);
   for (const t of footprintTiles(type, cell.b, cell.c)) {
@@ -325,19 +325,21 @@ export function removeWeapon(
 /**
  * Damage a cell. It is removed when the damage is not below its durability. Otherwise, once its durability is
  * below half of the full value, it loses the weapons on it; a platform (types 0x1f..0x21) goes as a whole.
- * Area hits with zero damage must not get here (see applyAreaHit in damage.ts).
+ * Area hits with zero damage must not get here (see applyAreaHit in damage.ts). Blasts and fires go by the `type` the
+ * cell was ordered as, which differs from the present one after Mauerausbau.
  */
-export function damageCell(w: CastleWorld, owner: number, index: number, damage: number): RemovalEvent[] {
+export function damageCell(w: CastleWorld, owner: number, index: number, damage: number, type?: number): RemovalEvent[] {
   const castle = castleOf(w, owner);
   const cell = castle.cells[index];
   if (cell === undefined) throw new RangeError(`castle ${owner} has no cell ${index}`);
   const hit = applyDamage(cell.durability, damage);
   if (hit.removed) return removeCell(w, owner, index);
   cell.durability = hit.durability;
-  if (!isBelowHalfDurability(cell.durability, cell.type)) return [];
-  if (cell.type >= FIRST_PLATFORM_TYPE) return removeCell(w, owner, index);
+  const kind = type ?? cell.type;
+  if (!isBelowHalfDurability(cell.durability, kind)) return [];
+  if (kind >= FIRST_PLATFORM_TYPE) return removeCell(w, owner, index);
   const events: RemovalEvent[] = [];
-  for (const t of footprintTiles(cell.type, cell.b, cell.c)) {
+  for (const t of footprintTiles(kind, cell.b, cell.c)) {
     const slot = castle.weaponGrid[t]!;
     if (slot < RUIN_BASE) removeWeapon(w, owner, slot, events);
   }

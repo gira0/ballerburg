@@ -2,42 +2,44 @@
 // handlers, then the frame pass 0x414010 (reload and turning, income, round check, computer castles), then the clock.
 // The page calls tickSim about 15.3 times a second. Same seed and same orders give the same state (hash.ts).
 //
-// Not the game's yet: a shot strikes the first enemy footprint it passes lower than BLOCK_HEIGHT above the ground (the
-// game tests the building's faces, P8.5eg), there is no wind, no damage around the impact, no growth of the people, and
-// a computer castle only fires: it aims at the palace and neither builds, repairs nor researches.
+// Not the game's yet: there is no growth of the people, and a computer castle only fires: it aims at the palace and
+// neither builds, repairs nor researches.
 
-import { BLOCK_HEIGHT, worldToCell } from '../aim.js';
-import { FLAG_HIT_BIT, FLAG_OUT_OF_WORLD, collide, surfaceAt, type ShotRecord } from '../collision.js';
+import { worldToCell } from '../aim.js';
+import { FLAG_HIT, FLAG_HIT_BIT, FLAG_OUT_OF_WORLD, collide, type ShotRecord } from '../collision.js';
 import { Lcg } from '../computerOpponent.js';
 import { buildTicks, orderConstruction, stepConstruction } from '../construction.js';
 import { aimError, aimShot, drawError, impactCorrection, rangeEntry, rememberShot } from '../cpuAim.js';
-import { directDamage, fullDurability } from '../damage.js';
+import { areaDamageForType, fullDurability } from '../damage.js';
 import { applyIncome, NO_GATES } from '../income.js';
 import {
-  COUNTER_GROUP, GRID_COLS, damageCell, removeCell, removeWeapon, type RemovalEvent,
+  COUNTER_GROUP, GRID_COLS, footprint, removeCell, removeWeapon, type RemovalEvent,
 } from '../removal.js';
 import { PEOPLE_PER_FARM, SAFE_GOLD } from '../removalLosses.js';
-import { CALM, cdiv, type Vec3 } from '../shotPhysics.js';
+import { cdiv, type Vec3 } from '../shotPhysics.js';
 import { TICK_SHIFT } from '../turns.js';
 import { reshapeWalls } from '../walls.js';
 import { hitType, launchBalls, moveBall, movePredicted, shedBalls, straightBall } from './balls.js';
+import { FIRE_KIND, startFire, tickFires } from './fires.js';
+import { applyImpact, strikeBuildings, struckCell, type ImpactResult } from './impacts.js';
 import { KEY_PROTECTED, giveOrder, repairPace } from './orders.js';
 import { STATE, pump } from './queue.js';
 import {
-  CELL_REPAIRING, LAST_BLOCK, TYPE_FARM, TYPE_PALACE, TYPE_SUPERWEAPON, TYPE_TREASURY, WEAPON_STATE, addCell, addWeapon,
-  barrel, cellAtWorld, cellCentre, count, enqueue, isComputer, muzzle, newSim, weaponCentre,
-  type BallRecord, type CastleSetup, type LandedHit, type LaunchRecord, type OrderRecord, type Sim, type SimAction,
+  CELL_REPAIRING, LAST_BLOCK, TYPE_FARM, TYPE_PALACE, TYPE_POWDER_MILL, TYPE_SUPERWEAPON, TYPE_TREASURY, WEAPON_STATE, addCell, addWeapon,
+  barrel, cellCentre, count, enqueue, isComputer, muzzle, newSim, squareAt, weaponCentre,
+  type BallRecord, type CastleSetup, type ImpactRecord, type LaunchRecord, type OrderRecord, type Sim, type SimAction,
   type SimCastle, type SimInputs, type SimWeapon,
 } from './state.js';
 import { PLAN_PERIOD, RELOAD, isWeapon, of } from './tables.js';
+import { windAt } from './wind.js';
 
-/** Distance between two tested points of a shot, below the smallest footprint (0x100). */
-const SAMPLE = 0x40;
 /** Income, people and the round check run every 32 ticks (0x414eae). */
 const SLOW_MASK = 31;
 /** A computer castle fires every 16 ticks, once it has three farms (0x415449). */
 const FIRE_MASK = 15;
 const CPU_FARMS = 3;
+/** Hit types of the explosions of a crater and a powder mill (0x405f43, 0x405e98). */
+const HIT_CRATER = 0x14, HIT_POWDER_MILL = 0x16;
 /** Most gold a castle can hold (0x415167). */
 const MAX_GOLD = 100000;
 
@@ -59,6 +61,7 @@ function reportRemoval(sim: Sim, events: readonly RemovalEvent[]): void {
       castle.weaponOrder = castle.weaponOrder.filter((slot) => castle.weapons[slot] !== undefined);
     }
     if (what.kind === 'gold' && what.reshare) shareIncome(castleOf(sim, what.owner));
+    if (what.kind === 'effect') queueExplosion(sim, what);
     sim.events.push({ kind: 'removal', what });
   }
 }
@@ -135,19 +138,20 @@ function endOrder(sim: Sim, a: OrderRecord): void {
 
 // ---- shots ----
 
-function ballRecord(a: { owner: number; index: number; shot: number }, ball: BallRecord['ball'], start: number, key = a.owner): BallRecord {
-  return {
-    state: STATE.ball, owner: a.owner, key, index: a.index, type: ball.type, start, end: start + 1, ball, shot: a.shot, trail: [],
-  };
+function ballRecord(a: Pick<BallRecord, 'owner' | 'index' | 'shot' | 'under'>, ball: BallRecord['ball'], start: number, key = a.owner): BallRecord {
+  const { owner, index, shot, under } = a;
+  return { state: STATE.ball, owner, key, index, type: ball.type, start, end: start + 1, ball, shot, under, trail: [] };
 }
 
 /** Launch (0x407a80): the balls join the queue, each with its own random turn. */
 function launchShot(sim: Sim, a: LaunchRecord): void {
   sim.rng = new Lcg(sim.clock);
   const { type, from, heading, elevation, power } = a;
-  const research = castleOf(sim, a.owner).research;
+  const { research, weapons, cellGrid } = castleOf(sim, a.owner);
+  const w = weapons[a.index]!;
+  const under = cellGrid[w.b * GRID_COLS + w.c]!;
   for (const { wait, ball } of launchBalls(sim.inputs.shots, { type, from, heading, elevation, power }, research, sim.rng)) {
-    enqueue(sim, ballRecord(a, ball, sim.clock + wait));
+    enqueue(sim, ballRecord({ ...a, under }, ball, sim.clock + wait));
   }
   sim.events.push({ kind: 'launch', side: a.owner, type, slot: a.index, shot: a.shot });
 }
@@ -169,7 +173,7 @@ function startBall(sim: Sim, a: BallRecord): void {
     w.countdown = reloadTicks(sim, castle, w.type);
     const target = targetPoint(sim, w);
     if (w.target !== undefined && target !== undefined) {
-      rememberShot(w.track, { power: w.power, step: w.heading }, target);
+      rememberShot(w.track, { power: w.power, step: w.heading }, target, windAt(sim, sim.clock));
       w.lastOwner = w.target.owner;
     }
   }
@@ -178,31 +182,47 @@ function startBall(sim: Sim, a: BallRecord): void {
   sim.events.push({ kind: 'ball', side: a.owner, type: a.type, shot: a.shot, at: a.ball.pos });
 }
 
-/** First enemy building on the way from `from` to `to`. */
-function findStruck(sim: Sim, owner: number, from: Vec3, to: Vec3): { target: number; cell: number; at: Vec3 } | undefined {
-  const [x0, y0, z0] = from, [x1, y1, z1] = to;
-  const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
-  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / SAMPLE));
-  for (let s = 1; s <= steps; s++) {
-    const x = x0 + cdiv(dx * s, steps), y = y0 + cdiv(dy * s, steps), z = z0 + cdiv(dz * s, steps);
-    for (const [target, castle] of sim.castles.entries()) {
-      if (target === owner || castle.lost) continue;
-      const cell = cellAtWorld(castle, x, z);
-      // y grows downwards
-      if (cell !== undefined && surfaceAt(sim.inputs.terrain, x, z) - y <= BLOCK_HEIGHT) return { target, cell, at: [x, y, z] };
-    }
-  }
-  return undefined;
+/** Damage of a hit. What falls with it explodes on the next tick. */
+function strike(sim: Sim, flag: number, at: Vec3, ball: BallRecord['ball']): ImpactResult {
+  const removals: RemovalEvent[] = [];
+  const impact = applyImpact(sim, flag, at, hitType(ball), removals);
+  reportRemoval(sim, removals);
+  return impact;
 }
 
-function strike(sim: Sim, owner: number, a: BallRecord, struck: { target: number; cell: number }): LandedHit {
-  const cell = castleOf(sim, struck.target).cells[struck.cell]!;
-  const { type, x, z, size, durability } = cell;
-  sim.attacker = owner;
-  const events = damageCell(sim, struck.target, struck.cell, directDamage(hitType(a.ball)));
-  const removed = castleOf(sim, struck.target).cells[struck.cell] !== cell;
-  reportRemoval(sim, events);
-  return { target: struck.target, type, x, z, size, damage: removed ? durability : durability - cell.durability, removed };
+function queueImpact(sim: Sim, type: number, at: Vec3, flag: number): void {
+  const start = sim.clock + 1;
+  // Key and index of the game's record: no owner's order can cancel it.
+  enqueue(sim, { state: STATE.impact, owner: 0, key: 0x14, index: 0xff, type, start, end: start, at, flag });
+}
+
+/** A fallen powder mill (0x15) or crater (0x10) explodes on the next tick (0x405e33, 0x405f00). */
+function queueExplosion(sim: Sim, { owner, type, b, c }: Extract<RemovalEvent, { kind: 'effect' }>): void {
+  const { start, ground } = castleOf(sim, owner);
+  const [x, z] = cellCentre(squareAt(start, footprint(type), b, c));
+  const at: Vec3 = [x, ground, z];
+  queueImpact(sim, type === TYPE_POWDER_MILL ? HIT_POWDER_MILL : HIT_CRATER, at, FLAG_HIT | (owner << 16));
+}
+
+/** Whether a fire starts where a shot hit (0x40acaf): on the ground always, on a building only if its type can burn. */
+function burns(sim: Sim, flag: number): boolean {
+  const struck = struckCell(flag);
+  // The shot may have torn the building down by now. The record of a cell that is gone counts as type 0, a wall.
+  if (struck) return areaDamageForType(sim.castles[struck.owner]!.cells[struck.cell]?.type ?? 0) > 0;
+  return (flag & FLAG_HIT) !== 0;
+}
+
+/** A fire or an explosion, one tick after its cause (0x40ac20). */
+function startImpact(sim: Sim, a: ImpactRecord): void {
+  const kind = FIRE_KIND[a.type];
+  if (kind !== undefined) {
+    if (burns(sim, a.flag)) startFire(sim, a.at[0], a.at[2], kind);
+    return;
+  }
+  const removals: RemovalEvent[] = [];
+  const { blast } = applyImpact(sim, a.flag, a.at, a.type, removals);
+  sim.events.push({ kind: 'explosion', at: a.at, blast });
+  reportRemoval(sim, removals);
 }
 
 /** One tick of a ball (0x40a450). */
@@ -210,16 +230,24 @@ function tickBall(sim: Sim, a: BallRecord): void {
   const { ball } = a;
   const { terrain, shots, gravity } = sim.inputs;
   sim.statuePlayer = a.owner;
-  const before = moveBall(ball, CALM, gravity);
+  sim.attacker = a.owner;
+  const before = moveBall(ball, windAt(sim, sim.clock), gravity);
   const rec: ShotRecord = { prev: before, cur: ball.pos, hit: [0, 0, 0], flag: 0 };
-  const flag = collide(rec, terrain, 1);
+  let impact: ImpactResult = { blast: [] };
+  const flag = collide(rec, terrain, 0, {
+    onStep: (_, step) => {
+      if (step) strikeBuildings(sim, rec, step, { owner: a.owner, cell: a.under });
+      if (rec.flag !== 0) impact = strike(sim, rec.flag, rec.hit, ball);
+    },
+  });
+  // A ball that starts its tick on the ground ends there and damages nothing, but it still burns.
+  if (flag !== 0 && FIRE_KIND[hitType(ball)] !== undefined) queueImpact(sim, hitType(ball), rec.hit, flag);
   const left = (flag & FLAG_OUT_OF_WORLD) !== 0;
-  const struck = left ? undefined : findStruck(sim, a.owner, before, flag === 0 ? ball.pos : rec.hit);
-  const at = struck?.at ?? (left ? before : flag === 0 ? ball.pos : rec.hit);
+  const at = left ? before : flag === 0 ? ball.pos : rec.hit;
   const view = worldToCell(at[0], at[2]);
   const last = a.trail.at(-1);
   if (last === undefined || last[0] !== view[0] || last[1] !== view[1]) a.trail.push(view);
-  if (flag === 0 && struck === undefined) {
+  if (flag === 0) {
     const shed = shedBalls(shots, ball, (seed) => (sim.rng = new Lcg(seed)));
     for (const next of shed) {
       const record = ballRecord(a, next, sim.clock + 1, a.key);
@@ -231,10 +259,9 @@ function tickBall(sim: Sim, a: BallRecord): void {
     return;
   }
   a.end = sim.clock;
-  const hit = struck && strike(sim, a.owner, a, struck);
   sim.events.push({
     kind: 'landed', side: a.owner, type: a.type, shot: a.shot, trail: a.trail, ticks: sim.clock - a.start,
-    end: struck ? 'castle' : left ? 'left' : 'ground', flagged: (flag & FLAG_HIT_BIT) !== 0, at, ...(hit && { hit }),
+    end: impact.hit ? 'castle' : left ? 'left' : 'ground', flagged: (flag & FLAG_HIT_BIT) !== 0, at, ...impact,
   });
 }
 
@@ -248,8 +275,8 @@ function endBall(sim: Sim, a: BallRecord): void {
   const ball = straightBall(shots, { type: w.type, from: muzzle(castle, w), ...barrel(castle, w), power: w.power });
   const rec: ShotRecord = { prev: ball.pos, cur: ball.pos, hit: [0, 0, 0], flag: 0 };
   let flag = 0;
-  while (flag === 0) {
-    rec.prev = movePredicted(shots, ball, CALM, gravity);
+  for (let tick = sim.clock + 1; flag === 0; tick++) {
+    rec.prev = movePredicted(shots, ball, windAt(sim, tick), gravity);
     rec.cur = ball.pos;
     flag = collide(rec, terrain, 1);
   }
@@ -298,6 +325,7 @@ function aimComputer(sim: Sim, owner: number, w: SimWeapon): void {
     rise: castleOf(sim, w.target.owner).ground - castle.ground,
     range: rangeOf(sim, w.type),
     error: drawError(aimError(castle.level), () => sim.rng.next()),
+    wind: windAt(sim, sim.clock),
     mode: castle.start.type,
     sameCastle: w.lastOwner === w.target.owner,
   });
@@ -401,6 +429,7 @@ export function tickSim(sim: Sim): void {
     start: (a) => {
       if (a.state === STATE.launch) launchShot(sim, a as LaunchRecord);
       else if (a.state === STATE.ball) startBall(sim, a as BallRecord);
+      else if (a.state === STATE.impact) startImpact(sim, a as ImpactRecord);
       else startOrder(sim, a as OrderRecord);
     },
     tick: (a) => {
@@ -412,6 +441,9 @@ export function tickSim(sim: Sim): void {
       else if (a.state !== STATE.launch) endOrder(sim, a as OrderRecord);
     },
   });
+  const burnt: RemovalEvent[] = [];
+  tickFires(sim, burnt);
+  reportRemoval(sim, burnt);
   for (const castle of sim.castles) for (const w of castle.weapons) if (w) tickWeapon(w);
   const slow = sim.clock & SLOW_MASK;
   if (slow === 0) {

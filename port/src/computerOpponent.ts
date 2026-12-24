@@ -1,7 +1,7 @@
 // Computer opponent for one CPU castle (P8.3m). Each salvo: aim with the game's own routine (cpuAim.ts, P8.3md), fire,
 // and correct the weapon's memory from the impact. Every weapon type keeps its own memory, as the game's weapon track.
 // Not decoded and therefore NOT modelled: the game's weapon and target choice (P4.7, P4.20), the time between salvos
-// (time unit unknown, P8.3e). The port has no wind, night or fog in a match, so those inputs stay at zero.
+// (time unit unknown, P8.3e). This opponent plays without wind, night and fog; the one of a match is in sim/sim.ts.
 // No game bytes in this file.
 import { START_CELL, cellToWorld, clampAim, flight, POWER_MAX, POWER_MIN, GRAVITY, type Aim, type Flight } from './aim.js';
 import { surfaceAt, type CollisionTables } from './collision.js';
