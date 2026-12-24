@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**408 / 490 tasks done (83%)** `█████████████████████████░░░░░`
+**413 / 496 tasks done (83%)** `█████████████████████████░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -21,7 +21,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | P5 UI & content | `███████████████████░` | 25/27 |
 | P6 Networking & side programs | `████████████████░░░░` | 18/22 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `█████████████░░░░░░░` | 78/117 |
+| P8 Port | `█████████████░░░░░░░` | 83/123 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -477,7 +477,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.3id` Trace which build paths reach the cell durability reader with a copied slot
 - ✅ `P8.3ie` Find what the LAN packet writes in record +0x12 (gate word) for copied build records
 - ✅ `P8.3if` Port the build-up of cell durability over the build time (0x408570, 0x408620)
-- ⬜ `P8.3ig` Port the repair over time (order kind 3: 0x406af0, 0x40a0f0, 0x40a180) in place of the instant repair in match.ts
+- ✅ `P8.3ig` Port the repair over time (order kind 3: 0x406af0, 0x40a0f0, 0x40a180) in place of the instant repair in match.ts
 - ✅ `P8.3j` Check 3-4 side turn order and time-limit unit at runtime (P8.3e open points)
 - ⬜ `P8.3ja` Runtime check: time-limit unit (tick >> 4) and three-side turn order
 - ✅ `P8.3k` Port: match loop tying turns, economy, income, repair, damage and collision (port/src/match.ts, headless test)
@@ -489,18 +489,24 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.3lca` Decode removal callees 0x42c220 (type switch, assert 0x42bc60), 0x406220 (footprint hit), tail 0x4077d0/0x44a490 and jump table 0x40620c
 - ✅ `P8.3lcb` Port the removal cascade (weapons on a cell, platform under a size-3 weapon, ruin, live counts) to port/src from notes/P8.3lca-removal-callees.md
 - ✅ `P8.3lcc` Port what else a removal changes: gold lost with a Schatzkammer and people lost with a Bauernhaus (0x4185d0), new wall shapes (0x42cff0, table 0x519274)
-- ⬜ `P8.3lcd` Use port/src/removal.ts in match.ts: castle cells with footprints, weapons standing on cells, ruins
+- ✅ `P8.3lcd` Use port/src/removal.ts in match.ts: castle cells with footprints, weapons standing on cells, ruins
 - ✅ `P8.3m` Computer opponent picks aim and weapon with port aim code; band test
 - ✅ `P8.3ma` Check port computer opponent bands on real level terrain (local-only needs game media)
 - ✅ `P8.3mb` Start and target from castle cells for the band check; refit only if bands fail
 - ✅ `P8.3mc` Port shot inputs from the measured shots: power limit above 60, start height per weapon type, gravity per player, elevation 242 for type 47
 - ✅ `P8.3md` Port the CPU aim routine FUN_00422960 (power from distance, error by level, correction from the last impact) in place of the fitted noise and the vertical lob
-- ⬜ `P8.3me` Port the spread of each ball at launch (0x407dbd: base spread 0x5352b2, halved by Zielgenauigkeit) and the balls per salvo (0x5351ee) for both sides
+- ✅ `P8.3me` Port the spread of each ball at launch (0x407dbd: base spread 0x5352b2, halved by Zielgenauigkeit) and the balls per salvo (0x5351ee) for both sides
 - ⬜ `P8.3mf` Capture CPU target cells and aim corrections per salvo to explain why the port's landing shift is below the game's band
 - ✅ `P8.3n` Port: Freie Spiel mode gates (Action, Schnellspiel, Taktik, Strategie) in match.ts, with a test per gate
 - ⬜ `P8.3na` Runtime check: Action win rule, Schnell weapon factor on Taktik/Strategie, allowance 0x25/0x29 meaning
 - ⬜ `P8.3nb` Port: Freies Spiel start castles, Action weapon win rule, gold and income factor, score par time (notes/P4.13-mode-start-sets.md)
 - ⬜ `P8.3o` Port the CPU castle upkeep: alarm level with double blast damage to the palace, tax rate and scored repair (P1.10)
+- ✅ `P8.3p` Real-time match core: build, buy, repair, reload, fire and removal from one tick queue, with a state hash
+- ⬜ `P8.3pa` Splash damage of a shot in the match core (0x403820, 0x405670; port/src/damage.ts applyAreaHit) and hits on the own castle
+- ⬜ `P8.3pb` People growth, tax and the start values of each level and mode in the match core (0x414010 tick 1 of 32, level record)
+- ⬜ `P8.3pc` Wind in the match core: wind table and base wind for every ball and for the aim of the computer castles
+- ⬜ `P8.3pd` Page controls: choose the place of a purchase, repair and tear down single buildings (orders exist in port/src/sim/orders.ts)
+- ⬜ `P8.3pe` Capture one solo match to compare gold, reload and repair ticks with the match core
 - ✅ `P8.3q` Port the computer opponent's castle decisions: purchase, walls and towers, economy buildings, research, spells, repair, tax and alarm
 - ⬜ `P8.3qa` Port: carry out the CPU's castle decisions in the match (action queue 0x406730, 0x4072d0, 0x406af0, 0x4071c0, payment, building time, blastDamage)
 - ⬜ `P8.3qb` Port the CPU's target choice: opponent 0x41f780, cell scores 0x41f9d0 and 0x4204e0, weapon to target 0x41fde0 and 0x4202d0
@@ -538,7 +544,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.5ee` Find the castle layout offset per level: palace grid to castle centre, with the Lv record mapping still open
 - ✅ `P8.5ef` Place the real castle layouts (plateau lists, 0x100 grid) in the browser match instead of the placeholder pattern
 - ⬜ `P8.5eg` Port the building collision faces (FUN_00402b40) so shots strike buildings at their real height
-- ⬜ `P8.5eh` Fire from the weapons of the castle layout (plateau types 0x22 and up) instead of the palace cell
+- ✅ `P8.5eh` Fire from the weapons of the castle layout (plateau types 0x22 and up) instead of the palace cell
 - ✅ `P8.5f` Port: menus for the 32 campaign missions and free-play modes, unlocks and profiles, mission goals from the level records
 - ⬜ `P8.5fa` Port: start the chosen mission or mode on the battle page: judge it, record the win, use the P8.5f free-play rules in match.ts (finishes P8.3nb)
 - ⬜ `P8.5fb` Port: Freies Spiel options page (Frei: own settings) and the options it changes
