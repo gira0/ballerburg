@@ -26,7 +26,7 @@ import { applyImpact, strikeBuildings, struckCell, type ImpactResult } from './i
 import { magicSeconds, newMagic, runSpellRecord, shieldHit, type SpellRecord } from './magic.js';
 import { KEY_PROTECTED, repairPace } from './orders.js';
 import { STATE, pump } from './queue.js';
-import { endResearch, tickResearch, upgradePieces } from './research.js';
+import { endResearch, stopResearch, tickResearch, upgradePieces } from './research.js';
 import { checkRound, palaceFell, superweaponFinished } from './round.js';
 import {
   CELL_REPAIRING, LAST_BLOCK, TYPE_FARM, TYPE_PALACE, TYPE_POWDER_MILL, TYPE_SUPERWEAPON, TYPE_TREASURY, WEAPON_STATE, addCell, addWeapon,
@@ -97,6 +97,9 @@ function startOrder(sim: Sim, a: OrderRecord): void {
     case STATE.upgrade:
       upgradePieces(sim, a);
       break;
+    case STATE.cancelResearch:
+      stopResearch(sim, a);
+      break;
     case STATE.remove:
       sim.attacker = a.owner;
       if (isWeapon(a.type)) {
@@ -116,9 +119,10 @@ function tickOrder(sim: Sim, a: OrderRecord): void {
     stepConstruction(cell, sim.clock, castleOf(sim, a.owner).research);
   } else if (a.state === STATE.repair) {
     a.count += 1;
-    if (a.count >= repairPace(cell.type)) {
+    // By the type at the time of the order: a wall that Mauerausbau made better meanwhile loses its gain again (0x40a0f0).
+    if (a.count >= repairPace(a.type)) {
       a.count = 0;
-      cell.durability = Math.min(fullDurability(cell.type), cell.durability + 1);
+      cell.durability = Math.min(fullDurability(a.type), cell.durability + 1);
     }
   }
 }
@@ -161,7 +165,7 @@ function launchShot(sim: Sim, a: LaunchRecord): void {
   const { research, weapons, cellGrid } = castleOf(sim, a.owner);
   const w = weapons[a.index]!;
   const under = cellGrid[w.b * GRID_COLS + w.c]!;
-  for (const { wait, ball } of launchBalls(sim.inputs.shots, { type, from, heading, elevation, power }, research, sim.rng)) {
+  for (const { wait, ball } of launchBalls(sim.inputs.shots, { type, from, heading, elevation, power }, research, sim.rng, w.type)) {
     enqueue(sim, ballRecord({ ...a, under }, ball, sim.clock + wait));
   }
   sim.events.push({ kind: 'launch', side: a.owner, type, slot: a.index, shot: a.shot });

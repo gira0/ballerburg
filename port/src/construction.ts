@@ -30,6 +30,8 @@ export interface Construction {
   ticksLeft: number;
   /** Build ticks until the next durability point (cell byte +5). */
   countdown: number;
+  /** Type that was ordered, when Mauerausbau made the cell better during the work (sim/research.ts). */
+  ordered?: number;
 }
 
 /** The part of a castle cell that construction changes. `construction` is absent once the cell is finished. */
@@ -62,13 +64,13 @@ export function orderConstruction(type: number, tick: number): Pick<BuildableCel
 
 /** Finish a cell (0x408620). With Mauerausbau small walls and towers become large ones and keep their share. */
 function finish(cell: BuildableCell, ownerFlags: number): void {
-  const small = cell.type;
+  const small = cell.construction?.ordered ?? cell.type;
   if ((ownerFlags & FLAG_MAUERAUSBAU) !== 0) {
     if (small <= LAST_SMALL_WALL) cell.type = LARGE_WALL;
     else if (small === SMALL_TOWER) cell.type = LARGE_TOWER;
   }
   const full = fullDurability(cell.type);
-  if (cell.type !== small) cell.durability = Math.trunc((cell.durability * full) / fullDurability(small));
+  if (full !== fullDurability(small)) cell.durability = Math.trunc((cell.durability * full) / fullDurability(small));
   cell.durability = Math.min(cell.durability, full);
   delete cell.construction;
 }
