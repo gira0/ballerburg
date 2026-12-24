@@ -1,8 +1,9 @@
 # Economy and building
 
 ## Verified
-- Money is gold: a bank balance (signed int32, 0x237f428 per player) plus a cash counter; purchases are charged
-  against them ([P4.6](../../notes/P4.6-economy-gold.md); the cash field width is inferred there).
+- Money is gold: one signed int32 per player at 0x237f420 + p * 0x160c, the number on the HUD. The dword at 0x237f428
+  is not a second purse: an order subtracts its price there and the payment adds it back, so it is 0 or negative and
+  gold + that dword is what can still be spent ([P7.6](../../notes/P7.6-economy-played-match.md), runtime).
 - Costs are int16 values at 0x534f88, indexed by id. Building type, queued id and cost index are the same number
   ([P4.6b](../../notes/P4.6b-cost-id-type-map.md), [P4.6e](../../notes/P4.6e-object-type-cost-link.md)).
 - Building ids and costs ([P4.6f](../../notes/P4.6f-object-type-names.md)):
@@ -82,6 +83,9 @@
   research bits: 8, 6, 4, 3 or 2 weapons.
 - Player kind: the record's character byte goes through table 0x5192bc, so only kinds 0..2 occur (0x42d600).
 - Ported in `port/src/sim/economy.ts` and `port/src/campaign/setup.ts`.
+
+- Runtime vectors of a played Strategie match (income, purchases, one research, repairs, shots):
+  `tools_src/golden/economy.json`, replayed by `tools_src/economy_golden.py --selfcheck`.
 
 ## Unverified or open
 - Start value and meaning of WEAPON_REMOVED (0x237f495) at turn start: runtime only (P7).
