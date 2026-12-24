@@ -29,7 +29,7 @@ export const MATCH_TYPES: readonly number[] = [
 ];
 const LAST_WALL_SHAPE = 11;
 
-const toUnits = (v: Vec3): Vec3 => [v[0] / WORLD_PER_UNIT, v[1] / WORLD_PER_UNIT, v[2] / WORLD_PER_UNIT];
+export const toUnits = (v: Vec3): Vec3 => [v[0] / WORLD_PER_UNIT, v[1] / WORLD_PER_UNIT, v[2] / WORLD_PER_UNIT];
 
 /**
  * Every castle that some record of a level uses, and plateau 0 for levels without a record. A level can have several
@@ -237,7 +237,7 @@ export class ShotMarks {
 
   /** `now` in seconds, the clock that draw() gets too. */
   event(e: SimEvent, now: number): void {
-    if (e.kind === 'landed' && e.end !== 'left') this.impacts.push({ at: toUnits(e.at), hit: e.hit !== undefined, since: now });
+    if (e.kind === 'landed' && e.end !== 'left') this.impacts.push({ at: toUnits(e.at), hit: (e.hit ?? e.air) !== undefined, since: now });
   }
 
   /** `part` is how much of the next tick has passed, 0..1: the ball is drawn one tick late and moves evenly. */

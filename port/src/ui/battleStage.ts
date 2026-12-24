@@ -3,17 +3,19 @@
 import type { Vec3 } from '../shotPhysics.js';
 import { HUMAN, palaceOf, type Game } from '../play.js';
 import { cellToWorld } from '../aim.js';
+import { airTargets } from '../sim/airTargets.js';
 import { cellCentre } from '../sim/state.js';
 import { BattleView } from '../render/battleView.js';
 import type { GameFiles } from '../render/gameFiles.js';
 import { castleGround, castleGroup, levelCastles, loadCastleModels, loadLevel, ModelCache, type LevelScene } from '../render/levelScene.js';
 import {
-  CastlePainter, MarkLayer, Marks, ShotMarks, campaignCastles, damageMarks, modelHeights, pick, pointerRay, type PickedPlace,
+  CastlePainter, MarkLayer, Marks, ShotMarks, campaignCastles, damageMarks, modelHeights, pick, pointerRay, toUnits, type PickedPlace,
 } from '../render/matchScene.js';
 import type { CastleInput } from '../render/castleModels.js';
 import { WORLD_PER_UNIT } from '../render/terrainMesh.js';
 import { MatchControls } from './matchControls.js';
 
+const OWN_FLYER = [1, 0.82, 0.12, 1] as const, FLYER = [1, 0.62, 0.24, 1] as const;
 const NOON = 0x40;
 /** Camera distance that shows one castle, and the whole map. */
 const CASTLE_DISTANCE = 220, MAP_DISTANCE = 1500;
@@ -148,6 +150,7 @@ export class BattleStage {
     for (const mark of damageMarks(sim, HUMAN)) marks.square(mark, RIM);
     for (const mark of this.controls?.marks() ?? []) marks.square(mark, this.controls?.placing ? 0 : RIM);
     if (this.path) marks.path(this.path);
+    for (const { at, owner } of airTargets(sim)) marks.disc(toUnits(at), 4, 0.01, owner === HUMAN ? OWN_FLYER : FLYER);
     running.shots.draw(marks, performance.now() / 1000, part);
     this.marks.draw(this.view.camera, marks);
   }
