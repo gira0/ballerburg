@@ -553,7 +553,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   // ---- the 3D picture: choose a weapon or a target. Buying and repairing stay with the buttons. ----
 
   mountGestures($('battle'), {
-    camera: () => stage?.camera,
+    views: () => stage?.views,
     hover() {},
     tap(x, y) {
       const { controls } = stage;
@@ -588,7 +588,10 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   // Scripted play for scripts/lan-smoke.cjs: the same calls the buttons make.
   window.ballerburgLan = {
     three: () => (stageStarted ? { ...stage.counts(), track: sounds.track(), played: sounds.played.length } : null),
-    hold() { live = false; },
+    hold() {
+      live = false;
+      if (stage) stage.still = true;
+    },
     state: () => (client?.sim
       ? { seat: client.seat, tick: client.ticks, over: client.sim.sim.over, hash: client.sim.hash(),
         lost: client.sim.sim.castles.map((c) => c.lost), desync: client.desync !== undefined }
