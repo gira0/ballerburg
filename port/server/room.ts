@@ -1,9 +1,13 @@
-// Relay core (P8.6a, P8.6ac; docs/spec/network.md): lobby rooms, turn packets, hash comparison, dropped players and
-// their return.
-// It has no socket and no timer. The caller passes the time in milliseconds and calls poll() often.
-// The relay runs no game logic: orders are opaque to it, it only stamps them with the sender's seat.
+// Relay core (P8.6a, P8.6ac, P8.6ag; docs/spec/network.md): lobby rooms, chat, turn packets, hash comparison, dropped
+// players and their return. It keeps a recent match state from one player and the turns since, so that it can bring
+// anybody back, and with a RoomStore it keeps running matches over a restart.
+// It has no socket, timer or file of its own. The caller passes the time in milliseconds and calls poll() often.
+// The relay runs no game logic: orders and states are opaque to it, it only stamps orders with the sender's seat.
 import { randomUUID } from 'node:crypto';
 import {
+  CHAT_BURST,
+  CHAT_WINDOW_MS,
+  EMPTY_HOLD_MS,
   HOLD_MS,
   MAX_CLIENT_BYTES,
   MAX_NAME,
@@ -14,10 +18,13 @@ import {
   NET_TURN_TICKS,
   PING_MS,
   PROTOCOL_VERSION,
+  SNAPSHOT_TURNS,
   TIMEOUT_MS,
+  cleanChat,
   hashDue,
   type ClientMsg,
   type ServerMsg,
+  type TurnMsg,
 } from '../src/net/protocol.js';
 
 export interface Peer {
@@ -33,7 +40,29 @@ export interface RelayOptions {
   maxRooms: number;
   /** How long a broken connection's seat waits for its player; 0 drops them at once. */
   holdMs: number;
+  /** How long a match with nobody connected is kept. */
+  emptyHoldMs: number;
+  /** Turns between two match states that the relay asks a player for. */
+  snapshotTurns: number;
   seed: () => number;
+  /** Where running matches are kept over a restart. */
+  store?: RoomStore;
+}
+
+/** A running match, as a list of records: one 'room', then what happened to it. */
+export type RoomRecord =
+  | { k: 'room'; name: string; level?: string; data?: string; setup?: string; seed: number; tokens: string[] }
+  | { k: 'state'; n: number; hash: number; state: string }
+  | { k: 'turn'; turn: TurnMsg }
+  | { k: 'lost'; seat: number };
+
+export interface RoomStore {
+  /** Replaces the room's records. */
+  write(room: string, records: readonly RoomRecord[]): void;
+  append(room: string, record: RoomRecord): void;
+  remove(room: string): void;
+  /** The records of every room. */
+  load(): RoomRecord[][];
 }
 
 const DEFAULTS: RelayOptions = {
@@ -41,12 +70,17 @@ const DEFAULTS: RelayOptions = {
   maxLead: 8,
   maxRooms: 64,
   holdMs: HOLD_MS,
+  emptyHoldMs: EMPTY_HOLD_MS,
+  snapshotTurns: SNAPSHOT_TURNS,
   seed: () => (Math.random() * 0x100000000) >>> 0,
 };
 
-/** Turn packets kept for players who come back: more than HOLD_MS and TIMEOUT_MS need at the usual pace. */
+/** Turn packets kept for players who come back with their match: more than HOLD_MS and TIMEOUT_MS need. */
 const LOG_TURNS = 256;
 const LOG_BYTES = 0x100000;
+/** Turns that no match state covers are kept up to these limits, in case no player ever sends one. */
+const MAX_LOG_TURNS = 8 * LOG_TURNS;
+const MAX_LOG_BYTES = 4 * LOG_BYTES;
 
 interface Session {
   readonly peer: Peer;
@@ -59,8 +93,8 @@ interface Session {
   acked: number;
   /** Last time this player acknowledged a turn, or had none outstanding. */
   progressAt: number;
-  /** Back in the seat, but without the match state yet. */
-  waiting: boolean;
+  /** Times of the latest chat lines. */
+  chats: number[];
   /** Turn of the snapshot this player got. Its first acknowledgement shows whether the state is right. */
   restored: number;
   /** This player's match is over. */
@@ -72,6 +106,7 @@ interface Room {
   readonly name: string;
   readonly level: string | undefined;
   readonly data: string | undefined;
+  readonly setup: string | undefined;
   readonly seats: (Session | undefined)[];
   started: boolean;
   /** A desync stops the room for good. */
@@ -92,6 +127,12 @@ interface Room {
   logBytes: number;
   /** The player asked for a snapshot. */
   donor: Session | undefined;
+  /** The donor's state, until its acknowledgement brings the hash. */
+  pending: { n: number; state: string } | undefined;
+  /** The latest match state with its hash. The turns after it are all in the log. */
+  snapshot: { n: number; hash: number; state: string } | undefined;
+  /** Turns are missing for a restore, so nothing is stored until the next match state. */
+  unstored: boolean;
   /** First hash reported per turn. */
   hashes: Map<number, { seat: number; hash: number }>;
 }
@@ -124,7 +165,7 @@ export class Relay {
       lastPing: now,
       acked: -1,
       progressAt: now,
-      waiting: false,
+      chats: [],
       restored: -1,
       finished: false,
       gone: false,
@@ -149,7 +190,7 @@ export class Relay {
     }
     for (const room of this.rooms.values()) {
       this.expire(room, now);
-      this.askForState(room, now);
+      this.askForState(room);
       this.advance(room, now);
     }
   }
@@ -164,13 +205,21 @@ export class Relay {
     if (m.t === 'pong') return;
     if (m.t === 'leave') return this.drop(s, now, true);
     if (m.t === 'list') return this.list(s);
+    if (m.t === 'chat') return this.chat(s, m.text, now);
     const room = s.room;
-    if (room === undefined || !room.started || room.halted || s.waiting) return;
+    if (room === undefined || !room.started || room.halted) return;
     if (m.t === 'over') {
       s.finished = true;
       return;
     }
-    if (m.t === 'snapshot') return this.handOver(room, s, m, now);
+    if (m.t === 'snapshot') {
+      // It is taken at the end of a turn with a hash and sent before that turn's acknowledgement.
+      if (room.donor !== s || room.pending || m.n !== s.acked + 1 || m.n >= room.turn || !hashDue(m.n)) {
+        return this.drop(s, now);
+      }
+      room.pending = { n: m.n, state: m.state };
+      return;
+    }
     if (m.t === 'order') {
       const bytes = Buffer.byteLength(data);
       if (room.orderBytes + bytes > MAX_TURN_BYTES) return send(s, { t: 'rejected', why: 'turn full' });
@@ -190,6 +239,21 @@ export class Relay {
       return this.drop(s, now, true);
     }
     if (hashDue(m.n)) this.compare(room, s.seat, m.n, m.hash! >>> 0);
+    if (room.donor === s && room.pending?.n === m.n && !room.halted) {
+      room.snapshot = { ...room.pending, hash: m.hash! >>> 0 };
+      room.pending = undefined;
+      room.donor = undefined;
+      this.save(room);
+    }
+  }
+
+  private chat(s: Session, text: unknown, now: number): void {
+    const clean = cleanChat(text);
+    if (s.room === undefined || clean === '') return;
+    s.chats = s.chats.filter((t) => now - t < CHAT_WINDOW_MS);
+    if (s.chats.length >= CHAT_BURST) return send(s, { t: 'rejected', why: 'too many messages' });
+    s.chats.push(now);
+    broadcast(s.room, { t: 'chat', seat: s.seat, text: clean });
   }
 
   private compare(room: Room, seat: number, n: number, value: number): void {
@@ -198,6 +262,7 @@ export class Relay {
       room.hashes.set(n, { seat, hash: value });
     } else if (first.hash !== value) {
       room.halted = true;
+      this.options.store?.remove(room.name);
       broadcast(room, {
         t: 'desync',
         tick: (n + 1) * NET_TURN_TICKS,
@@ -206,7 +271,7 @@ export class Relay {
       });
     }
     // Entries every player has passed are done with.
-    const slowest = Math.min(...playing(room).map((s) => s.acked));
+    const slowest = Math.min(...live(room).map((s) => s.acked));
     for (const k of room.hashes.keys()) if (k <= slowest) room.hashes.delete(k);
   }
 
@@ -214,7 +279,7 @@ export class Relay {
     send(s, {
       t: 'rooms',
       rooms: [...this.rooms.values()].map((r) => ({
-        room: r.name, level: r.level, seats: r.seats.length, taken: live(r).length, running: r.started,
+        room: r.name, level: r.level, setup: r.setup, seats: r.seats.length, taken: live(r).length, running: r.started,
       })),
     });
   }
@@ -226,35 +291,18 @@ export class Relay {
     if (typeof m.room !== 'string' || m.room.length < 1 || m.room.length > MAX_NAME) return refuse('room name');
     const short = (v: unknown): boolean => v === undefined || (typeof v === 'string' && v.length <= MAX_NAME);
     if (!short(m.level) || !short(m.data)) return refuse('level');
+    if (!short(m.setup)) return refuse('settings');
     let room = this.rooms.get(m.room);
     if (room === undefined) {
       if (!Number.isInteger(m.seats) || m.seats < MIN_SEATS || m.seats > MAX_SEATS) return refuse('seat count');
       if (this.rooms.size >= this.options.maxRooms) return refuse('server full');
-      room = {
-        name: m.room,
-        level: m.level,
-        data: m.data,
-        seats: new Array<Session | undefined>(m.seats).fill(undefined),
-        started: false,
-        halted: false,
-        turn: 0,
-        nextTurnAt: now,
-        orders: [],
-        orderBytes: 0,
-        drops: [],
-        hashes: new Map(),
-        seed: 0,
-        tokens: [],
-        away: new Map(),
-        log: [],
-        logBytes: 0,
-        donor: undefined,
-      };
+      room = emptyRoom(m.room, m.seats, m, now);
       this.rooms.set(m.room, room);
     }
     if (room.started) return refuse('match running');
     if (m.level !== room.level) return refuse(`the room plays ${room.level ?? 'no level'}`);
     if (m.data !== room.data) return refuse('level data differs');
+    if (m.setup !== room.setup) return refuse('match settings differ');
     const seat = room.seats.indexOf(undefined);
     room.seats[seat] = s;
     s.room = room;
@@ -265,6 +313,7 @@ export class Relay {
     room.nextTurnAt = now + this.options.turnMs;
     room.seed = this.options.seed();
     room.tokens = room.seats.map(() => randomUUID());
+    this.save(room);
     for (const p of live(room)) {
       p.progressAt = now;
       send(p, { t: 'start', seat: p.seat, seats: room.seats.length, seed: room.seed, token: room.tokens[p.seat]! });
@@ -287,40 +336,37 @@ export class Relay {
       send(old, { t: 'refused', why: 'joined again elsewhere' });
       this.detach(old);
     }
+    const { done } = m;
+    const first = room.turn - room.log.length;
+    const own = done !== undefined && Number.isInteger(done) && done < room.turn && done + 1 >= first;
+    if (!own && room.snapshot === undefined && first > 0) return refuse('the match cannot be restored');
+    // The first one back in an empty room: the others now have the usual time to follow.
+    if (live(room).length === 0) {
+      for (const [other, until] of room.away) room.away.set(other, Math.min(until, now + this.options.holdMs));
+    }
     room.away.delete(seat);
     room.seats[seat] = s;
     s.room = room;
     s.seat = seat;
     s.progressAt = now;
-    const { done } = m;
-    if (done !== undefined && Number.isInteger(done) && done < room.turn && done + 1 >= room.turn - room.log.length) {
-      this.resume(room, s, done, done);
+    const start = { t: 'resume', seat, seats: room.seats.length, seed: room.seed } as const;
+    if (own) {
+      s.acked = done;
+      send(s, { ...start, n: done });
+      for (const turn of room.log.slice(done + 1 - first)) s.peer.send(turn);
     } else {
-      s.waiting = true;
+      const from = room.snapshot;
+      const n = from?.n ?? -1;
+      if (from) {
+        // The new player acknowledges turn n itself, with the hash of what it made of the state.
+        if (!room.hashes.has(n)) room.hashes.set(n, { seat, hash: from.hash });
+        s.restored = n;
+      }
+      s.acked = from ? n - 1 : -1;
+      const turns = room.log.slice(n + 1 - first).map((t) => JSON.parse(t) as TurnMsg);
+      send(s, { ...start, n, state: from?.state, turns });
     }
     tellAway(room);
-  }
-
-  /** Lets a player go on after turn `n`: the turns since then follow at once. */
-  private resume(room: Room, s: Session, n: number, acked: number, state?: string): void {
-    s.waiting = false;
-    s.acked = acked;
-    send(s, { t: 'resume', seat: s.seat, seats: room.seats.length, seed: room.seed, n, state });
-    for (const turn of room.log.slice(room.log.length - (room.turn - 1 - n))) s.peer.send(turn);
-  }
-
-  /** The donor's match state goes to everybody who waits for one. */
-  private handOver(room: Room, s: Session, m: Extract<ClientMsg, { t: 'snapshot' }>, now: number): void {
-    // It is taken at the end of a turn with a hash and sent before that turn's acknowledgement.
-    if (room.donor !== s || m.n !== s.acked + 1 || m.n >= room.turn || !hashDue(m.n)) return this.drop(s, now);
-    room.donor = undefined;
-    for (const p of live(room)) {
-      if (!p.waiting) continue;
-      p.restored = m.n;
-      p.progressAt = now;
-      // The new player acknowledges turn n itself, with the hash of what it made of the state.
-      this.resume(room, p, m.n, m.n - 1, m.state);
-    }
   }
 
   /** Seats that nobody took back in time are lost. */
@@ -333,45 +379,98 @@ export class Relay {
     room.away.delete(seat);
     room.tokens[seat] = '';
     room.drops.push(seat);
-    if (live(room).length === 0 && room.away.size === 0) this.rooms.delete(room.name);
-    else tellAway(room);
+    if (live(room).length === 0 && room.away.size === 0) {
+      this.rooms.delete(room.name);
+      this.options.store?.remove(room.name);
+    } else {
+      if (!room.halted && !room.unstored) this.options.store?.append(room.name, { k: 'lost', seat });
+      tellAway(room);
+    }
   }
 
-  private askForState(room: Room, now: number): void {
-    const waiting = live(room).filter((s) => s.waiting);
-    if (waiting.length === 0 || room.halted) return;
-    const able = playing(room);
-    if (able.length > 0) {
-      if (room.donor !== undefined && able.includes(room.donor)) return;
-      // The one who is furthest is the least likely to be in trouble.
-      room.donor = able.reduce((a, b) => (b.acked > a.acked ? b : a));
-      send(room.donor, { t: 'save' });
-    } else if (room.away.size === 0) {
-      // Nobody is left who has the match, and nobody can come back with it.
-      for (const s of waiting) {
-        send(s, { t: 'refused', why: 'nobody has the match any more' });
-        this.drop(s, now, true);
+  /** A new match state is due: ask the player who is furthest, who is the least likely to be in trouble. */
+  private askForState(room: Room): void {
+    if (!room.started || room.halted || room.turn - 1 - (room.snapshot?.n ?? -1) < this.options.snapshotTurns) return;
+    const able = live(room);
+    if (able.length === 0 || (room.donor !== undefined && able.includes(room.donor))) return;
+    room.pending = undefined;
+    room.donor = able.reduce((a, b) => (b.acked > a.acked ? b : a));
+    send(room.donor, { t: 'save' });
+  }
+
+  /** Everything needed to go on with the match later. */
+  private save(room: Room): void {
+    const { store } = this.options;
+    if (!store) return;
+    const { name, level, data, setup, seed, tokens, snapshot, log } = room;
+    const records: RoomRecord[] = [{ k: 'room', name, level, data, setup, seed, tokens }];
+    if (snapshot) {
+      records.push({ k: 'state', ...snapshot });
+      for (const t of log.slice(snapshot.n + 1 - (room.turn - log.length))) {
+        records.push({ k: 'turn', turn: JSON.parse(t) as TurnMsg });
       }
+    }
+    for (const seat of room.drops) records.push({ k: 'lost', seat });
+    room.unstored = false;
+    store.write(name, records);
+  }
+
+  /** Brings the stored matches back after a restart. Every seat waits for its player. */
+  restore(now: number): void {
+    for (const records of this.options.store?.load() ?? []) {
+      const head = records[0];
+      if (head?.k !== 'room' || this.rooms.has(head.name)) continue;
+      const room = emptyRoom(head.name, head.tokens.length, head, now);
+      room.started = true;
+      room.seed = head.seed;
+      room.tokens = [...head.tokens];
+      for (const r of records) {
+        if (r.k === 'state') {
+          room.snapshot = { n: r.n, hash: r.hash, state: r.state };
+          room.turn = r.n + 1;
+        } else if (r.k === 'turn') {
+          const packet = JSON.stringify(r.turn);
+          room.log.push(packet);
+          room.logBytes += packet.length;
+          room.turn = r.turn.n + 1;
+          room.drops = []; // they were in this turn
+        } else if (r.k === 'lost') {
+          room.tokens[r.seat] = '';
+          room.drops.push(r.seat);
+        }
+      }
+      room.tokens.forEach((token, seat) => {
+        if (token !== '') room.away.set(seat, now + this.options.emptyHoldMs);
+      });
+      if (room.away.size > 0) this.rooms.set(room.name, room);
+      else this.options.store?.remove(room.name);
     }
   }
 
   private advance(room: Room, now: number): void {
     if (!room.started || room.halted) return;
-    for (const s of playing(room)) {
+    for (const s of live(room)) {
       if (s.acked === room.turn - 1) s.progressAt = now;
       // A peer that answers pings but never gets on with the match would hold the room for ever.
       else if (now - s.progressAt >= TIMEOUT_MS) this.drop(s, now);
     }
     if (now < room.nextTurnAt) return;
-    const players = playing(room);
+    const players = live(room);
     if (players.length === 0) return;
     if (players.some((s) => room.turn - 1 - s.acked >= this.options.maxLead)) return;
-    const packet = JSON.stringify({ t: 'turn', n: room.turn, drops: room.drops, orders: room.orders } satisfies ServerMsg);
+    const turn: TurnMsg = { t: 'turn', n: room.turn, drops: room.drops, orders: room.orders };
+    const packet = JSON.stringify(turn);
+    // Stored before it is sent: no player may be ahead of what a restarted relay knows.
+    if (!room.unstored) this.options.store?.append(room.name, { k: 'turn', turn });
     for (const s of players) s.peer.send(packet);
     room.log.push(packet);
     room.logBytes += packet.length;
-    while (room.log.length > LOG_TURNS || room.logBytes > LOG_BYTES) room.logBytes -= room.log.shift()!.length;
     room.turn += 1;
+    if (!trimLog(room) && !room.unstored) {
+      // Without a state the file would only grow, and could not bring the match back anyway.
+      room.unstored = true;
+      this.options.store?.remove(room.name);
+    }
     room.orders = [];
     room.orderBytes = 0;
     room.drops = [];
@@ -392,6 +491,9 @@ export class Relay {
       this.lose(room, s.seat);
     } else {
       room.away.set(s.seat, now + this.options.holdMs);
+      if (live(room).length === 0) {
+        for (const seat of room.away.keys()) room.away.set(seat, now + this.options.emptyHoldMs);
+      }
       tellAway(room);
     }
   }
@@ -404,17 +506,57 @@ export class Relay {
   }
 }
 
+function emptyRoom(
+  name: string, seats: number, of: { level?: string; data?: string; setup?: string }, now: number,
+): Room {
+  return {
+    name,
+    level: of.level,
+    data: of.data,
+    setup: of.setup,
+    seats: new Array<Session | undefined>(seats).fill(undefined),
+    started: false,
+    halted: false,
+    turn: 0,
+    nextTurnAt: now,
+    orders: [],
+    orderBytes: 0,
+    drops: [],
+    hashes: new Map(),
+    seed: 0,
+    tokens: [],
+    away: new Map(),
+    log: [],
+    logBytes: 0,
+    donor: undefined,
+    pending: undefined,
+    snapshot: undefined,
+    unstored: false,
+  };
+}
+
+/**
+ * Drops old turns, but none that the match state does not cover until the hard limits. False when such a turn had to
+ * go: the match cannot be restored until the next state.
+ */
+function trimLog(room: Room): boolean {
+  const { log } = room;
+  const covered = (): boolean => room.turn - log.length <= (room.snapshot?.n ?? -1);
+  let whole = true;
+  while (((log.length > LOG_TURNS || room.logBytes > LOG_BYTES) && covered())
+    || log.length > MAX_LOG_TURNS || room.logBytes > MAX_LOG_BYTES) {
+    whole &&= covered();
+    room.logBytes -= log.shift()!.length;
+  }
+  return whole;
+}
+
 function waiting(room: Room): void {
   broadcast(room, { t: 'lobby', taken: live(room).length, seats: room.seats.length });
 }
 
 function tellAway(room: Room): void {
   broadcast(room, { t: 'away', seats: [...room.away.keys()].sort() });
-}
-
-/** The connected players that have the match state. */
-function playing(room: Room): Session[] {
-  return live(room).filter((s) => !s.waiting);
 }
 
 function live(room: Room): Session[] {
@@ -448,6 +590,8 @@ function parse(data: string, maxBytes: number): ClientMsg | undefined {
     case 'list':
     case 'leave':
       return msg;
+    case 'chat':
+      return typeof msg.text === 'string' ? msg : undefined;
     case 'rejoin':
       return typeof msg.room === 'string' && typeof msg.token === 'string' && msg.token !== '' ? msg : undefined;
     case 'snapshot':
