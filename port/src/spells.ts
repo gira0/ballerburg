@@ -1,8 +1,7 @@
 // The 13 spells of Ballerburg.exe (P8.3r; spec docs/spec/magic.md; notes/P8.3r-spells-port.md).
 // A spell is one timed record of kind 8 with three handlers: start FUN_0040aed0 (0x40aed0), tick 0x40bb10 and
 // end 0x40c480. Ported from the decompile; nothing here is checked against a run of the game.
-// Not ported: speech and sounds, weather and shield drawing, the research order in which spells are learned
-// (0x415f90), and the area hit of the Eishauch impacts itself (reported as an event, see areaWalk.ts).
+// The match wires these rules up in sim/magic.ts (P8.3rb). Not ported: speech and sounds, weather and shield drawing.
 
 import {
   COUNTER_GROUP, GRID_COLS, GRID_EMPTY, GRID_ROWS, RUIN_BASE,
@@ -278,11 +277,54 @@ export function magicianSecond(w: SpellWorld, p: number): void {
       m.known |= 1 << (m.spell - 0x6e);
       m.spell = 0;
     }
+  } else {
+    m.research = 0; // without a finished tower the research is lost, not paused (0x4182f0)
   }
+  if (m.rest === READY && m.research === 0) m.spell = 0;
 }
 
 /** Seconds a research order takes (0x415fa5). It is free. */
 export const RESEARCH_SECONDS = 30;
+
+/** Basic spells of a free match, bit (id - 0x6e): all nine (0x49db93 sets 0x37f). The queen bits come on top. */
+export const BASIC_SPELLS = 0x37f;
+
+export interface ResearchRules {
+  /** Spells of the level, 0x239995c: bits 0..11 basic, bit 12 + queen for the queen's own. */
+  allowed: number;
+  /** A person's draw in chapters 5 and from 7 on goes in two steps (0x48207e). */
+  staged: boolean;
+}
+
+/**
+ * The spells that the next research can bring, as bits (id - 0x6e); 0 when there is nothing left to learn. The
+ * player does not choose: the game draws one of these (0x481f35..0x4820ea for a person, 0x415ea2 for the computer).
+ */
+export function researchPool(p: SpellPlayer, rules: ResearchRules): number {
+  const { known } = p.magician;
+  if ((known & 0xf000) !== 0) return 0; // the queen's spell is always the last one
+  let count = 0;
+  for (let bit = 0; bit < 32; bit++) count += (known >>> bit) & 1;
+  if (count < 4 && (rules.allowed & 0xfff) !== known) {
+    let pool = rules.allowed & ~known & BASIC_SPELLS;
+    // First one of Schutzzauber, Metallschild, Nebel and Sturm, then one of the attacks.
+    if (rules.staged && !p.cpu) pool &= count === 1 ? 0x4f : count === 2 ? 0xfb0 : 0xfff;
+    return pool;
+  }
+  if (count > 4) return 0;
+  const queen = 1 << (12 + p.queen);
+  // Only the computer checks that the level allows the queen's spell.
+  return p.cpu ? rules.allowed & queen : queen;
+}
+
+/** Draws from a non-empty pool with `rand() % 12` until one fits; a queen's spell needs no draw. */
+export function drawResearch(pool: number, rand: () => number): SpellId {
+  if (pool === 0) throw new RangeError('nothing to research');
+  if ((pool & 0xfff) === 0) return (0x6e + 31 - Math.clz32(pool)) as SpellId;
+  let n = rand() % 12;
+  while ((pool & (1 << n)) === 0) n = rand() % 12;
+  return (0x6e + n) as SpellId;
+}
 
 // Budget pots a computer player pays a spell from (0x40b093 switch): pot indices, each pays an equal share.
 const CPU_POTS: Record<SpellId, readonly number[]> = {

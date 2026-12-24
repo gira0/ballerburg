@@ -162,7 +162,7 @@ test('fires, wind and the heights of the squares belong to the state hash', () =
   const before = hashSim(sim);
   sim.fires.push({ x: 0, z: 0, kind: 0, left: 600 });
   const burning = hashSim(sim);
-  sim.baseWind = [1, 0];
+  sim.magic.weather.wind = [1, 0];
   const windy = hashSim(sim);
   sim.castles[1]!.tops[0] = 5;
   assert.equal(new Set([before, burning, windy, hashSim(sim)]).size, 4);

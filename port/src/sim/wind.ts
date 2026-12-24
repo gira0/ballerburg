@@ -39,5 +39,7 @@ export function windTable(seed: number, { strength, change }: WindSetting): Wind
 /** Wind that a ball meets at a tick (0x4a0090). */
 export function windAt(sim: Sim, tick: number): Wind {
   const [x, z] = sim.inputs.wind?.[(tick >> 5) & (ENTRIES - 1)] ?? CALM;
-  return [x + sim.baseWind[0], z + sim.baseWind[1]];
+  // A storm changes the base wind (0x2399868).
+  const [bx, bz] = sim.magic.weather.wind;
+  return [x + bx, z + bz];
 }
