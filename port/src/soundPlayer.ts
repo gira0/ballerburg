@@ -9,18 +9,18 @@ import {
   MENU_TRACK, SOUND, VOLUME_STEPS, effectGain, lossCue, readSoundTables, shotCues, soundFiles, streamGain, trackFile,
   type Cue, type SoundTables,
 } from './sounds.js';
+import { settings } from './settings.js';
 import { mountSpeech, type PageSpeech } from './speechPlayer.js';
 
-/** Placeholder: slider positions at the start (the game keeps its own in the options file). */
-const START_VOLUME = 4;
-
 export interface PageSounds {
-  /** Follows a match: every shot of it is heard, and the level's track plays. */
-  matchStarted(game: Game, level: number | undefined): void;
+  /** Follows a match: every shot of it is heard, and the level's track plays. The speech is that of castle `side`. */
+  matchStarted(game: Game, level: number | undefined, side?: number): void;
   /** The round ended: the menu music plays again. */
   matchOver(): void;
   /** Leaves the match (another level is loaded). */
   matchLeft(): void;
+  /** Music, effects and speech are quiet while a film runs (P8.4g). */
+  film(running: boolean): void;
   /** Plays a shot fired outside a match. */
   shot(shot: FiredShot): void;
   /** The game's input error sound. */
@@ -62,7 +62,6 @@ export function mountSounds(
   const musicSlider = part<HTMLInputElement>('music');
   const musicInput = part<HTMLInputElement>('folder');
   const speech = mountSpeech(panel, musicInput, exeInput);
-  effectSlider.value = musicSlider.value = String(START_VOLUME);
 
   function showStatus(): void {
     part('status').textContent = [
@@ -92,8 +91,10 @@ export function mountSounds(
     updateStream();
   }
 
+  let filming = false;
+
   function updateStream(): void {
-    const name = trackFile(track, Number(musicSlider.value) > 0);
+    const name = filming ? null : trackFile(track, Number(musicSlider.value) > 0);
     const file = (name && musicFiles.get(name.toLowerCase())) || null;
     if (file !== streamFile) {
       if (stream.src) URL.revokeObjectURL(stream.src);
@@ -219,8 +220,14 @@ export function mountSounds(
     showStatus();
     updateStream();
   });
-  effectSlider.addEventListener('input', setVolumes);
-  musicSlider.addEventListener('input', setVolumes);
+  // The sliders here and those of the options (P8.5i) are the same values.
+  effectSlider.addEventListener('input', () => settings.update({ effects: Number(effectSlider.value) }));
+  musicSlider.addEventListener('input', () => settings.update({ music: Number(musicSlider.value) }));
+  settings.follow((s) => {
+    effectSlider.value = String(s.effects);
+    musicSlider.value = String(s.music);
+    setVolumes();
+  });
 
   // Buttons and menus sound like the game's (notes/P5.6c-sound-index-writers.md section 1). Disabled ones are silent.
   const control = (e: Event): HTMLButtonElement | HTMLSelectElement | null => {
@@ -250,12 +257,12 @@ export function mountSounds(
   showStatus();
 
   return {
-    matchStarted(game, level) {
+    matchStarted(game, level, side) {
       silenceShots();
       track = level ?? MENU_TRACK;
       updateStream();
       game.onShot = (fired) => void shot(fired);
-      speech.matchStarted(game);
+      speech.matchStarted(game, side);
       const hear = game.onEvent;
       let tick = -1;
       let heard: number[] = []; // buildings that fall in the same tick sound once
@@ -278,6 +285,14 @@ export function mountSounds(
       silenceShots();
       speech.matchLeft();
       track = MENU_TRACK;
+      updateStream();
+    },
+    film(running) {
+      filming = running;
+      if (running) {
+        silenceShots();
+        speech.matchLeft();
+      }
       updateStream();
     },
     shot: (fired) => void shot(fired),

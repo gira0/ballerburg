@@ -3,20 +3,21 @@
 // It follows the match's events and ticks (speechMatch.ts). Without the files everything is silent.
 
 import { relativeKey } from './assetFolder.js';
+import { TUTORIAL_CHAPTER } from './campaign/goals.js';
 import { HUMAN, type Game } from './play.js';
+import { settings } from './settings.js';
 import { VOLUME_STEPS, effectGain } from './sounds.js';
 import { MatchSpeech } from './speechMatch.js';
 import {
   ACTION_COMMENT_LEVEL, MAX_COMMENT_LEVEL, SpeechGate, readSpeechTables, type SpeechEvent, type SpeechTables,
 } from './speech.js';
 
-/** Placeholder: slider position at the start, as for the other volumes. */
-const START_VOLUME = 4;
-
 export interface PageSpeech {
   /** Follows the match through its `onEvent` and `onTick`. */
-  matchStarted(game: Game): void;
+  matchStarted(game: Game, side?: number): void;
   matchLeft(): void;
+  /** Says a clip of the Sound folder at once, in place of a running line (the hints of the tutorials). */
+  say(path: string): void;
   /** The clips started so far, newest last (for the headless check). */
   readonly spoken: readonly string[];
 }
@@ -34,8 +35,8 @@ export function mountSpeech(
 
   const box = document.createElement('div');
   box.innerHTML = `
-    <label>Speech <input type="range" data-speech="volume" min="0" max="${VOLUME_STEPS}" step="1" value="${START_VOLUME}"></label>
-    <label>Comments <input type="range" data-speech="level" min="0" max="${MAX_COMMENT_LEVEL}" step="1" value="${MAX_COMMENT_LEVEL}"></label>
+    <label>Speech <input type="range" data-speech="volume" min="0" max="${VOLUME_STEPS}" step="1"></label>
+    <label>Comments <input type="range" data-speech="level" min="0" max="${MAX_COMMENT_LEVEL}" step="1"></label>
     <span data-speech="status"></span>`;
   panel.append(box);
   const part = <T extends HTMLElement>(name: string): T => box.querySelector<T>(`[data-speech="${name}"]`)!;
@@ -52,9 +53,13 @@ export function mountSpeech(
     release();
   }
 
-  const setVolume = (): void => { voice.volume = effectGain(Number(volume.value)); };
-  volume.addEventListener('input', setVolume);
-  setVolume();
+  volume.addEventListener('input', () => settings.update({ speech: Number(volume.value) }));
+  level.addEventListener('input', () => settings.update({ comments: Number(level.value) }));
+  settings.follow((s) => {
+    volume.value = String(s.speech);
+    level.value = String(s.comments);
+    voice.volume = effectGain(s.speech);
+  });
 
   function newGate(): void {
     gate = tables && new SpeechGate(tables, () => Math.floor(Math.random() * 0x8000));
@@ -66,17 +71,21 @@ export function mountSpeech(
     if (gate === null || clips.size === 0 || Number(volume.value) === 0) return;
     for (const event of lines) {
       const path = gate.request(event, now, Math.min(top, Number(level.value)));
-      const file = path === null ? undefined : clips.get(path);
-      if (path === null || file === undefined) continue;
-      release();
-      voice.src = URL.createObjectURL(file);
-      spoken.push(path);
-      if (spoken.length > 200) spoken.shift();
-      voice.play().catch((e: Error) => {
-        // AbortError: the match was left while the clip was loading.
-        if (e.name !== 'AbortError') console.warn(`speech ${file.name}: ${e.message}`);
-      });
+      if (path !== null) play(path);
     }
+  }
+
+  function play(path: string): void {
+    const file = clips.get(path);
+    if (file === undefined) return;
+    release();
+    voice.src = URL.createObjectURL(file);
+    spoken.push(path);
+    if (spoken.length > 200) spoken.shift();
+    voice.play().catch((e: Error) => {
+      // AbortError: the match was left while the clip was loading.
+      if (e.name !== 'AbortError') console.warn(`speech ${file.name}: ${e.message}`);
+    });
   }
 
   soundFolder.addEventListener('change', () => {
@@ -98,12 +107,14 @@ export function mountSpeech(
   });
 
   return {
-    matchStarted(game) {
+    matchStarted(game, side = HUMAN) {
       stop();
       newGate();
       followed = game;
+      // Nobody comments on a tutorial (0x42bcdd); its own hints come through say().
+      if (game.match.chapter === TUTORIAL_CHAPTER) return;
       const top = game.match.sim.inputs.rules.action ? ACTION_COMMENT_LEVEL : MAX_COMMENT_LEVEL;
-      const match = new MatchSpeech(HUMAN, () => Math.floor(Math.random() * 100));
+      const match = new MatchSpeech(side, () => Math.floor(Math.random() * 100));
       game.onEvent = (e) => match.event(e, game.match.sim);
       // A match that was left may still be run by the page: it has nothing to say.
       game.onTick = () => {
@@ -115,6 +126,7 @@ export function mountSpeech(
       stop();
       followed = null;
     },
+    say: play,
     spoken,
   };
 }

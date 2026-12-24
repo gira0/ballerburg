@@ -31,10 +31,12 @@ test('a match in real time takes orders of every side at any time', () => {
   assert.equal(m.turn.turn, 0);
 });
 
-test('in a HotSeat match only the side on turn may act, and the turn passes after 480 ticks', () => {
+test('in a HotSeat match only the side on turn may act, and the turn passes at the end of tick 480', () => {
   const m = newMatch(config({ chapter: 5, level: 9 }));
   assert.equal(orderInMatch(m, 1, { k: 'demolish', cell: 1 }), 'turn');
   run(m, TURN_TICKS);
+  assert.deepEqual([m.turn.turn, m.turn.current], [0, 0]);
+  run(m, 1);
   assert.deepEqual([m.turn.turn, m.turn.current], [1, 1]);
   assert.equal(orderInMatch(m, 0, { k: 'demolish', cell: 1 }), 'turn');
   assert.equal(orderInMatch(m, 1, { k: 'demolish', cell: 1 }), undefined);

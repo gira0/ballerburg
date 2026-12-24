@@ -35,7 +35,7 @@ function build(g: Golden['castles'][number]): Castle {
   const castle = buildCastle(g);
   const [gold, unassigned, p1, p2, p3, p4, usesPots, people, peopleRoom, peopleLost] = g.wealth;
   Object.assign(castle.wealth, {
-    gold, unassigned, pots: [p1, p2, p3, p4], usesPots: usesPots !== 0, people, peopleRoom, peopleLost,
+    gold, account: 0, unassigned, pots: [p1, p2, p3, p4], usesPots: usesPots !== 0, people, peopleRoom, peopleLost,
   });
   for (const i of g.demolished) castle.cells[i]!.demolished = true;
   return castle;
