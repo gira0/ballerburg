@@ -50,13 +50,15 @@ All rules here are ported (`port/src/cpuPlanner.ts`) and equal the original func
   ([P8.3md](../../notes/P8.3md-cpu-aim-routine.md)).
 - Random error `e = (6 - (level*2/3 - night - fog))^2`: percent on the range, 1/4096 turns on the heading. 36 at level 1, 9 at level 5,
   0 at levels 9 and 10. After the first shot the range error only scales the correction.
-- Verified by running the original functions in an emulator (`tools_src/cpu_aim_vectors.py`).
+- In fog the wind counts as 0, the one at the last shot too. Night and fog do not change the choice of targets
+  ([P8.3qc](../../notes/P8.3qc-night-and-fog.md)).
+- Verified by running the original functions in an emulator (`tools_src/cpu_aim_vectors.py`, `tools_src/night_fog_vectors.py`).
 
 ## Port
 - `port/src/computerOpponent.ts` plays one CPU castle with this rule (`port/src/cpuAim.ts`, identical to the original on all test vectors).
   In a match `port/src/sim/cpu.ts` runs the castle at the game's pace: targets, orders, repair, income and shots. In Action it only shoots.
 - `port/scripts/castle-match-check.mjs` plays all 28 levels: the computer buys, builds and repairs on each and researches on 25, and two runs give the same
-  hashes. There is no zeppelin and no night yet (P8.3qc, P8.3qd); the aim allows for wind and fog.
+  hashes. There is no zeppelin yet (P8.3qd).
 - Checked from castle to castle on all 28 level maps: the heading change is in the game's band for nearly all pairs, power depends on the castle
   distance ([P8.3mb](../../notes/P8.3mb-castle-cell-band.md)), the landing shift is **below the band** on most pairs (P8.3mf).
 - Power limit, start height, gravity and elevation follow the game; the port's power equals the game's within 1 unit on all 16
