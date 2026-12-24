@@ -1,7 +1,7 @@
 // Camera shake of a running match (P8.4ea; notes/P8.4fm-night-flags-shake.md): collects the shocks of a tick from the match
 // for cameraShake.ts and gives the camera's offset per picture. Reads the match, never changes it. No DOM.
 import {
-  LAUNCH_SHOCK, ShakeMap, earthquakeShock, removalShock, shakeCamera, type CameraPosition, type ShotShocks,
+  LAUNCH_SHOCK, ShakeMap, earthquakeShock, removalShock, shakeCamera, type CameraPosition, type ShakeView, type ShotShocks,
 } from '../cameraShake.js';
 import { Lcg } from '../computerOpponent.js';
 import { footprint } from '../removal.js';
@@ -66,10 +66,10 @@ export class MatchShake {
    * Offset of the next picture's camera from its resting place `eye`, render units. The port's camera can stand outside the
    * field, as behind a castle at its rim; there the nearest cell of the field counts.
    */
-  shift(eye: CameraPosition): CameraPosition {
+  shift(eye: CameraPosition, view: ShakeView = 'normal'): CameraPosition {
     const inField = (v: number): number => Math.min(FIELD - 1, Math.max(-FIELD, v));
     const from: CameraPosition = [inField(eye[0]), eye[1], inField(eye[2])];
-    const at = shakeCamera(this.map, from, 'normal', this.rand);
+    const at = shakeCamera(this.map, from, view, this.rand);
     return [at[0] - from[0], at[1] - from[1], at[2] - from[2]];
   }
 }
