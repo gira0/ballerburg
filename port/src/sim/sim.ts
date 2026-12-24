@@ -59,7 +59,7 @@ function castleOf(sim: Sim, owner: number): SimCastle {
 // ---- building, repair, removal ----
 
 /** Passes the game's removal events on and refills the pots of a computer castle that lost gold (0x4189ce). */
-function reportRemoval(sim: Sim, events: readonly RemovalEvent[]): void {
+function reportRemoval(sim: Sim, events: readonly RemovalEvent[], fire = false): void {
   for (const what of events) {
     if (what.kind === 'weapon') {
       const castle = castleOf(sim, what.owner);
@@ -70,7 +70,7 @@ function reportRemoval(sim: Sim, events: readonly RemovalEvent[]): void {
     }
     if (what.kind === 'gold' && what.reshare) shareIncome(sim, what.owner);
     if (what.kind === 'effect') queueExplosion(sim, what);
-    sim.events.push({ kind: 'removal', what });
+    sim.events.push({ kind: 'removal', what, by: sim.attacker, ...(fire && { fire }) });
     if (what.kind === 'cell' && what.type === TYPE_PALACE) palaceFell(sim, what.owner);
   }
 }
@@ -233,7 +233,7 @@ function startImpact(sim: Sim, a: ImpactRecord): void {
   if (a.attacker !== undefined) sim.attacker = a.attacker;
   const removals: RemovalEvent[] = [];
   const { blast } = applyImpact(sim, a.flag, a.at, a.type, removals, a.attacker);
-  sim.events.push({ kind: 'explosion', at: a.at, blast });
+  sim.events.push({ kind: 'explosion', at: a.at, blast, by: sim.attacker });
   reportRemoval(sim, removals);
 }
 
@@ -377,7 +377,7 @@ export function tickSim(sim: Sim): void {
   });
   const burnt: RemovalEvent[] = [];
   tickFires(sim, burnt);
-  reportRemoval(sim, burnt);
+  reportRemoval(sim, burnt, true);
   for (const castle of sim.castles) for (const w of castle.weapons) if (w) tickWeapon(w);
   magicSeconds(sim);
   const slow = sim.clock & SLOW_MASK;
