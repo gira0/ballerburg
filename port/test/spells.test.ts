@@ -9,6 +9,7 @@ import {
   sandGold, shieldStop, shotClass, spellInfo, startSpell, tickSpell,
   type ActiveSpell, type SpellEvent, type SpellId, type SpellPlayer, type SpellWorld,
 } from '../src/spells.js';
+import { Lcg } from '../src/computerOpponent.js';
 
 // dist/test/ -> repository root
 const exe = fileURLToPath(new URL('../../../extracted/exe/Ballerburg.exe', import.meta.url));
@@ -43,7 +44,7 @@ function setup(queen: number = Queen.FOREST): SpellWorld {
     castle.finished[COUNTER_GROUP[0x12]!] = 10;
   }
   return {
-    world: { castles, actions: [], statuePlayer: -1, clock: 1000 },
+    world: { castles, actions: [], statuePlayer: -1, clock: 1000, attacker: 0, figures: 0, rng: new Lcg(1) },
     players: [player(0, queen), player(1, (queen + 1) % 4)],
     weather: newWeather(2),
   };

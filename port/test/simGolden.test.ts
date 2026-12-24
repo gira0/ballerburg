@@ -7,6 +7,7 @@ import { FLAG_COUNT, HEIGHT_COUNT } from '../src/collision.js';
 import { fullDurability } from '../src/damage.js';
 import { GRID_COLS } from '../src/removal.js';
 import { readShotTables, type ShotTables } from '../src/shotPhysics.js';
+import { newMagic } from '../src/sim/magic.js';
 import { giveOrder, price } from '../src/sim/orders.js';
 import { insert, type QueueRecord } from '../src/sim/queue.js';
 import { tickSim } from '../src/sim/sim.js';
@@ -42,7 +43,8 @@ function scene(pieces: CastleSetup['pieces'], o: { rot?: number; col?: number; r
     research: o.research ?? 0,
   };
   const inputs = { terrain: deep, shots: o.shots ?? NO_TABLES, rules: { action: false, buildingLimit: 200 }, gravity: 34 };
-  const sim = newSim([setup], inputs, 1, () => ({ power: 99, drift: 0 }));
+  const bare = newSim([setup], inputs, 1, () => ({ power: 99, drift: 0 }));
+  const sim: Sim = Object.assign(bare, { magic: newMagic(bare, [setup]) });
   Object.assign(sim.castles[0]!, { ground: GROUND });
   // The emulator has 99 for every type here; the real tables are checked in cpuAim.test.ts.
   for (let type = 0x22; type <= 0x35; type++) sim.ranges.set(type, { power: 99, drift: 0 });

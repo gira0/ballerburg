@@ -21,6 +21,10 @@ import { CALM, cdiv, type Vec3 } from '../shotPhysics.js';
 import { TICK_SHIFT } from '../turns.js';
 import { reshapeWalls } from '../walls.js';
 import { hitType, launchBalls, moveBall, movePredicted, shedBalls, straightBall } from './balls.js';
+import {
+  magicSeconds, newMagic, runAreaRecord, runSpellRecord, sandShare, shieldHit, type AreaRecord, type SpellRecord,
+} from './magic.js';
+import { fogAim } from '../spells.js';
 import { KEY_PROTECTED, giveOrder, repairPace } from './orders.js';
 import { STATE, pump } from './queue.js';
 import {
@@ -38,11 +42,14 @@ const SLOW_MASK = 31;
 /** A computer castle fires every 16 ticks, once it has three farms (0x415449). */
 const FIRE_MASK = 15;
 const CPU_FARMS = 3;
+/** Lava crater of the Höllenquellen: a hole in the ground, nothing a shot stops at. */
+const TYPE_CRATER = 0x10;
 /** Most gold a castle can hold (0x415167). */
 const MAX_GOLD = 100000;
 
 export function createSim(setups: readonly CastleSetup[], inputs: SimInputs, seed: number): Sim {
-  return newSim(setups, inputs, seed, (type) => rangeEntry(inputs.shots, type, inputs.gravity));
+  const sim = newSim(setups, inputs, seed, (type) => rangeEntry(inputs.shots, type, inputs.gravity));
+  return Object.assign(sim, { magic: newMagic(sim, setups) });
 }
 
 function castleOf(sim: Sim, owner: number): SimCastle {
@@ -189,7 +196,7 @@ function findStruck(sim: Sim, owner: number, from: Vec3, to: Vec3): { target: nu
       if (target === owner || castle.lost) continue;
       const cell = cellAtWorld(castle, x, z);
       // y grows downwards
-      if (cell !== undefined && surfaceAt(sim.inputs.terrain, x, z) - y <= BLOCK_HEIGHT) return { target, cell, at: [x, y, z] };
+      if (cell !== undefined && castle.cells[cell]!.type !== TYPE_CRATER && surfaceAt(sim.inputs.terrain, x, z) - y <= BLOCK_HEIGHT) return { target, cell, at: [x, y, z] };
     }
   }
   return undefined;
@@ -199,6 +206,7 @@ function strike(sim: Sim, owner: number, a: BallRecord, struck: { target: number
   const cell = castleOf(sim, struck.target).cells[struck.cell]!;
   const { type, x, z, size, durability } = cell;
   sim.attacker = owner;
+  sandShare(sim, owner, struck.target, type, directDamage(hitType(a.ball)));
   const events = damageCell(sim, struck.target, struck.cell, directDamage(hitType(a.ball)));
   const removed = castleOf(sim, struck.target).cells[struck.cell] !== cell;
   reportRemoval(sim, events);
@@ -210,16 +218,17 @@ function tickBall(sim: Sim, a: BallRecord): void {
   const { ball } = a;
   const { terrain, shots, gravity } = sim.inputs;
   sim.statuePlayer = a.owner;
-  const before = moveBall(ball, CALM, gravity);
+  const before = moveBall(ball, sim.magic.weather.wind, gravity);
   const rec: ShotRecord = { prev: before, cur: ball.pos, hit: [0, 0, 0], flag: 0 };
   const flag = collide(rec, terrain, 1);
   const left = (flag & FLAG_OUT_OF_WORLD) !== 0;
-  const struck = left ? undefined : findStruck(sim, a.owner, before, flag === 0 ? ball.pos : rec.hit);
-  const at = struck?.at ?? (left ? before : flag === 0 ? ball.pos : rec.hit);
+  const shielded = left ? undefined : shieldHit(sim, a.owner, ball.type, before, flag === 0 ? ball.pos : rec.hit);
+  const struck = left || shielded ? undefined : findStruck(sim, a.owner, before, flag === 0 ? ball.pos : rec.hit);
+  const at = shielded ?? struck?.at ?? (left ? before : flag === 0 ? ball.pos : rec.hit);
   const view = worldToCell(at[0], at[2]);
   const last = a.trail.at(-1);
   if (last === undefined || last[0] !== view[0] || last[1] !== view[1]) a.trail.push(view);
-  if (flag === 0 && struck === undefined) {
+  if (flag === 0 && struck === undefined && shielded === undefined) {
     const shed = shedBalls(shots, ball, (seed) => (sim.rng = new Lcg(seed)));
     for (const next of shed) {
       const record = ballRecord(a, next, sim.clock + 1, a.key);
@@ -234,7 +243,8 @@ function tickBall(sim: Sim, a: BallRecord): void {
   const hit = struck && strike(sim, a.owner, a, struck);
   sim.events.push({
     kind: 'landed', side: a.owner, type: a.type, shot: a.shot, trail: a.trail, ticks: sim.clock - a.start,
-    end: struck ? 'castle' : left ? 'left' : 'ground', flagged: (flag & FLAG_HIT_BIT) !== 0, at, ...(hit && { hit }),
+    end: shielded ? 'shield' : struck ? 'castle' : left ? 'left' : 'ground',
+    flagged: !shielded && (flag & FLAG_HIT_BIT) !== 0, at, ...(hit && { hit }),
   });
 }
 
@@ -297,7 +307,8 @@ function aimComputer(sim: Sim, owner: number, w: SimWeapon): void {
     target,
     rise: castleOf(sim, w.target.owner).ground - castle.ground,
     range: rangeOf(sim, w.type),
-    error: drawError(aimError(castle.level), () => sim.rng.next()),
+    // Fog makes a computer castle aim a level worse (FUN_00422960).
+    error: drawError(aimError(fogAim(sim.magic.weather, castle.level).level), () => sim.rng.next()),
     mode: castle.start.type,
     sameCastle: w.lastOwner === w.target.owner,
   });
@@ -397,22 +408,30 @@ function checkRound(sim: Sim): void {
 /** Advances the match by one tick. Does nothing once the round is over. */
 export function tickSim(sim: Sim): void {
   if (sim.over) return;
+  const report = (events: readonly RemovalEvent[]): void => reportRemoval(sim, events);
   pump<SimAction>(sim, sim.clock, {
     start: (a) => {
-      if (a.state === STATE.launch) launchShot(sim, a as LaunchRecord);
+      if (a.state === STATE.spell) runSpellRecord(sim, a as SpellRecord, 'start', report);
+      else if (a.state === STATE.area) runAreaRecord(sim, a as AreaRecord, report);
+      else if (a.state === STATE.launch) launchShot(sim, a as LaunchRecord);
       else if (a.state === STATE.ball) startBall(sim, a as BallRecord);
       else startOrder(sim, a as OrderRecord);
     },
     tick: (a) => {
-      if (a.state === STATE.ball) tickBall(sim, a as BallRecord);
+      if (a.state === STATE.spell) runSpellRecord(sim, a as SpellRecord, 'tick', report);
+      else if (a.state === STATE.area) return;
+      else if (a.state === STATE.ball) tickBall(sim, a as BallRecord);
       else if (a.state !== STATE.launch) tickOrder(sim, a as OrderRecord);
     },
     end: (a) => {
-      if (a.state === STATE.ball) endBall(sim, a as BallRecord);
+      if (a.state === STATE.spell) runSpellRecord(sim, a as SpellRecord, 'end', report);
+      else if (a.state === STATE.area) return;
+      else if (a.state === STATE.ball) endBall(sim, a as BallRecord);
       else if (a.state !== STATE.launch) endOrder(sim, a as OrderRecord);
     },
   });
   for (const castle of sim.castles) for (const w of castle.weapons) if (w) tickWeapon(w);
+  magicSeconds(sim);
   const slow = sim.clock & SLOW_MASK;
   if (slow === 0) {
     for (const castle of sim.castles) payIncome(sim, castle);

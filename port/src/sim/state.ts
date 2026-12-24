@@ -17,6 +17,7 @@ import { PEOPLE_PER_FARM } from '../removalLosses.js';
 import { SINE, cdiv, type ShotTables, type Vec3 } from '../shotPhysics.js';
 import { reshapeWalls } from '../walls.js';
 import type { Ball } from './balls.js';
+import type { AreaRecord, Magic, SpellRecord } from './magic.js';
 import { insert, STATE, type QueueRecord } from './queue.js';
 import {
   BLOCK_TOP, ELEVATION_RANGE, MUZZLE, TYPE_ROCKET, TYPE_ROCKET_SPLIT, isWeapon, of,
@@ -90,8 +91,8 @@ export interface SimCastle extends Castle {
   research: number;
   /** Most weapons the castle may have (0x237f497). */
   weaponCap: number;
-  /** Income factor of the level record (0x2399930). */
-  readonly income: number;
+  /** Income factor of the level record (0x2399930); spells change it for a while. */
+  income: number;
   /** Tax in percent (0x237f4b0). */
   tax: number;
   /** Minutes until the castle loses, 0 for none (turns.ts). */
@@ -115,13 +116,15 @@ export interface BallRecord extends QueueRecord {
   /** For the page only: view cells passed so far. Not part of the hash. */
   trail: [number, number][];
 }
-export type SimAction = OrderRecord | LaunchRecord | BallRecord;
+export type SimAction = OrderRecord | LaunchRecord | BallRecord | SpellRecord | AreaRecord;
 
 export interface SimRules {
   /** Action mode: shots are free, there is no income and no building, and a castle without weapons loses. */
   readonly action: boolean;
   /** Most buildings per castle (0x2399978). */
   readonly buildingLimit: number;
+  /** A person draws the spells in two steps (chapters 5 and from 7 on; spells.ts researchPool). */
+  readonly stagedSpells?: boolean;
 }
 
 export interface SimInputs {
@@ -140,16 +143,22 @@ export type SimEvent =
   | { kind: 'ball'; side: number; type: number; shot: number; at: Vec3 }
   | {
     kind: 'landed'; side: number; type: number; shot: number; trail: readonly (readonly [number, number])[];
-    ticks: number; end: 'ground' | 'castle' | 'left'; flagged: boolean; at: Vec3; hit?: LandedHit;
+    ticks: number; end: 'ground' | 'castle' | 'left' | 'shield'; flagged: boolean; at: Vec3; hit?: LandedHit;
   }
   | { kind: 'repaired'; side: number; cell: number }
   | { kind: 'removal'; what: RemovalEvent }
   | { kind: 'lost'; side: number }
+  /** A spell was learnt or cast, or started or ended. */
+  | { kind: 'magic'; side: number; spell: number; what: 'learnt' | 'cast' | 'start' | 'end' }
+  /** Rain puts out the ordinary fires. */
+  | { kind: 'extinguish' }
   | { kind: 'over'; losers: number[] };
 
 export interface Sim extends CastleWorld {
   readonly castles: readonly SimCastle[];
   readonly inputs: SimInputs;
+  /** Magicians, running spell effects and weather (magic.ts). */
+  magic: Magic;
   /** Number of the next shot. */
   nextShot: number;
   over: boolean;
@@ -172,6 +181,14 @@ export interface CastleSetup {
   readonly weaponCap: number;
   readonly research?: number;
   readonly limitMinutes?: number;
+  /** The queen the castle serves, 0..3 (spells.ts Queen). */
+  readonly queen?: number;
+  /** Castles of one team are not enemies for spells; by default every castle is its own team. */
+  readonly team?: number;
+  /** Spells the level allows (0x239995c); by default all of a free match. */
+  readonly spells?: number;
+  /** Seconds at the start in which no spell can be cast. */
+  readonly magicDelay?: number;
 }
 
 // ---- places ----
@@ -345,7 +362,7 @@ function newCastle(setup: CastleSetup, inputs: SimInputs, rangePower: (type: num
 
 export function newSim(
   setups: readonly CastleSetup[], inputs: SimInputs, seed: number, rangeOf: (type: number) => RangeEntry,
-): Sim {
+): Omit<Sim, 'magic'> {
   const ranges = new Map<number, RangeEntry>();
   const rangePower = (type: number): number => {
     if (!ranges.has(type)) ranges.set(type, rangeOf(type));
