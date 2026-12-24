@@ -73,8 +73,14 @@ function squaresOf(type: number, x: number, z: number): number[] {
   return [own, ...(dx ? [own + dx] : []), ...(dz ? [own + dz] : []), ...(dx && dz ? [own + dx + dz] : [])];
 }
 
-/** Raises the height of the squares under a new building. The game never lowers it again. */
-export function raiseSquares(tops: Record<number, number>, cell: SimCell): void {
+/**
+ * Enters a building in the map by its shape (0x402f30): it becomes the newest one, and the height of its squares goes up
+ * to its own. The game never lowers that height again.
+ */
+export function enterMap(castle: SimCastle, index: number): void {
+  const { tops } = castle;
+  const cell = castle.cells[index]!;
+  castle.mapOrder = [index, ...castle.mapOrder.filter((i) => i !== index && castle.cells[i] !== undefined)];
   const top = BUILDING_TOP[cell.shape.type]!;
   for (const s of squaresOf(cell.shape.type, ...cellCentre(cell))) tops[s] = Math.max(tops[s] ?? 0, top);
 }
@@ -82,10 +88,10 @@ export function raiseSquares(tops: Record<number, number>, cell: SimCell): void 
 export interface Placed extends CellRef { castle: SimCastle; building: SimCell; x: number; z: number }
 
 /** Buildings that touch a square, newest first. One that falls while the caller goes through them is left out. */
-function* buildingsOn(sim: Sim, at: number): Generator<Placed> {
+export function* buildingsOn(sim: Sim, at: number): Generator<Placed> {
   for (const [owner, castle] of sim.castles.entries()) {
     if (castle.tops[at] === undefined) continue;
-    for (const cell of [...castle.cellOrder]) {
+    for (const cell of castle.mapOrder) {
       const building = castle.cells[cell];
       if (building === undefined) continue;
       const [x, z] = cellCentre(building);
