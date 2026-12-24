@@ -186,12 +186,14 @@ Files are read here in your browser and never uploaded.<br>
   <div id="giveRow" hidden>Send 1000 gold to: <select id="giveTo"></select> <button id="giveBtn">Send</button></div>
   <div id="chosenRow" hidden><span id="chosenText"></span> <button id="repairBtn">Repair</button>
   <button id="tearBtn">Tear down</button></div>
-  <div><button id="magicBtn" aria-controls="magic" hidden>Magic</button> <button id="researchBtn" aria-controls="research" hidden>Research</button></div>
+  <div><button id="magicBtn" aria-controls="magic" hidden>Magic</button> <button id="researchBtn" aria-controls="research" hidden>Research</button>
+  <button id="autoRepairBtn" aria-controls="autoRepair" aria-expanded="false" hidden>Auto repair</button></div>
 </div>
 <div class="panel" id="score" hidden></div>
 <div class="panel" id="chosenLevel" hidden></div>
 <div class="panel menu" id="magic" hidden></div>
 <div class="panel menu" id="research" hidden></div>
+<div class="panel menu" id="autoRepair" hidden></div>
 <div class="panel" id="sound"></div>
 <div id="log"></div>
 <h2>How to play</h2>
@@ -268,6 +270,7 @@ buttons to adjust, then tap Fire.</p>
   import { mountMenus } from '../src/ui/matchMenus.js';
   import { mountGestures } from '../src/ui/viewGestures.js';
   import { BattleHud } from '../src/ui/battleHud.js';
+  import { mountRepairForm } from '../src/ui/repairWindow.js';
   import { HudArt } from '../src/ui/hudArt.js';
   import { castleName } from '../src/ui/hudNames.js';
   import { MessageLog, followMessages, refusalPhrase } from '../src/ui/messages.js';
@@ -331,6 +334,7 @@ buttons to adjust, then tap Fire.</p>
   // Magic and research (P8.3rd, P8.3qg)
   const menus = mountMenus({ magic: $('magic'), research: $('research'), magicButton: $('magicBtn'), researchButton: $('researchBtn') },
     { game: () => game, answer });
+  const repairForm = mountRepairForm($('autoRepairBtn'), $('autoRepair'), { game: () => game, side: () => HUMAN, answer });
 
   const paint = (cells, colour) => {
     ctx.fillStyle = colour;
@@ -497,6 +501,7 @@ buttons to adjust, then tap Fire.</p>
     chosenLevel.follow(game);
     score.follow(game?.match.sim, (castle) => sideName(game, castle));
     menus.refresh();
+    repairForm.refresh();
   }
 
   /** The rows for a purchase that waits for its place, and for the chosen building. */
