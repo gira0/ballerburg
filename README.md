@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**500 / 549 tasks done (91%)** `███████████████████████████░░░`
+**501 / 549 tasks done (91%)** `███████████████████████████░░░`
 
 **Game functions with an explained role: 1034 of 1034 (100.0%)** `██████████████████████████████`
 
@@ -21,7 +21,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 | P5 UI & content | `████████████████████` | 27/27 |
 | P6 Networking & side programs | `████████████████░░░░` | 18/22 |
 | P7 Dynamic verification | `████████████████████` | 11/11 |
-| P8 Port | `█████████████████░░░` | 144/174 |
+| P8 Port | `█████████████████░░░` | 145/174 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -562,7 +562,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ⬜ `P8.4fj` Compare the port's battle screen with the running game: right counter, dials, compass and wind arrow sense, map colours
 - ✅ `P8.4fl` 3D view: smoke, dust and fire-pot particles (FUN_00464490, FUN_0044f2a0), craters (FUN_00430a80), stars at night (0x21d613c)
 - ⬜ `P8.4fm` 3D match: flags, sails, clouds, burnt trees, ruins and night from the match state (motion.ts, burnTrees, CastleItem.destroyed)
-- ⬜ `P8.4fn` 3D view: clouds of spells over a whole castle (plague, rain and grey cloud, castle fields +0x159c..+0x15a2)
+- ✅ `P8.4fn` 3D view: clouds of spells over a whole castle (plague, rain and grey cloud, castle fields +0x159c..+0x15a2)
 - ✅ `P8.4g` Play the intro, campaign and weapon videos in the port
 - ⬜ `P8.4ga` Movie list of the Extras menu in the port (clips already converted by P8.4g)
 - ⬜ `P8.5` Single-player playable end to end; accept only with golden vectors green plus a headless smoke test that plays a full match
