@@ -71,6 +71,7 @@ async function pointOf(page, { side = 0, b, c }) {
     const { sim } = window.ballerburgPlay.game().match;
     const castle = sim.castles[side], canvas = document.getElementById('battle');
     const [x, z] = castleGridToWorld(castle.start, b, c).map((v) => v / 51.2), y = castle.ground / 51.2;
+    window.ballerburgPlay.stage().draw(1); // the view may have changed since the last picture
     const m = window.ballerburgPlay.stage().camera.matrix(canvas.clientWidth / canvas.clientHeight);
     const at = (r) => m[r] * x + m[4 + r] * y + m[8 + r] * z + m[12 + r];
     return { x: (at(0) / at(3) + 1) / 2 * canvas.clientWidth, y: (1 - at(1) / at(3)) / 2 * canvas.clientHeight };
