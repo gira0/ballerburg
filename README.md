@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**428 / 517 tasks done (82%)** `█████████████████████████░░░░░`
+**433 / 524 tasks done (82%)** `█████████████████████████░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -21,7 +21,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | P5 UI & content | `███████████████████░` | 25/27 |
 | P6 Networking & side programs | `████████████████░░░░` | 18/22 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `██████████████░░░░░░` | 98/144 |
+| P8 Port | `██████████████░░░░░░` | 103/151 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -499,13 +499,13 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P8.3mf` Capture CPU target cells and aim corrections per salvo to explain why the port's landing shift is below the game's band
 - ✅ `P8.3n` Port: Freie Spiel mode gates (Action, Schnellspiel, Taktik, Strategie) in match.ts, with a test per gate
 - ⬜ `P8.3na` Runtime check: Action win rule, Schnell weapon factor on Taktik/Strategie, allowance 0x25/0x29 meaning
-- ⬜ `P8.3nb` Port: Freies Spiel start castles, Action weapon win rule, gold and income factor, score par time (notes/P4.13-mode-start-sets.md)
+- ✅ `P8.3nb` Port: Freies Spiel start castles, Action weapon win rule, gold and income factor, score par time (notes/P4.13-mode-start-sets.md)
 - ⬜ `P8.3o` Port the CPU castle upkeep: alarm level with double blast damage to the palace, tax rate and scored repair (P1.10)
 - ✅ `P8.3p` Real-time match core: build, buy, repair, reload, fire and removal from one tick queue, with a state hash
 - ✅ `P8.3pa` Splash damage of a shot in the match core (0x403820, 0x405670; port/src/damage.ts applyAreaHit) and hits on the own castle
-- ⬜ `P8.3pb` People growth, tax and the start values of each level and mode in the match core (0x414010 tick 1 of 32, level record)
+- ✅ `P8.3pb` People growth, tax and the start values of each level and mode in the match core (0x414010 tick 1 of 32, level record)
 - ✅ `P8.3pc` Wind in the match core: wind table and base wind for every ball and for the aim of the computer castles
-- ⬜ `P8.3pd` Page controls: choose the place of a purchase, repair and tear down single buildings (orders exist in port/src/sim/orders.ts)
+- ✅ `P8.3pd` Page controls: choose the place of a purchase, repair and tear down single buildings (orders exist in port/src/sim/orders.ts)
 - ⬜ `P8.3pe` Capture one solo match to compare gold, reload and repair ticks with the match core
 - ⬜ `P8.3pf` Research in a match enters the walls again with their new type (0x409610, 0x4097de, 0x409812): faces and heights after Mauerausbau
 - ⬜ `P8.3pg` Hits on flying weapons in the match (class 0 of 0x403820, 0x403f74; faces of types 0x1e and 0x21)
@@ -543,13 +543,16 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P8.4db` Port: D501/B101 weapon-counter lines and C103/C107 research-spending comparisons in the browser match
 - ⬜ `P8.4e` Port the camera shake: 64 x 64 shake map with its wave step (0x439350, 0x439400, P1.10)
 - ✅ `P8.4f` 3D battle view in the port: terrain, sky, backdrop and castles in WebGL from the user's own files, with a camera, on all 28 levels
-- ⬜ `P8.4fa` Show the 3D battle view in the match page: castles, weapons and shots from the match state (port/web/index.html)
+- ✅ `P8.4fa` Show the 3D battle view in the match page: castles, weapons and shots from the match state (port/web/index.html)
 - ✅ `P8.4fb` 3D view: trees (images/Trees/Level%.2d_a_b.tga, ids 0x28 to 0x30) and scatter objects on the terrain
 - ✅ `P8.4fc` 3D view: shadows (table 0x221d950, Schatten.tex) and lit windows at night (0x221d8c8, 0x221d840)
 - ✅ `P8.4fd` 3D view: damaged and collapsing buildings (_z1 to _z3 models, ruins, rubble ground planes)
 - ✅ `P8.4fe` 3D view: moving parts (weapon aim and recoil, windmill, flags, drifting clouds)
 - ⬜ `P8.4ff` Compare the 3D view with frames of the running game: mirror direction of shiny parts, backdrop and cloud order, picture handedness
+- ⬜ `P8.4fg` 3D match: the game's own shots and impacts (ball, arrow and rocket models, smoke, fire, explosions) in place of plain marks
+- ⬜ `P8.4fh` 3D match: the game's battle screen (panels and buttons of docs/spec/ui.md) in place of the plain HTML panel
 - ⬜ `P8.4fl` 3D view: smoke, dust and fire-pot particles (FUN_00464490, FUN_0044f2a0), craters (FUN_00430a80), stars at night (0x21d613c)
+- ⬜ `P8.4fm` 3D match: flags, sails, clouds, burnt trees, ruins and night from the match state (motion.ts, burnTrees, CastleItem.destroyed)
 - ⬜ `P8.5` Single-player playable end to end; accept only with golden vectors green plus a headless smoke test that plays a full match
 - ✅ `P8.5a` Port: draw one level in the browser from the user's own converted .hmm data
 - ✅ `P8.5b` Port page: mouse or key input on the drawn level, no game art (follow-up to P8.5a)
@@ -564,9 +567,13 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.5eg` Port the building collision faces (FUN_00402b40) so shots strike buildings at their real height
 - ✅ `P8.5eh` Fire from the weapons of the castle layout (plateau types 0x22 and up) instead of the palace cell
 - ✅ `P8.5f` Port: menus for the 32 campaign missions and free-play modes, unlocks and profiles, mission goals from the level records
-- ⬜ `P8.5fa` Port: start the chosen mission or mode on the battle page: judge it, record the win, use the P8.5f free-play rules in match.ts (finishes P8.3nb)
+- ✅ `P8.5fa` Port: start the chosen mission or mode on the battle page: judge it, record the win, use the P8.5f free-play rules in match.ts (finishes P8.3nb)
 - ⬜ `P8.5fb` Port: Freies Spiel options page (Frei: own settings) and the options it changes
 - ⬜ `P8.5fc` Runtime check of the mission goals: stage change (elapsed time, what is rebuilt), Vulkan 5 timing, Eis 6 people count, gold owed unit
+- ⬜ `P8.5fd` Port: keep the picked game files between the menu and the battle page (one choice per visit)
+- ⬜ `P8.5fe` Port: gold transporter can be hit on its way (12 damage points, notes/P4.18e)
+- ⬜ `P8.5ff` Port: score and par time at the end of a free-play match
+- ⬜ `P8.5fg` Port: per-side attack delay of the level record (+0x100, 0x41593a) for computer castles
 - ⬜ `P8.6` Multiplayer (WebSocket/WebRTC) if protocol understood
 - ✅ `P8.6a` Multiplayer base: WebSocket relay and lockstep clients with a test simulation
 - ✅ `P8.6aa` Multiplayer: connect the real-time match core (P8.3p) through LockstepSim
