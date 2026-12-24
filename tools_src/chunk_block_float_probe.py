@@ -34,7 +34,7 @@ cbs = _load('chunk_block_survey')
 
 def probe(out):
     files = sorted(glob.glob(os.path.join(out, 'entries', '*.6do.bin')))
-    assert len(files) == 132, 'expected 132 .6do payloads, got %d' % len(files)
+    assert len(files) == 133, 'expected 133 .6do payloads, got %d' % len(files)
     with_block = 0
     walk_fail = 0
     len_mod12_ok = 0
@@ -64,13 +64,13 @@ def probe(out):
 def selfcheck(out):
     r = probe(out)
     print(r)
-    # Counts from the local Main.cpr extraction: 132 .6do payloads, 3 fail the chunk walk in
-    # object_mesh_list (3 payloads, see P2.4o), 129 carry a 0x80000002 block.
-    assert r['files'] == 132
-    assert r['walk_fail'] == 3, r
-    assert r['with_block'] == 129, r
-    assert r['len_mod12_ok'] == 129, r
-    assert r['finite_ok'] == 129, r
+    # Counts from the local Main.cpr extraction: 133 .6do payloads, all walk as
+    # chunk files and carry a 0x80000002 block (P8.2h).
+    assert r['files'] == 133
+    assert r['walk_fail'] == 0, r
+    assert r['with_block'] == 133, r
+    assert r['len_mod12_ok'] == 133, r
+    assert r['finite_ok'] == 133, r
     print('selfcheck ok')
 
 
