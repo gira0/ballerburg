@@ -16,6 +16,9 @@ export interface CastleEntry {
   readonly player: number;
   readonly type: number;
   readonly centre: readonly [number, number];
+  /** Start cell of the castle's grid (castleGridToWorld). */
+  readonly col?: number;
+  readonly row?: number;
 }
 
 export interface CastleDoc {

@@ -52,7 +52,7 @@ for (const seats of [2, 3, 4]) {
     const w = world();
     for (let i = 0; i < seats; i++) w.add(seats);
     const counts = { launch: 0, built: 0, hit: 0 };
-    const act = script(seats);
+    const act = script(10 + seats);
     let read = 0;
     w.run(() => w.players.every((p) => p.client.ticks >= TICKS), (p) => {
       act(p);

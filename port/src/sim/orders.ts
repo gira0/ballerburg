@@ -10,6 +10,7 @@ import { GRID_COLS, GRID_EMPTY, GRID_ROWS, RUIN_BASE, footprint, footprintTiles 
 import { FIRST_RESEARCH, RESEARCH_COST } from '../cpuPlannerTables.js';
 import { repairOrder } from '../repair.js';
 import { blockedByRain } from '../spells.js';
+import { allowed, isTax, sendGold } from './economy.js';
 import { cast, learn, type MagicRefusal } from './magic.js';
 import { STATE } from './queue.js';
 import { KEY_RESEARCH, researchRefusal, researchTicks } from './research.js';
@@ -34,7 +35,11 @@ export type Order =
   /** Cast a learnt spell; `target` is the enemy castle of a directed spell. */
   | { k: 'cast'; spell: number; target: number }
   /** Research id 0x5a..0x6d (cpuPlannerTables.ts). */
-  | { k: 'research'; id: number };
+  | { k: 'research'; id: number }
+  /** Tax in percent, 0..80 in steps of 5. */
+  | { k: 'tax'; tax: number }
+  /** 1000 gold for castle `to`. */
+  | { k: 'give'; to: number };
 
 /** Why an order was refused. */
 export type Refusal =
@@ -108,7 +113,7 @@ function build(sim: Sim, owner: number, o: Extract<Order, { k: 'build' }>): Refu
   const { type, b, c } = o;
   const cost = price(type);
   if (cost === undefined) return 'unknown type';
-  if (sim.inputs.rules.action) return 'mode';
+  if (sim.inputs.rules.action || !allowed(sim, castle, type)) return 'mode';
   const weapon = isWeapon(type);
   if (weapon) {
     if (castle.liveWeapons + pending(sim, owner, countsAsWeapon) >= castle.weaponCap) return 'limit';
@@ -256,6 +261,7 @@ function fire(sim: Sim, owner: number, slot: number): Refusal | undefined {
 const NUMBERS: Readonly<Record<Order['k'], readonly string[]>> = {
   build: ['type', 'b', 'c'], repair: ['cell'], demolish: ['cell'], dismiss: ['slot'],
   aim: ['slot', 'heading', 'elevation', 'power'], fire: ['slot'], learn: [], cast: ['spell', 'target'], research: ['id'],
+  tax: ['tax'], give: ['to'],
 };
 
 function isOrder(o: unknown): o is Order {
@@ -283,6 +289,11 @@ export function giveOrder(sim: Sim, owner: number, o: unknown): Refusal | undefi
     case 'learn': return learn(sim, owner, o.spell);
     case 'cast': return cast(sim, owner, o.spell, o.target);
     case 'research': return research(sim, owner, o.id);
+    case 'give': return sendGold(sim, owner, o.to);
+    case 'tax':
+      if (!isTax(o.tax)) return 'malformed';
+      castle.tax = o.tax;
+      return undefined;
   }
 }
 
