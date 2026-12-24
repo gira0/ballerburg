@@ -48,6 +48,8 @@ export interface AimingWeapon {
   /** Target now (+0x14) and at the last shot (+0x16). */
   target: TargetRef;
   lastTarget: TargetRef;
+  /** Only for a zeppelin: it flies to its goal, and takes no new one on its way home. */
+  readonly flight?: { goal: readonly [number, number]; readonly returning: boolean };
 }
 
 export interface TargetCastle extends CpuCastle {
@@ -56,7 +58,11 @@ export interface TargetCastle extends CpuCastle {
   /** Slots in list order, newest first. */
   readonly weaponOrder: readonly number[];
 }
-export interface TargetWorld extends CpuWorld { readonly castles: readonly TargetCastle[] }
+export interface TargetWorld extends CpuWorld {
+  readonly castles: readonly TargetCastle[];
+  /** Middle of a standing cell in world units, for the goal of a zeppelin. */
+  readonly centre?: (owner: number, cell: number) => readonly [number, number] | undefined;
+}
 
 /** Rules of the level record for one computer castle (0x2399880). */
 export interface TargetRules {
@@ -299,7 +305,7 @@ function openPlace(w: TargetWorld, list: readonly TargetEntry[], kind: number, t
   });
 }
 
-const BALLISTAS: readonly number[] = [0x2b, 0x2c];
+export const BALLISTAS: readonly number[] = [0x2b, 0x2c];
 const ZEPPELIN = 0x34;
 
 /**
@@ -307,14 +313,17 @@ const ZEPPELIN = 0x34;
  * open, because a new target means aiming from the start. Ballistas only shoot at zeppelins.
  */
 export function assignTargets(w: TargetWorld, p: number, rules: TargetRules): void {
-  const { targets: { list }, weapons, weaponOrder, personality: kind } = w.castles[p]!;
+  const { targets: { list }, weapons, weaponOrder, personality: kind, opponent } = w.castles[p]!;
   for (const entry of list) entry.count = 0;
   const take = (weapon: AimingWeapon, place: number): void => {
     list[place]!.count += 1;
     if (weapon.type !== ZEPPELIN) weapon.target = list[place]!.ref;
+    // The game looks the cell up in the present opponent's castle, whatever castle the list names.
+    const goal = weapon.flight && w.centre?.(opponent, indexOf(list[place]!.ref));
+    if (goal) weapon.flight!.goal = goal;
   };
   for (const type of ASSIGN_ORDER) {
-    const mine = weaponOrder.map((slot) => weapons[slot]!).filter((weapon) => weapon.type === type);
+    const mine = weaponOrder.map((slot) => weapons[slot]!).filter((weapon) => weapon.type === type && !weapon.flight?.returning);
     const free = mine.filter((weapon) => lastPlace(list, weapon) < 0);
     for (const weapon of mine) {
       const last = lastPlace(list, weapon);

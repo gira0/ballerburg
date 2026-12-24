@@ -3,13 +3,13 @@
 // see its castles through CastleView. Orders go the same way as a person's (orders.ts), but are paid from the pots.
 
 import type { CastleStart } from '../castles.js';
-import { aimError, aimShot, drawError, rangeEntry } from '../cpuAim.js';
+import { aimBallista, aimError, aimShot, drawError, rangeEntry, type ErrorDraw } from '../cpuAim.js';
 import {
   dueSteps, incomeGates, planTurn, repairCastle, upkeep, type CpuOrder,
 } from '../cpuPlanner.js';
 import type { CpuCastle } from '../cpuPlannerState.js';
 import {
-  NO_TARGET, assignTargets, chooseOpponent, compassTo, indexOf, isCellRef, isTarget, ownerOf, walkTargets,
+  BALLISTAS, NO_TARGET, assignTargets, chooseOpponent, compassTo, indexOf, isCellRef, isTarget, ownerOf, walkTargets,
   type Rival, type TargetCastle, type TargetMemory, type TargetRules, type TargetWorld,
 } from '../cpuTargets.js';
 import { applyIncome } from '../income.js';
@@ -18,10 +18,12 @@ import { fogAim } from '../spells.js';
 import { castleBox, type CastleRules } from './cpuState.js';
 import { POT, countsAsBuilding, countsAsWeapon, giveOrder, orderRepair, pending } from './orders.js';
 import {
-  TYPE_FARM, TYPE_PALACE, WEAPON_STATE, cellCentre, count, weaponCentre, type Sim, type SimCastle, type SimWeapon,
+  TYPE_FARM, TYPE_PALACE, WEAPON_STATE, cellCentre, count, muzzle, weaponCentre, type Sim, type SimCastle, type SimWeapon,
 } from './state.js';
 import { strengthSeen } from './strength.js';
+import { ELEVATION_RANGE, of } from './tables.js';
 import { windAt } from './wind.js';
+import { flightTarget, type Flight } from './zeppelin.js';
 
 /** A computer castle fires every 16 ticks, once it has three farms (0x415449). */
 const FIRE_MASK = 15;
@@ -106,6 +108,10 @@ const viewOf = (sim: Sim): TargetWorld => ({
   fires: [],
   weaponsDecide: sim.inputs.rules.action,
   rand: () => sim.rng.next(),
+  centre: (owner, index) => {
+    const cell = sim.castles[owner]?.cells[index];
+    return cell && cellCentre(cell);
+  },
 });
 const rulesOf = (sim: Sim, castle: SimCastle): CastleRules & TargetRules => ({
   ...castle.rules, action: sim.inputs.rules.action, spellMinutes: sim.truce,
@@ -166,6 +172,11 @@ export function targetPoint(sim: Sim, w: SimWeapon): [number, number] | undefine
   return cell && cellCentre(cell);
 }
 
+/** Fog makes a computer castle aim worse, and it does not look at the wind then (0x422960). */
+function aimErrorOf(sim: Sim, castle: SimCastle): ErrorDraw {
+  return drawError(aimError(castle.level, sim.magic.weather.fogCount > 0 ? 1 : 0), () => sim.rng.next());
+}
+
 function aimComputer(sim: Sim, castle: SimCastle, w: SimWeapon, target: readonly [number, number]): void {
   const owner = ownerOf(w.target);
   const last = w.track.target;
@@ -179,8 +190,7 @@ function aimComputer(sim: Sim, castle: SimCastle, w: SimWeapon, target: readonly
     target,
     rise: sim.castles[owner]!.ground - castle.ground,
     range: rangeOf(sim, w.type),
-    // Fog makes a computer castle aim a level worse, without a look at the wind (0x422960).
-    error: drawError(aimError(sight.level), () => sim.rng.next()),
+    error: aimErrorOf(sim, castle),
     wind: sight.seesWind ? windAt(sim, sim.clock) : CALM,
     mode: castle.start.type,
     sameCastle: ownerOf(w.lastTarget) === owner,
@@ -189,16 +199,47 @@ function aimComputer(sim: Sim, castle: SimCastle, w: SimWeapon, target: readonly
   w.wantHeading = shot.step;
 }
 
+/** The zeppelin that a ballista aims at, unless it has fallen since the last assignment. */
+const flightAt = (sim: Sim, ref: number): Flight | undefined =>
+  (isTarget(ref) ? sim.castles[ownerOf(ref)]?.weapons[indexOf(ref)]?.flight : undefined);
+
+/** Exported for the test against the original. */
+export function aimAtFlight(sim: Sim, castle: SimCastle, w: SimWeapon, flight: Flight): void {
+  const sight = fogAim(sim.magic.weather, castle.level);
+  const error = aimErrorOf(sim, castle);
+  const [x, z] = weaponCentre(castle, w);
+  const shot = aimBallista({
+    from: [x, muzzle(castle, w)[1], z], target: flightTarget(sim.inputs.terrain, flight), drift: rangeOf(sim, w.type).drift, limits: of(ELEVATION_RANGE, w.type), error,
+    wind: sight.seesWind ? windAt(sim, sim.clock) : CALM, mode: castle.start.type,
+  });
+  w.power = shot.power;
+  w.wantHeading = shot.step;
+  w.wantElevation = shot.elevation;
+}
+
 /**
  * All loaded weapons with a target aim anew and try to fire (0x41553d..0x415629). The aim has a new random error each time,
- * and a weapon fires only when it already points there: a weak computer castle therefore also fires less often.
+ * and a weapon fires only when it already points there: a weak computer castle therefore also fires less often. A ballista
+ * follows its zeppelin while it reloads. A zeppelin loads its bomb at home and drops it over its target.
  */
 function fireComputer(sim: Sim, owner: number): void {
   const castle = sim.castles[owner]!;
   if (count(castle, TYPE_FARM, true) < FARMS_TO_FIRE) return;
   for (const slot of [...castle.weaponOrder]) {
     const w = castle.weapons[slot]!;
+    if (BALLISTAS.includes(w.type)) {
+      const flight = flightAt(sim, w.target);
+      if (flight === undefined) continue;
+      aimAtFlight(sim, castle, w, flight);
+      if (w.state === WEAPON_STATE.ready) giveOrder(sim, owner, { k: 'fire', slot });
+      continue;
+    }
     if (w.state !== WEAPON_STATE.ready) continue;
+    if (w.flight) {
+      // The game looks for a target in this word of every weapon. In a zeppelin it is a height, so one in 256 has none.
+      if (isTarget(w.target)) giveOrder(sim, owner, { k: 'fire', slot });
+      continue;
+    }
     const target = targetPoint(sim, w);
     if (target === undefined) continue;
     aimComputer(sim, castle, w, target);

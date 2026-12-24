@@ -1,7 +1,7 @@
 // Aim routine of the computer opponent (P8.3md), ported from FUN_00422960 (power and heading), FUN_004256b0
 // (correction after an impact), FUN_00412230 (range tables) and FUN_004a02d0 (direction of a vector).
 // port/test/cpuAim.test.ts replays results of the original functions (tools_src/cpu_aim_vectors.py).
-// Not ported: the direct aim of types 0x2b and 0x2c at flying units (branch at 0x422b45).
+// The direct aim of the ballistas (types 0x2b and 0x2c) at a zeppelin, the branch at 0x422b45, is aimBallista (P8.3qd).
 // Findings: notes/P8.3md-cpu-aim-routine.md; rockets (types 0x30 and 0x33) since P8.3p. No game bytes in this file.
 import { FLAG_COUNT, FLAG_OUT_OF_WORLD, HEIGHT_COUNT, collide, type CollisionTables, type ShotRecord } from './collision.js';
 import { direction } from './direction.js';
@@ -204,6 +204,32 @@ export function aimShot(track: AimTrack, a: AimInput): AimResult {
     power: Math.min(255, track.power + cdiv(k * steps, RANGE_STEPS) + up) & 0xff,
     step: toStep(turn - ((across * drift) >> 9) + cdiv(track.step * 91, 16)),
   };
+}
+
+/** Power of every shot of a computer's ballista. */
+const BALLISTA_POWER = 0x7f;
+
+export interface BallistaInput {
+  /** Middle of the ballista with the height of its muzzle, and the point to hit. */
+  from: Vec3;
+  target: Vec3;
+  /** Turn of the shot by a side wind (RangeEntry). */
+  drift: number;
+  /** Lowest and highest elevation step of the type. */
+  limits: readonly [number, number];
+  error: ErrorDraw;
+  wind?: Wind;
+  mode: number;
+}
+
+/** A computer's ballista points straight at a zeppelin, without a look at gravity (0x422b45). */
+export function aimBallista({ from, target, drift, limits, error, wind = CALM, mode }: BallistaInput): AimResult & { elevation: number } {
+  const dx = (target[0] - from[0]) >> 4, dz = (target[2] - from[2]) >> 4, rise = target[1] - from[1];
+  const heading = direction(dx, dz) + 0x400 + error.turn;
+  const { across } = windPush((heading + mode * 0x400) & 0xfff, wind);
+  const turned = heading - ((percent(across, error.across) * drift) >> 9);
+  const up = rise > 0 ? 0 : cdiv(direction(isqrt(dx * dx + dz * dz), rise >> 4) + 0x21, 11);
+  return { power: BALLISTA_POWER, step: toStep(mode * 0x400 - turned), elevation: clamp(up, ...limits) };
 }
 
 /** Remembers a fired shot in the track (0x4252c0). */

@@ -4,7 +4,7 @@ import { settings } from '../settings.js';
 import type { Vec3 } from '../shotPhysics.js';
 import { HUMAN, palaceOf, type Game } from '../play.js';
 import { cellToWorld } from '../aim.js';
-import { airTargets } from '../sim/airTargets.js';
+import { SHAPE_TRANSPORTER, airTargets } from '../sim/airTargets.js';
 import { cellCentre } from '../sim/state.js';
 import { BattleView } from '../render/battleView.js';
 import type { GameFiles } from '../render/gameFiles.js';
@@ -163,7 +163,7 @@ export class BattleStage {
   /** Draws one frame. `part` is how much of the next tick has passed, 0..1. */
   draw(part = 1): void {
     const { running } = this;
-    const group = running?.painter.update();
+    const group = running?.painter.update(part);
     if (group) this.view.setCastles(group);
     this.view.setMoving(running?.effects.ballModels(part) ?? [], this.level?.effects.balls ?? new Map());
     this.view.draw();
@@ -174,7 +174,10 @@ export class BattleStage {
     for (const mark of damageMarks(sim, running.side)) marks.square(mark, RIM);
     for (const mark of this.controls?.marks() ?? []) marks.square(mark, this.controls?.placing ? 0 : RIM);
     if (this.path) marks.path(this.path);
-    for (const { at, owner } of airTargets(sim)) marks.disc(toUnits(at), 4, 0.01, owner === HUMAN ? OWN_FLYER : FLYER);
+    for (const { at, owner, shape } of airTargets(sim)) {
+      if (shape !== SHAPE_TRANSPORTER) continue; // a zeppelin has its model
+      marks.disc(toUnits(at), 4, 0.01, owner === HUMAN ? OWN_FLYER : FLYER);
+    }
     this.marks.draw(this.view.camera, marks);
   }
 

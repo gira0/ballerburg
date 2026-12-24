@@ -187,7 +187,8 @@ Files are read here in your browser and never uploaded.<br>
 <div id="readout"></div>
 <div class="panel">
   <div>Weapon: <select id="weapon" disabled></select>
-  <button id="fire" disabled>Fire<span class="key"> (Space)</span></button></div>
+  <button id="fire" disabled><span id="fireText">Fire</span><span class="key"> (Space)</span></button>
+  <button id="flyBtn" hidden>Fly</button></div>
   <div id="buyRow">Buy: <select id="buy" disabled></select> <button id="placeBtn" hidden>Choose place</button>
   <button id="buyBtn" disabled title="Buys it on the free place nearest to your palace">Buy</button></div>
   <div id="placeRow" hidden><span id="placeText"></span> <button id="turnBtn">Turn<span class="key"> (R)</span></button>
@@ -213,6 +214,10 @@ one of your buildings to repair it or tear it down; damaged ones have a yellow o
 Choose place: green ground is free. With the mouse a click builds; on a touch screen tap the place, then Build here.
 Drag to turn the view, use the right button or two fingers to move it, the wheel or two fingers to zoom. A click on the small
 map goes there.</p>
+<p>A zeppelin has to be researched first. It takes no place: it hovers over your palace. Choose it, load a bomb with Fire, then click where it should fly or
+turn it with &larr; &rarr;; &uarr; or Fly starts it and &darr; or Stop halts it. Fire drops the bomb, and the zeppelin comes home
+for the next one. Only a Ballista or a Feuerballista can shoot a zeppelin down: in the 3D picture, choose one and click the
+zeppelin to aim ahead of it.</p>
 <p>On a large screen with a mouse the 3D match shows the game's own battle screen: the right edge holds the views, building, magic and
 research, the left edge your weapons, and the two maps choose a building of yours or aim at the other castle. The Game screen
 button switches back to the plain panel.</p>
@@ -252,9 +257,11 @@ buttons to adjust, then tap Fire.</p>
   import { actionFor, keyName, settings } from '../src/settings.js';
   import { mountOptionsButton } from '../src/ui/optionsPanel.js';
   import {
-    CPU, HUMAN, MATCH_START, aimAt, buy, cellsOf, currentAim, fireWeapon, freshEvents, isOver, newGame, pieceName, preview,
-    sideName, status as matchStatus, tickGame, viewCellOf, weaponAim, weaponsOf,
+    CPU, HUMAN, MATCH_START, aimAt, buy, castleOf, cellsOf, currentAim, fireWeapon, freshEvents, isOver, newGame, pieceName, preview,
+    sideName, status as matchStatus, steerZeppelin, tickGame, viewCellOf, weaponAim, weaponsOf,
   } from '../src/play.js';
+  import { Helm, flightAction, flightText } from '../src/flightControls.js';
+  import { TYPE_ZEPPELIN } from '../src/sim/zeppelin.js';
   import { WORLD_PER_UNIT } from '../src/render/terrainMesh.js';
   import { mountSounds } from '../src/soundPlayer.js';
   import { mountVideos } from '../src/videoPlayer.js';
@@ -262,7 +269,7 @@ buttons to adjust, then tap Fire.</p>
   import { mountLevel } from '../src/campaign/page.js';
   import { mountTutorial } from '../src/campaign/tutorialPage.js';
   import { mountScore } from '../src/campaign/scorePanel.js';
-  import { airTargets } from '../src/sim/airTargets.js';
+  import { SHAPE_TRANSPORTER, airTargets } from '../src/sim/airTargets.js';
   import { keepFiles } from '../src/fileShelf.js';
   import { GameFiles } from '../src/render/gameFiles.js';
   import { BattleStage } from '../src/ui/battleStage.js';
@@ -339,12 +346,33 @@ buttons to adjust, then tap Fire.</p>
 
   const slot = () => Number(weaponSelect.value);
   const chosen = () => (game ? weaponsOf(game).find((w) => w.slot === slot()) : undefined);
+  /** The chosen weapon when it is a zeppelin: it takes a course in place of an aim. */
+  const zeppelin = () => (game ? castleOf(game, HUMAN).weapons[slot()]?.flight : undefined);
+  const helm = new Helm();
   // The shot starts at the chosen weapon in a match, else at the placeholder cell.
   const origin = () => (game ? chosen()?.cell ?? game.anchors.human : START_CELL);
 
   /** Takes a new aim, in a match in the steps and limits of the chosen weapon. */
   function setAim(next) {
     aim = chosen() ? weaponAim(game, slot(), next) : clampAim(next);
+    draw();
+  }
+
+  /** One step of the aim keys and buttons. */
+  function adjust(step) {
+    if (zeppelin()) steer(step);
+    else setAim(stepAim(aim, step));
+  }
+
+  /** Steers the chosen zeppelin: a step of the aim keys, or a world point to fly to. */
+  function steer(to) {
+    if (isOver(game)) return;
+    const order = helm.order(castleOf(game, HUMAN), slot(), to);
+    const r = order && steerZeppelin(game, order);
+    if (r && !r.ok) {
+      sounds.error();
+      logLines([r.reason]);
+    }
     draw();
   }
 
@@ -361,7 +389,10 @@ buttons to adjust, then tap Fire.</p>
     else paint([START_CELL], '#ffd21f');
     const deg = (v, full) => ((v / full) * 360).toFixed(1);
     const how = { hit: 'hit the terrain', 'left-view': 'left the view', 'max-ticks': 'ran out of ticks' };
-    readout.textContent = `heading ${deg(aim.heading, 4096)}°, elevation ${deg(aim.elevation, 4096)}°, power ${aim.power}`
+    const flying = zeppelin();
+    if (flying) aim = currentAim(game, slot());
+    readout.textContent = (flying ? `zeppelin: course ${deg(aim.heading, 4096)}°, ${flying.moving ? 'flying' : 'hovering'}`
+      : `heading ${deg(aim.heading, 4096)}°, elevation ${deg(aim.elevation, 4096)}°, power ${aim.power}`)
       + (fired ? `. Last shot: ${fired.cells.length} cells, ${fired.struck ? 'hit a building' : how[fired.end]} after ${fired.ticks} ticks.` : '')
       + (ready() ? '' : ' Choose your Ballerburg.exe to fire.');
     updateMatch();
@@ -380,12 +411,33 @@ buttons to adjust, then tap Fire.</p>
       for (const cell of cellsOf(game, side)) square(cell.x, cell.z, cell.size, cell.type === PALACE_TYPE ? palace : building);
     }
     const weapon = game.match.sim.castles[HUMAN].weapons[slot()];
-    const below = weapon && cellsOf(game, HUMAN).find((c) => c.b === weapon.b && c.c === weapon.c);
+    const below = weapon && !weapon.flight && cellsOf(game, HUMAN).find((c) => c.b === weapon.b && c.c === weapon.c);
     if (below) square(below.x, below.z, below.size, '#ffd21f');
-    for (const { at, owner } of airTargets(game.match.sim)) square(at[0] - 512, at[2] - 512, 1024, owner === HUMAN ? '#ffd21f' : '#ff9d3c');
+    for (const [side, { weapons, team }] of castles.entries()) {
+      for (const w of weapons) {
+        if (w?.flight) paintZeppelin(w.flight, w === weapon ? '#ffd21f' : side === HUMAN ? '#9ec1ff' : team === castles[HUMAN].team ? '#8fe0a4' : '#ff9d99');
+      }
+    }
+    for (const { at, owner, shape } of airTargets(game.match.sim)) {
+      if (shape === SHAPE_TRANSPORTER) square(at[0] - 512, at[2] - 512, 1024, owner === HUMAN ? '#ffd21f' : '#ff9d3c');
+    }
     paintMagic(ctx, game);
     const { actions, clock: now } = game.match.sim;
     for (const a of actions) if (isBall(a) && a.start < now) square(a.ball.pos[0] - 256, a.ball.pos[2] - 256, 512, '#fff');
+  }
+
+  /** A small ship on the map with its nose ahead. */
+  function paintZeppelin({ pos, heading }, colour) {
+    ctx.save();
+    ctx.translate(pos[0] / CELL + VIEW_CENTRE, pos[2] / CELL + VIEW_CENTRE);
+    ctx.rotate((heading / 4096) * 2 * Math.PI);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 2.2, 0.9, 0, 0, 2 * Math.PI);
+    ctx.fillStyle = colour;
+    ctx.fill();
+    ctx.fillStyle = '#000';
+    ctx.fillRect(1, -0.25, 1, 0.5);
+    ctx.restore();
   }
 
   /** The weapon menu follows the castle: weapons are bought and lost. */
@@ -418,6 +470,7 @@ buttons to adjust, then tap Fire.</p>
 
   function weaponText(w) {
     if (!w) return 'No weapon.';
+    if (zeppelin()) return `Zeppelin: ${flightText(castleOf(game, HUMAN), zeppelin())}.`;
     const seconds = Math.ceil(w.reload * TICK_SECONDS);
     const state = { reloading: seconds > 0 ? `reloading, ${seconds} s` : 'firing', turning: 'turning', gold: 'too little gold', 'too early': 'too early to attack' };
     return `${w.name}: ${game.waiting.has(w.slot) ? 'turning' : state[w.refusal === 'turning' ? undefined : w.refusal] ?? 'ready'}.`;
@@ -431,6 +484,10 @@ buttons to adjust, then tap Fire.</p>
     $('restart').disabled = game === null;
     weaponSelect.disabled = !weapon;
     $('fire').disabled = game ? !weapon || game.waiting.has(weapon.slot) || !['turning', undefined].includes(weapon.refusal) : !ready();
+    const flying = weapon && zeppelin();
+    $('fireText').textContent = flying ? flightAction(flying) : 'Fire';
+    $('flyBtn').hidden = !flying?.loaded;
+    if (flying) $('flyBtn').textContent = flying.moving ? 'Stop' : 'Fly';
     buySelect.disabled = !playing;
     $('buyBtn').disabled = !playing || buySelect.length === 0;
     $('placeBtn').disabled = $('buyBtn').disabled;
@@ -454,7 +511,7 @@ buttons to adjust, then tap Fire.</p>
     const controls = playing && three() ? stage.controls : undefined;
     const placing = controls?.placing;
     const picked = placing ? undefined : controls?.selection();
-    $('placeBtn').hidden = !controls;
+    $('placeBtn').hidden = !controls || Number(buySelect.value) === TYPE_ZEPPELIN; // it hovers over the palace
     $('buyRow').hidden = Boolean(placing || picked);
     $('placeRow').hidden = !placing;
     if (placing) {
@@ -500,6 +557,7 @@ buttons to adjust, then tap Fire.</p>
     },
     aim: () => aim,
     setAim,
+    steer,
     fire,
     answer,
     redraw: () => draw(),
@@ -606,8 +664,12 @@ buttons to adjust, then tap Fire.</p>
   /** Runs the match and shows what happened. */
   function run(ticks) {
     if (game === null || isOver(game)) return;
-    if (stage) stage.run(ticks, () => tickGame(game));
-    else tickGame(game, ticks);
+    const tick = () => {
+      tickGame(game);
+      helm.settle(castleOf(game, HUMAN));
+    };
+    if (stage) stage.run(ticks, tick);
+    else for (let i = 0; i < ticks; i++) tick();
     logLines(freshEvents(game));
     listWeapons();
     listBuys();
@@ -670,8 +732,16 @@ buttons to adjust, then tap Fire.</p>
     return [Math.min(VIEW_SIZE - 1, Math.max(0, c)), Math.min(VIEW_SIZE - 1, Math.max(0, r))];
   }
 
+  /** World point (x, z) under the pointer on the map, finer than a cell. */
+  function worldAt(event) {
+    const rect = canvas.getBoundingClientRect();
+    return [(event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height]
+      .map((v) => (v * VIEW_SIZE - VIEW_CENTRE) * CELL);
+  }
+
   function aimAtPointer(event) {
     pointer = cellAt(event);
+    if (zeppelin()) return; // a click sets its course
     // From the middle of the weapon to the very point: on a phone a cell is three pixels wide, too coarse for a small target.
     const weapon = game?.match.sim.castles[HUMAN].weapons[slot()];
     const rect = canvas.getBoundingClientRect();
@@ -696,7 +766,11 @@ buttons to adjust, then tap Fire.</p>
     if (!three()) aimAtPointer(event);
     else if (event.buttons & 1) lookFromMap(event);
   });
-  canvas.addEventListener('click', () => { if (!three() && clickFires(pointerType)) fire(); });
+  canvas.addEventListener('click', (event) => {
+    if (three()) return;
+    if (zeppelin()) steer(worldAt(event));
+    else if (clickFires(pointerType)) fire();
+  });
 
   /** With the 3D picture the map is an overview: it moves the camera. */
   function lookFromMap(event) {
@@ -764,6 +838,8 @@ buttons to adjust, then tap Fire.</p>
       tutorial.did('building');
     } else if (tap.kind === 'target') {
       setAim(tap.aim);
+    } else if (tap.kind === 'course') {
+      steer(hit.at);
     } else if (tap.kind === 'place' && clickFires(pointer)) {
       buildHere(); // a finger hides the place, so a tap only chooses it
     }
@@ -784,6 +860,8 @@ buttons to adjust, then tap Fire.</p>
       tutorial.did(look === HUMAN ? 'castle' : 'hit view');
     });
   }
+  buySelect.addEventListener('change', draw);
+  $('flyBtn').addEventListener('click', () => { if (zeppelin()) steer(zeppelin().moving ? 'down' : 'up'); });
   $('toTop').addEventListener('click', () => window.scrollTo(0, 0));
   $('placeBtn').addEventListener('click', () => {
     stage.controls.startPlacing(Number(buySelect.value));
@@ -823,7 +901,7 @@ buttons to adjust, then tap Fire.</p>
   // Touch bar: the aim buttons, and the match panel (weapon, Fire, Buy) moved next to them.
   const hold = new HoldRepeat({ set: (run, ms) => window.setTimeout(run, ms), clear: (id) => window.clearTimeout(id) });
   for (const button of document.querySelectorAll('#aimPad button')) {
-    const step = () => setAim(stepAim(aim, button.dataset.step));
+    const step = () => adjust(button.dataset.step);
     button.addEventListener('pointerdown', (event) => { if (event.button === 0) hold.start(step); });
     for (const end of ['pointerup', 'pointercancel', 'pointerleave']) button.addEventListener(end, () => hold.stop());
     button.addEventListener('contextmenu', (event) => event.preventDefault()); // a long press opens no menu
@@ -834,7 +912,7 @@ buttons to adjust, then tap Fire.</p>
   function useTouch() {
     if (document.body.classList.contains('touch')) return;
     document.body.classList.add('touch');
-    $('touch').append(document.querySelector('.panel'), readout, $('hud'), $('result'));
+    $('touch').append(weaponSelect.closest('.panel'), readout, $('hud'), $('result'));
     new ResizeObserver(() => {
       document.body.style.setProperty('--touch-height', `${$('touch').offsetHeight}px`);
     }).observe($('touch'));
@@ -864,7 +942,7 @@ buttons to adjust, then tap Fire.</p>
     }
     if (!AIM_STEPS[action]) return;
     event.preventDefault();
-    setAim(stepAim(aim, action));
+    adjust(action);
   });
 
   folderInput.addEventListener('change', async () => {

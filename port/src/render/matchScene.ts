@@ -10,11 +10,13 @@ import { reloadTicks } from '../sim/sim.js';
 import {
   WEAPON_STATE, barrel, cellAtWorld, type Sim, type SimCastle, type SimCell, type SimWeapon,
 } from '../sim/state.js';
+import { TYPE_ZEPPELIN } from '../sim/zeppelin.js';
 import type { OrbitCamera } from './camera.js';
 import { FIRST_WEAPON, castleScene, parseLevelRecord, parsePlateau, type CastleInput, type CastleItem, type PlacedModel } from './castleModels.js';
 import type { RenderTables } from './exeTables.js';
 import type { GameFiles } from './gameFiles.js';
 import type { CastleGroup, CastleModels, LevelScene } from './levelScene.js';
+import { STILL } from './motion.js';
 import { groundAt, HALF, WORLD_PER_UNIT } from './terrainMesh.js';
 
 type Tables = Pick<RenderTables, 'sizes' | 'wallHeights' | 'damageStages' | 'riseHeights' | 'reloads'>;
@@ -25,6 +27,7 @@ const isPlatform = (type: number): boolean => type >= 0x1f && type <= 0x21;
 export const MATCH_TYPES: readonly number[] = [
   0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26, 27, 28, 29,
   0x22, 0x23, 0x24, 0x25, 0x26, 0x2b, 0x2c, 0x2d, 0x2e, 0x2f, 0x30, 0x31, 0x32, 0x33,
+  TYPE_ZEPPELIN,
 ];
 const LAST_WALL_SHAPE = 11;
 
@@ -95,20 +98,27 @@ export class CastlePainter {
     }
   }
 
-  /** The castles as BattleView.setCastles takes them, or null when nothing changed since the last call. */
-  update(): CastleGroup | null {
-    const items = this.sim.castles.map((castle) => this.items(castle));
+  /**
+   * The castles as BattleView.setCastles takes them, or null when nothing changed since the last call. `part` is how much
+   * of the next tick has passed, 0..1: like the balls, a zeppelin is drawn one tick late and moves evenly.
+   */
+  update(part = 1): CastleGroup | null {
+    const { castles } = this.sim;
+    // The zeppelins come after the castles, because they move all the time and the castles do not.
+    const items = [...castles.map((castle) => this.items(castle)), ...castles.map((castle) => zeppelins(castle, part))];
     let changed = false;
-    for (const [player, list] of items.entries()) {
+    for (const [i, list] of items.entries()) {
       const state = JSON.stringify(list);
-      if (state === this.drawn[player]?.state) continue;
+      if (state === this.drawn[i]?.state) continue;
       changed = true;
-      const { start } = this.sim.castles[player]!;
-      this.drawn[player] = { state, placed: castleScene({ player, start, items: list }, this.grounds[player]!, this.tables).models };
+      const player = i % castles.length;
+      const { start } = castles[player]!;
+      const motion = { ...STILL, propeller: (PROPELLER_TURN * (this.sim.clock + part)) % (2 * Math.PI) };
+      this.drawn[i] = { state, placed: castleScene({ player, start, items: list }, this.grounds[player]!, this.tables, { motion }).models };
     }
     if (!changed) return null;
-    this.shown = items.flatMap((list, side) =>
-      list.map(({ type, x, y }) => `${type < FIRST_WEAPON ? 'c' : 'w'}${side} ${type} ${x} ${y}`));
+    this.shown = items.flatMap((list, i) =>
+      list.map(({ type, x, y }) => `${type < FIRST_WEAPON ? 'c' : 'w'}${i % castles.length} ${type} ${x} ${y}`));
     return { placed: this.drawn.flatMap((d) => d.placed), models: this.models, unknown: new Map() };
   }
 
@@ -132,7 +142,7 @@ export class CastlePainter {
       durability: cell.durability, unbuilt: 1 - builtShare(cell),
     }] : []));
     const weapons = castle.weapons.flatMap((w) => {
-      if (!w) return [];
+      if (!w || w.flight) return [];
       const since = sinceShot(this.sim, castle, w);
       return [{
         type: w.type, x: w.b, y: w.c, turn: 0,
@@ -142,6 +152,19 @@ export class CastlePainter {
     });
     return [...buildings, ...weapons];
   }
+}
+
+/** Turn of a propeller per tick: 16 radians a second (motion.ts), 15.3 ticks a second. */
+const PROPELLER_TURN = 16 / 15.3;
+
+/** The zeppelins of a castle, `part` of the way from the last tick's place to this one's. */
+function zeppelins(castle: SimCastle, part: number): CastleItem[] {
+  return castle.weapons.flatMap((w) => {
+    if (!w?.flight) return [];
+    const { pos, prev, heading, moving } = w.flight;
+    const [x, y, z] = pos.map((v, k) => prev[k]! + (v - prev[k]!) * part) as unknown as Vec3;
+    return [{ type: w.type, x: w.b, y: w.c, turn: 0, flight: { x, y, z, heading: (heading * 360) / 4096, propellersOn: moving } }];
+  });
 }
 
 /** Height of every type's model above its ground, in render units: what the pointer can touch. */
@@ -167,6 +190,8 @@ export interface PickedPlace {
   /** Castle cell under the pointer. */
   readonly side?: number;
   readonly cell?: number;
+  /** Weapon slot of the zeppelin of `side` under the pointer. `at` is then the point below its middle. */
+  readonly zeppelin?: number;
 }
 
 /** Direction through a point of the picture, (-1, -1) lower left to (1, 1) upper right. */
@@ -182,12 +207,35 @@ export function pointerRay(camera: OrbitCamera, aspect: number, px: number, py: 
 
 const MAX_WAY = 6000;
 
-/** First ground or castle cell on a ray, or undefined when it leaves the map. `heights` as from modelHeights. */
+/** Middle of the zeppelin model above its position, and how far from there a pointer still touches it, in render units. */
+const BALLOON_ABOVE = 4, BALLOON_REACH = 7;
+
+/** The first zeppelin on a ray, and how far away it is. */
+function pickZeppelin(sim: Sim, { from, along }: { from: Vec3; along: Vec3 }): { place: PickedPlace; way: number } | undefined {
+  let first: { place: PickedPlace; way: number } | undefined;
+  for (const [side, castle] of sim.castles.entries()) {
+    for (const [zeppelin, w] of castle.weapons.entries()) {
+      if (!w?.flight) continue;
+      const { pos } = w.flight, at = toUnits(pos);
+      const to = [at[0] - from[0], at[1] - BALLOON_ABOVE - from[1], at[2] - from[2]] as const;
+      const way = to[0] * along[0] + to[1] * along[1] + to[2] * along[2];
+      const beside = Math.hypot(...to.map((v, k) => v - along[k]! * way));
+      if (way > 0 && beside <= BALLOON_REACH && way < (first?.way ?? Infinity)) {
+        first = { place: { at: [pos[0], pos[2]], side, zeppelin }, way };
+      }
+    }
+  }
+  return first;
+}
+
+/** First zeppelin, castle cell or ground on a ray, or undefined when it leaves the map. `heights` as from modelHeights. */
 export function pick(
   sim: Sim, heights: ReadonlyMap<number, number>, ray: { from: Vec3; along: Vec3 },
 ): PickedPlace | undefined {
   const { from, along } = ray;
+  const flying = pickZeppelin(sim, ray);
   for (let way = 0; way < MAX_WAY;) {
+    if (flying && way >= flying.way) return flying.place;
     const [x, y, z] = [0, 1, 2].map((k) => from[k]! + along[k]! * way) as [number, number, number];
     if (Math.abs(x) >= HALF || Math.abs(z) >= HALF) {
       way += 10;
@@ -208,7 +256,7 @@ export function pick(
     if (above <= 0) return { at };
     way += Math.min(20, Math.max(0.5, (above - 60) * 0.5, above < 60 ? 1 : 0));
   }
-  return undefined;
+  return flying?.place;
 }
 
 // ---- marks over the picture ----
