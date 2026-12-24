@@ -15,7 +15,16 @@
 - Ported: `port/src/sim/` is the match core with a state hash, `port/src/match.ts` adds the modes and the HotSeat gate. The same
   seed and orders give the same hash on every tick, and scripted matches end on all 28 levels.
 - Removing a player's palace (cell type 0x1d) ends the round with that player as loser; the win/lose check is
-  0x4163f0 (seen in one clean runtime case, [P4.5l](../../notes/P4.5l-palace-removal-capture.md)).
+  0x4163f0 ([P4.5l](../../notes/P4.5l-palace-removal-capture.md)). It runs every 32 ticks. Seen in two Schnellspiel
+  and four HotSeat matches. In HotSeat the side on turn is checked: it loses without a win flag for the other side, or, as
+  the only side left, gets the win flag 1. So a palace that falls just after the turn change shows "verloren" ([P7.7](../../notes/P7.7-exact-ticks-round-end.md)).
+- HotSeat turns change at tick 480 * n exactly (44 of 44 captured turns). Golden vectors: `tools_src/golden/turns.json`
+  ([P7.7](../../notes/P7.7-exact-ticks-round-end.md)).
+- Time limit: the check compares `tick >> 4` with `minutes * 60`, so 16 ticks count as one second. In HotSeat the side on
+  turn loses at the first check above the limit, tick 960 * minutes + 32; the other side gets no win flag (3 of 3 runs,
+  limit forced to 1 or 2 minutes, [P7.7](../../notes/P7.7-exact-ticks-round-end.md)).
+- Action: a side without weapons gets the loser flag at a check (writer 0x41657e, two runs,
+  [P7.7](../../notes/P7.7-exact-ticks-round-end.md)).
 - Levels (static reading, [P8.5fa](../../notes/P8.5fa-play-missions-and-modes.md)): the goals of the level record decide every 32 ticks. A computer castle whose palace falls is out
   and the match goes on for the others. The Superwaffe wins for its builder's team.
 - Second stage (0x4174b0): only the record changes, and with it goals, teams, debts, income factor and permissions. The clock, the
@@ -41,12 +50,7 @@
   ([P4.13b](../../notes/P4.13b-destroy-tag4-handler.md)).
 - Finishing a Superwaffe (building type 0x11) also ends the round by static reading: the builder's team gets the win
   flag, all other sides 0xff (finish handler 0x408620, [P5.8b](../../notes/P5.8b-start-flag-chapter-end-writers.md)).
-- A time limit and goal counts are further ways to lose by static reading
-  ([P4.5l](../../notes/P4.5l-palace-removal-capture.md), section 6). The time limit is **pending**
-  (branch `rea/P4.5m`, no PR): not confirmed at runtime.
-- Time limit unit ([P8.3j](../../notes/P8.3j-match-end-port.md), static): the code compares the tick block
-  `[0x2378c54] >> 4` with `byte * 60`. The tick is per main-loop pass, so the unit is not seconds until the runtime
-  check (P8.3ja).
+- Goal counts are a further way to lose by static reading
+  ([P4.5l](../../notes/P4.5l-palace-removal-capture.md), section 6).
 - LAN turn sync is known from static reading only ([P6.5](../../notes/P6.5-lan-messages.md)); no session was captured.
 - Three and four sides in HotSeat are not checked at runtime.
-- No golden vectors for turn order (task P7.7).

@@ -59,6 +59,8 @@
 ## Unverified or open
 - Terrain deformation: no runtime writer of the height grid is known on `main`.
   **Pending** (PR 218, branch `rea/P4.4`): the grid did not change in one Action-mode capture.
-- Palace structure points 200 and fire damage classes come from the manual only
+- Fire damage classes come from the manual only (palace 200 points: also read in the running game,
+  [P7.5](../../notes/P7.5-area-durability-measured.md))
   ([P0.4](../../notes/P0.4-manual-readme.md)).
-- Damage is checked against the emulated original, not against a running game (task P7.5, P8.3ph).
+- Direct and area damage on castle cells match the tables in the running game (`tools_src/golden/damage.json`, 360 events,
+  [P7.5](../../notes/P7.5-area-durability-measured.md)). The rest is checked against the emulated original only (P8.3ph).
