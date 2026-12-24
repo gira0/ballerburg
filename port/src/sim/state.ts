@@ -21,7 +21,7 @@ import { reshapeWalls } from '../walls.js';
 import type { Ball } from './balls.js';
 import { freePlayRules, markFortification, newCpuMemory, type CastleRules, type CpuMemory } from './cpuState.js';
 import type { Fire } from './fires.js';
-import { raiseSquares } from './impacts.js';
+import { enterMap } from './impacts.js';
 import type { Magic, SpellRecord } from './magic.js';
 import { insert, STATE, type QueueRecord } from './queue.js';
 import {
@@ -53,8 +53,11 @@ export interface SimCell extends CastleCell {
   readonly x: number;
   readonly z: number;
   readonly size: number;
-  /** Type as ordered and turn on the map: what shots, blasts and fires go by. A new wall shape does not change it. */
-  readonly shape: { type: number; turn: number };
+  /**
+   * Type and turn on the map: what shots, blasts and fires go by. As ordered; a new wall shape does not change it, but
+   * Mauerausbau does (research.ts).
+   */
+  shape: { type: number; turn: number };
   /** Set while the cell is being built (construction.ts). */
   construction?: Construction;
 }
@@ -88,6 +91,8 @@ export interface SimCastle extends Castle {
   readonly start: CastleStart;
   /** Height that shots must be below on each square of the map before its buildings are tested (impacts.ts). */
   readonly tops: Record<number, number>;
+  /** Buildings in the order of that map, newest first (impacts.ts enterMap). */
+  mapOrder: number[];
   /** Ground height of the castle, y down (word +2 at 0x237f478). */
   readonly ground: number;
   /** 0 for a person, else the level 1..10 of the computer (0x237f498). */
@@ -126,7 +131,7 @@ export interface OrderRecord extends QueueRecord {
   b: number;
   c: number;
   turn: number;
-  /** Repair: ticks since the last durability point. */
+  /** Repair: ticks since the last durability point. Cancelling a research: 1 when half the price comes back. */
   count: number;
 }
 export interface LaunchRecord extends QueueRecord { from: Vec3; heading: number; elevation: number; power: number; shot: number }
@@ -173,7 +178,11 @@ export interface SimInputs {
   readonly wind?: readonly Wind[];
 }
 
-export interface LandedHit { target: number; type: number; x: number; z: number; size: number; damage: number; removed: boolean }
+export interface LandedHit {
+  target: number; type: number; x: number; z: number; size: number; damage: number; removed: boolean;
+  /** Durability before the damage. */
+  before?: number;
+}
 
 export type SimEvent =
   | { kind: 'built'; side: number; type: number }
@@ -184,11 +193,12 @@ export type SimEvent =
     ticks: number; end: 'ground' | 'castle' | 'left' | 'shield'; flagged: boolean; at: Vec3; hit?: LandedHit;
     blast: readonly LandedHit[];
   }
-  /** Explosion of a fallen building. */
-  | { kind: 'explosion'; at: Vec3; blast: readonly LandedHit[] }
+  /** Explosion of a fallen building, or falling ice; `type` as the hit types of impacts.ts. `by` gets the credit. */
+  | { kind: 'explosion'; type: number; at: Vec3; blast: readonly LandedHit[]; by?: number }
   | { kind: 'repaired'; side: number; cell: number }
   | { kind: 'researched'; side: number; id: number }
-  | { kind: 'removal'; what: RemovalEvent }
+  /** `by` is the player who caused it last; `fire` when a fire did. */
+  | { kind: 'removal'; what: RemovalEvent; by: number; fire?: true }
   | { kind: 'lost'; side: number }
   /** A spell was learnt or cast, or started or ended. */
   | { kind: 'magic'; side: number; spell: number; what: 'learnt' | 'cast' | 'start' | 'end' }
@@ -210,6 +220,8 @@ export interface Sim extends CastleWorld {
   over: boolean;
   /** Stage of the level that is played (0x2378c77). */
   stage: number;
+  /** Minutes in which computer castles do not attack; 0 once somebody has (0x2399984, truce.ts). */
+  truce: number;
   /** Gold owed between the slots of the level, [from][to] in hundreds, negative while owed (0x23998a4). */
   owed: number[][];
   /** What happened, oldest first. The reader may empty it. */
@@ -239,7 +251,7 @@ export interface CastleSetup {
   readonly team?: number;
   /** Spells the level allows (0x239995c); by default all of a free match. */
   readonly spells?: number;
-  /** Seconds at the start in which no spell can be cast. */
+  /** Seconds at the start in which the castle can neither fire nor cast. */
   readonly magicDelay?: number;
   /** Slot in the level record; without one the castle's place in the list. */
   readonly side?: number;
@@ -343,7 +355,7 @@ export function addCell(
     ...(construction && { construction }),
   };
   castle.cells[index] = cell;
-  raiseSquares(castle.tops, cell);
+  enterMap(castle, index);
   castle.cellOrder.unshift(index);
   markFortification(castle.cpu.marks, type, b, c);
   for (const t of footprintTiles(type, b, c)) castle.cellGrid[t] = index;
@@ -392,6 +404,7 @@ function newCastle(setup: CastleSetup, owner: number, inputs: SimInputs, rangePo
     weaponOrder: [],
     start: setup.start,
     tops: {},
+    mapOrder: [],
     ground: surfaceAt(inputs.terrain, gx, gz),
     level: setup.level,
     kind: setup.kind,
@@ -434,8 +447,9 @@ export function newSim(
     if (!ranges.has(type)) ranges.set(type, rangeOf(type));
     return ranges.get(type)!.power;
   };
+  const castles = setups.map((s, owner) => newCastle(s, owner, inputs, rangePower));
   return {
-    castles: setups.map((s, owner) => newCastle(s, owner, inputs, rangePower)),
+    castles,
     actions: [],
     statuePlayer: -1,
     clock: 0,
@@ -447,6 +461,7 @@ export function newSim(
     nextShot: 1,
     over: false,
     stage: 0,
+    truce: castles[0]?.rules.spellMinutes ?? 0,
     owed: [],
     events: [],
     ranges,

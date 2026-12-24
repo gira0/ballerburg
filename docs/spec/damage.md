@@ -10,7 +10,8 @@
   reduced; otherwise the cell goes to the removal path, 0x405c20
   ([P4.4b](../../notes/P4.4b-castle-cell-damage-path.md)).
 - Blast damage (byte `[0x5356f8 + 10*t]`, falls with distance) to the palace of a CPU castle at alarm level 2 is doubled (0x404385), before the
-  shield halves it ([P1.10](../../notes/P1.10-open-functions.md), section 2; not checked in play, not ported).
+  shield halves it ([P1.10](../../notes/P1.10-open-functions.md), section 2). Ported, equal to the emulated original on 93 doubled
+  blasts ([P8.3qe](../../notes/P8.3qe-alarm-blast.md)); seen in play ([P4.20d](../../notes/P4.20d-alarm-level-runtime.md)).
 - Timed area damage (0x405670) is the byte `[0x535190 + cell type]`, one less with player flag 0x40, and reaches
   castle cells only ([P4.4b](../../notes/P4.4b-castle-cell-damage-path.md)).
 - Area damage per cell type is the full 64-byte table at 0x535190; the reduction applies only to values above 1
@@ -58,6 +59,8 @@
 ## Unverified or open
 - Terrain deformation: no runtime writer of the height grid is known on `main`.
   **Pending** (PR 218, branch `rea/P4.4`): the grid did not change in one Action-mode capture.
-- Palace structure points 200 and fire damage classes come from the manual only
+- Fire damage classes come from the manual only (palace 200 points: also read in the running game,
+  [P7.5](../../notes/P7.5-area-durability-measured.md))
   ([P0.4](../../notes/P0.4-manual-readme.md)).
-- Damage is checked against the emulated original, not against a running game (task P7.5, P8.3ph).
+- Direct and area damage on castle cells match the tables in the running game (`tools_src/golden/damage.json`, 360 events,
+  [P7.5](../../notes/P7.5-area-durability-measured.md)). The rest is checked against the emulated original only (P8.3ph).

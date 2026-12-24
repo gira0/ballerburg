@@ -18,7 +18,7 @@
   on) equal the original on every tick of 72 emulated shots ([P8.3p](../../notes/P8.3p-real-time-match-core.md), `port/src/sim/balls.ts`).
 - Wind in a match: the settings Windstärke and Windänderung and the seed of the match give a table of 256 entries
   ([P7.1d](../../notes/P7.1d-wind-setting-record.md), checked in the running game). `port/src/sim/wind.ts` gives the same table for all
-  54 settings ([P8.3pa](../../notes/P8.3pa-shot-impacts.md)).
+  54 settings ([P8.3pa](../../notes/P8.3pa-shot-impacts.md)). A level brings its own settings; of the missions only Vulkan 3 has wind ([P8.3pi](../../notes/P8.3pi-level-wind-spells-truce.md)).
 - Buildings: 0x402b40 tests each step against the faces of the buildings on the square where the step starts and keeps the
   nearest hit, own castle included, except the block under the weapon. Ported with the faces from the user's EXE; 4000 emulated
   steps give the same hit points ([P8.3pa](../../notes/P8.3pa-shot-impacts.md)).

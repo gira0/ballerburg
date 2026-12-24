@@ -21,8 +21,8 @@ Library use (build.py, progress.py, check-pr.sh):
 
 CLI (python3 tracker/tasks.py ...):
   list [PHASE] [--cloud|--local]   show tasks (optionally of one phase; local tasks are marked [local])
-  next [--cloud]               the task to work on: a "doing" task, else the "todo" with the best priority,
-                               first in phase order (--cloud: skip local)
+  next [--cloud]               the next free task: the "todo" with the best priority, first in phase order
+                               (--cloud: skip local; "doing" tasks are claimed, see scripts/claims.py)
   priority ID 1-5              set a task's priority (3 = default, removes "p")
   where ID local|any           mark a task as needing the local PC (local) or not (any)
   set ID STATUS                change a task's status (todo/doing/done/blocked)
@@ -107,7 +107,6 @@ def validate(data, root=ROOT):
     sv = data["status_values"]
     for t in data.get("orphans", []):
         bad.append(f"{t['id']}: no phase in phases.json matches its prefix")
-    doing = []
     for p in data["phases"]:
         for t in p["tasks"]:
             if not ID_RE.match(t["id"]):
@@ -122,10 +121,6 @@ def validate(data, root=ROOT):
                 bad.append(f"{t['id']}: status {t.get('s')!r} not in {sv}")
             if not str(t.get("t", "")).strip():
                 bad.append(f"{t['id']}: empty title")
-            if t.get("s") == "doing":
-                doing.append(t["id"])
-    if len(doing) > 1:
-        bad.append(f"more than one task doing: {doing}")
     return bad
 
 
@@ -145,10 +140,9 @@ def coverage_lines(c):
 
 
 def pick_next(tasks):
-    """tasks in phase order -> a "doing" one, else the best-priority "todo" (first in order), else None."""
-    doing = next((t for t in tasks if t["s"] == "doing"), None)
+    """tasks in phase order -> the best-priority "todo" (first in order), else None."""
     todo = [t for t in tasks if t["s"] == "todo"]
-    return doing or (min(todo, key=lambda t: t.get("p", DEFAULT_PRIORITY)) if todo else None)
+    return min(todo, key=lambda t: t.get("p", DEFAULT_PRIORITY)) if todo else None
 
 
 def _write_task(tid, t, s, root=ROOT, where=None, prio=None):

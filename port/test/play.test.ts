@@ -81,10 +81,10 @@ test('the same seed and orders give the same match; the computer castle fires to
 
 test('a scripted player fires at the CPU palace until a castle falls', () => {
   const g = newGame(flat(), shots);
-  // Shots cost gold, and this player neither builds nor taxes; the computer castle grows meanwhile.
-  castleOf(g, HUMAN).wealth.gold = 90_000;
   const aims = weaponsOf(g).map((w) => aimAt(g, w.slot, g.anchors.cpu));
   while (!isOver(g) && status(g).tick < 100_000) {
+    // Shots cost gold, and this player neither builds nor taxes. A poor player only wins with luck.
+    castleOf(g, HUMAN).wealth.gold = 90_000;
     for (const w of weaponsOf(g)) if (w.refusal === undefined) fireWeapon(g, w.slot, aims[w.slot]!);
     tickGame(g, 16);
   }
@@ -103,8 +103,8 @@ test('event text covers hits, misses and the round end', () => {
   const blast = [{ ...hit, damage: 5 }, { ...hit, damage: 3, removed: true }];
   assert.equal(describeEvent({ ...landed, end: 'castle', hit, blast }), "You hit CPU's castle for 20, cell destroyed.");
   assert.equal(describeEvent({ ...landed, end: 'ground', blast }), "You hit CPU's castle for 8, cell destroyed.");
-  assert.equal(describeEvent({ kind: 'explosion', at: [0, 0, 0], blast }), "An explosion hit CPU's castle for 8, cell destroyed.");
-  assert.equal(describeEvent({ kind: 'explosion', at: [0, 0, 0], blast: [] }), undefined);
+  assert.equal(describeEvent({ kind: 'explosion', type: 0x16, at: [0, 0, 0], blast }), "An explosion hit CPU's castle for 8, cell destroyed.");
+  assert.equal(describeEvent({ kind: 'explosion', type: 0x16, at: [0, 0, 0], blast: [] }), undefined);
   assert.equal(describeEvent({ kind: 'lost', side: 0 }), undefined);
   assert.equal(describeEvent({ kind: 'over', losers: [CPU] }), 'Round over.');
 });

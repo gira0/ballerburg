@@ -1,4 +1,4 @@
-// Plays the user's own speech clips on the browser page (P8.4c). mountSpeech() adds its controls below the sound
+// Plays the user's own speech clips on the browser page (P8.4c, P8.4da). mountSpeech() adds its controls below the sound
 // panel and reads the clips from the Sound folder and the tables from the EXE that the page's pickers already get.
 // It follows the match's events and ticks (speechMatch.ts). Without the files everything is silent.
 
@@ -7,7 +7,7 @@ import { HUMAN, type Game } from './play.js';
 import { VOLUME_STEPS, effectGain } from './sounds.js';
 import { MatchSpeech } from './speechMatch.js';
 import {
-  MAX_COMMENT_LEVEL, SpeechGate, readSpeechTables, type SpeechEvent, type SpeechTables,
+  ACTION_COMMENT_LEVEL, MAX_COMMENT_LEVEL, SpeechGate, readSpeechTables, type SpeechEvent, type SpeechTables,
 } from './speech.js';
 
 /** Placeholder: slider position at the start, as for the other volumes. */
@@ -60,12 +60,12 @@ export function mountSpeech(
     gate = tables && new SpeechGate(tables, () => Math.floor(Math.random() * 0x8000));
   }
 
-  /** `now` is the match's tick. */
-  function say(lines: readonly SpeechEvent[], now: number): void {
+  /** `now` is the match's tick, `top` the highest comment level of its mode. */
+  function say(lines: readonly SpeechEvent[], now: number, top: number): void {
     // Speech volume 0 stops the request before it counts (0x42bcf0).
     if (gate === null || clips.size === 0 || Number(volume.value) === 0) return;
     for (const event of lines) {
-      const path = gate.request(event, now, Number(level.value));
+      const path = gate.request(event, now, Math.min(top, Number(level.value)));
       const file = path === null ? undefined : clips.get(path);
       if (path === null || file === undefined) continue;
       release();
@@ -102,12 +102,13 @@ export function mountSpeech(
       stop();
       newGate();
       followed = game;
+      const top = game.match.sim.inputs.rules.action ? ACTION_COMMENT_LEVEL : MAX_COMMENT_LEVEL;
       const match = new MatchSpeech(side, () => Math.floor(Math.random() * 100));
       game.onEvent = (e) => match.event(e, game.match.sim);
       // A match that was left may still be run by the page: it has nothing to say.
       game.onTick = () => {
         const lines = match.tick(game.match.sim);
-        if (followed === game) say(lines, game.match.sim.clock);
+        if (followed === game) say(lines, game.match.sim.clock, top);
       };
     },
     matchLeft() {

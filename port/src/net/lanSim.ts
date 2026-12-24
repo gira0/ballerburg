@@ -14,6 +14,7 @@ import { hashSim } from '../sim/hash.js';
 import { BUILDING_TYPES } from '../sim/faces.js';
 import type { SimEvent } from '../sim/state.js';
 import type { LockstepSim } from './client.js';
+import { loadMatch, saveMatch } from './snapshot.js';
 
 /** What every player of a match must have alike. It comes from each player's own copy of the game. */
 export interface LanData {
@@ -86,7 +87,8 @@ export class LanSim implements LockstepSim {
   /** What happened since the reader last emptied it; bounded, and not part of the state. */
   readonly events: SimEvent[] = [];
 
-  constructor(readonly data: LanData, seed: number, seats: number) {
+  /** `state` is what save() gave on another machine with the same data, seed and seats. */
+  constructor(readonly data: LanData, seed: number, seats: number, state?: string) {
     if (data.castles.length < seats) throw new RangeError(`${data.level} has no ${seats} castles`);
     const { terrain, shots } = data;
     const gravity = matchGravity(new Lcg(seed).next());
@@ -104,6 +106,7 @@ export class LanSim implements LockstepSim {
       fired: [0, 0],
       lines: [],
     };
+    if (state !== undefined) loadMatch(this.game.match, state);
   }
 
   get sim() {
@@ -131,6 +134,10 @@ export class LanSim implements LockstepSim {
     }
     this.game.onTick?.();
     if (this.events.length > 500) this.events.splice(0, this.events.length - 500);
+  }
+
+  save(): string {
+    return saveMatch(this.game.match);
   }
 
   hash(): number {
