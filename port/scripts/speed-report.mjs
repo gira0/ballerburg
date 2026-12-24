@@ -101,6 +101,7 @@ const files = new GameFiles();
 const picked = (list) => [...list].map((f) => ({ path: (f.webkitRelativePath || f.name).replace(/^[^/]*\\//, ''),
   read: async () => new Uint8Array(await f.arrayBuffer()) }));
 let stage, lan;
+const hour = (value) => Object.defineProperty(stage.running.nature, 'hour', { value, configurable: true });
 
 window.measure = {
   async load(level, seats, seed) {
@@ -117,6 +118,9 @@ window.measure = {
     const loadMs = performance.now() - t;
     t = performance.now();
     stage.start(lan.game);
+    // These two go by the clock of the machine: without them the picture hashes are the same in every run.
+    stage.running.nature.step = () => {};
+    stage.running.shake.shift = () => [0, 0, 0];
     this.frame();
     return { loadMs, startMs: performance.now() - t };
   },
@@ -136,8 +140,8 @@ window.measure = {
   /** The whole map, as after a level load. */
   map() { stage.camera.lookAt(0, 0, 1500); },
   /** Midnight, with the moon and stars in the sky. */
-  night() { stage.view.setHour(0xc0); stage.lookAtCastle(0); },
-  day() { stage.view.setHour(0x40); },
+  night() { hour(0xc0); stage.lookAtCastle(0); },
+  day() { hour(0x40); },
   /** Middle time in draw() over frames drawn one after the other: what the page's own thread spends on a picture. */
   median(frames) {
     const times = [];

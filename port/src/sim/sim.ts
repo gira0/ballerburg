@@ -20,6 +20,7 @@ import { SAFE_GOLD } from '../removalLosses.js';
 import { cdiv, type Vec3 } from '../shotPhysics.js';
 import { reshapeWalls } from '../walls.js';
 import { autoRepair } from './autoRepair.js';
+import { endOfTick, firstDay, startOfTick } from './daytime.js';
 import { rangeOf, setDirections, shareIncome, targetPoint, tickComputer } from './cpu.js';
 import { applyLevel, farmFinished, tickGift, tickPeople } from './economy.js';
 import { hitType, launchBalls, moveBall, movePredicted, shedBalls, straightBall } from './balls.js';
@@ -40,7 +41,7 @@ import {
 import { RELOAD, isWeapon, of } from './tables.js';
 import { tickTally } from './tally.js';
 import { endTruce } from './truce.js';
-import { windAt } from './wind.js';
+import { windAt, windSeen } from './wind.js';
 import {
   TYPE_BOMB, TYPE_ZEPPELIN, bombAway, bombOnBoard, launchFlight, steer, tickFlight, type Flight,
 } from './zeppelin.js';
@@ -59,6 +60,7 @@ export function createSim(setups: readonly CastleSetup[], inputs: SimInputs, see
   setDirections(sim.castles);
   const match: Sim = Object.assign(sim, { magic: newMagic(sim, setups) });
   applyLevel(match);
+  match.day = firstDay(match);
   for (const castle of match.castles) castle.autoRepair = startAutoRepair(inputs.rules.action);
   return match;
 }
@@ -236,7 +238,7 @@ function startBall(sim: Sim, a: BallRecord): void {
     w.countdown = reloadTicks(sim, castle, w.type);
     const target = targetPoint(sim, w);
     if (target !== undefined) {
-      rememberShot(w.track, { power: w.power, step: w.heading }, target, windAt(sim, sim.clock));
+      rememberShot(w.track, { power: w.power, step: w.heading }, target, windSeen(sim));
       w.lastTarget = w.target;
     }
   }
@@ -414,6 +416,7 @@ function clampGold(sim: Sim, owner: number): void {
 /** Advances the match by one tick; `onTurn` is the side on turn in a HotSeat match. Does nothing once the round is over. */
 export function tickSim(sim: Sim, onTurn?: number): void {
   if (sim.over) return;
+  startOfTick(sim);
   const report = (events: readonly RemovalEvent[]): void => reportRemoval(sim, events);
   pump<SimAction>(sim, sim.clock, {
     start: (a) => {
@@ -453,4 +456,5 @@ export function tickSim(sim: Sim, onTurn?: number): void {
   autoRepair(sim);
   tickTally(sim);
   sim.clock += 1;
+  endOfTick(sim);
 }

@@ -12,6 +12,9 @@
   castles), then the tick counter goes up. The list is sorted by start tick and keeps the order of equal starts. An order starts
   on the next tick. Building, buying, repair (one point per 16 ticks, Palast 8), tearing down, launches and balls are all
   records of this one list ([P8.3p](../../notes/P8.3p-real-time-match-core.md); queue, weapons, balls, repair and removal checked in an emulator).
+- Time of day: a second clock of 0x2000 ticks a day, which byte +0xf5 of the level record starts and stops. Night is from 0x1401 to 0x1bff.
+  +0xf6 = 1 forbids every shot at night, +0xf7 = 0 all building, buying and repairing
+  ([P8.3qc](../../notes/P8.3qc-night-and-fog.md), emulated; `port/src/sim/daytime.ts`).
 - Whole ticks agree too: with two castles of people, 7200 ticks with orders of every kind but spells and gifts give the same gold,
   people, cells, weapons, balls, fires and random numbers as the emulated original ([P8.3s](../../notes/P8.3s-whole-tick-comparison.md)).
   Computer castles are not compared this way yet (P8.3sa).
