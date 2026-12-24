@@ -4,7 +4,7 @@ import type { CollisionTables } from '../src/collision.js';
 import { FLAG_COUNT, HEIGHT_COUNT } from '../src/collision.js';
 import { CPU, HUMAN, aimAt, fireWeapon, newGame, tickGame, weaponsOf, type FiredShot, type ShotPath } from '../src/play.js';
 import {
-  MENU_TRACK, SOUND, SOUND_KEYS, TICK_SECONDS, effectGain, impactVariant, readSoundTables, shotCues,
+  MENU_TRACK, SOUND, SOUND_KEYS, TICK_SECONDS, effectGain, impactVariant, readSoundTables, lossCue, shotCues,
   soundFiles, streamGain, trackFile, type SoundTables,
 } from '../src/sounds.js';
 
@@ -69,13 +69,11 @@ test('no impact outside the level, the other impact sound on a flagged cell', ()
   assert.deepEqual(shotCues(shot({ flight: flightOf({ flagged: true }) }), tables, roll).map((c) => c.index), [1, 2, 7]);
 });
 
-test('a castle hit; a lost cell collapses, type 0x15 explodes', () => {
-  const hit = (type: number, removed: boolean) => shotCues(shot({
-    report: { target: 1, damage: 5, removed }, struck: { cell: [69, 64], type },
-  }), tables, roll);
-  assert.deepEqual(hit(0, false).map((c) => c.index), [1, 2, 6]);
-  assert.deepEqual(hit(0, true).map((c) => c.index), [1, 2, 6, SOUND.collapse]);
-  assert.deepEqual(hit(0x15, true).map((c) => c.index), [1, 2, 6, SOUND.bomb]);
+test('a castle hit; a lost building collapses, type 0x15 explodes', () => {
+  const hit = shotCues(shot({ report: { target: 1, damage: 5, removed: false }, struck: { cell: [69, 64], type: 0 } }), tables, roll);
+  assert.deepEqual(hit.map((c) => c.index), [1, 2, 6]);
+  assert.deepEqual([0, 0x15].map((type) => lossCue(type, 69).index), [SOUND.collapse, SOUND.bomb]);
+  assert.ok(lossCue(0, 69).pan > 0 && lossCue(0, 20).pan < 0);
 });
 
 test('in a match the launch and the impact are heard when they happen', () => {
