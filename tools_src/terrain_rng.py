@@ -53,7 +53,8 @@ def pick_masked(rng, mask, total):
             return r & mask
 
 
-ZERO_READS = [0]  # k == 0 events (T[-1] modelled as 0), see scatter_layer
+ZERO_READS = [0]  # k == 0 events (T[-1] read), see scatter_layer
+HEAP_WORD = 0x750064  # T[-1] in the running game (P8.3ha)
 
 
 def scatter_layer(rng, table, total, count, layer):
@@ -71,15 +72,12 @@ def scatter_layer(rng, table, total, count, layer):
         while k < 63 and not (r <= table[k]):
             k += 1
         if k == 0:
-            # Original: T[-1] is the word before the malloc'd table (FUN_004d2b3f(40000)), and for j >= 1
-            # the never-written column 63 of the heap block. Neither is determined by the seed, so this
-            # models them as 0 (the zero-filled table; Python's negative index hits zeros too).
-            # About half the golden seeds reach this 1-4 times; five game-checked seeds with such reads match the game
-            # (notes/P8.3hb-terrain-k0-correction.md).
+            # Original: T[-1] is the heap header of the malloc'd table (FUN_004d2b3f(40000)). The running game has
+            # 0x750064 there, larger than any r, so the row is 0 (notes/P8.3ha-terrain-heap-word.md).
             ZERO_READS[0] += 1
         # row search in column k-1: first j with r <= T[k-1, j]; capped at 63
         j = 0
-        while j < 63 and not (r <= table[(k - 1) + GRID * j]):
+        while j < 63 and not (r <= (HEAP_WORD if k == 0 and j == 0 else table[(k - 1) + GRID * j])):
             j += 1
         x = (rng.rand() & 0x3FF) + (k - 0x21) * 0x400
         y = (rng.rand() & 0x3FF) + (j - 0x21) * 0x400

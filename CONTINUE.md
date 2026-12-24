@@ -48,7 +48,7 @@ git status --short | head
 - `gh` fails even over REST, or the ISO is unavailable: stop and tell the user. Do not look for the game elsewhere.
 
 ## 2. Pick the next task
-1. `python3 tracker/tasks.py next` (or `list`); resume any task with `"s": "doing"`, else take the `todo`
+1. `python3 tracker/tasks.py next` (or `list`); resume a `"s": "doing"` task only if your own draft claim PR holds it (`python3 scripts/claims.py --task <id>`), else take the `todo`
    with the best priority (`"p"`: 1 first, 5 parked, default 3; set with `tasks.py priority <id> <n>`),
    first in phase order (P0 → P8). Other workers may be on the next `todo` already: check the open PRs
    (`gh api 'repos/gira0/ballerburg/pulls?state=open' --jq '.[].title'`) and skip tasks they cover (also `state=closed` for recently merged ones). Respect the gates: do not start P8 game-logic porting before
@@ -60,7 +60,9 @@ git status --short | head
 2. **New task ids** (`tasks.py add`): parallel workers have picked the same id twice (P1.4e, P4.1f). Right
    before adding, `git fetch origin` and list `origin/main`'s `tracker/tasks/` plus open/merged PR titles,
    then take the next free suffix. If your id still collides at merge time, rename yours, not theirs.
-3. Set that task to `doing` before starting: `python3 tracker/tasks.py set <id> doing`.
+3. Claim the task before starting: check `python3 scripts/claims.py --task <id>`, then push an empty
+   claim commit with `tracker/tasks.py set <id> doing` and open a **draft PR** titled `[<id>] <what>`.
+   The full procedure (claim, discuss, blocked issues, mark ready, 24-hour rule) is in AGENTS.md, "Claiming tasks".
 4. Work on the tracker's tasks, not side projects. Do not pick tooling or cleanup (for example
    hardening `tracker/build.py`) unless it blocks the next task. Every PR must move at least one
    task's status (`todo` to `doing` to `done`), so its progress chart shows a real change.
@@ -86,8 +88,9 @@ git status --short | head
   (counts, sizes, monotonic offsets). It must run on the local media and embed no game bytes.
 - **Completeness.** An extractor or decoder is done when it covers every entry, not a sample: print a
   manifest (entries found vs. directory count, bytes decoded vs. declared) and assert equality.
-- **Stale `doing`.** A task left `doing` with no PR after your session ends must be set to `blocked`
-  with the reason in its notes file, or finished. At the start of a session, resume or re-classify it.
+- **Stale `doing`.** A `doing` task is only live while its draft claim PR has a push in the last 24 hours
+  (`python3 scripts/claims.py`). When your session ends with a claim still open, either finish it, or set it to
+  `blocked` with the reason in its notes file and an issue `[blocked] <id>: ...`. Do not leave a silent claim.
 
 ## 4. Finishing a task (every time)
 1. Write the findings into a new file `notes/<task-id>-<slug>.md` (concise, addresses in hex,

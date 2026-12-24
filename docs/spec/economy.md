@@ -1,8 +1,9 @@
 # Economy and building
 
 ## Verified
-- Money is gold: a bank balance (signed int32, 0x237f428 per player) plus a cash counter; purchases are charged
-  against them ([P4.6](../../notes/P4.6-economy-gold.md); the cash field width is inferred there).
+- Money is gold: one signed int32 per player at 0x237f420 + p * 0x160c, the number on the HUD. The dword at 0x237f428
+  is not a second purse: an order subtracts its price there and the payment adds it back, so it is 0 or negative and
+  gold + that dword is what can still be spent ([P7.6](../../notes/P7.6-economy-played-match.md), runtime).
 - Costs are int16 values at 0x534f88, indexed by id. Building type, queued id and cost index are the same number
   ([P4.6b](../../notes/P4.6b-cost-id-type-map.md), [P4.6e](../../notes/P4.6e-object-type-cost-link.md)).
 - Building ids and costs ([P4.6f](../../notes/P4.6f-object-type-names.md)):
@@ -37,11 +38,16 @@
 - Research (Waffenausbau) uses cost ids 106 to 109, not 14 and 23 (108 from
   [P4.6h](../../notes/P4.6h-research-cost-ids.md); 109 from the completion switch in
   [P4.14](../../notes/P4.14-research-effects.md)).
+- The end of a research is ported in `port/src/sim/research.ts`, equal to the emulated original with its oddities. After
+  Mauerausbau shots meet the new faces and height. Without a finished Universalgenie a research is given up on the next tick
+  ([P8.3pf](../../notes/P8.3pf-research-end.md)).
 - Mauerausbau (id 91) at completion clears the basic wall ids 0-5 and tower 12 from the per-level
   allowed-build mask 0x23999b4 (`& 0x3fffefc0`). A new wall job gets class +6 only while the castle's
   research bit 0x2 is set (0x40868a). One tick after completion the standing walls and towers change too, and gain the
   difference in durability; other research ids do the same for weapons (0x4074b0, 0x409610,
   [P8.3qa](../../notes/P8.3qa-cpu-in-match.md), which corrects [P4.14a](../../notes/P4.14a-wall-aim-counters.md)).
+- Cancelling a research gives half its price back one tick later (0x409f60). Some rows of the research menu need another research
+  first ([P8.3rd](../../notes/P8.3rd-magic-and-research-menus.md)).
 - Weapon cap: placement is refused when cap (0x237f497) <= WEAPON_ADDED (0x237f496) + WEAPON_REMOVED
   (0x237f495); both counters are per player, stride 0x160c ([P4.14a](../../notes/P4.14a-wall-aim-counters.md)).
 - Placing a weapon (ids 0x22 to 0x35) does not change the people counter (0x237f4a8). The code subtracts a per-type
@@ -77,6 +83,9 @@
   research bits: 8, 6, 4, 3 or 2 weapons.
 - Player kind: the record's character byte goes through table 0x5192bc, so only kinds 0..2 occur (0x42d600).
 - Ported in `port/src/sim/economy.ts` and `port/src/campaign/setup.ts`.
+
+- Runtime vectors of a played Strategie match (income, purchases, one research, repairs, shots):
+  `tools_src/golden/economy.json`, replayed by `tools_src/economy_golden.py --selfcheck`.
 
 ## Unverified or open
 - Start value and meaning of WEAPON_REMOVED (0x237f495) at turn start: runtime only (P7).

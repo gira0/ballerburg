@@ -65,6 +65,8 @@ export interface CastleWeapon {
   type: number;
   b: number;
   c: number;
+  /** Its owner is tearing it down. */
+  demolished?: boolean;
 }
 
 export interface Ruin {
@@ -142,8 +144,9 @@ export interface CastleWorld {
 
 /** What a removal did, in the game's order. */
 export type RemovalEvent =
-  | { kind: 'cell'; owner: number; cell: number; type: number }
-  | { kind: 'weapon'; owner: number; slot: number; type: number }
+  | { kind: 'cell'; owner: number; cell: number; type: number; demolished?: true }
+  /** `left` is the owner's weapon counter before the removal. With `demolished` the owner tore it down. */
+  | { kind: 'weapon'; owner: number; slot: number; type: number; left: number; demolished?: true }
   | { kind: 'ruin'; owner: number; ruin: number; type: number }
   | LossEvent
   /** The cell explodes on the next tick (sim.ts queueExplosion): types 0x10 and 0x15 only. */
@@ -291,7 +294,7 @@ export function removeCell(
   castle.cellOrder = castle.cellOrder.filter((i) => i !== index);
   if (isCountedBuilding(type)) castle.liveBuildings = dec(castle.liveBuildings);
   else if (type === TYPE_SUPERWEAPON) castle.liveWeapons = dec(castle.liveWeapons);
-  events.push({ kind: 'cell', owner, cell: index, type });
+  events.push({ kind: 'cell', owner, cell: index, type, ...(cell.demolished && { demolished: true }) });
   if (type <= LAST_WALL_NEIGHBOUR) reshapeWalls(castle, cell.b, cell.c);
   if (normal && type !== TYPE_CRATER) events.push({ kind: 'ruin', owner, ruin: addRuin(castle, cell), type });
   return events;
@@ -308,13 +311,14 @@ export function removeWeapon(
   const weapon = castle.weapons[slot];
   if (weapon === undefined) throw new RangeError(`castle ${owner} has no weapon ${slot}`);
   const { type, b, c } = weapon;
+  const left = castle.liveWeapons;
   cancelActions(w, owner, slot);
   const flying = type === TYPE_ZEPPELIN || type === TYPE_TRANSPORTER;
   if (!flying) for (const t of footprintTiles(type, b, c)) castle.weaponGrid[t] = GRID_EMPTY;
   castle.weapons[slot] = undefined;
   if (type === TYPE_TRANSPORTER) castle.transporter = false;
   else castle.liveWeapons = dec(castle.liveWeapons);
-  events.push({ kind: 'weapon', owner, slot, type });
+  events.push({ kind: 'weapon', owner, slot, type, left, ...(weapon.demolished && { demolished: true }) });
   if (!flying && footprint(type) === 3) {
     const below = castle.cellGrid[b * GRID_COLS + c]!;
     if (below < 0xfe) removeCell(w, owner, below, false, events);
