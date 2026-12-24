@@ -177,7 +177,7 @@ function damageBuilding(
   const { x, z, size, durability } = before;
   removals.push(...damageCell(sim, owner, cell, damage, type));
   const removed = cells[cell] !== before;
-  return { target: owner, type: before.type, x, z, size, damage: removed ? durability : durability - before.durability, removed };
+  return { target: owner, type: before.type, x, z, size, damage: removed ? durability : durability - before.durability, removed, before: durability };
 }
 
 /** Damage at a place in a castle that goes down over time or with a blast: by the type the building was ordered as. */

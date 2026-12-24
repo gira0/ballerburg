@@ -27,6 +27,8 @@ What exists:
   `Sound` folder (`notes/P8.4b-match-sounds.md`). `node scripts/sound-check.cjs` checks them headless.
 - `src/speech.ts`, `src/speechMatch.ts`, `src/speechPlayer.ts`: the cannonball carriers' comments on hits and losses, their hints,
   comparisons and idle chatter, from the same folder and EXE (`notes/P8.4c-match-speech.md`, `notes/P8.4d-match-speech-periodic.md`).
+  `src/speechCampaign.ts` has the lines of the missions, the Genie and the Magier, `src/researchSpending.ts` what the comparisons of
+  research look at (`notes/P8.4da-campaign-and-comparison-lines.md`); `node scripts/mission-speech-check.mjs` plays all missions for them.
   `node scripts/speech-check.cjs` checks them headless.
 - `scripts/level-picker-check.cjs`: chooses every level in the page headless and compares the files read, the picture, one
   shot and the castle cells with your own folder (`notes/P8.7ad-level-picker-headless.md`). Same arguments as `play-smoke.cjs`.
