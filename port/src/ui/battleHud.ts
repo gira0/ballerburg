@@ -40,6 +40,14 @@ export interface HudHost {
   yaw(): number;
   /** Where the player's last shot came down, in world units. */
   lastImpact(): readonly [number, number] | undefined;
+  /** The view from the chosen weapon. */
+  lookAtWeapon(): void;
+  /** Whether the chosen weapon's last shot came down somewhere, and the look there while the button is held. */
+  hasHit(): boolean;
+  showHit(on: boolean): void;
+  /** The wide view behind a zeppelin, for its bomb: whether it is on, and switching it. */
+  wideView(): boolean;
+  switchWide(): void;
   magic(): (() => void) | undefined;
   research(): (() => void) | undefined;
   /** The goal of the chosen level, '' without one. */
@@ -308,14 +316,13 @@ export class BattleHud {
     const back = this.barButton(bottom, 'back', L.BAR.back, () => this.show('castle'));
     const turn = this.barButton(bottom, 'turn', L.BAR.repair, () => this.host.controls()?.turnPlacing());
     const reset = this.barButton(bottom, 'reset', L.BAR.reset, () => this.reset());
-    const view = this.barButton(bottom, 'hitView', L.BAR.hitView, () => {
-      const hit = this.host.lastImpact();
-      if (hit) this.host.lookAt(...(hit as [number, number]));
-    });
+    const flying = (): boolean => this.weapon()?.flight !== undefined;
+    const view = this.barButton(bottom, 'hitView', L.BAR.hitView, () => { if (flying()) this.host.switchWide(); });
+    view.addEventListener('pointerdown', () => { if (!flying()) this.host.showHit(true); });
+    for (const end of ['pointerup', 'pointerleave', 'pointercancel']) view.addEventListener(end, () => this.host.showHit(false));
     back.textContent = word(L.PHRASES.back, 'Zurück');
     turn.textContent = 'Drehen';
     reset.textContent = word(L.PHRASES.reset, 'Zurücksetzen');
-    view.textContent = word(L.PHRASES.hitView, 'Trefferansicht');
     this.paint.push(() => {
       const listing = this.screen === 'buildings' || this.screen === 'weapons';
       const target = this.target();
@@ -329,7 +336,9 @@ export class BattleHud {
       tear.textContent = this.sure ? 'Sicher?' : word(L.PHRASES.tearDown, 'Abreißen');
       const price = target?.repair === undefined ? '' : ` (${target.repair})`;
       repair.textContent = word(L.PHRASES.repair, 'Reparieren') + price;
-      view.disabled = !this.host.lastImpact();
+      view.disabled = !flying() && !this.host.hasHit();
+      view.textContent = !flying() ? word(L.PHRASES.hitView, 'Trefferansicht')
+        : this.host.wideView() ? word(L.PHRASES.flightView, 'Flugansicht') : word(L.PHRASES.bombView, 'Zielansicht');
     });
   }
 
@@ -656,8 +665,8 @@ export class BattleHud {
     const list = weaponsOf(this.host.game()!);
     if (list.length === 0) return;
     if (!list.some((w) => w.slot === this.host.slot())) this.host.chooseSlot(list[0]!.slot);
-    this.host.lookAtCastle(HUMAN);
     this.show('weapon');
+    this.host.lookAtWeapon();
   }
 
   private castleView(): void {
