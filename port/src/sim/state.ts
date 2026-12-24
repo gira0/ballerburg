@@ -5,6 +5,7 @@
 import { castleGridToWorld, CASTLE_CELL, type CastleStart } from '../castles.js';
 import { surfaceAt, type CollisionTables } from '../collision.js';
 import { Lcg } from '../computerOpponent.js';
+import type { LevelRecord } from '../campaign/levelRecord.js';
 import type { Construction } from '../construction.js';
 import { HEADING_STEPS, newTrack, type AimTrack, type RangeEntry } from '../cpuAim.js';
 import { fullDurability } from '../damage.js';
@@ -90,10 +91,21 @@ export interface SimCastle extends Castle {
   research: number;
   /** Most weapons the castle may have (0x237f497). */
   weaponCap: number;
+  /** Slot in the level record (0..3). The list of castles leaves empty slots out and has the human first. */
+  readonly side: number;
+  /** Castles of one team are allies (0x2380a1c). */
+  team: number;
   /** Income factor of the level record (0x2399930). */
-  readonly income: number;
+  income: number;
   /** Tax in percent (0x237f4b0). */
   tax: number;
+  /** Growth of the people (0x237f4aa, economy.ts). */
+  growth: number;
+  /** Buildings (bit = id) and weapons (bit = id - 0x22) the level lets the castle buy; undefined allows all. */
+  buildMask?: number;
+  weaponMask?: number;
+  /** The gold transporter on its way to another castle. */
+  gift?: { to: number; x: number; z: number };
   /** Minutes until the castle loses, 0 for none (turns.ts). */
   readonly limitMinutes: number;
   lost: boolean;
@@ -122,6 +134,8 @@ export interface SimRules {
   readonly action: boolean;
   /** Most buildings per castle (0x2399978). */
   readonly buildingLimit: number;
+  /** The level that is played: its records, one per stage, decide who wins (round.ts). */
+  readonly goals?: { readonly chapter: number; readonly level: number; readonly records: readonly LevelRecord[] };
 }
 
 export interface SimInputs {
@@ -145,6 +159,8 @@ export type SimEvent =
   | { kind: 'repaired'; side: number; cell: number }
   | { kind: 'removal'; what: RemovalEvent }
   | { kind: 'lost'; side: number }
+  /** The human's team reached the next stage of the level. */
+  | { kind: 'stage'; stage: number }
   | { kind: 'over'; losers: number[] };
 
 export interface Sim extends CastleWorld {
@@ -153,6 +169,10 @@ export interface Sim extends CastleWorld {
   /** Number of the next shot. */
   nextShot: number;
   over: boolean;
+  /** Stage of the level that is played (0x2378c77). */
+  stage: number;
+  /** Gold owed between the slots of the level, [from][to] in hundreds, negative while owed (0x23998a4). */
+  owed: number[][];
   /** What happened, oldest first. The reader may empty it. */
   events: SimEvent[];
   /** Range tables per weapon type: a function of the inputs, computed once. */
@@ -172,6 +192,8 @@ export interface CastleSetup {
   readonly weaponCap: number;
   readonly research?: number;
   readonly limitMinutes?: number;
+  /** Slot in the level record; without one the castle's place in the list. */
+  readonly side?: number;
 }
 
 // ---- places ----
@@ -305,7 +327,7 @@ export function addWeapon(castle: SimCastle, type: number, b: number, c: number,
   return slot;
 }
 
-function newCastle(setup: CastleSetup, inputs: SimInputs, rangePower: (type: number) => number): SimCastle {
+function newCastle(setup: CastleSetup, index: number, inputs: SimInputs, rangePower: (type: number) => number): SimCastle {
   const palace = setup.pieces.find(([type]) => type === TYPE_PALACE) ?? setup.pieces[0];
   const [, pb, pc] = palace ?? [0, GRID_ROWS / 2, GRID_COLS / 2];
   const [gx, gz] = castleGridToWorld(setup.start, pb + 1, pc + 1);
@@ -320,8 +342,11 @@ function newCastle(setup: CastleSetup, inputs: SimInputs, rangePower: (type: num
     kind: setup.kind,
     research: setup.research ?? 0,
     weaponCap: setup.weaponCap,
+    side: setup.side ?? index,
+    team: setup.side ?? index,
     income: setup.income,
     tax: setup.tax,
+    growth: 0,
     limitMinutes: setup.limitMinutes ?? 0,
     lost: false,
   };
@@ -352,7 +377,7 @@ export function newSim(
     return ranges.get(type)!.power;
   };
   return {
-    castles: setups.map((s) => newCastle(s, inputs, rangePower)),
+    castles: setups.map((s, i) => newCastle(s, i, inputs, rangePower)),
     actions: [],
     statuePlayer: -1,
     clock: 0,
@@ -362,6 +387,8 @@ export function newSim(
     inputs,
     nextShot: 1,
     over: false,
+    stage: 0,
+    owed: [],
     events: [],
     ranges,
   };

@@ -4,6 +4,8 @@
 
 export const RECORD_BYTES = 0x144;
 export const SIDES = 4;
+/** Plateau byte of a side that does not take part. */
+export const NO_PLATEAU = 0xff;
 
 /** Building type ids of the goal masks: bit n is type FIRST_BUILDING + n. */
 export const FIRST_BUILDING = 0x12;
@@ -11,9 +13,15 @@ export const BUILDING_BITS = 12;
 export const PALACE_BIT = 1 << 11; // type 0x1d
 
 export interface LevelRecord {
+  /** +0x00: number of the landscape, Level00..Level27. */
+  map: number;
   /** +0x01: the side the human plays. */
   human: number;
-  /** +0xac: a side takes part when its plateau byte is not 0xff. */
+  /** +0x02, 0 for a person, else 1..10; +0x06 the player's character (setup.ts KIND_OF). */
+  cpuLevel: number[];
+  character: number[];
+  /** +0xac: number of the start castle `Data\Plateaus\plateau.<n>`; a side takes part when it is not 0xff. */
+  plateau: number[];
   present: boolean[];
   /** +0xc7: team of each side, two bits per side. */
   team: number[];
@@ -31,6 +39,12 @@ export interface LevelRecord {
   winGold: number;
   winPeople: number;
   winMinutes: number;
+  /** +0xec: gravity of the shots; +0xf8: most buildings; +0xf9: people who come with a new Bauernhaus. */
+  gravity: number;
+  buildingLimit: number;
+  farmPeople: number;
+  /** +0x124: research finished at the start, per side. */
+  research: number[];
   /** +0x104: minutes without shooting at the start (read for the CPU). */
   noShotMinutes: number;
   /** +0x14 start gold, +0x4c start people, +0xb0 income factor, per side. */
@@ -52,8 +66,12 @@ export function parseLevelRecord(bytes: Uint8Array): LevelRecord {
   const u32s = (o: number): number[] => four((i) => v.getUint32(o + 4 * i, true));
   const u16s = (o: number): number[] => four((i) => v.getUint16(o + 2 * i, true));
   return {
+    map: u8(0x00),
     human: u8(0x01),
-    present: four((i) => u8(0xac + i) !== 0xff),
+    cpuLevel: four((i) => u8(0x02 + i)),
+    character: four((i) => u8(0x06 + i)),
+    plateau: four((i) => u8(0xac + i)),
+    present: four((i) => u8(0xac + i) !== NO_PLATEAU),
     team: four((i) => (u8(0xc7) >> (2 * i)) & 3),
     keepPalaces: u8(0x109),
     need: u16s(0x112),
@@ -63,6 +81,10 @@ export function parseLevelRecord(bytes: Uint8Array): LevelRecord {
     winGold: v.getInt32(0x10c, true),
     winPeople: u8(0x110),
     winMinutes: u8(0x111),
+    gravity: v.getUint16(0xec, true),
+    buildingLimit: u8(0xf8),
+    farmPeople: u8(0xf9),
+    research: u32s(0x124),
     noShotMinutes: u8(0x104),
     startGold: four((i) => v.getInt32(0x14 + 4 * i, true)),
     startPeople: four((i) => u8(0x4c + i)),

@@ -8,6 +8,7 @@ import { buildingCost } from '../economy.js';
 import { HEADING_STEPS } from '../cpuAim.js';
 import { GRID_COLS, GRID_EMPTY, GRID_ROWS, RUIN_BASE, footprint, footprintTiles } from '../removal.js';
 import { repairOrder } from '../repair.js';
+import { allowed, isTax, sendGold } from './economy.js';
 import { STATE } from './queue.js';
 import {
   CELL_BUILDING, CELL_REPAIRING, LAST_BLOCK, TILE_RESERVED, TYPE_PALACE, TYPE_POWDER_MILL, TYPE_SUPERWEAPON,
@@ -24,7 +25,11 @@ export type Order =
   | { k: 'dismiss'; slot: number }
   /** Turn a weapon: heading in half degrees, elevation in steps, power 1..255. */
   | { k: 'aim'; slot: number; heading: number; elevation: number; power: number }
-  | { k: 'fire'; slot: number };
+  | { k: 'fire'; slot: number }
+  /** Tax in percent, 0..80 in steps of 5. */
+  | { k: 'tax'; tax: number }
+  /** 1000 gold for castle `to`. */
+  | { k: 'give'; to: number };
 
 /** Why an order was refused. */
 export type Refusal =
@@ -93,7 +98,7 @@ function build(sim: Sim, owner: number, o: Extract<Order, { k: 'build' }>): Refu
   const { type, b, c } = o;
   const cost = price(type);
   if (cost === undefined) return 'unknown type';
-  if (sim.inputs.rules.action) return 'mode';
+  if (sim.inputs.rules.action || !allowed(castle, type)) return 'mode';
   const weapon = isWeapon(type);
   if (weapon) {
     if (castle.liveWeapons + pending(sim, owner, countsAsWeapon) >= castle.weaponCap) return 'limit';
@@ -221,6 +226,7 @@ function fire(sim: Sim, owner: number, slot: number): Refusal | undefined {
 const NUMBERS: Readonly<Record<Order['k'], readonly string[]>> = {
   build: ['type', 'b', 'c'], repair: ['cell'], demolish: ['cell'], dismiss: ['slot'],
   aim: ['slot', 'heading', 'elevation', 'power'], fire: ['slot'],
+  tax: ['tax'], give: ['to'],
 };
 
 function isOrder(o: unknown): o is Order {
@@ -244,6 +250,11 @@ export function giveOrder(sim: Sim, owner: number, o: unknown): Refusal | undefi
     case 'dismiss': return tearDown(sim, owner, castle.weapons[o.slot], o.slot);
     case 'aim': return aim(sim, owner, o);
     case 'fire': return fire(sim, owner, o.slot);
+    case 'give': return sendGold(sim, owner, o.to);
+    case 'tax':
+      if (!isTax(o.tax)) return 'malformed';
+      castle.tax = o.tax;
+      return undefined;
   }
 }
 
