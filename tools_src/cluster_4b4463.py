@@ -11,6 +11,7 @@
 # A shallow clone lacks P18_COMMIT: run `git fetch --unshallow origin` first. Without it the selfcheck
 # still checks the call graph and the bytes, and says that the audit replay was skipped.
 import io
+import json
 import os
 import shutil
 import struct
@@ -37,8 +38,15 @@ SETTER, FUNCLET, ONCMDMSG, FRAME_SLOT = 0x4b44bb, 0x4ec444, 0x4e12a7, 0x4f07b0
 GET_THREAD_STATE = 0x4e3ea8
 
 
-def replay_audit(out_dir):
-    """Members of the cluster as the P1.8 audit computes them on this export; None without the commit."""
+def made_functions(out_dir, seeds):
+    """Functions that later notes rows added to the export (P1.12a); the P1.8 export did not have them."""
+    with open(os.path.join(out_dir, 'mfc', 'mfc_classes.json'), encoding='utf-8') as fh:
+        return set(mfc_split.library_row_effects(json.load(fh), seeds)[1])
+
+
+def replay_audit(out_dir, made):
+    """Members of the cluster as the P1.8 audit computes them on this export without the functions in made;
+    None without the commit."""
     r = subprocess.run(['git', '-C', ROOT, 'archive', P18_COMMIT, 'tools_src', 'notes'], capture_output=True)
     if r.returncode != 0:
         return None
@@ -47,7 +55,10 @@ def replay_audit(out_dir):
             tar.extractall(tmp, filter='data')
         exp = os.path.join(tmp, 'export')
         shutil.copytree(os.path.join(out_dir, 'mfc'), os.path.join(exp, 'mfc'))
-        shutil.copy(os.path.join(out_dir, 'functions.tsv'), exp)
+        with open(os.path.join(out_dir, 'functions.tsv'), encoding='utf-8') as src, \
+                open(os.path.join(exp, 'functions.tsv'), 'w', encoding='utf-8') as dst:
+            dst.writelines(line for line in src
+                           if not made & {mfc_split.key(c) for c in line.rstrip('\n').split('\t')[1:3]})
         subprocess.run([sys.executable, '-I', os.path.join(tmp, 'tools_src', 'coverage_audit.py'), '--out', exp],
                        check=True, stdout=subprocess.DEVNULL)
         with open(os.path.join(exp, 'coverage', 'unexplained.tsv'), encoding='utf-8') as fh:
@@ -76,14 +87,16 @@ def rel_target(data, va):
 
 
 def selfcheck(out_dir):
-    _, fns, calls = mfc_split.load_tsv(os.path.join(out_dir, 'functions.tsv'))
+    seeds, fns, calls = mfc_split.load_tsv(os.path.join(out_dir, 'functions.tsv'))
+    made = made_functions(out_dir, seeds)
     with open(EXE, 'rb') as fh:
         data = fh.read()
     dword = lambda va: struct.unpack_from('<I', data, va - IMAGE_BASE)[0]  # noqa: E731
-    assert len(fns) == 3764 and len(calls) == 7324, (len(fns), len(calls))
+    base_calls = [c for c in calls if not made & set(c)]
+    assert len(fns) - len(made) == 3764 and len(base_calls) == 7324, (len(fns), len(base_calls), made)
     assert len(MEMBERS) == 24 and all(m in fns for m in MEMBERS)
     assert connected(MEMBERS, calls), 'the 24 members are not one component'
-    replay = replay_audit(out_dir)
+    replay = replay_audit(out_dir, made)
     if replay:
         assert (replay['unexplained'], replay['clusters'], replay['id']) == (1520, 545, '297'), replay
         assert replay['members'] == MEMBERS, replay['members']
@@ -109,10 +122,10 @@ def main(argv):
     coverage_audit.ensure_export(out_dir)
     if '--selfcheck' in argv:
         return selfcheck(out_dir)
-    replay = replay_audit(out_dir)
+    seeds, fns, calls = mfc_split.load_tsv(os.path.join(out_dir, 'functions.tsv'))
+    replay = replay_audit(out_dir, made_functions(out_dir, seeds))
     if not replay:
         sys.exit('commit %s is not in this clone: git fetch --unshallow origin' % P18_COMMIT)
-    _, fns, calls = mfc_split.load_tsv(os.path.join(out_dir, 'functions.tsv'))
     print('cluster %s of %d, %d members' % (replay['id'], replay['clusters'], len(replay['members'])))
     for m in replay['members']:
         inside = [b for a, b in calls if a == m and b in replay['members']]
