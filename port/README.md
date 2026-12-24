@@ -30,6 +30,9 @@ What exists:
   `node scripts/speech-check.cjs` checks them headless.
 - `scripts/level-picker-check.cjs`: chooses every level in the page headless and compares the files read, the picture, one
   shot and the castle cells with your own folder (`notes/P8.7ad-level-picker-headless.md`). Same arguments as `play-smoke.cjs`.
+- `src/sim/zeppelin.ts`, `src/flightControls.ts`: the zeppelin in the match and on the page
+  (`notes/P8.3pg-zeppelin-and-flying-hits.md`). `scripts/zeppelin-check.cjs` flies and bombs with one headless, with mouse and
+  touch, in 3D and on the map. Same arguments as `match3d-check.cjs`.
 - `src/touch.ts` and the touch bar of the page: aim, fire and buy on a phone (`notes/P8.7b-touch-controls.md`).
   `scripts/touch-check.cjs` plays with emulated touch input. Same arguments as `play-smoke.cjs`.
 - `web/menu.html`, `src/campaign/`: players, the 32 missions and the free play. Start opens the battle page with the chosen level;
