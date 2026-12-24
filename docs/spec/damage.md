@@ -24,6 +24,8 @@
 - Gold transporter: any ball that meets it ends there. A Ballista takes 4 of its 12 points, a Feuerballista all 12, other shots none.
   No blast, no counted hit, and the gold is lost (emulated original code,
   [P8.5fe](../../notes/P8.5fe-score-and-transporter.md)). Ported in `port/src/sim/airTargets.ts`.
+- Zeppelin: the same rule for its own 12 points; fires and blasts do not reach it, its bomb does 40 with a blast (emulated original code,
+  [P8.3pg](../../notes/P8.3pg-zeppelin-and-flying-hits.md)).
 - Ported in `port/src/sim/impacts.ts` and `port/src/sim/fires.ts`: 4000 hits and 4500 battle ticks equal the emulated original.
 - Area hit with zero damage skips the cell (0x405950 `je 0x405bdb`), even at durability 0; direct hit with zero damage removes a cell at durability 0 ([P8.3l](../../notes/P8.3l-area-hit-port.md)).
 - Ported: `port/src/damage.ts` (tables, `applyDirectHit`, `applyAreaHit`, `isBelowHalfDurability`), tests in
