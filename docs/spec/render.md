@@ -1,7 +1,8 @@
 # 3D picture
 
 What the game draws in a battle, and how the port draws it (`port/src/render/`, page `port/web/view3d.html`).
-Evidence, addresses and commands: [P8.4f](../../notes/P8.4f-battle-view-3d.md).
+Evidence, addresses and commands: [P8.4f](../../notes/P8.4f-battle-view-3d.md) (terrain, sky, models) and
+[P8.4fb](../../notes/P8.4fb-scenery-shadows-damage-motion.md) (trees, shadows, windows, damage, motion).
 
 ## Verified
 - Units: 20 per terrain cell (world units / 51.2), x right, y **down**, z forward. Clockwise triangles are visible.
@@ -20,15 +21,30 @@ Evidence, addresses and commands: [P8.4f](../../notes/P8.4f-battle-view-3d.md).
   corners of metal and gems by half of the normal (mirror texture).
 - Castles: the same frame as in [levels.md](levels.md); ground height is that of the start cell; a weapon on a wall or
   tower stands at the height from the table at 0x534f18.
+- Trees: 666 of each of three kinds, set by the density table `LevelNN.tre`, as pictures that face the viewer
+  (`Images\Trees\LevelNN_<kind>_<state>.tga`). A hit burns those within the shot's radius (state 2 or 3).
+- Shadows: simple hulls (`Objects\Shadows`), flattened onto the castle ground along the sun's light, black, at most
+  100/256 dark, each spot darkened once. They fade with the clock and are gone at night.
+- Lit windows: `Objects\LightObjects` (alien levels: `LightObjectsAlien`) with `Images\Special\Beleuchtung.bmp`, from
+  clock 0x12c0 to 0x1d40, on undamaged buildings only.
+- Damage: a building has three damaged models (the palace four), in equal steps of the durability; then a ruin with a
+  ground picture of its own. While it is built it rises out of the ground, without a shadow.
+- Motion: flags and windmill turn with the wind, sails at 0.5 + 0.8 x strength radians per second, the clouds at 0.006,
+  0.004 and 0.002. Weapons turn with the aim. Throwing arms swing in 3 ticks, wait, and are wound back in the last 49 of
+  the reload; guns flash for 3 ticks. Only ballistas show the elevation.
 
 ## Port
 - `GameFiles` finds the three inputs in the folders the user picks. `loadLevel`, `levelCastles` and `loadCastles` give
   plain data, `BattleView` draws it. None of them knows the match code; a match hands over `CastleInput` values.
+- State of a castle entry (`CastleItem`): `durability`, `unbuilt`, `destroyed`, `aim`, `elevation`, `sinceShot`, `flight`.
+  `castleGroup` turns it into models, 1 to 4 ms for a whole level, so it can run for every picture.
+- `advance` (`motion.ts`) moves flags, sails and clouds on; `burnTrees` (`scenery.ts`) gives the trees after a hit.
 - Checks: `port/scripts/render-texture-check.mjs` (texture ids) and `port/scripts/view3d-check.cjs` (28 levels drawn).
 
 ## Open
 - Only exception of the texture check: id 0 on some faces of the zeppelin's gondola. It is drawn untextured.
 - Unverified against the running game (P8.4ff): the mirror direction of shiny parts, the drawing order of clouds and
   backdrop, and that the picture is not mirrored left to right.
-- Not drawn yet: trees and scatter objects (P8.4fb), shadows and night windows (P8.4fc), damage (P8.4fd), movement
-  (P8.4fe), the match itself (P8.4fa).
+- Also unverified there: that trees tilt with the camera, the turning sense of aim and wind, the pace of the flags (the
+  game counts drawn frames), and the blending of lit windows. The shadow's darkness by viewing angle is not ported.
+- Not drawn yet: smoke, dust, fire pots, craters and stars (P8.4fl), the match itself (P8.4fa).
