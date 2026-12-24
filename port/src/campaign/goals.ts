@@ -96,7 +96,9 @@ export const BUILDING_NAMES: readonly string[] = [
 export const maskNames = (mask: number): string[] => BUILDING_NAMES.filter((_, i) => mask & (1 << i));
 
 /** The level's goal in our own words, built from the record alone (no game text). */
-export function describeGoals(rec: LevelRecord): { win: string[]; lose: string[] } {
+export function describeGoals(
+  rec: LevelRecord, nameOf: (side: number) => string = (side) => `side ${side + 1}`,
+): { win: string[]; lose: string[] } {
   const human = rec.human;
   const win: string[] = [];
   const lose: string[] = [];
@@ -105,15 +107,15 @@ export function describeGoals(rec: LevelRecord): { win: string[]; lose: string[]
   if (rec.winPeople > 0) win.push(`Have ${rec.winPeople} people.`);
   if (rec.winGold > 0) win.push(`Have ${rec.winGold} gold.`);
   (rec.owed[human] ?? []).forEach((v, i) => {
-    if (v < 0) win.push(`Give side ${i + 1} ${-v * 100} gold.`);
+    if (v < 0) win.push(`Give ${nameOf(i)} ${-v * 100} gold.`);
   });
   for (let i = 0; i < SIDES; i++) {
     if (i === human || !rec.present[i] || rec.team[i] === rec.team[human] || rec.keep[i] === 0) continue;
-    win.push(`Destroy side ${i + 1}'s: ${maskNames(rec.keep[i]!).join(', ')}.`);
+    win.push(`Destroy ${nameOf(i)}'s: ${maskNames(rec.keep[i]!).join(', ')}.`);
   }
   if (rec.winMinutes > 0) win.push(`Last ${rec.winMinutes} minutes.`);
   for (let i = 0; i < SIDES; i++) {
-    if (rec.keepPalaces & (1 << i)) lose.push(i === human ? 'Your palace falls.' : `Side ${i + 1}'s palace falls.`);
+    if (rec.keepPalaces & (1 << i)) lose.push(i === human ? 'Your palace falls.' : `The palace of ${nameOf(i)} falls.`);
   }
   if (rec.keep[human] !== 0) lose.push(`You lose all of: ${maskNames(rec.keep[human]!).join(', ')}.`);
   if (rec.loseMinutes < 240) lose.push(`More than ${rec.loseMinutes} minutes pass.`);

@@ -19,6 +19,7 @@
   #log div { margin: 0.1rem 0; }
   .panel { background: #22252b; border: 1px solid #333; padding: 0.5rem 0.8rem; margin: 0.5rem 0; display: inline-block; }
   button { margin-right: 0.3rem; }
+  a { color: #6aa3ff; }
   /* Touch bar (P8.7b): shown on touch screens, or once a finger touches the page. The match panel moves into it. */
   #touch { display: none; }
   body.touch { margin: 0.75rem; padding-bottom: var(--touch-height, 0); }
@@ -61,7 +62,8 @@ Files are read here in your browser and never uploaded.<br>
 <h2>Match (P8.5e, P8.3p)</h2>
 <p>Placeholder art: you are the blue castle, the CPU the red one, and the match runs in real time. Fire
 turns the chosen weapon (the yellow dot) to your aim and shoots once; then it reloads. Both castles are the game's
-own (P8.5ef), read from your folder; the bright square is the palace. Without <code>castle_layouts.json</code> in the folder
+own (P8.5ef), read from your folder; the bright square is the palace. The <a href="menu.html">menu</a> starts missions and
+free play here (P8.5fa). Without <code>castle_layouts.json</code> in the folder
 they are small placeholders. A bought building or weapon takes the free place nearest to your palace.</p>
 <p>
   <button id="start" disabled>Start match</button>
@@ -72,6 +74,7 @@ they are small placeholders. A bought building or weapon takes the free place ne
   <button id="fire" disabled>Fire<span class="key"> (Space)</span></button></div>
   <div>Buy: <select id="buy" disabled></select> <button id="buyBtn" disabled>Buy</button></div>
 </div>
+<div class="panel" id="chosenLevel" hidden></div>
 <div class="panel" id="sound"></div>
 <div id="hud"></div>
 <div id="result"></div>
@@ -105,10 +108,11 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
   import { TICK_SECONDS } from '../src/sounds.js';
   import { AIM_KEYS, HoldRepeat, clickFires, stepAim } from '../src/touch.js';
   import {
-    HUMAN, MATCH_START, aimAt, buildChoices, buy, cellsOf, currentAim, fireWeapon, freshEvents, isOver, newGame, preview,
-    status as matchStatus, tickGame, weaponAim, weaponsOf,
+    CPU, HUMAN, MATCH_START, aimAt, buildChoices, buy, cellsOf, currentAim, fireWeapon, freshEvents, isOver, newGame, preview,
+    status as matchStatus, tickGame, viewCellOf, weaponAim, weaponsOf,
   } from '../src/play.js';
   import { mountSounds } from '../src/soundPlayer.js';
+  import { mountLevel } from '../src/campaign/page.js';
 
   const status = document.getElementById('status');
   const readout = document.getElementById('readout');
@@ -139,6 +143,8 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
   const weaponSelect = $('weapon');
   const buySelect = $('buy');
   const sounds = mountSounds($('sound'), folderInput, exeInput); // P8.4b
+  const chosenLevel = mountLevel($('chosenLevel'), location.search, localStorage, (line) => logLines([line])); // P8.5fa
+  $('chosenLevel').hidden = location.search === '';
 
   const paint = (cells, colour) => {
     ctx.fillStyle = colour;
@@ -180,8 +186,10 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
       ctx.fillStyle = colour;
       ctx.fillRect(x / CELL + VIEW_CENTRE, z / CELL + VIEW_CENTRE, size / CELL, size / CELL);
     };
-    for (const side of [0, 1]) {
-      const [building, palace] = side === 0 ? ['#4f8cff', '#cfe0ff'] : ['#e0524c', '#ffd0cd'];
+    const { castles } = game.match.sim;
+    for (const side of castles.keys()) {
+      const ally = castles[side].team === castles[HUMAN].team;
+      const [building, palace] = side === HUMAN ? ['#4f8cff', '#cfe0ff'] : ally ? ['#3fae5a', '#c9f0d2'] : ['#e0524c', '#ffd0cd'];
       for (const cell of cellsOf(game, side)) square(cell.x, cell.z, cell.size, cell.type === PALACE_TYPE ? palace : building);
     }
     const weapon = game.match.sim.castles[HUMAN].weapons[slot()];
@@ -224,14 +232,15 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
     weaponSelect.disabled = !weapon;
     $('fire').disabled = game ? !weapon || game.waiting.has(weapon.slot) || !['turning', undefined].includes(weapon.refusal) : !ready();
     buySelect.disabled = !playing;
-    $('buyBtn').disabled = !playing;
+    $('buyBtn').disabled = !playing || buySelect.length === 0;
     const seconds = s ? Math.floor(s.tick * TICK_SECONDS) : 0;
+    const each = (values) => s.names.map((name, i) => `${i === HUMAN ? 'you' : name} ${values[i]}`).join(', ');
     $('hud').textContent = s
       ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}. Gold ${s.cash}. ${playing ? `${weaponText(weapon)} ` : ''}`
-        + `Palace: you ${s.palaceHp[0]}, CPU ${s.palaceHp[1]}. Buildings: you ${s.cellsAlive[0]}, CPU ${s.cellsAlive[1]}. `
-        + `Weapons: you ${s.weapons[0]}, CPU ${s.weapons[1]}. Shots: you ${s.fired[0]}, CPU ${s.fired[1]}.`
+        + `Palace: ${each(s.palaceHp)}. Buildings: ${each(s.cellsAlive)}. Weapons: ${each(s.weapons)}. Shots: ${each(s.fired)}.`
       : '';
     $('result').textContent = s?.result ?? '';
+    chosenLevel.follow(game);
   }
 
   function logLines(lines) {
@@ -250,7 +259,10 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
     const number = levelNumber(levelSelect.value);
     const anchors = castleDoc && number !== undefined ? anchorsForLevel(castleDoc, number) : undefined;
     const castles = layoutDoc && number !== undefined ? castlesForLevel(layoutDoc, number) : undefined;
-    game = newGame(terrain, tables, Date.now() >>> 0, castles ?? anchors);
+    const seed = Date.now() >>> 0;
+    const planned = chosenLevel.start(terrain, tables, seed, levelSelect.value);
+    game = planned ?? newGame(terrain, tables, seed, castles ?? anchors);
+    buySelect.replaceChildren(...buildChoices(game).map((b) => new Option(`${b.name}, ${b.cost} gold`, b.type)));
     clock = performance.now();
     sounds.matchStarted(game, number);
     const hear = game.onShot;
@@ -261,8 +273,8 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
     fired = null;
     $('log').innerHTML = '';
     logLines([
-      `Match started with ${MATCH_START.gold} gold each.`,
-      castles ? `Castles: the game's own layouts (${castles.record ?? 'default layout, no campaign mission uses this level'}).`
+      planned ? `Match started with ${matchStatus(game).cash} gold.` : `Match started with ${MATCH_START.gold} gold each.`,
+      planned ? `${planned.match.sim.castles.length} castles from the level's own record.` : castles ? `Castles: the game's own layouts (${castles.record ?? 'default layout, no campaign mission uses this level'}).`
         : anchors ? 'Castles: placeholders on the start cells from the game (castles.json).' : 'Castles: placeholders (no castles.json in the folder).',
     ]);
     status.textContent = `Match on ${levelSelect.value}. Choose a weapon, aim, and fire.`;
@@ -415,8 +427,11 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
     levelSelect.innerHTML = '';
     for (const l of levels) levelSelect.add(new Option(l.id, l.id));
     levelSelect.disabled = false;
-    levelSelect.value = levels.some((l) => l.id === 'Level00') ? 'Level00' : levels[0].id;
+    let wanted, problem;
+    try { wanted = await chosenLevel.load(files, folderBase, castleDoc); } catch (e) { problem = e.message; }
+    levelSelect.value = [wanted, 'Level00'].find((id) => levels.some((l) => l.id === id)) ?? levels[0].id;
     await loadLevel(levelSelect.value);
+    if (problem) status.textContent = `The chosen level cannot start: ${problem}`;
   });
 
   levelSelect.addEventListener('change', () => loadLevel(levelSelect.value));
@@ -433,10 +448,12 @@ Touch: drag on the level to aim, hold the buttons to adjust, then tap Fire.</p>
     start: startMatch,
     state: () => (game ? matchStatus(game) : null),
     weapons: () => (game ? weaponsOf(game) : []),
-    aimAtCpu(at) {
+    /** Aims at the first CPU's palace, or at its first building of the given types. */
+    aimAtCpu(at, types) {
       if (game === null) throw new Error('no match');
       weaponSelect.value = String(at);
-      aim = aimAt(game, at, game.anchors.cpu);
+      const goal = types && cellsOf(game, CPU).find((c) => types.includes(c.type));
+      aim = aimAt(game, at, goal ? viewCellOf(goal) : game.anchors.cpu);
       draw();
       return aim;
     },

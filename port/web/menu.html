@@ -30,11 +30,14 @@
 <section id="campaign"><h2>Campaigns</h2><div id="campaigns"></div></section>
 <section id="free">
   <h2>Free play</h2>
-  <p>Enemies: <select id="enemies"><option>1</option><option>2</option><option>3</option></select></p>
+  <p>Enemies: <select id="enemies"><option>1</option><option>2</option><option>3</option></select>
+  Their level: <select id="cpu"></select>
+  Landscape: <select id="map"><option value="">Random</option></select>
+  Your realm: <select id="queen"><option value="">Random</option></select></p>
   <div id="modes"></div>
 </section>
 <section><h2 id="brief-title">Briefing</h2><div id="brief">Choose a mission or a mode.</div></section>
-<p><a href="index.html">Battle page</a> (it does not load the chosen mission yet).</p>
+<p>Start opens the <a href="index.html">battle page</a>, which asks for the game files and <code>Ballerburg.exe</code> again.</p>
 
 <script type="module">
   import { addProfile, deleteProfile, loadProfiles, saveProfiles, selectProfile } from '../src/campaign/profiles.js';
@@ -42,6 +45,7 @@
   import { describeGoals } from '../src/campaign/goals.js';
   import { CAMPAIGNS } from '../src/campaign/missions.js';
   import { allowance, moneyFactor } from '../src/campaign/freePlay.js';
+  import { CPU_LEVELS, FREE_MAPS, choiceQuery } from '../src/campaign/setup.js';
   import { entryFiles, freeRecordFile, missionFiles } from '../src/campaign/userRecords.js';
   import { campaignMenu, freeModes } from '../src/menu/menuModel.js';
   import { relativeKey } from '../src/assetFolder.js';
@@ -59,6 +63,12 @@
     const ul = el('ul');
     for (const item of items) ul.append(el('li', item));
     return [el('h3', title), ul];
+  };
+
+  const startButton = (choice) => {
+    const b = button('Start', () => { location.href = `index.html?${choiceQuery(choice())}`; });
+    b.id = 'start';
+    return b;
   };
 
   function change(next) {
@@ -97,8 +107,9 @@
   async function missionBrief(m) {
     const title = `${CAMPAIGNS[m.chapter - 1]}, mission ${m.level}`;
     const paths = missionFiles(files, m);
-    if (!paths) return [title, [el('p', 'Choose the game files to read this mission\'s goals.')]];
-    const parts = [];
+    const start = startButton(() => ({ kind: 'mission', mission: { chapter: m.chapter, level: m.level } }));
+    if (!paths) return [title, [el('p', 'Choose the game files to read this mission\'s goals.'), start]];
+    const parts = [start];
     for (const [k, path] of paths.entries()) {
       const goals = describeGoals(parseLevelRecord(await read(path)));
       const stage = paths.length > 1 ? ` (stage ${k + 1})` : '';
@@ -108,10 +119,15 @@
     return [title, parts];
   }
 
+  const chosenNumber = (id) => ($(id).value === '' ? undefined : Number($(id).value));
+
   async function freeBrief(mode, name, parMinutes) {
     const enemies = Number($('enemies').value);
+    const start = startButton(() => ({
+      kind: 'free', mode, enemies: chosenNumber('enemies'), cpuLevel: chosenNumber('cpu'), map: chosenNumber('map'), queen: chosenNumber('queen'),
+    }));
     const path = freeRecordFile(files, mode);
-    if (!path) return [name, [el('p', 'Choose the game files to read this mode\'s rules.')]];
+    if (!path) return [name, [el('p', 'Choose the game files to read this mode\'s rules.'), start]];
     const rec = parseLevelRecord(await read(path));
     const weapons = (cpu) => [...allowance(mode, enemies, cpu)].filter(([id]) => id >= 0x22).reduce((n, [, c]) => n + c, 0);
     const facts = [
@@ -121,7 +137,7 @@
       mode === 0 ? 'Win by destroying every enemy weapon. Destroying a palace loses.' : 'Win by destroying every enemy palace.',
       `Par time: ${parMinutes} minutes.`,
     ];
-    return [name, list('Rules', facts)];
+    return [name, [start, ...list('Rules', facts)]];
   }
 
   async function open(brief) {
@@ -135,6 +151,9 @@
   }
 
   $('modes').replaceChildren(...freeModes().map((m) => button(m.name, () => open(() => freeBrief(m.mode, m.name, m.parMinutes)))));
+  for (let n = 1; n <= CPU_LEVELS; n++) $('cpu').add(new Option(n));
+  for (const map of FREE_MAPS) $('map').add(new Option(`Level ${map}`, map));
+  for (const [queen, name] of CAMPAIGNS.entries()) $('queen').add(new Option(name, queen));
   $('enemies').onchange = () => { if (shown) open(shown); };
   $('new-profile').onsubmit = (e) => {
     e.preventDefault();

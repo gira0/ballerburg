@@ -1,6 +1,6 @@
 // Freies Spiel rules (P8.3nb; values from notes/P4.13-mode-start-sets.md, PR 494). Numbers that the level records
 // Lv8_<mode+1>_1 hold are read from the user's record (levelRecord.ts); only the code's own rules are here.
-// match.ts still carries the older P4.13 reading; wiring these in is follow-up P8.5fa.
+// setup.ts makes a match of them.
 
 import type { Verdict } from './goals.js';
 import { SIDES } from './levelRecord.js';
@@ -28,7 +28,7 @@ export function moneyFactor(mode: number, enemies: number): number {
 /** Plateau list of a side: one of the five of the mode (0x42a3aa). */
 export const plateauIndex = (mode: Mode, draw: number): number => 200 + 10 * mode + (draw % 5);
 
-/** Allowed count per building or weapon id for one side (FUN_00480e50). */
+/** Allowed count at the start per building or weapon id for one side (FUN_00480e50). */
 export function allowance(mode: Mode, enemies: number, cpu: boolean): Map<number, number> {
   check(mode, enemies);
   if (mode < 2) {

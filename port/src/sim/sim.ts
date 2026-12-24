@@ -407,7 +407,7 @@ export function tickSim(sim: Sim): void {
     if (!sim.inputs.rules.action) clampGold(castle);
     if (!isComputer(castle) || castle.lost || sim.over) continue;
     if ((sim.clock & FIRE_MASK) === 0) fireComputer(sim, owner);
-    if (sim.clock % (PLAN_PERIOD[castle.level]! << TICK_SHIFT) === 2 * owner) shareIncome(castle);
+    if (sim.clock % (PLAN_PERIOD[castle.level]! << TICK_SHIFT) === 2 * castle.side) shareIncome(castle);
   }
   sim.clock += 1;
 }

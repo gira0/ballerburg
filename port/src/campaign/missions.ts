@@ -53,7 +53,7 @@ export function startMission(mission: Mission, stages: readonly LevelRecord[]): 
 
 /**
  * Judges the running stage. Winning a stage that has a successor moves to it and leaves the mission open
- * (FUN_004174b0, 0x417612). Elapsed time is not reset between stages (UNVERIFIED).
+ * (FUN_004174b0, 0x417612). Elapsed time is not reset between stages (P8.5fa).
  */
 export function judgeMission(run: MissionRun, state: GoalState): Verdict & { nextStage?: true } {
   const v = judge(run.stages[run.stage]!, state, run.mission.chapter, run.mission.level);
