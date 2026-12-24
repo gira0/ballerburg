@@ -1,25 +1,36 @@
-// The game's battle screen over the 3D picture (P8.4fh; notes/P8.4fh-battle-screen.md): top bar, compass, the bottom
-// panel with the two castle maps and the castle or weapon view, the two edge panels and the info line, where the
-// original draws them, with pictures and words from the player's own files. The orders go through the page.
+// The game's battle screen over the 3D picture (P8.4fh, P8.4fi; notes/P8.4fh-battle-screen.md and
+// notes/P8.4fi-battle-screen-look.md): top bar, compass, the bottom panel with the two castle maps and the castle or weapon
+// view, the two edge panels, the info line with its log and the countdown, where the original draws them, with pictures,
+// fonts and words from the player's own files. The orders go through the page.
 import type { Aim } from '../aim.js';
+import { castleGridToWorld } from '../castles.js';
 import { fullDurability } from '../damage.js';
-import { buy, castleOf, currentAim, dismissWeapon, giveGold, pieceName, repairCell, setTax, sideName, status, weaponsOf, isOver,
+import { buy, castleOf, currentAim, dismissWeapon, giveGold, repairCell, setTax, sideName, status, weaponsOf, isOver,
   type Game, type OrderResult } from '../play.js';
-import { footprint } from '../removal.js';
-import { TICK_SECONDS } from '../sounds.js';
+import { GRID_COLS, GRID_ROWS, footprint } from '../removal.js';
 import { flightText } from '../flightControls.js';
 import { HoldRepeat, type AimStep } from '../touch.js';
-import { WEAPON_STATE, cellCentre, weaponCentre, type SimCastle } from '../sim/state.js';
-import { WEAPON_COST, of } from '../sim/tables.js';
-import { repairOffer } from '../sim/orders.js';
+import { STATE } from '../sim/queue.js';
+import { reloadTicks } from '../sim/sim.js';
+import { TYPE_PALACE, TYPE_SUPERWEAPON, cellCentre, type SimAction, type SimCastle, type SimCell } from '../sim/state.js';
+import { repairOffer, shotCost } from '../sim/orders.js';
+import { researchTicks } from '../sim/research.js';
 import { windAt } from '../sim/wind.js';
 import { TYPE_ZEPPELIN } from '../sim/zeppelin.js';
-import { buyMenu, type MatchControls } from './matchControls.js';
-import { enemiesOf } from './magicMenu.js';
+import { RESEARCH_SECONDS, spellInfo } from '../spells.js';
+import { buyMenu, worldToGrid, type MatchControls } from './matchControls.js';
 import type { HudArt } from './hudArt.js';
+import { LAST_WIND_COLOUR, LETTERS_AT, WIND_COLOUR, castleMarker, letterSpot, windArrow } from './hudCompass.js';
+import { BAR_WIDTH, READY_COLOUR, RELOADING_COLOUR, RESEARCH_COLOUR, TEXT_POOR, TRACK_COLOUR, conditionBar, progressBar, shownCountdown,
+  type Bar } from './hudGauges.js';
 import * as L from './hudLayout.js';
+import { condition, cssColour, facedCastle, gridLines, gridToMap, hiddenCells, mapToGrid, mapTurn, otherSquares, ownSquares,
+  weaponCondition, weaponSpot, type Square } from './hudMaps.js';
+import { counters, digits, ownMapCell, stepWeapon } from './hudModel.js';
+import { castleName, realmPhrase, teamColour } from './hudNames.js';
+import { TextLine, canvasOf, drawField, drawTextBox, stoneWindow, tinted, type Picture, type TextLook } from './hudText.js';
+import { LOG_LINES, fading, type MessageLog } from './messages.js';
 import { RepairWindow, repairAvailable } from './repairWindow.js';
-import { conditionPercent, counters, digits, enemyMapPoint, enemyMapWorld, ownMapCell, stepWeapon } from './hudModel.js';
 
 /** What the screen needs from the page. */
 export interface HudHost {
@@ -52,7 +63,10 @@ export interface HudHost {
   research(): (() => void) | undefined;
   /** The goal of the chosen level, '' without one. */
   goal(): string;
-  news(): string;
+  /** What the game told the player, for the info line. */
+  log: MessageLog;
+  /** What a person's castle is called. */
+  person(side: number): string;
   restart(): void;
   usePanel(): void;
   /** Puts the talking head into the compass (P8.4j). */
@@ -62,7 +76,12 @@ export interface HudHost {
 export type Screen = 'castle' | 'weapon' | 'buildings' | 'weapons';
 type Window = 'support' | 'mission' | 'options';
 
-const FIRST_WEAPON = 0x22;
+const FIRST_WEAPON = 0x22, INVENTOR = 0x1a, MAGIC_TOWER = 0x1b;
+
+/** Looks of the texts (colours at the calls listed in the notes). */
+const WHITE = '#ffffff', BLACK = '#000000', LIGHT = '#ffeb9b', FULL = '#f03232';
+const LABEL: TextLook = { font: 'tiny', colour: BLACK, over: LIGHT, align: 'centre' };
+const VALUE: TextLook = { font: 'small', colour: WHITE };
 
 function box(parent: HTMLElement, className = ''): HTMLDivElement {
   const div = document.createElement('div');
@@ -78,16 +97,13 @@ function place(el: HTMLElement, [x, y]: L.At, w?: number, h?: number): void {
   if (h !== undefined) el.style.height = `${h}px`;
 }
 
-const percentColour = (p: number): string => `hsl(${Math.round(1.1 * p)} 75% 45%)`;
-
 export class BattleHud {
   screen: Screen = 'castle';
   private window: Window | undefined;
   private repairWindow!: RepairWindow;
   readonly root: HTMLDivElement;
   private readonly hold = new HoldRepeat({ set: (run, ms) => window.setTimeout(run, ms), clear: (id) => window.clearTimeout(id) });
-  /** Longest reload seen per slot, the full length of its bar. */
-  private readonly reloads = new Map<number, number>();
+  private logOpen = false;
   private sure = false;
   private scale = 1;
   private readonly paint: (() => void)[] = [];
@@ -127,7 +143,6 @@ export class BattleHud {
     this.screen = 'castle';
     this.window = undefined;
     this.sure = false;
-    this.reloads.clear();
   }
 
   refresh(): void {
@@ -186,16 +201,28 @@ export class BattleHud {
     return el;
   }
 
-  private text(parent: HTMLElement, at: L.At, align: 'left' | 'centre' = 'left'): (value: string) => void {
-    const el = box(parent, `text ${align}`);
-    place(el, at);
-    return (value) => { if (el.textContent !== value) el.textContent = value; };
+  private text([x, y]: L.At, parent: HTMLElement, look: TextLook): TextLine {
+    return new TextLine(parent, this.art.fonts, look, x, y);
   }
 
-  private barButton(parent: HTMLElement, id: string, at: L.At, press: () => void): HTMLButtonElement {
+  private word(index: number): string { return this.art.word(index); }
+
+  /** The castle whose screen this is; in HotSeat it changes with the turn. */
+  private get me(): number { return this.host.game()!.me; }
+
+  /** A button of the bottom bar, with the setter of its text. */
+  private barButton(parent: HTMLElement, id: string, at: L.At, press: () => void): { el: HTMLButtonElement; label: (text: string) => void } {
     const el = this.button(parent, id, { part: L.BAR_PART, at }, press, L.ROW_STEP);
-    el.classList.add('label');
-    return el;
+    const line = this.text([L.BAR_PART[3] / 2, 4], el, LABEL);
+    return { el, label: (text) => line.set(text) };
+  }
+
+  private canvas(parent: HTMLElement, id: string, at: L.At, width: number, height: number): CanvasRenderingContext2D {
+    const canvas = canvasOf(width, height);
+    canvas.dataset.hud = id;
+    place(canvas, at);
+    parent.appendChild(canvas);
+    return canvas.getContext('2d')!;
   }
 
   // ---- the parts of the screen ----
@@ -213,13 +240,38 @@ export class BattleHud {
   private buildTop(): void {
     const top = this.group('top');
     for (const icon of L.TOP.icons) this.picture(top, icon);
-    const [gold, people, weapons] = L.TOP.texts.map((at) => this.text(top, at));
+    const [gold, people, weapons] = L.TOP.texts.map((at) => this.text(at, top, VALUE));
+    const room = (line: TextLine, value: number, most: number): void => line.set(`${value} (${most})`, value < most ? WHITE : FULL);
+    this.paint.push(() => {
+      const { wealth, tax, weapons: held, weaponCap } = castleOf(this.host.game()!, this.me);
+      gold!.set(`${wealth.gold + (wealth.usesPots ? wealth.unassigned : 0)} (${tax}%)`);
+      room(people!, wealth.people, wealth.peopleRoom);
+      room(weapons!, held.filter(Boolean).length, weaponCap);
+    });
+    this.buildBadge(top);
+  }
+
+  /** The countdown of a Superwaffe. */
+  private buildBadge(top: HTMLElement): void {
+    const { at, number, digit } = L.BADGE;
+    const { badge, numbers } = this.art;
+    const to = this.canvas(top, 'countdown', at, badge.width, badge.height);
+    let shown = '';
     this.paint.push(() => {
       const game = this.host.game()!;
-      const { wealth, weapons: held, weaponCap } = castleOf(game, game.me);
-      gold!(String(wealth.gold));
-      people!(String(wealth.people));
-      weapons!(`${held.filter(Boolean).length}/${weaponCap}`);
+      const next = shownCountdown(countdowns(game));
+      to.canvas.hidden = next === undefined;
+      const key = next ? `${next.side} ${next.count}` : '';
+      if (!next || key === shown) return;
+      shown = key;
+      const text = String(next.count);
+      to.canvas.textContent = text;
+      to.clearRect(0, 0, badge.width, badge.height);
+      to.drawImage(badge, 0, 0);
+      const colour = cssColour(teamColour(game, next.side));
+      const left = number[0] - at[0] - ((text.length * digit[0]) >> 1);
+      [...text].forEach((d, i) =>
+        to.drawImage(tinted(numbers, colour, [Number(d) * digit[0], 0, ...digit]), left + i * digit[0], number[1] - at[1]));
     });
   }
 
@@ -227,31 +279,52 @@ export class BattleHud {
     const side = this.group('compass');
     this.picture(side, L.COMPASS.disc);
     this.host.head?.(side, this.art.sheets.compass.url);
-    const markers = new Map<number, HTMLDivElement>();
-    const arrow = box(side, 'wind');
+    const [mark, mx, my, mw, mh] = L.COMPASS.marker;
+    const { at, size } = L.COMPASS.turning;
+    const to = this.canvas(side, 'compass', at, size, size);
     this.picture(side, L.COMPASS.windBox);
-    const strength = this.text(side, [909, 100], 'centre');
-    place(arrow, [L.COMPASS.centre[0] - 4, L.COMPASS.centre[1] - 44]);
+    const strength = this.text(L.COMPASS.strength, side, { ...VALUE, align: 'centre' });
+    const markers = new Map<string, Picture>();
+    const letters = LETTERS_AT.map(({ letter, phrase, way }) => ({ text: this.word(phrase) || letter, way }));
+    to.canvas.textContent = letters.map(({ text }) => text).join(' ');
+    let shown = '';
     this.paint.push(() => {
       const game = this.host.game()!;
-      const { castles } = game.match.sim;
-      const yaw = this.host.yaw();
-      const own = castleOf(game, game.me);
-      const [ox, oz] = castleCentre(own);
-      for (const i of enemiesOf(game)) {
-        let marker = markers.get(i);
-        if (!marker) markers.set(i, marker = this.picture(side, { part: L.COMPASS.marker, at: [0, 0] }));
-        const [x, z] = castleCentre(castles[i]!);
-        const turn = Math.atan2(x - ox, z - oz) - yaw; // up on the disc is the way the camera looks
-        const [cx, cy] = L.COMPASS.centre;
-        place(marker, [cx - 13 + L.COMPASS.radius * Math.sin(turn), cy - 15 - L.COMPASS.radius * Math.cos(turn)]);
+      const { sim } = game.match;
+      const { castles } = sim;
+      const yaw = this.host.yaw(), own = castleMiddle(castles[this.me]!);
+      const seen = [...castles.keys()].filter((i) => i !== this.me && castles[i]!.cells.some((c) => c?.type === TYPE_PALACE));
+      const { sky } = sim.magic.weather;
+      const wind = windAt(sim, sim.clock);
+      const w = this.screen === 'weapon' ? this.weapon() : undefined;
+      const last = w && !w.flight && w.track.power > 0 ? w.track.wind : undefined;
+      const key = JSON.stringify([yaw, seen, sky, wind, last]);
+      if (key === shown) return;
+      shown = key;
+      to.setTransform(1, 0, 0, 1, 0, 0);
+      to.clearRect(0, 0, size, size);
+      to.setTransform(1, 0, 0, 1, -at[0], -at[1]);
+      for (const i of seen) {
+        const colour = cssColour(teamColour(game, i));
+        let marker = markers.get(colour);
+        if (!marker) markers.set(colour, marker = tinted(this.art.sheets[mark].image, colour, [mx, my, mw, mh]));
+        const [x, z] = castleMiddle(castles[i]!);
+        to.drawImage(marker, ...castleMarker(x - own[0], z - own[1], yaw));
       }
-      for (const [i, marker] of markers) marker.hidden = !enemiesOf(game).includes(i);
-      const [wx, wz] = windAt(game.match.sim, game.match.sim.clock);
-      const force = Math.round(Math.hypot(wx, wz));
-      arrow.hidden = force === 0;
-      arrow.style.transform = `rotate(${Math.atan2(wx, wz) - yaw}rad)`;
-      strength(String(force));
+      if (sky > 0) {
+        for (const [blow, colour] of [[last, LAST_WIND_COLOUR], [wind, WIND_COLOUR]] as const) {
+          if (!blow || (blow[0] === 0 && blow[1] === 0)) continue;
+          to.fillStyle = colour;
+          to.beginPath();
+          for (const point of windArrow(blow, yaw)) to.lineTo(...point);
+          to.fill();
+        }
+      }
+      strength.set(String(sky));
+      for (const { text, way } of letters) {
+        const [x, y] = letterSpot(way, yaw);
+        this.art.fonts.draw(to, 'small', text, this.art.fonts.font('small').left(text, x, 'centre'), y, WHITE);
+      }
     });
   }
 
@@ -269,54 +342,62 @@ export class BattleHud {
 
   private buildMaps(bottom: HTMLElement): void {
     const map = (id: string, at: L.At, pick: (x: number, y: number) => void): CanvasRenderingContext2D => {
-      const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = L.MAPS.size;
-      canvas.dataset.hud = id;
-      place(canvas, at);
-      bottom.appendChild(canvas);
-      canvas.addEventListener('pointerdown', (event) => {
-        const r = canvas.getBoundingClientRect();
+      const to = this.canvas(bottom, id, at, L.MAPS.size, L.MAPS.size);
+      to.canvas.addEventListener('pointerdown', (event) => {
+        const r = to.canvas.getBoundingClientRect();
         pick(((event.clientX - r.left) / r.width) * L.MAPS.size, ((event.clientY - r.top) / r.height) * L.MAPS.size);
       });
-      return canvas.getContext('2d')!;
+      return to;
     };
     const own = map('ownMap', L.MAPS.own, (x, y) => this.pickOwn(x, y));
     const other = map('enemyMap', L.MAPS.enemy, (x, y) => this.pickEnemy(x, y));
+    const captions = L.CAPTIONS.y.map((y) => {
+      const look: TextLook = { font: 'tiny', colour: WHITE, align: 'right' };
+      const shadow = this.text([L.CAPTIONS.x + 1, y + 1], bottom, { ...look, colour: BLACK });
+      shadow.opacity = 0.77;
+      return { shadow, line: this.text([L.CAPTIONS.x, y], bottom, look) };
+    });
+    const caption = (i: number, text: string, colour: string): void => {
+      captions[i]!.shadow.set(text);
+      captions[i]!.line.set(text, colour);
+    };
     this.paint.push(() => {
       const game = this.host.game()!;
-      const me = castleOf(game, game.me);
-      const enemy = this.enemy();
-      own.fillStyle = other.fillStyle = '#000';
-      own.fillRect(0, 0, L.MAPS.size, L.MAPS.size);
-      other.fillRect(0, 0, L.MAPS.size, L.MAPS.size);
-      const step = L.MAPS.cell;
-      const square = (to: CanvasRenderingContext2D, x: number, y: number, n: number, colour: string): void => {
-        to.fillStyle = colour;
-        to.fillRect(Math.round(x), Math.round(y), n * step - 1, n * step - 1);
-      };
-      for (const cell of me.cells) {
-        if (!cell) continue;
-        const hurt = conditionPercent(cell.durability, fullDurability(cell.type));
-        square(own, 1 + cell.b * step, 1 + (L.MAPS.down + cell.c) * step, footprint(cell.type) || 1,
-          hurt >= 100 ? '#4f8cff' : percentColour(hurt));
-      }
-      for (const w of me.weapons) if (w && !w.flight) square(own, 1 + w.b * step, 1 + (L.MAPS.down + w.c) * step, 2, '#ffd21f');
+      const me = castleOf(game, this.me);
+      drawMap(own, 0, ownSquares(me, this.art.colours));
       const chosen = this.host.controls()?.selection() ? this.host.controls()!.marks()[0] : undefined;
       if (chosen) {
-        own.strokeStyle = '#fff';
+        // The original's frame breathes between grey and white with the time.
+        const grey = 0xbf + Math.round(0x40 * Math.sin(performance.now() / 200));
+        own.strokeStyle = `rgb(${grey} ${grey} ${grey})`;
         own.lineWidth = 2;
-        own.strokeRect(chosen.b * step, (L.MAPS.down + chosen.c) * step, chosen.size * step + 1, chosen.size * step + 1);
+        const [x, y] = gridToMap(0, chosen.b, chosen.c), side = chosen.size * L.MAPS.cell + 1;
+        own.strokeRect(x - 1, y - 1, side, side);
       }
-      if (!enemy) return;
-      const spot = (x: number, z: number, n: number, colour: string): void => {
-        const [px, py] = enemyMapPoint(me, enemy.castle, x, z);
-        square(other, px - (n * step) / 2, py - (n * step) / 2, n, colour);
-      };
-      for (const cell of enemy.castle.cells) if (cell) spot(...cellCentre(cell), footprint(cell.type) || 1, '#e0524c');
-      for (const w of enemy.castle.weapons) if (w && !w.flight) spot(...weaponCentre(enemy.castle, w), 2, '#ffd0cd');
+      const faced = this.faced();
+      if (!faced) {
+        drawMap(other);
+        for (const i of captions.keys()) caption(i, '', WHITE);
+        return;
+      }
+      const { side, castle, turn } = faced;
+      const front = (((me.cpu.directions >> (4 * side)) & 0xf) - 2 * castle.start.type) & 7;
+      drawMap(other, turn, otherSquares(castle, this.art.colours, { turn, hidden: hiddenCells(castle, front), weaponTable: strongColours(game) }));
       const hit = this.host.lastImpact();
-      if (hit) spot(...(hit as [number, number]), 1, '#fff');
+      if (hit) {
+        const [x, y] = gridToMap(turn, ...worldToGrid(castle, ...(hit as [number, number])));
+        other.fillStyle = 'rgb(255 255 255 / 63%)';
+        other.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3);
+      }
+      const ally = castle.team === me.team;
+      caption(0, this.art.word(ally ? L.PHRASES.ally : L.PHRASES.enemy, ally ? 'Verbündeter' : 'Gegner'), ally ? '#c8ffc8' : '#ffc8c8');
+      caption(1, this.nameOf(side), cssColour(teamColour(game, side)));
+      caption(2, this.word(realmPhrase(game, side)), '#ffffd4');
     });
+  }
+
+  private nameOf(side: number): string {
+    return castleName(this.host.game()!, side, (i) => this.word(i), (i) => this.host.person(i));
   }
 
   private buildBar(bottom: HTMLElement): void {
@@ -328,27 +409,28 @@ export class BattleHud {
     const reset = this.barButton(bottom, 'reset', L.BAR.reset, () => this.reset());
     const flying = (): boolean => this.weapon()?.flight !== undefined;
     const view = this.barButton(bottom, 'hitView', L.BAR.hitView, () => { if (flying()) this.host.switchWide(); });
-    view.addEventListener('pointerdown', () => { if (!flying()) this.host.showHit(true); });
-    for (const end of ['pointerup', 'pointerleave', 'pointercancel']) view.addEventListener(end, () => this.host.showHit(false));
-    back.textContent = word(L.PHRASES.back, 'Zurück');
-    turn.textContent = 'Drehen';
-    reset.textContent = word(L.PHRASES.reset, 'Zurücksetzen');
+    view.el.addEventListener('pointerdown', () => { if (!flying()) this.host.showHit(true); });
+    for (const end of ['pointerup', 'pointerleave', 'pointercancel']) view.el.addEventListener(end, () => this.host.showHit(false));
+    back.label(word(L.PHRASES.back, 'Zurück'));
+    turn.label('Drehen');
+    reset.label(word(L.PHRASES.reset, 'Zurücksetzen'));
     this.paint.push(() => {
       const listing = this.screen === 'buildings' || this.screen === 'weapons';
       const target = this.target();
       // The repair window has the castle view's bar with only the way back.
-      tear.hidden = repair.hidden = listing || this.repairWindow.open;
-      back.hidden = !listing && !this.repairWindow.open;
-      turn.hidden = !this.host.controls()?.placing;
-      reset.hidden = view.hidden = this.screen !== 'weapon';
-      tear.disabled = !target;
-      repair.disabled = target?.repair === undefined;
-      tear.textContent = this.sure ? 'Sicher?' : word(L.PHRASES.tearDown, 'Abreißen');
+      const { open } = this.repairWindow;
+      tear.el.hidden = repair.el.hidden = listing || open;
+      back.el.hidden = !listing && !open;
+      turn.el.hidden = !this.host.controls()?.placing;
+      reset.el.hidden = view.el.hidden = this.screen !== 'weapon';
+      tear.el.disabled = !target;
+      repair.el.disabled = target?.repair === undefined;
+      tear.label(this.sure ? 'Sicher?' : word(L.PHRASES.tearDown, 'Abreißen'));
       const price = target?.repair === undefined ? '' : ` (${target.repair})`;
-      repair.textContent = word(L.PHRASES.repair, 'Reparieren') + price;
-      view.disabled = !flying() && !this.host.hasHit();
-      view.textContent = !flying() ? word(L.PHRASES.hitView, 'Trefferansicht')
-        : this.host.wideView() ? word(L.PHRASES.flightView, 'Flugansicht') : word(L.PHRASES.bombView, 'Zielansicht');
+      repair.label(word(L.PHRASES.repair, 'Reparieren') + price);
+      view.el.disabled = !flying() && !this.host.hasHit();
+      view.label(!flying() ? word(L.PHRASES.hitView, 'Trefferansicht')
+        : this.host.wideView() ? word(L.PHRASES.flightView, 'Flugansicht') : word(L.PHRASES.bombView, 'Zielansicht'));
     });
   }
 
@@ -357,7 +439,7 @@ export class BattleHud {
     const castle = box(bottom);
     this.button(castle, 'taxDown', L.TAX_DOWN, () => this.tax(-5));
     this.button(castle, 'taxUp', L.TAX_UP, () => this.tax(5));
-    const rate = this.text(castle, L.TAX_TEXT, 'centre');
+    const rate = this.text(L.TAX_TEXT, castle, { ...VALUE, align: 'centre' });
     if (this.art.emblem) {
       const emblem = box(castle);
       emblem.style.backgroundImage = `url(${this.art.emblem.url})`;
@@ -395,12 +477,12 @@ export class BattleHud {
       castle.hidden = aiming;
       weapon.hidden = !aiming;
       const game = this.host.game()!;
-      rate(`${castleOf(game, game.me).tax}%`);
+      rate.set(`${castleOf(game, this.me).tax}%`);
       const w = this.weapon();
       if (!aiming || !w) return;
       const view = weaponsOf(game).find((v) => v.slot === this.host.slot());
       fire.disabled = isOver(game) || game.waiting.has(this.host.slot()) || !['turning', undefined].includes(view?.refusal);
-      const { heading, value } = counters(this.host.aim(), w.type, castleOf(game, game.me).start.type);
+      const { heading, value } = counters(this.host.aim(), w.type, castleOf(game, this.me).start.type);
       [...digits(heading), ...digits(value)].forEach((d, i) => {
         const [, x, y] = L.DIGITS.part;
         wheels[i]!.style.backgroundPosition = `${-x}px ${-(y + d * L.DIGITS.step)}px`;
@@ -409,43 +491,91 @@ export class BattleHud {
   }
 
   private buildGauges(bottom: HTMLElement): void {
-    const [width, height] = L.GAUGES.trackSize;
-    const gauge = (g: typeof L.GAUGES.left): ((percent: number | undefined, label: string) => void) => {
+    const { track, light, trackSize: [width, height] } = L.GAUGES;
+    const [sheet, sx, sy, sw, sh] = track;
+    const { image } = this.art.sheets[sheet];
+    const bars = new Map<number, Picture>();
+    const bar = (colour: number): Picture => {
+      let picture = bars.get(colour);
+      if (!picture) bars.set(colour, picture = tinted(image, cssColour(colour), [sx, sy, sw, sh]));
+      return picture;
+    };
+    const gauge = (id: string, g: typeof L.GAUGES.left): ((shown: { bar: Bar; label: string; colour?: string } | undefined) => void) => {
       const root = box(bottom);
       this.picture(root, g.frame);
-      const track = box(root, 'track');
-      place(track, g.track, width, height);
-      const fill = box(track, 'fill');
-      const label = this.text(root, g.text, 'centre');
-      return (percent, words) => {
-        root.hidden = percent === undefined;
-        fill.style.width = `${percent ?? 0}%`;
-        fill.style.background = percentColour(percent ?? 0);
-        label(words);
+      const to = this.canvas(root, id, g.track, width, height);
+      const label = this.text(g.text, root, { font: 'tiny', colour: BLACK, align: 'centre' });
+      return (shown) => {
+        root.hidden = shown === undefined;
+        if (!shown) return;
+        const { bar: { width: filled, end, colour }, label: words } = shown;
+        to.drawImage(bar(TRACK_COLOUR), 0, 0);
+        if (filled > 0) to.drawImage(bar(colour), 0, 0, filled, height);
+        to.fillStyle = BLACK;
+        if (end !== undefined) to.fillRect(end, 0, 2, height);
+        to.drawImage(image, light[1], light[2], light[3], light[4], 0, 2, width, light[4]);
+        label.set(words, shown.colour);
       };
     };
-    const left = gauge(L.GAUGES.left), right = gauge(L.GAUGES.right);
+    const left = gauge('leftGauge', L.GAUGES.left), right = gauge('rightGauge', L.GAUGES.right);
+    const { building, weapon } = this.art.colours;
+    const building_ = (name: string, durability: number, full: number) => ({
+      bar: conditionBar(condition(durability, full), building), label: `${name} (${Math.max(1, Math.trunc((100 * durability) / full))}%)`,
+    });
+    const weapon_ = (name: string, durability: number, full: number) => ({
+      bar: conditionBar(weaponCondition(condition(durability, full)), weapon),
+      label: `${name} (${Math.max(1, Math.trunc((200 * durability) / full) - 100)}%)`,
+    });
     this.paint.push(() => {
       const game = this.host.game()!;
-      const me = castleOf(game, game.me);
+      const { sim } = game.match;
+      const me = castleOf(game, this.me);
       if (this.screen === 'weapon') {
         const w = this.weapon();
         if (!w) return;
-        const under = w.flight ? undefined : me.cells.find((c) => c && c.b === w.b && c.c === w.c);
-        right(under ? conditionPercent(under.durability, fullDurability(under.type)) : undefined, pieceName(w.type));
-        const count = w.state === WEAPON_STATE.reloading ? w.countdown : 0;
-        const full = Math.max(count, count > 0 ? this.reloads.get(this.host.slot()) ?? 0 : 0);
-        this.reloads.set(this.host.slot(), full);
-        if (w.flight) left(w.flight.loaded ? 100 : 0, flightText(me, w.flight));
-        else if (count > 0) left(Math.round(100 * (1 - count / full)), `${this.art.word(L.PHRASES.reloading, 'Lädt nach')} ${Math.ceil(count * TICK_SECONDS)} s`);
-        else left(100, `${this.art.word(L.PHRASES.ready, 'Bereit')}: ${of(WEAPON_COST, w.type)} Gold`);
+        const under = w.flight ? undefined : me.cells[me.cellGrid[w.b * GRID_COLS + w.c]!];
+        right(under && weapon_(this.word(L.PIECES + w.type), under.durability, fullDurability(under.type)));
+        if (w.flight) {
+          left({ bar: { width: w.flight.loaded ? BAR_WIDTH : 0, colour: READY_COLOUR }, label: flightText(me, w.flight) });
+        } else if (w.countdown > 0) {
+          left({ bar: progressBar(w.countdown, reloadTicks(sim, me, w.type), RELOADING_COLOUR), label: this.art.word(L.PHRASES.reloading, 'Lädt nach') });
+        } else {
+          const price = shotCost(sim, me, w.type);
+          left({
+            bar: { width: BAR_WIDTH, colour: READY_COLOUR }, label: `${price} ${this.art.word(L.PHRASES.gold, 'Gold')}`,
+            ...(price > me.wealth.gold && { colour: TEXT_POOR }),
+          });
+        }
         return;
       }
       const picked = this.host.controls()?.selection();
-      const percent = picked ? Math.round((100 * picked.durability) / picked.full) : undefined;
-      left(percent, picked ? picked.name : '');
-      right(picked?.weapon ? conditionPercent(picked.durability, picked.full) : undefined, picked?.weapon ? 'Waffe' : '');
+      const mark = picked && this.host.controls()!.marks()[0];
+      const cell = mark && me.cells[me.cellGrid[mark.b * GRID_COLS + mark.c]!];
+      left(cell && building_(this.word(L.PIECES + cell.type), cell.durability, fullDurability(cell.type)));
+      if (cell && picked.weapon) right(weapon_(picked.name, cell.durability, fullDurability(cell.type)));
+      else right(cell && this.workIn(cell));
     });
+  }
+
+  /** What the Universalgenie or the magician in a building does. */
+  private workIn(cell: SimCell): { bar: Bar; label: string } | undefined {
+    const { sim } = this.host.game()!.match;
+    const work = (left: number, full: number, phrase: number) =>
+      ({ bar: progressBar(left, full, RESEARCH_COLOUR), label: this.word(phrase) });
+    if (cell.type === INVENTOR) {
+      const running = (sim.actions as SimAction[]).find((a) => a.owner === this.me && a.state === STATE.research);
+      if (running) return work(running.end - sim.clock, researchTicks(running.type), L.RESEARCHES + running.type);
+    } else if (cell.type === MAGIC_TOWER) {
+      const { spell, rest, research } = sim.magic.players[this.me]!.magician;
+      if (research > 0) return work(research, RESEARCH_SECONDS, L.PHRASES.learning);
+      if (spell !== 0) {
+        const { recovery } = spellInfo(spell);
+        return work(Math.max(0, recovery - rest), recovery, L.PHRASES.resting);
+      }
+    } else {
+      return undefined;
+    }
+    return { bar: { width: BAR_WIDTH, colour: READY_COLOUR }, label: this.art.word(L.PHRASES.ready, 'Bereit') };
   }
 
   private buildInfo(bottom: HTMLElement): void {
@@ -458,13 +588,38 @@ export class BattleHud {
     middle.style.backgroundSize = `${sheetSize.width * L.INFO.middleWidth}px ${sheetSize.height}px`;
     middle.style.backgroundPosition = `${-x * L.INFO.middleWidth}px ${-y}px`;
     this.picture(bottom, L.INFO.right);
-    const info = this.text(bottom, L.INFO.text);
+
+    const paper = this.canvas(bottom, 'messages', L.LOG.at, ...L.LOG.size);
+    paper.setTransform(1, 0, 0, 1, -L.LOG.at[0], -L.LOG.at[1]);
+    paper.fillStyle = BLACK;
+    paper.fillRect(...L.LOG.paper);
+    const { image } = this.art.sheets[L.LOG.sheet];
+    for (const [sx, sy, sw, sh, dx, dy, dw, dh] of L.LOG.frame) paper.drawImage(image, sx, sy, sw, sh, dx, dy, dw, dh);
+    const [textX, textY] = L.INFO.text;
+    const lines = Array.from({ length: LOG_LINES }, (_, i) => {
+      const line = this.text([textX, textY - i * L.LOG.pitch], bottom, { font: 'tiny', colour: WHITE });
+      line.opacity = 0.78;
+      return line;
+    });
+    const info = this.text(L.INFO.text, bottom, { font: 'tiny', colour: WHITE });
+    const toggle = this.button(bottom, 'log', { part: L.INFO.middle.part, at: L.LOG.button }, () => {
+      this.logOpen = !this.logOpen;
+      this.host.redraw();
+    });
+    place(toggle, L.LOG.button, ...L.LOG.buttonSize);
+    toggle.style.backgroundImage = 'none';
+    toggle.setAttribute('aria-label', 'Messages');
     this.paint.push(() => {
-      const game = this.host.game()!;
-      const { result, tick, turn } = status(game);
-      const seconds = Math.floor(tick * TICK_SECONDS);
-      const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-      info(`${time}  ${turn && !result ? `${turn.name}: ${turn.seconds} s  ` : ''}${result || this.host.news()}`);
+      const { result, tick, turn } = status(this.host.game()!);
+      const { latest, messages } = this.host.log;
+      paper.canvas.hidden = !this.logOpen;
+      toggle.setAttribute('aria-expanded', String(this.logOpen));
+      lines.forEach((line, i) => line.set(this.logOpen ? messages.at(-1 - i)?.text ?? '' : ''));
+      // The original shows the result on a screen of its own.
+      const shown = latest && !this.logOpen ? fading(latest, tick) : 0;
+      // HotSeat (the port's own): between two messages the line tells whose turn it is and how long it lasts.
+      info.set(result || (shown > 0 ? latest!.text : turn ? `${turn.name}: ${turn.seconds} s` : ''));
+      info.opacity = result || shown === 0 ? 1 : shown;
     });
   }
 
@@ -477,7 +632,7 @@ export class BattleHud {
       mission: { press: () => this.open('mission'), on: () => this.host.goal() !== '' },
       magic: { press: () => this.host.magic()?.(), on: () => this.host.magic() !== undefined },
       research: { press: () => this.host.research()?.(), on: () => this.host.research() !== undefined },
-      autorepair: { press: () => this.openRepair(), on: () => repairAvailable(this.host.game()!, this.host.game()!.me) },
+      autorepair: { press: () => this.openRepair(), on: () => repairAvailable(this.host.game()!, this.me) },
       weapons: { press: () => this.show('weapons'), on: () => true },
       buildings: { press: () => this.show('buildings'), on: () => true },
       weaponView: { press: () => this.weaponView(), on: () => weaponsOf(this.host.game()!).length > 0 },
@@ -486,8 +641,7 @@ export class BattleHud {
     L.RIGHT_PANEL.forEach(({ id, phrase }, i) => {
       const y = L.RIGHT.y + i * L.RIGHT.pitch;
       const el = this.button(right, id, { part: L.RIGHT.part, at: [0, y] }, () => actions[id].press(), L.ROW_STEP);
-      el.classList.add('label');
-      el.textContent = this.art.word(phrase, id);
+      this.text([L.RIGHT.part[3] / 2 + 6, 4], el, LABEL).set(this.art.word(phrase, id));
       this.paint.push(() => { el.disabled = !actions[id].on(); });
     });
 
@@ -495,34 +649,37 @@ export class BattleHud {
     const entries = Array.from({ length: L.LEFT.max }, (_, i) => {
       const at: L.At = [0, L.LEFT.y - i * L.LEFT.pitch];
       const el = this.button(left, `entry${i}`, { part: L.LEFT.menu, at }, () => entry.press(i), L.ROW_STEP);
-      el.classList.add('label');
-      const bar = box(el, 'reload');
-      const label = box(el, 'name');
-      return { el, bar, label };
+      const [barX, barY] = L.LEFT.bar;
+      const bar = this.canvas(el, `reload${i}`, [barX, barY], L.LEFT.barSize[0] + 2 + L.LEFT.cap[3] + 6, L.LEFT.barSize[1]);
+      const weapon = this.text(L.LEFT.weaponText, el, { ...LABEL, align: 'left' });
+      const piece = this.text(L.LEFT.menuText, el, LABEL);
+      const poor = this.text(L.LEFT.menuText, el, { font: 'tiny', colour: '#ff0000', align: 'centre' });
+      return { el, bar, weapon, piece, poor };
     });
     const entry = { press: (_: number) => undefined as void };
     this.paint.push(() => {
       const game = this.host.game()!;
       const listing = this.screen === 'buildings' || this.screen === 'weapons';
       left.classList.toggle('open', listing);
-      let rows: { name: string; on: boolean; chosen: boolean; ready: number; press(): void }[];
+      let rows: { name: string; on: boolean; chosen: boolean; bar?: Bar; press(): void }[];
       if (listing) {
-        const gold = castleOf(game, game.me).wealth.gold;
+        const gold = castleOf(game, this.me).wealth.gold;
         rows = buyMenu(game)
           .filter((b) => (b.type >= FIRST_WEAPON) === (this.screen === 'weapons'))
           .map((b) => ({
             name: `${b.name}  ${b.cost}`, on: !isOver(game) && gold >= b.cost, chosen: this.host.controls()?.placing?.type === b.type,
-            ready: 0, press: () => this.choosePiece(b.type, b.name),
+            press: () => this.choosePiece(b.type, b.name),
           }));
       } else {
+        const { sim } = game.match, me = castleOf(game, this.me);
         rows = weaponsOf(game).map((w) => ({
-          name: w.name, on: true, chosen: this.screen === 'weapon' && w.slot === this.host.slot(),
-          ready: w.reload > 0 ? 1 - w.reload / Math.max(w.reload, this.reloads.get(w.slot) ?? w.reload) : 1,
+          name: this.art.word(L.PIECES + w.type, w.name), on: true, chosen: this.screen === 'weapon' && w.slot === this.host.slot(),
+          bar: w.reload > 0 ? progressBar(w.reload, reloadTicks(sim, me, w.type), RELOADING_COLOUR) : { width: BAR_WIDTH, colour: READY_COLOUR },
           press: () => { this.host.chooseSlot(w.slot); this.show('weapon'); },
         }));
       }
       entry.press = (i) => rows[i]?.press();
-      entries.forEach(({ el, bar, label }, i) => {
+      entries.forEach(({ el, bar, weapon, piece, poor }, i) => {
         const row = rows[i];
         el.hidden = !row;
         if (!row) return;
@@ -532,11 +689,27 @@ export class BattleHud {
         for (const [name, look] of [['--up', 0], ['--over', 1], ['--down', 2], ['--off', 3]] as const) {
           el.style.setProperty(name, `${-part[1]}px ${-(part[2] + look * L.ROW_STEP)}px`);
         }
-        bar.hidden = listing;
-        bar.style.width = `${Math.round(150 * row.ready)}px`;
-        if (label.textContent !== row.name) label.textContent = row.name;
+        weapon.set(listing ? '' : row.name);
+        piece.set(listing && row.on ? row.name : '');
+        poor.set(listing && !row.on ? row.name : '');
+        this.reloadBar(bar, row.bar);
       });
     });
+  }
+
+  /** The bar behind a weapon's name, with a light at its end when the weapon is ready. */
+  private reloadBar(to: CanvasRenderingContext2D, bar: Bar | undefined): void {
+    const { canvas } = to;
+    canvas.hidden = bar === undefined;
+    if (!bar) return;
+    const [, height] = L.LEFT.barSize;
+    to.clearRect(0, 0, canvas.width, canvas.height);
+    to.fillStyle = `${cssColour(bar.colour)}80`;
+    to.fillRect(0, 0, bar.width, height);
+    to.fillStyle = BLACK;
+    if (bar.end !== undefined) to.fillRect(bar.end, 0, 2, height);
+    const [sheet, x, y, w, h] = L.LEFT.cap;
+    if (bar.end === undefined) to.drawImage(this.art.sheets[sheet].image, x, y, w, h, BAR_WIDTH + 8, 5, w, h);
   }
 
   private buildWindows(): void {
@@ -549,37 +722,52 @@ export class BattleHud {
         return;
       }
       const game = this.host.game()!;
-      const others = game.match.sim.castles.flatMap((c, side) => (side === game.me || c.lost ? [] : [side]));
+      const others = game.match.sim.castles.flatMap((c, side) => (side === this.me || c.lost ? [] : [side]));
       const key = `${this.window} ${others.join()}`;
       if (key === shown) return;
       shown = key;
       window_.replaceChildren();
-      const add = (tag: string, text: string): HTMLElement => {
-        const el = document.createElement(tag);
-        el.textContent = text;
-        window_.appendChild(el);
-        return el;
+      const { y: top, size: [width, height] } = L.WINDOWS[this.window];
+      place(window_, [0, top], width, height);
+      window_.style.left = `calc(50% - ${width / 2}px)`;
+      const stone = stoneWindow(this.art.sheets.map.image, width, height);
+      window_.appendChild(stone);
+      const to = stone.getContext('2d')!;
+      const heading = (text: string): void => {
+        this.text([width / 2, L.WINDOW_TITLE], window_, { font: 'normal', colour: WHITE, align: 'centre' }).set(text);
       };
-      const order = (id: string, text: string, press: () => void): void => {
-        const el = add('button', text);
-        el.dataset.hud = id;
-        el.addEventListener('click', press);
+      let y = L.WINDOW_BUTTONS.first;
+      const order = (id: string, text: string, press: () => void, at = y): void => {
+        const button = this.barButton(window_, id, [(width - L.BAR_PART[3]) / 2, at], press);
+        button.label(text);
+        y += L.WINDOW_BUTTONS.pitch;
       };
-      if (this.window === 'support') {
-        add('h3', this.art.word(161, 'Unterstützen'));
-        add('p', 'Sends 1000 gold to another castle. It needs a Schatzkammer.');
-        for (const side of others) {
-          order(`give${side}`, `1000 Gold: ${sideName(game, side)}`, () => this.host.answer(giveGold(game, side), 'Gold sent.'));
-        }
-      } else if (this.window === 'mission') {
-        add('h3', this.art.word(162, 'Mission'));
-        add('p', this.host.goal());
+      if (this.window === 'mission') {
+        const { fonts } = this.art;
+        drawTextBox(to, fonts, 'tiny', this.host.goal(), {
+          x: 16, y: 12, width: width - 32, line: 16, gap: 5, colour: WHITE, player: this.nameOf(this.me),
+        });
+        stone.textContent = this.host.goal();
+        const time = playTime(status(game).tick);
+        this.text([width - 18, height - 29], window_, { font: 'tiny', colour: '#ffffc8', align: 'right' }).set(time);
       } else {
-        add('h3', this.art.word(160, 'Optionen'));
-        order('restart', 'Restart match', () => { this.window = undefined; this.host.restart(); });
-        order('panel', 'Plain panel', () => this.host.usePanel());
+        const inner = [24, L.WINDOW_BUTTONS.first - 8, width - 48, height - L.WINDOW_BUTTONS.first - 52] as const;
+        to.fillStyle = 'rgb(200 200 200 / 31%)';
+        to.fillRect(...inner);
+        drawField(to, this.art.sheets.map.image, inner);
+        if (this.window === 'support') {
+          heading(this.art.word(161, 'Unterstützen'));
+          for (const side of others) {
+            order(`give${side}`, `1000 ${this.art.word(L.PHRASES.gold, 'Gold')}: ${this.nameOf(side)}`,
+              () => this.host.answer(giveGold(game, side), `Gold sent to ${sideName(game, side)}.`));
+          }
+        } else {
+          heading(this.art.word(160, 'Optionen'));
+          order('restart', 'Neu starten', () => { this.window = undefined; this.host.restart(); });
+          order('panel', 'Einfache Ansicht', () => { this.window = undefined; this.host.usePanel(); });
+        }
       }
-      order('close', 'Close', () => { this.window = undefined; this.host.redraw(); });
+      order('close', this.art.word(L.PHRASES.back, 'Zurück'), () => { this.window = undefined; this.host.redraw(); }, height - 42);
     });
   }
 
@@ -587,13 +775,24 @@ export class BattleHud {
 
   private weapon() {
     const game = this.host.game();
-    return game ? castleOf(game, game.me).weapons[this.host.slot()] : undefined;
+    return game ? castleOf(game, this.me).weapons[this.host.slot()] : undefined;
   }
 
-  private enemy(): { side: number; castle: SimCastle } | undefined {
+  /** The castle that the second map shows: the one that the camera, or the weapon in the weapon view, looks at. */
+  private faced(): { side: number; castle: SimCastle; turn: number } | undefined {
     const game = this.host.game()!;
-    const side = enemiesOf(game)[0];
-    return side === undefined ? undefined : { side, castle: castleOf(game, side) };
+    const { sim } = game.match;
+    if (sim.magic.weather.fog) return undefined;
+    const me = castleOf(game, this.me);
+    const starts = sim.castles.map((c) => (c.lost ? undefined : c.start));
+    starts[this.me] = me.start;
+    const w = this.screen === 'weapon' ? this.weapon() : undefined;
+    const heading = w ? this.host.aim().heading : Math.round((this.host.yaw() * 2048) / Math.PI);
+    // A press on this map sets a zeppelin's course (the port's own control), so its map is never empty.
+    const side = facedCastle(starts, this.me, { heading, ...(w && !w.flight && { from: weaponSpot(me, w) }), always: w?.flight !== undefined });
+    if (side === undefined) return undefined;
+    const castle = castleOf(game, side);
+    return { side, castle, turn: mapTurn(me.start, castle.start) };
   }
 
   /** What Tear down and Repair act on: the weapon of the weapon view, else the chosen building. */
@@ -602,7 +801,7 @@ export class BattleHud {
     const controls = this.host.controls();
     if (!game || !controls || isOver(game)) return undefined;
     if (this.screen === 'weapon') {
-      const w = this.weapon(), me = castleOf(game, game.me);
+      const w = this.weapon(), me = castleOf(game, this.me);
       if (!w) return undefined;
       const index = w.flight ? -1 : me.cells.findIndex((c) => c && c.b === w.b && c.c === w.c);
       const offer = index < 0 || game.match.sim.inputs.rules.action ? undefined : repairOffer(me, index);
@@ -632,7 +831,7 @@ export class BattleHud {
 
   private tax(by: number): void {
     const game = this.host.game()!;
-    const tax = Math.min(80, Math.max(0, castleOf(game, game.me).tax + by));
+    const tax = Math.min(80, Math.max(0, castleOf(game, this.me).tax + by));
     this.host.answer(setTax(game, tax), `Tax ${tax}%.`);
   }
 
@@ -649,7 +848,7 @@ export class BattleHud {
   private step(turn: number, raise: number): void {
     const game = this.host.game()!, w = this.weapon();
     if (w?.flight) this.host.steer(turn > 0 ? 'left' : turn < 0 ? 'right' : raise > 0 ? 'up' : 'down');
-    else if (w) this.host.setAim(stepWeapon(this.host.aim(), w.type, castleOf(game, game.me).start.type, turn, raise));
+    else if (w) this.host.setAim(stepWeapon(this.host.aim(), w.type, castleOf(game, this.me).start.type, turn, raise));
   }
 
   private reset(): void {
@@ -661,7 +860,7 @@ export class BattleHud {
   private openRepair(): void {
     this.window = undefined;
     this.show('castle');
-    this.repairWindow.show(this.host.game()!, this.host.game()!.me);
+    this.repairWindow.show(this.host.game()!, this.me);
     this.host.redraw();
   }
 
@@ -682,30 +881,30 @@ export class BattleHud {
   private castleView(): void {
     this.window = undefined;
     this.host.controls()?.deselect();
-    this.host.lookAtCastle(this.host.game()!.me);
+    this.host.lookAtCastle(this.me);
     this.show('castle');
   }
 
   private pickOwn(x: number, y: number): void {
     const cell = ownMapCell(x, y), controls = this.host.controls(), game = this.host.game();
     if (!cell || !controls || !game) return;
-    const me = castleOf(game, game.me);
+    const me = castleOf(game, this.me);
     const [b, c] = cell;
     const index = me.cells.findIndex((it) => {
       const n = it ? footprint(it.type) || 1 : 0;
       return it && b >= it.b && b < it.b + n && c >= it.c && c < it.c + n;
     });
     if (index < 0) return;
-    const tap = controls.tap({ side: game.me, cell: index, at: cellCentre(me.cells[index]!) }, this.host.slot());
+    const tap = controls.tap({ side: this.me, cell: index, at: cellCentre(me.cells[index]!) }, this.host.slot());
     if (tap.kind === 'weapon') this.host.chooseSlot(tap.slot);
     this.show(tap.kind === 'weapon' ? 'weapon' : 'castle');
   }
 
-  /** A press on the enemy map aims the chosen weapon there, or without one looks there. */
+  /** A press on the other castle's map aims the chosen weapon there, or without one looks there. */
   private pickEnemy(x: number, y: number): void {
-    const enemy = this.enemy(), game = this.host.game();
+    const enemy = this.faced(), game = this.host.game();
     if (!enemy || !game) return;
-    const at = enemyMapWorld(castleOf(game, game.me), enemy.castle, x, y);
+    const at = castleGridToWorld(enemy.castle.start, ...mapToGrid(enemy.turn, x, y));
     const controls = this.host.controls();
     if (this.screen !== 'weapon' || !controls || !this.weapon()) {
       this.host.lookAt(...at);
@@ -717,10 +916,42 @@ export class BattleHud {
   }
 }
 
-/** Middle of what stands of a castle, in world units. */
-function castleCentre(castle: SimCastle): [number, number] {
-  const cells = castle.cells.filter((c) => c !== undefined);
-  const spots = cells.map((c) => cellCentre(c!));
-  const sum = spots.reduce(([x, z], [cx, cz]) => [x + cx, z + cz], [0, 0]);
-  return [sum[0]! / (spots.length || 1), sum[1]! / (spots.length || 1)];
+/** Middle of a castle's place, in world units. */
+const castleMiddle = (castle: SimCastle): [number, number] => castleGridToWorld(castle.start, GRID_ROWS / 2, GRID_COLS / 2);
+
+/** Seconds until each castle's Superwaffe stands (0x23854a0), 0 without one. */
+const countdowns = (game: Game): number[] => {
+  const { actions, castles, clock } = game.match.sim;
+  return castles.map((_, side) => {
+    const work = (actions as SimAction[]).find((a) => a.owner === side && a.state === STATE.build && a.type === TYPE_SUPERWEAPON);
+    return work ? (work.end - clock) >> 4 : 0;
+  });
+};
+
+/** Weapons on the second map have their own colours in the last levels of chapter 5 and in Action (0x45456f). */
+function strongColours(game: Game): boolean {
+  const { chapter, level, sim } = game.match;
+  return chapter === 5 ? level > 8 : (chapter === 7 || chapter === 8) && sim.inputs.rules.action;
+}
+
+/** Clears a map and draws its grid and squares. */
+function drawMap(to: CanvasRenderingContext2D, turn?: number, squares: readonly Square[] = []): void {
+  to.fillStyle = '#000';
+  to.fillRect(0, 0, L.MAPS.size, L.MAPS.size);
+  if (turn === undefined) return;
+  const { across, down, box: [x, y, w, h] } = gridLines(turn);
+  to.fillStyle = '#404040';
+  for (const at of down) to.fillRect(at, y, 1, h);
+  for (const at of across) to.fillRect(x, at, w, 1);
+  for (const s of squares) {
+    to.fillStyle = cssColour(s.colour);
+    to.fillRect(s.x, s.y, s.side, s.side);
+  }
+}
+
+/** Time of the match as in the goal window. */
+function playTime(tick: number): string {
+  const seconds = tick >> 4;
+  const two = (n: number): string => String(n).padStart(2, ' ');
+  return `${Math.trunc(seconds / 3600)}h ${two(Math.trunc(seconds / 60) % 60)}m ${two(seconds % 60)}s`;
 }

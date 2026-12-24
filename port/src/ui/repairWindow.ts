@@ -4,6 +4,8 @@ import { castleOf, isOver, orderFor, type Game, type OrderResult } from '../play
 import { MAX_GOLD_RESERVE, MAX_PRIORITY, readPriorities, repairLocked, repairRows, type Priorities } from '../sim/repairWindow.js';
 import { count } from '../sim/state.js';
 import type { HudArt } from './hudArt.js';
+import { cssColour, type ColourTables } from './hudMaps.js';
+import { TextLine, drawField, stoneWindow, type TextLook } from './hudText.js';
 
 const TYPE_MASON = 0x14;
 /** Strings of the game: title, the five rows, the gold reserve. */
@@ -11,8 +13,10 @@ const PHRASES = { title: 139, rows: 224, gold: 237 } as const;
 const ROW_NAMES = ['Palace', 'Walls and towers', 'Farmhouses and masons', 'Other buildings', 'Weapons'] as const;
 
 const clamp = (v: number, max: number): number => Math.min(max, Math.max(0, v));
-/** Condition 0..255 as a colour, red to green. */
-const healthColour = (health: number): string => `hsl(${Math.round((110 * health) / 255)} 75% 45%)`;
+const WEAPON_ROW = 4;
+/** Colour of a row's icon (0x4569ee, weapons 0x4569ff): the weapons use every second entry of both tables in one. */
+export const healthColour = (row: number, health: number, { building, weapon }: ColourTables): string =>
+  cssColour(row === WEAPON_ROW ? [...building, ...weapon][2 * health]! : building[health]!);
 
 /** Whether the window can be opened by `side` now. */
 export function repairAvailable(game: Game, side: number): boolean {
@@ -153,14 +157,12 @@ const ICON_AT = [[32, 67], [33, 103], [36, 133], [33, 164], [32, 196]];
 /** The signs of the priorities 0 to 3 (cross and one to three marks) lie 20 rows apart. */
 const SIGN = { x: 25, y: 428, w: 27, h: 20 };
 const ROW_Y = 61, ROW_HEIGHT = 32;
+const WIDTH = 512, HEIGHT = 290;
+const BAND = 'rgb(200 200 200 / 31%)', ODD_BAND = 'rgb(150 150 150 / 31%)';
 
 const STYLE = `
 .gamehud .repair div { pointer-events: none; }
-.gamehud .repair { left: calc(50% - 256px); top: calc(50% - 180px); width: 512px; height: 290px; box-sizing: border-box;
-  background: #2a2d34f2; border: 2px solid #888; pointer-events: auto; }
-.gamehud .repair .band { left: 24px; width: 464px; height: 32px; background: #c8c8c850; }
-.gamehud .repair .band.odd { background: #96969650; }
-.gamehud .repair .frame { left: 22px; width: 464px; border: 2px solid #c8c8c880; }
+.gamehud .repair { left: calc(50% - 256px); top: calc(50% - 180px); width: ${WIDTH}px; height: ${HEIGHT}px; pointer-events: auto; }
 .gamehud .repair button:disabled { filter: none; }
 .gamehud .repair .sign { background-blend-mode: multiply; }
 .gamehud .repair .tint { -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
@@ -244,17 +246,25 @@ export class RepairWindow {
     el.addEventListener('click', () => this.answer(press(), DONE));
   }
 
-  private text(x: number, y: number, align: 'left' | 'centre' = 'left'): (value: string) => void {
-    const el = this.box(x, y, `text ${align}`);
-    return (value) => set(el, value);
+  private text(x: number, y: number, align: 'left' | 'centre' = 'left', font: TextLook['font'] = 'small'): (value: string) => void {
+    const line = new TextLine(this.root, this.art.fonts, { font, colour: '#ffffff', align }, x, y);
+    return (value) => line.set(value);
   }
 
   private build(): void {
     const word = (index: number, fallback: string): string => this.art.word(index, fallback);
-    this.text(256, 20, 'centre')(word(PHRASES.title, 'Auto repair'));
+    const { image } = this.art.sheets.map;
+    const stone = stoneWindow(image, WIDTH, HEIGHT);
+    this.root.appendChild(stone);
+    const to = stone.getContext('2d')!;
+    const band = (y: number, colour: string): void => {
+      to.fillStyle = colour;
+      to.fillRect(24, y, 464, ROW_HEIGHT);
+    };
+    this.text(256, 20, 'centre', 'normal')(word(PHRASES.title, 'Auto repair'));
     ROW_NAMES.forEach((name, i) => {
       const y = ROW_Y + i * ROW_HEIGHT;
-      this.box(24, y, `band${i % 2 ? ' odd' : ''}`);
+      band(y, i % 2 ? ODD_BAND : BAND);
       const icon = this.box(ICON_AT[i]![0]!, ICON_AT[i]![1]!);
       this.cut(icon, ICONS[i]!, true);
       const number = this.text(86, y + 6, 'centre');
@@ -266,7 +276,7 @@ export class RepairWindow {
       this.paint.push((values) => {
         const { count: n, health } = values.rows[i]!;
         number(String(n));
-        icon.style.backgroundColor = healthColour(health ?? 0);
+        icon.style.backgroundColor = healthColour(i, health ?? 0, this.art.colours);
         const level = values.priority[i]!;
         // The sheet's sign is grey on grey; the game multiplies it with red or green.
         this.cut(sign, [SIGN.x, SIGN.y + level * SIGN.h, SIGN.w, SIGN.h]);
@@ -274,10 +284,9 @@ export class RepairWindow {
         sign.style.backgroundColor = level === 0 ? '#f00' : '#0f0';
       });
     });
-    const frame = (y: number, height: number): void => { this.box(22, y, 'frame').style.height = `${height - 4}px`; };
-    frame(58, 166);
-    this.box(24, 230, 'band');
-    frame(230, 34);
+    drawField(to, image, [22, 58, 468, 166]);
+    band(230, BAND);
+    drawField(to, image, [22, 230, 468, 34]);
     this.text(36, 236)(word(PHRASES.gold, 'Gold he leaves'));
     this.button('reserveDown', 369, 234, DOWN, () => this.open_!.reserve(-1));
     this.strip(392, 234, 69);
