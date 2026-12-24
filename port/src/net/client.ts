@@ -1,6 +1,6 @@
 // Lockstep client (P8.6a; docs/spec/network.md). It owns no socket and no timer: feed it the frames from the
 // relay with receive(), and call step() once per game tick. Works in Node and in the browser.
-import { HASH_TICKS, NET_TURN_TICKS, PROTOCOL_VERSION, type ClientMsg, type RoomInfo, type ServerMsg } from './protocol.js';
+import { HASH_TICKS, NET_TURN_TICKS, PROTOCOL_VERSION, hashDue, type ClientMsg, type RoomInfo, type ServerMsg } from './protocol.js';
 
 /**
  * What the network layer needs from a match core. It must be deterministic: the same seed, seat count and
@@ -14,9 +14,15 @@ export interface LockstepSim {
   tick(): void;
   /** Unsigned 32-bit hash of everything that affects later ticks. */
   hash(): number;
+  /** Everything that affects later ticks, as text from which the SimFactory makes an equal match. */
+  save(): string;
 }
 
-export type SimFactory<S extends LockstepSim> = (seed: number, seats: number) => S;
+/** Makes a new match, or with `state` (from save()) one that goes on from there. It may throw for a bad `state`. */
+export type SimFactory<S extends LockstepSim> = (seed: number, seats: number, state?: string) => S;
+
+/** What a player needs to take their seat back, also after the page was reloaded. */
+export interface Ticket { readonly room: string; readonly token: string; readonly level?: string; readonly data?: string }
 
 export interface ClientSink {
   send(data: string): void;
@@ -35,6 +41,14 @@ export class NetClient<S extends LockstepSim> {
   desync: { tick: number; seats: number[]; hashes: number[] } | undefined;
   /** Seats that have left, with the tick at which the drop was applied. */
   readonly dropped: { seat: number; tick: number }[] = [];
+  /** Seats whose player is gone but may still come back. */
+  away: readonly number[] = [];
+  /** Set when the match starts. */
+  ticket: Ticket | undefined;
+  /** The relay has not answered rejoin() yet. The match stands still. */
+  rejoining = false;
+  private saving = false;
+  private asked: Omit<Ticket, 'token'> = { room: '' };
   private readonly turns: Extract<ServerMsg, { t: 'turn' }>[] = [];
   private nextTurn = 0;
 
@@ -44,7 +58,21 @@ export class NetClient<S extends LockstepSim> {
   ) {}
 
   join(room: string, seats: number, level?: string, data?: string, setup?: string): void {
+    this.asked = { room, level, data };
     this.post({ t: 'join', v: PROTOCOL_VERSION, room, seats, level, data, setup });
+  }
+
+  /**
+   * Take the seat back over a new connection: the sink must send there from now on. A client that still has its
+   * match goes on from where it is; a new one gets the match state from another player.
+   */
+  rejoin(ticket = this.ticket): void {
+    if (ticket === undefined) throw new Error('no match to go back to');
+    this.ticket = ticket;
+    this.rejoining = true;
+    this.saving = false;
+    const done = this.sim === undefined ? undefined : this.nextTurn - 1;
+    this.post({ t: 'rejoin', v: PROTOCOL_VERSION, ...ticket, done });
   }
 
   /** Ask for the relay's rooms; they arrive in `rooms`. */
@@ -55,6 +83,11 @@ export class NetClient<S extends LockstepSim> {
   /** Give an order. It takes effect on every peer in a later turn packet, not now. */
   order(o: unknown): void {
     this.post({ t: 'order', o });
+  }
+
+  /** The match is over here; the relay need not hold the seat once this player goes. */
+  over(): void {
+    this.post({ t: 'over' });
   }
 
   leave(): void {
@@ -77,10 +110,22 @@ export class NetClient<S extends LockstepSim> {
       case 'start':
         this.seat = m.seat;
         this.seats = m.seats;
+        this.ticket = { ...this.asked, token: m.token };
         this.sim = this.makeSim(m.seed, m.seats);
+        break;
+      case 'resume':
+        this.resume(m);
+        break;
+      case 'save':
+        this.saving = true;
+        break;
+      case 'away':
+        this.away = m.seats;
         break;
       case 'turn': {
         const expected = this.nextTurn + this.turns.length;
+        // After rejoin() the relay repeats turns that arrived before the connection broke.
+        if (m.n < expected) break;
         if (m.n !== expected) throw new Error(`turn ${m.n} received, expected ${expected}`);
         this.turns.push(m);
         break;
@@ -104,10 +149,22 @@ export class NetClient<S extends LockstepSim> {
     return this.turns.length;
   }
 
+  private resume(m: Extract<ServerMsg, { t: 'resume' }>): void {
+    this.rejoining = false;
+    this.seat = m.seat;
+    this.seats = m.seats;
+    if (m.state === undefined) return;
+    this.sim = this.makeSim(m.seed, m.seats, m.state);
+    this.turns.length = 0;
+    this.nextTurn = m.n + 1;
+    this.ticks = this.nextTurn * NET_TURN_TICKS;
+    this.post({ t: 'ack', n: m.n, hash: this.sim.hash() });
+  }
+
   /** Run one tick. Returns false, and does nothing, while the turn packet for that tick has not arrived. */
   step(): boolean {
     const turn = this.turns[0];
-    if (turn === undefined || this.sim === undefined || this.desync !== undefined) return false;
+    if (turn === undefined || this.sim === undefined || this.desync !== undefined || this.rejoining) return false;
     if (this.ticks % NET_TURN_TICKS === 0) {
       for (const seat of turn.drops) {
         this.sim.dropSeat(seat);
@@ -120,6 +177,10 @@ export class NetClient<S extends LockstepSim> {
     if (this.ticks % NET_TURN_TICKS === 0) {
       this.turns.shift();
       this.nextTurn += 1;
+      if (this.saving && hashDue(turn.n)) {
+        this.saving = false;
+        this.post({ t: 'snapshot', n: turn.n, state: this.sim.save() });
+      }
       const hash = this.ticks % HASH_TICKS === 0 ? this.sim.hash() : undefined;
       this.post({ t: 'ack', n: turn.n, hash });
     }
