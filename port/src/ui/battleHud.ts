@@ -3,7 +3,7 @@
 // original draws them, with pictures and words from the player's own files. The orders go through the page.
 import type { Aim } from '../aim.js';
 import { fullDurability } from '../damage.js';
-import { HUMAN, buy, castleOf, currentAim, dismissWeapon, giveGold, pieceName, repairCell, setTax, sideName, status, weaponsOf, isOver,
+import { buy, castleOf, currentAim, dismissWeapon, giveGold, pieceName, repairCell, setTax, sideName, status, weaponsOf, isOver,
   type Game, type OrderResult } from '../play.js';
 import { footprint } from '../removal.js';
 import { TICK_SECONDS } from '../sounds.js';
@@ -107,6 +107,15 @@ export class BattleHud {
     this.host.redraw();
   }
 
+  /** The other player takes over (HotSeat): nothing stays open or chosen. */
+  handOver(): void {
+    this.hold.stop();
+    this.screen = 'castle';
+    this.window = undefined;
+    this.sure = false;
+    this.reloads.clear();
+  }
+
   refresh(): void {
     if (!this.host.game()) return;
     // A weapon tapped in the picture or a lost one changes what the middle piece is about.
@@ -191,7 +200,7 @@ export class BattleHud {
     const [gold, people, weapons] = L.TOP.texts.map((at) => this.text(top, at));
     this.paint.push(() => {
       const game = this.host.game()!;
-      const { wealth, weapons: held, weaponCap } = castleOf(game, HUMAN);
+      const { wealth, weapons: held, weaponCap } = castleOf(game, game.me);
       gold!(String(wealth.gold));
       people!(String(wealth.people));
       weapons!(`${held.filter(Boolean).length}/${weaponCap}`);
@@ -210,7 +219,7 @@ export class BattleHud {
       const game = this.host.game()!;
       const { castles } = game.match.sim;
       const yaw = this.host.yaw();
-      const own = castleOf(game, HUMAN);
+      const own = castleOf(game, game.me);
       const [ox, oz] = castleCentre(own);
       for (const i of enemiesOf(game)) {
         let marker = markers.get(i);
@@ -258,7 +267,7 @@ export class BattleHud {
     const other = map('enemyMap', L.MAPS.enemy, (x, y) => this.pickEnemy(x, y));
     this.paint.push(() => {
       const game = this.host.game()!;
-      const me = castleOf(game, HUMAN);
+      const me = castleOf(game, game.me);
       const enemy = this.enemy();
       own.fillStyle = other.fillStyle = '#000';
       own.fillRect(0, 0, L.MAPS.size, L.MAPS.size);
@@ -367,12 +376,12 @@ export class BattleHud {
       castle.hidden = aiming;
       weapon.hidden = !aiming;
       const game = this.host.game()!;
-      rate(`${castleOf(game, HUMAN).tax}%`);
+      rate(`${castleOf(game, game.me).tax}%`);
       const w = this.weapon();
       if (!aiming || !w) return;
       const view = weaponsOf(game).find((v) => v.slot === this.host.slot());
       fire.disabled = isOver(game) || game.waiting.has(this.host.slot()) || !['turning', undefined].includes(view?.refusal);
-      const { heading, value } = counters(this.host.aim(), w.type, castleOf(game, HUMAN).start.type);
+      const { heading, value } = counters(this.host.aim(), w.type, castleOf(game, game.me).start.type);
       [...digits(heading), ...digits(value)].forEach((d, i) => {
         const [, x, y] = L.DIGITS.part;
         wheels[i]!.style.backgroundPosition = `${-x}px ${-(y + d * L.DIGITS.step)}px`;
@@ -399,7 +408,7 @@ export class BattleHud {
     const left = gauge(L.GAUGES.left), right = gauge(L.GAUGES.right);
     this.paint.push(() => {
       const game = this.host.game()!;
-      const me = castleOf(game, HUMAN);
+      const me = castleOf(game, game.me);
       if (this.screen === 'weapon') {
         const w = this.weapon();
         if (!w) return;
@@ -433,10 +442,10 @@ export class BattleHud {
     const info = this.text(bottom, L.INFO.text);
     this.paint.push(() => {
       const game = this.host.game()!;
-      const { result, tick } = status(game);
+      const { result, tick, turn } = status(game);
       const seconds = Math.floor(tick * TICK_SECONDS);
       const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-      info(`${time}  ${result || this.host.news()}`);
+      info(`${time}  ${turn && !result ? `${turn.name}: ${turn.seconds} s  ` : ''}${result || this.host.news()}`);
     });
   }
 
@@ -480,7 +489,7 @@ export class BattleHud {
       left.classList.toggle('open', listing);
       let rows: { name: string; on: boolean; chosen: boolean; ready: number; press(): void }[];
       if (listing) {
-        const gold = castleOf(game, HUMAN).wealth.gold;
+        const gold = castleOf(game, game.me).wealth.gold;
         rows = buyMenu(game)
           .filter((b) => (b.type >= FIRST_WEAPON) === (this.screen === 'weapons'))
           .map((b) => ({
@@ -522,7 +531,7 @@ export class BattleHud {
         return;
       }
       const game = this.host.game()!;
-      const others = game.match.sim.castles.flatMap((c, side) => (side === HUMAN || c.lost ? [] : [side]));
+      const others = game.match.sim.castles.flatMap((c, side) => (side === game.me || c.lost ? [] : [side]));
       const key = `${this.window} ${others.join()}`;
       if (key === shown) return;
       shown = key;
@@ -560,7 +569,7 @@ export class BattleHud {
 
   private weapon() {
     const game = this.host.game();
-    return game ? castleOf(game, HUMAN).weapons[this.host.slot()] : undefined;
+    return game ? castleOf(game, game.me).weapons[this.host.slot()] : undefined;
   }
 
   private enemy(): { side: number; castle: SimCastle } | undefined {
@@ -575,7 +584,7 @@ export class BattleHud {
     const controls = this.host.controls();
     if (!game || !controls || isOver(game)) return undefined;
     if (this.screen === 'weapon') {
-      const w = this.weapon(), me = castleOf(game, HUMAN);
+      const w = this.weapon(), me = castleOf(game, game.me);
       if (!w) return undefined;
       const index = w.flight ? -1 : me.cells.findIndex((c) => c && c.b === w.b && c.c === w.c);
       const offer = index < 0 || game.match.sim.inputs.rules.action ? undefined : repairOffer(me, index);
@@ -605,7 +614,7 @@ export class BattleHud {
 
   private tax(by: number): void {
     const game = this.host.game()!;
-    const tax = Math.min(80, Math.max(0, castleOf(game, HUMAN).tax + by));
+    const tax = Math.min(80, Math.max(0, castleOf(game, game.me).tax + by));
     this.host.answer(setTax(game, tax), `Tax ${tax}%.`);
   }
 
@@ -622,7 +631,7 @@ export class BattleHud {
   private step(turn: number, raise: number): void {
     const game = this.host.game()!, w = this.weapon();
     if (w?.flight) this.host.steer(turn > 0 ? 'left' : turn < 0 ? 'right' : raise > 0 ? 'up' : 'down');
-    else if (w) this.host.setAim(stepWeapon(this.host.aim(), w.type, castleOf(game, HUMAN).start.type, turn, raise));
+    else if (w) this.host.setAim(stepWeapon(this.host.aim(), w.type, castleOf(game, game.me).start.type, turn, raise));
   }
 
   private reset(): void {
@@ -639,28 +648,28 @@ export class BattleHud {
     const list = weaponsOf(this.host.game()!);
     if (list.length === 0) return;
     if (!list.some((w) => w.slot === this.host.slot())) this.host.chooseSlot(list[0]!.slot);
-    this.host.lookAtCastle(HUMAN);
+    this.host.lookAtCastle(this.host.game()!.me);
     this.show('weapon');
   }
 
   private castleView(): void {
     this.window = undefined;
     this.host.controls()?.deselect();
-    this.host.lookAtCastle(HUMAN);
+    this.host.lookAtCastle(this.host.game()!.me);
     this.show('castle');
   }
 
   private pickOwn(x: number, y: number): void {
     const cell = ownMapCell(x, y), controls = this.host.controls(), game = this.host.game();
     if (!cell || !controls || !game) return;
-    const me = castleOf(game, HUMAN);
+    const me = castleOf(game, game.me);
     const [b, c] = cell;
     const index = me.cells.findIndex((it) => {
       const n = it ? footprint(it.type) || 1 : 0;
       return it && b >= it.b && b < it.b + n && c >= it.c && c < it.c + n;
     });
     if (index < 0) return;
-    const tap = controls.tap({ side: HUMAN, cell: index, at: cellCentre(me.cells[index]!) }, this.host.slot());
+    const tap = controls.tap({ side: game.me, cell: index, at: cellCentre(me.cells[index]!) }, this.host.slot());
     if (tap.kind === 'weapon') this.host.chooseSlot(tap.slot);
     this.show(tap.kind === 'weapon' ? 'weapon' : 'castle');
   }
@@ -669,7 +678,7 @@ export class BattleHud {
   private pickEnemy(x: number, y: number): void {
     const enemy = this.enemy(), game = this.host.game();
     if (!enemy || !game) return;
-    const at = enemyMapWorld(castleOf(game, HUMAN), enemy.castle, x, y);
+    const at = enemyMapWorld(castleOf(game, game.me), enemy.castle, x, y);
     const controls = this.host.controls();
     if (this.screen !== 'weapon' || !controls || !this.weapon()) {
       this.host.lookAt(...at);

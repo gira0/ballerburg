@@ -3,13 +3,14 @@
 
 import type { CastleDoc } from '../castles.js';
 import type { CollisionTables } from '../collision.js';
-import { HUMAN, giveGold, isOver, newLevelGame, setTax, sideName, status, type Game, type OrderResult } from '../play.js';
+import { giveGold, isOver, newLevelGame, setTax, sideName, status, type Game, type OrderResult } from '../play.js';
 import type { ShotTables } from '../shotPhysics.js';
 import { TAX_STEP, levelNow } from '../sim/economy.js';
 import { TICK_SHIFT } from '../turns.js';
 import { FREE_CHAPTER_LEVELS } from './freePlay.js';
 import { describeGoals } from './goals.js';
 import { CAMPAIGNS, LEVELS, isUnlocked } from './missions.js';
+import { hotSeatGoals, playerNames } from './hotSeat.js';
 import { loadProfiles, recordWin, saveProfiles, type KeyValue } from './profiles.js';
 import { parseChoice, planLevel, type Choice, type LevelPlan, type LevelSource } from './setup.js';
 import { entryFiles } from './userRecords.js';
@@ -29,6 +30,7 @@ export interface LevelPage {
 export function choiceName(c: Choice): string {
   if (c.kind === 'mission') return `${CAMPAIGNS[c.mission.chapter - 1]}, mission ${c.mission.level}`;
   if (c.kind === 'tutorial') return `Tutorial ${c.tutorial}`;
+  if (c.kind === 'hotseat') return `HotSeat, ${FREE_CHAPTER_LEVELS[c.mode].name}`;
   return `${FREE_CHAPTER_LEVELS[c.mode].name} against ${c.enemies} (level ${c.cpuLevel})`;
 }
 
@@ -60,6 +62,7 @@ export function mountLevel(
   let saved: Game | undefined;
   let running: Game | null = null;
   let shownStage = -1;
+  let shownSide = -1;
 
   const el = (tag: string, text: string): HTMLElement => {
     const e = document.createElement(tag);
@@ -102,7 +105,7 @@ export function mountLevel(
   function follow(game: Game | null): void {
     const { sim } = game?.match ?? {};
     const rec = sim && levelNow(sim);
-    const fresh = running !== game || sim?.stage !== shownStage;
+    const fresh = running !== game || sim?.stage !== shownStage || game?.me !== shownSide;
     running = game;
     money.hidden = game === null || sim!.inputs.rules.action;
     if (game === null || sim === undefined) {
@@ -112,14 +115,16 @@ export function mountLevel(
       return;
     }
     const { people, tax: percent, tick } = status(game);
-    tax.textContent = `People ${people} of ${sim.castles[HUMAN]!.wealth.peopleRoom}, tax ${percent}%. `;
+    tax.textContent = `People ${people} of ${sim.castles[game.me]!.wealth.peopleRoom}, tax ${percent}%. `;
     if (fresh) {
       shownStage = sim.stage;
+      shownSide = game.me;
       const side = (slot: number): string => {
         const i = sim.castles.findIndex((c) => c.side === slot);
         return i < 0 ? `side ${slot + 1}` : sideName(game, i);
       };
-      const { win, lose } = rec && sim.inputs.rules.action ? ACTION_GOALS : rec ? describeGoals(rec, side) : { win: [], lose: [] };
+      const { win, lose } = choice?.kind === 'hotseat' ? hotSeatGoals(choice.mode)
+        : rec && sim.inputs.rules.action ? ACTION_GOALS : rec ? describeGoals(rec, side) : { win: [], lose: [] };
       // A tutorial has steps in place of goals (tutorialPage.ts).
       if (choice?.kind === 'tutorial') goals.replaceChildren();
       else goals.replaceChildren(
@@ -127,20 +132,20 @@ export function mountLevel(
           rec && win.length === 0 ? ['Be the only side with a palace.'] : win),
         ...list('You lose if', lose),
       );
-      gifts.replaceChildren(...sim.castles.flatMap((_, i) => (i === HUMAN ? [] : [
+      gifts.replaceChildren(...sim.castles.flatMap((_, i) => (i === game.me ? [] : [
         button(`give${i}`, `Give ${sideName(game, i)} 1000 gold`, () => giveGold(game, i)),
       ])));
       outcome.textContent = '';
     }
     if (rec && choice && isOver(game) && saved !== game) {
       saved = game;
-      outcome.textContent = sim.castles[HUMAN]!.lost ? '' : keepWin(store, choice, tick >> TICK_SHIFT);
-      if (!sim.castles[HUMAN]!.lost) won?.(choice);
+      outcome.textContent = sim.castles[game.me]!.lost ? '' : keepWin(store, choice, tick >> TICK_SHIFT);
+      if (!sim.castles[game.me]!.lost) won?.(choice);
     }
   }
 
   const draw = async (map?: number): Promise<LevelPlan> => planLevel(
-    choice!.kind === 'free' && map !== undefined ? { ...choice!, map } : choice!, source!, Date.now() >>> 0,
+    (choice!.kind === 'free' || choice!.kind === 'hotseat') && map !== undefined ? { ...choice!, map } : choice!, source!, Date.now() >>> 0,
   );
 
   follow(null);
@@ -164,7 +169,7 @@ export function mountLevel(
       if (plan === undefined || id !== levelId(plan.map)) return undefined;
       plan = next ?? plan;
       void draw(plan.map).then((p) => { next = p; });
-      return newLevelGame(terrain, shots, seed, plan);
+      return newLevelGame(terrain, shots, seed, plan, choice?.kind === 'hotseat' ? playerNames(store, choice.players) : undefined);
     },
     follow,
   };

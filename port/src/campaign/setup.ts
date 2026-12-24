@@ -9,6 +9,7 @@ import { START_TAX } from '../sim/economy.js';
 import type { CastleSetup, SimRules } from '../sim/state.js';
 import { isWeapon } from '../sim/tables.js';
 import { allowance, moneyFactor, msvcRand, plateauIndex, plateauWords, thinPlateau, type Mode, type Slot } from './freePlay.js';
+import { hotSeatPlan, hotSeatQuery, parseHotSeat, type HotSeatChoice } from './hotSeat.js';
 import { FREE_CHAPTER, TUTORIAL_CHAPTER } from './goals.js';
 import { NO_PLATEAU, PALACE_BIT, SIDES, parseLevelRecord, type LevelRecord } from './levelRecord.js';
 import { recordName, stageCount, type Mission } from './missions.js';
@@ -19,6 +20,7 @@ export type Choice =
   | { readonly kind: 'mission'; readonly mission: Mission }
   /** Tutorial 1..3 (tutorial.ts). */
   | { readonly kind: 'tutorial'; readonly tutorial: number }
+  | HotSeatChoice
   | {
     readonly kind: 'free'; readonly mode: Mode;
     /** 1..3 computer castles, all of one team. */
@@ -29,6 +31,8 @@ export type Choice =
     readonly map?: number;
     /** The queen the player serves (Wald, Wüste, Eis, Vulkan), undefined for a random one. */
     readonly queen?: number;
+    /** The queen of the first opponent, undefined for a random one. */
+    readonly rivalQueen?: number;
   };
 
 /** The user's own files that a level needs. */
@@ -178,7 +182,7 @@ async function planFree(choice: Extract<Choice, { kind: 'free' }>, source: Level
   const factor = moneyFactor(mode, enemies);
   const per = <T>(f: (side: number) => T): T[] => Array.from({ length: SIDES }, (_, side) => f(side));
   const present = per((side) => slots.includes(side));
-  const queens = per((side) => (side === human && choice.queen !== undefined ? choice.queen : rand() & 3));
+  const queens = per((side) => (side === human ? choice.queen : side === slots[1] ? choice.rivalQueen : undefined) ?? rand() & 3);
   const lists = per((side) => (present[side] ? plateauIndex(mode, rand()) : NO_PLATEAU));
   const kinds = per(() => rand() % 3);
   const gravity = matchGravity(rand());
@@ -222,7 +226,8 @@ async function planFree(choice: Extract<Choice, { kind: 'free' }>, source: Level
 /** Reads the user's files of the chosen level and sets up its match. `seed` decides the draws of the free play. */
 export const planLevel = (choice: Choice, source: LevelSource, seed: number): Promise<LevelPlan> =>
   (choice.kind === 'mission' ? planMission(choice, source)
-    : choice.kind === 'tutorial' ? planTutorial(choice, source) : planFree(choice, source, seed));
+    : choice.kind === 'tutorial' ? planTutorial(choice, source)
+    : choice.kind === 'hotseat' ? hotSeatPlan(choice, (free) => planFree(free, source, seed)) : planFree(choice, source, seed));
 
 // ---- the choice in a link ----
 
@@ -230,6 +235,7 @@ export const planLevel = (choice: Choice, source: LevelSource, seed: number): Pr
 export function choiceQuery(c: Choice): string {
   if (c.kind === 'mission') return `mission=${c.mission.chapter}_${c.mission.level}`;
   if (c.kind === 'tutorial') return `tutorial=${c.tutorial}`;
+  if (c.kind === 'hotseat') return hotSeatQuery(c);
   const q = new URLSearchParams({ mode: String(c.mode), enemies: String(c.enemies), cpu: String(c.cpuLevel) });
   if (c.map !== undefined) q.set('map', String(c.map));
   if (c.queen !== undefined) q.set('queen', String(c.queen));
@@ -243,6 +249,7 @@ export function parseChoice(search: string): Choice | undefined {
   if (mission) return { kind: 'mission', mission: { chapter: Number(mission[1]), level: Number(mission[2]) } };
   const tutorial = /^[1-3]$/.exec(q.get('tutorial') ?? '');
   if (tutorial) return { kind: 'tutorial', tutorial: Number(tutorial[0]) };
+  if (q.has('hotseat')) return parseHotSeat(q);
   const within = (name: string, low: number, high: number): number | undefined => {
     const text = q.get(name) ?? '';
     const n = Number(text);

@@ -101,7 +101,7 @@ export class BattleStage {
   }
 
   /** Shows a match on the loaded level. `mine` is the castle of the person at this page. */
-  start(game: Game, mine = HUMAN): void {
+  start(game: Game, mine = game.me): void {
     if (!this.level) return;
     const { scene, plateaus, models, effects: { recorded } } = this.level;
     const { sim } = game.match;
@@ -119,6 +119,15 @@ export class BattleStage {
     this.lookAtCastle(mine);
   }
 
+  /** The match goes on in front of the other player (HotSeat). */
+  turnTo(side: number): void {
+    if (!this.running) return;
+    this.running = { ...this.running, side };
+    this.controls = new MatchControls(this.running.game, side);
+    this.path = undefined;
+    this.lookAtCastle(side);
+  }
+
   leave(): void {
     this.running = undefined;
     this.controls = undefined;
@@ -128,7 +137,7 @@ export class BattleStage {
   /** Runs `step` for each tick, and follows the match in between. */
   run(ticks: number, step: () => void): void {
     const { running } = this;
-    for (let i = 0; i < ticks; i++) {
+    for (let i = 0; i < ticks && !running?.game.handover; i++) {
       step();
       running?.effects.tick();
     }
@@ -176,7 +185,7 @@ export class BattleStage {
     if (this.path) marks.path(this.path);
     for (const { at, owner, shape } of airTargets(sim)) {
       if (shape !== SHAPE_TRANSPORTER) continue; // a zeppelin has its model
-      marks.disc(toUnits(at), 4, 0.01, owner === HUMAN ? OWN_FLYER : FLYER);
+      marks.disc(toUnits(at), 4, 0.01, owner === running.side ? OWN_FLYER : FLYER);
     }
     this.marks.draw(this.view.camera, marks);
   }

@@ -4,10 +4,11 @@
 
 import { relativeKey } from './assetFolder.js';
 import { TUTORIAL_CHAPTER } from './campaign/goals.js';
-import { HUMAN, type Game } from './play.js';
+import { type Game } from './play.js';
 import { settings } from './settings.js';
 import { VOLUME_STEPS, effectGain } from './sounds.js';
 import { MatchSpeech } from './speechMatch.js';
+import { turnsEnabled } from './turns.js';
 import {
   ACTION_COMMENT_LEVEL, MAX_COMMENT_LEVEL, SpeechGate, readSpeechTables, type SpeechEvent, type SpeechTables,
 } from './speech.js';
@@ -107,12 +108,13 @@ export function mountSpeech(
   });
 
   return {
-    matchStarted(game, side = HUMAN) {
+    matchStarted(game, side = game.me) {
       stop();
       newGate();
       followed = game;
-      // Nobody comments on a tutorial (0x42bcdd); its own hints come through say().
-      if (game.match.chapter === TUTORIAL_CHAPTER) return;
+      // Nobody comments on a HotSeat match (0x42bcc5) or a tutorial (0x42bcdd), whose own hints come through say().
+      const { chapter, level: number } = game.match;
+      if (chapter === TUTORIAL_CHAPTER || turnsEnabled(chapter, number)) return;
       const top = game.match.sim.inputs.rules.action ? ACTION_COMMENT_LEVEL : MAX_COMMENT_LEVEL;
       const match = new MatchSpeech(side, () => Math.floor(Math.random() * 100));
       game.onEvent = (e) => match.event(e, game.match.sim);

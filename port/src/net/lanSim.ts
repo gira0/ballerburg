@@ -115,6 +115,8 @@ export class LanSim implements LockstepSim {
             : { ...freePlayRules(side, true), level: setup.cpuLevel, kind: random.next() % 3 }),
         })),
       }),
+      me: 0,
+      handover: false,
       waiting: new Set(),
       fired: [0, 0],
       lines: [],
