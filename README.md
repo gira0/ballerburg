@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**453 / 527 tasks done (85%)** `██████████████████████████░░░░`
+**466 / 527 tasks done (88%)** `███████████████████████████░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -14,14 +14,14 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
-| P1 Static inventory | `██████████████████░░` | 75/82 |
+| P1 Static inventory | `███████████████████░` | 77/82 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `███████████████████░` | 61/63 |
 | P3 Program structure | `███████████████████░` | 28/29 |
-| P4 Game logic | `█████████████████░░░` | 117/135 |
-| P5 UI & content | `███████████████████░` | 26/27 |
+| P4 Game logic | `██████████████████░░` | 119/135 |
+| P5 UI & content | `████████████████████` | 27/27 |
 | P6 Networking & side programs | `████████████████░░░░` | 18/22 |
-| P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `███████████████░░░░░` | 115/153 |
+| P7 Dynamic verification | `████████████████████` | 11/11 |
+| P8 Port | `████████████████░░░░` | 120/153 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -84,7 +84,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P1.11db` Name owners of 12 open P1.11a rows and 6 empty-stub pairs from P1.11d
 - ✅ `P1.11g` Name the 6 open functions from P1.11b by tracing their callers
 - ✅ `P1.11ga` Find runtime caller of packed-key ctor 0x4d07bd or confirm dead
-- ⬜ `P1.11gb` Trace runtime hits of packed-key ctor 0x4d07bd (local capture)
+- ✅ `P1.11gb` Trace runtime hits of packed-key ctor 0x4d07bd (local capture)
 - ✅ `P1.11h` Identify the 7 open functions 0x4d91fa 0x4d9282 0x4ddaa0 0x4df959 0x4df974 0x4dff89 0x4e009c
 - ✅ `P1.11ha` Name the owner of the release helper 0x4d91fa (39 callers, game and library)
 - ✅ `P1.11hb` Name the 36 EH owner functions behind helper 0x4d91fa by class
@@ -103,7 +103,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P1.14fa` Find callers of FUN_004b770d, FUN_004d07bd and the callback FUN_004b83ad (P1.14f follow-up)
 - 🟥 `P1.14fb` Name the class of the per-thread state object (TLS slot DAT_00538a00, +0x68 virtual) used by FUN_004be5b0 and FUN_004b82f7
 - 🟥 `P1.14fc` Find the writer of the per-thread +0x68 object and its vtable
-- ⬜ `P1.14fca` Runtime watchpoint on the per-thread +0x68 code pointer (writer, local capture)
+- ✅ `P1.14fca` Runtime watchpoint on the per-thread +0x68 code pointer (writer, local capture)
 - ✅ `P1.14g` Explain 0x427e80 and 0x43f220 (per-cell sibling and object-record update)
 - ✅ `P1.14ga` Name the DAT_02398720 flag readers and the 0x40aaf3 caller of 0x43f220
 - ✅ `P1.14gb` Find the enclosing procedure of 0x40aaf3 (object spawn caller of 0x43f220)
@@ -347,14 +347,14 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P4.20` Computer opponent decision logic beyond statistics: planner, target and weapon choice, purchases
 - ✅ `P4.20a` Decode AI build step FUN_0041c6a0 and the candidate order in FUN_0041aaa0
 - ✅ `P4.20b` Name the build-step window score and the AI counters 0x14..0x16 (FUN_0041c6a0, FUN_0041aaa0)
-- ⬜ `P4.20c` Check build placement threshold (-2) and grid penalty at runtime
+- ✅ `P4.20c` Check build placement threshold (-2) and grid penalty at runtime
 - ⬜ `P4.20d` Runtime check of the CPU alarm level 0x237f49a and the doubled blast damage to the palace (local capture)
 - ✅ `P4.21` Spielerverwaltung: create, select and delete player profiles and which record fields they set
 - ✅ `P4.21b` Spielerverwaltung: find the Spieler.dat save path and the delete-confirm trigger (screen 0x20)
 - ✅ `P4.21c` Spielerverwaltung: find the button code and screen that select table group 9 (state 0x20 delete trigger)
 - ✅ `P4.21d` Name the profile screens: screen ids and labels for states 5 and 9, the delete button 0x63
 - ✅ `P4.21e` Profile list: screen id for state 5 (delete list) and label key of row 11 (0x63)
-- ⬜ `P4.21f` Runtime check: delete list drawn on screen 9 and row 11 shows LOESCHEN
+- ✅ `P4.21f` Runtime check: delete list drawn on screen 9 and row 11 shows LOESCHEN
 - ✅ `P4.22` Manual rules still open: damage numbers, wind, object cap 149, gold cap 2000, tax 40 percent
 - ✅ `P4.22a` Map damage hit types, gold cap field and tax constant to manual rules
 - 🟥 `P4.22b` Name weapon ids 39-42, 53-57 and the field +0x174 behind the 2000 clamp
@@ -390,7 +390,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P5.8b` Find writers of E1 start flag (frame -0x28), chapter-end byte 0x2380a1d, and which menu state holds k=236 (record 56, video state 31)
 - ✅ `P5.9` Extras menu: high scores, medals, records and best times: storage and screens
 - ✅ `P5.9a` Extras records follow-up: medal category meanings, high score field labels and name index order, sub-modes 7 and 8
-- ⬜ `P5.9b` Extras labels: capture medal, high score and tab words at runtime
+- ✅ `P5.9b` Extras labels: capture medal, high score and tab words at runtime
 
 </details>
 
@@ -431,9 +431,9 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P7.2` Frida/trace: record physics inputs and outputs
 - ✅ `P7.3` Golden test vectors (terrain per seed, shot trajectories, AI moves)
 - ✅ `P7.3b` Golden vectors for terrain per seed and statistical AI checks (shot vectors exist in tools_src/golden)
-- 🟨 `P7.5` Golden vectors for damage: hit id, cell type and durability before and after at 0x403820 and 0x405670
-- ⬜ `P7.6` Golden vectors for economy: gold, cost id and amounts for purchases and income over a timed match
-- 🟥 `P7.7` Golden vectors for turn order and round end: player index writes at 0x41583a and the loser flags
+- ✅ `P7.5` Golden vectors for damage: hit id, cell type and durability before and after at 0x403820 and 0x405670
+- ✅ `P7.6` Golden vectors for economy: gold, cost id and amounts for purchases and income over a timed match
+- ✅ `P7.7` Golden vectors for turn order and round end: player index writes at 0x41583a and the loser flags
 
 </details>
 
@@ -452,10 +452,10 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.2h` Write chunk models as triangles in mesh_gltf.py (faces from chunk_faces.py) and refresh the selfcheck counts of the four chunk/mesh tools for the current extraction
 - ⬜ `P8.3` Game logic port; accept only when a headless test script passes: exact match for shot trajectories (tools_src/golden/shots.json) and terrain placement per seed (terrain_seeds.json), computer opponent inside the P7.3b statistical bands (ai_stats.json, no shot-by-shot AI check)
 - ✅ `P8.3a` Port: reimplement the shot collision test 0x4019b0 so the port can decide where a shot lands (docs/spec/flight.md)
-- ⬜ `P8.3ab` Port: check the collision walk (0x4019b0) hit ticks and table load against a local runtime capture
+- ✅ `P8.3ab` Port: check the collision walk (0x4019b0) hit ticks and table load against a local runtime capture
 - ✅ `P8.3b` Decode the collision walk gates 0x401a2a-0x40296b (static; hit ticks not needed)
 - ✅ `P8.3ba` Map level source of the collision height table DAT_02398518 and flag byte DAT_02399870 (writers FUN_00412230, FUN_00436330, FUN_0040d413)
-- ⬜ `P8.3bb` Confirm level table source at run time: heights and flags for one level, and Level 08 (local capture)
+- ✅ `P8.3bb` Confirm level table source at run time: heights and flags for one level, and Level 08 (local capture)
 - ✅ `P8.3c` Port: economy cost table from verified building types, with a unit test
 - ✅ `P8.3ca` Economy: name types 14 and 23 and trace income and repair (0x486db0)
 - ✅ `P8.3cb` Find writer of cell type 14/23 and the income mode table (P8.3ca follow-up)
@@ -469,7 +469,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.3e` Port turn order and round end (port/src/turns.ts, headless test)
 - ✅ `P8.3g` Port: terrain placement per seed (scatter FUN_004013f0) in TypeScript, checked against the golden seeds
 - ✅ `P8.3h` Find the value of T[-1] at the k==0 scatter read (malloc'd table, FUN_00401360) to settle seeds 28533 and 41880
-- ⬜ `P8.3ha` Runtime check: read the 4 bytes before the terrain table and column 63 of the table at the k==0 scatter read (seeds 28533, 41880)
+- ✅ `P8.3ha` Runtime check: read the 4 bytes before the terrain table and column 63 of the table at the k==0 scatter read (seeds 28533, 41880)
 - ✅ `P8.3hb` Correct the k == 0 terrain claim: game-checked seeds fit T[-1] = 0
 - ✅ `P8.3i` Read the full area damage table (0x535190) and the starting durability per cell type; check the >1 area rule and the 0x1e half-durability branch
 - ✅ `P8.3ia` Trace the writer that sets a new cell's durability byte (+4) and check it equals FULL_DURABILITY[type]; check the 0x1e branch
@@ -480,7 +480,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.3if` Port the build-up of cell durability over the build time (0x408570, 0x408620)
 - ✅ `P8.3ig` Port the repair over time (order kind 3: 0x406af0, 0x40a0f0, 0x40a180) in place of the instant repair in match.ts
 - ✅ `P8.3j` Check 3-4 side turn order and time-limit unit at runtime (P8.3e open points)
-- ⬜ `P8.3ja` Runtime check: time-limit unit (tick >> 4) and three-side turn order
+- ✅ `P8.3ja` Runtime check: time-limit unit (tick >> 4) and three-side turn order
 - ✅ `P8.3k` Port: match loop tying turns, economy, income, repair, damage and collision (port/src/match.ts, headless test)
 - ⬜ `P8.3ka` Runtime check: per-turn income payment and time-limit tick in one local match (P8.3k glue)
 - ✅ `P8.3l` Port area damage walk (0x405670) and direct hits per weapon in port/src/damage.ts
@@ -507,7 +507,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.3pb` People growth, tax and the start values of each level and mode in the match core (0x414010 tick 1 of 32, level record)
 - ✅ `P8.3pc` Wind in the match core: wind table and base wind for every ball and for the aim of the computer castles
 - ✅ `P8.3pd` Page controls: choose the place of a purchase, repair and tear down single buildings (orders exist in port/src/sim/orders.ts)
-- ⬜ `P8.3pe` Capture one solo match to compare gold, reload and repair ticks with the match core
+- ✅ `P8.3pe` Capture one solo match to compare gold, reload and repair ticks with the match core
 - ✅ `P8.3pf` Research in a match enters the walls again with their new type (0x409610, 0x4097de, 0x409812): faces and heights after Mauerausbau
 - ⬜ `P8.3pg` Hits on flying weapons in the match (class 0 of 0x403820, 0x403f74; faces of types 0x1e and 0x21)
 - ⬜ `P8.3ph` Compare impacts, fires and explosions of the port with one captured match of the running game
