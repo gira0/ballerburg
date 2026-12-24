@@ -45,6 +45,9 @@ What exists:
   once (`notes/P8.5fd-keep-picked-files.md`). `scripts/keep-files-check.cjs` checks it headless.
 - `src/assetIndex.ts`, `src/assetsCli.ts`: run our Python extractors and write `assets.json`, an index
   of the decoded images by archive name. Level file names are shifted by one step (`notes/P2.4e-pln-tre-size-mismatch.md`).
+- `web/sw.js`, `web/app.webmanifest`: the pages can be installed and start without network after one visit (localhost or
+  https; `notes/P8.7c-offline-package.md`, `scripts/offline-check.cjs`). `npm run package` writes `dist/ballerburg-port.zip`
+  with the page, the relay and start commands and no game data; `scripts/package-check.mjs ../extracted` proves that.
 - `server/`, `src/net/` and `web/lan.html`: a network match of 2 to 4 players in lockstep over a relay that also serves
   the page (`docs/spec/network.md`). `node dist/server/main.js` after `npm run build`. `scripts/lan-match-check.mjs`
   checks all levels, `scripts/lan-smoke.cjs <cpr folder> <Ballerburg.exe>` plays a match in two browser tabs.
