@@ -30,6 +30,7 @@ import { counters, digits, ownMapCell, stepWeapon } from './hudModel.js';
 import { castleName, realmPhrase, teamColour } from './hudNames.js';
 import { TextLine, canvasOf, drawField, drawTextBox, stoneWindow, tinted, type Picture, type TextLook } from './hudText.js';
 import { LOG_LINES, fading, type MessageLog } from './messages.js';
+import { RepairWindow, repairAvailable } from './repairWindow.js';
 
 /** What the screen needs from the page. */
 export interface HudHost {
@@ -89,6 +90,7 @@ function place(el: HTMLElement, [x, y]: L.At, w?: number, h?: number): void {
 export class BattleHud {
   screen: Screen = 'castle';
   private window: Window | undefined;
+  private repairWindow!: RepairWindow;
   readonly root: HTMLDivElement;
   private readonly hold = new HoldRepeat({ set: (run, ms) => window.setTimeout(run, ms), clear: (id) => window.clearTimeout(id) });
   private logOpen = false;
@@ -119,6 +121,7 @@ export class BattleHud {
   show(screen: Screen): void {
     this.screen = screen;
     this.sure = false;
+    this.repairWindow.close();
     if (screen !== 'buildings' && screen !== 'weapons') this.host.controls()?.stopPlacing();
     this.host.redraw();
   }
@@ -211,6 +214,8 @@ export class BattleHud {
     this.buildBottom();
     this.buildPanels();
     this.buildWindows();
+    this.repairWindow = new RepairWindow(this.root, this.art, (result, done) => this.host.answer(result, done));
+    this.paint.push(() => this.repairWindow.refresh(this.host.game()!));
   }
 
   private buildTop(): void {
@@ -393,8 +398,10 @@ export class BattleHud {
     this.paint.push(() => {
       const listing = this.screen === 'buildings' || this.screen === 'weapons';
       const target = this.target();
-      tear.el.hidden = repair.el.hidden = listing;
-      back.el.hidden = !listing;
+      // The repair window has the castle view's bar with only the way back.
+      const { open } = this.repairWindow;
+      tear.el.hidden = repair.el.hidden = listing || open;
+      back.el.hidden = !listing && !open;
       turn.el.hidden = !this.host.controls()?.placing;
       reset.el.hidden = view.el.hidden = this.screen !== 'weapon';
       tear.el.disabled = !target;
@@ -603,8 +610,7 @@ export class BattleHud {
       mission: { press: () => this.open('mission'), on: () => this.host.goal() !== '' },
       magic: { press: () => this.host.magic()?.(), on: () => this.host.magic() !== undefined },
       research: { press: () => this.host.research()?.(), on: () => this.host.research() !== undefined },
-      // The order for its settings exists (play.ts setAutoRepair), the window that changes them does not.
-      autorepair: { press: () => undefined, on: () => false },
+      autorepair: { press: () => this.openRepair(), on: () => repairAvailable(this.host.game()!, this.me) },
       weapons: { press: () => this.show('weapons'), on: () => true },
       buildings: { press: () => this.show('buildings'), on: () => true },
       weaponView: { press: () => this.weaponView(), on: () => weaponsOf(this.host.game()!).length > 0 },
@@ -736,7 +742,7 @@ export class BattleHud {
         } else {
           heading(this.art.word(160, 'Optionen'));
           order('restart', 'Neu starten', () => { this.window = undefined; this.host.restart(); });
-          order('panel', 'Einfache Ansicht', () => this.host.usePanel());
+          order('panel', 'Einfache Ansicht', () => { this.window = undefined; this.host.usePanel(); });
         }
       }
       order('close', this.art.word(L.PHRASES.back, 'Zurück'), () => { this.window = undefined; this.host.redraw(); }, height - 42);
@@ -827,7 +833,16 @@ export class BattleHud {
     if (aim) this.host.setAim(aim);
   }
 
+  /** Over the castle view, like the game's screen 7. */
+  private openRepair(): void {
+    this.window = undefined;
+    this.show('castle');
+    this.repairWindow.show(this.host.game()!, this.me);
+    this.host.redraw();
+  }
+
   private open(window_: Window): void {
+    this.repairWindow.close();
     this.window = this.window === window_ ? undefined : window_;
     this.host.redraw();
   }

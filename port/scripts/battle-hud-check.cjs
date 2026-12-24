@@ -111,16 +111,64 @@ async function main() {
   assert(strange.length === 0, `own map colours ${JSON.stringify(strange)}`);
   assert((await inks(hud('ownMap'))).some((ink) => ink.colour === tables.building[255]), 'no sound building on the own map');
 
+  // The automatic repair window (P8.3t): the panel button, one priority, the gold reserve, the way back.
+  async function repairWindow() {
+    const state = () => page.evaluate(async () => {
+      const { count } = await import('../src/sim/state.js');
+      const c = window.ballerburgPlay.game().match.sim.castles[0];
+      return { masons: count(c, 20), priority: c.autoRepair.priority, keep: c.autoRepair.keep };
+    });
+    if ((await state()).masons === 0) {
+      assert(await page.isDisabled(hud('autorepair')), 'auto repair without a Steinmetz');
+      await page.evaluate(async () => {
+        const { buy } = await import('../src/play.js');
+        const game = window.ballerburgPlay.game();
+        game.match.sim.castles[0].wealth.gold += 5000;
+        const result = buy(game, 20);
+        if (!result.ok) throw new Error(`no Steinmetz: ${result.reason}`);
+      });
+      for (let i = 0; i < 200 && (await state()).masons === 0; i++) await run(20);
+    }
+    await run(1);
+    await panel('autorepair');
+    assert(await page.isVisible(hud('repairWindow')), 'no repair window');
+    assert(await page.isVisible(hud('back')) && await page.isHidden(hud('repair')), 'bar of the repair window');
+    await page.mouse.move(400, 300);
+    await snap('autorepair');
+    const before = await state();
+    await page.click(hud('repairUp4'));
+    await page.click(hud('reserveDown'));
+    await run(2);
+    const after = await state();
+    assert(after.keep === before.keep - 1, `gold reserve ${before.keep} then ${after.keep}`);
+    assert((after.priority[2] & 3) === 2, `weapons priority ${after.priority}`);
+    await page.click(hud('back'));
+    assert(await page.isHidden(hud('repairWindow')), 'back does not close the repair window');
+    // The same in the plain panel.
+    await panel('options');
+    await page.click(hud('panel'));
+    await page.click('#autoRepairBtn');
+    await page.click('[data-repair="row1+"]');
+    await page.click('[data-repair="gold+"]');
+    await run(2);
+    const plain = await state();
+    assert((plain.priority[0] & 3) === 2 && plain.keep === before.keep, `plain form ${JSON.stringify(plain)}`);
+    await snap('autorepair-plain');
+    await page.click('#autoRepairBtn');
+    assert(await page.isHidden('#autoRepair'), 'the form does not close');
+    await page.click('#hudBtn');
+  }
+
   // Tax arrows.
   const { tax } = await me();
   await page.click(hud('taxUp'));
   await run(2);
   assert((await me()).tax === tax + 5, `tax ${(await me()).tax} after one step up from ${tax}`);
 
-  // The right panel has the game's ten words, and auto repair is off.
+  // The right panel has the game's ten words; auto repair needs a finished Steinmetz.
   const words = await page.$$eval('.gamehud .right button', (all) => all.map((b) => b.textContent));
   assert(words.length === 10 && words.every(Boolean), `panel words ${words}`);
-  assert(await page.isDisabled(hud('autorepair')), 'auto repair is off');
+  await repairWindow();
 
   // Weapon view: the counters follow the arrows, fire shoots.
   await panel('weaponView');
@@ -242,7 +290,7 @@ async function main() {
   assert(await page.isHidden('#gameHud'), 'game screen on a small window');
 
   assert(errors.length === 0, `page errors: ${errors.join('; ')}`);
-  console.log('battle screen: texts, compass, colours, gauges, message log, countdown, windows, tax, panel words, weapon view, map aim, fire, build list, tear down, support, plain panel: ok');
+  console.log('battle screen: texts, compass, colours, gauges, message log, countdown, windows, tax, panel words, auto repair, weapon view, map aim, fire, build list, tear down, support, plain panel: ok');
   await browser.close();
   server.close();
 }
