@@ -107,7 +107,9 @@ const viewOf = (sim: Sim): TargetWorld => ({
   weaponsDecide: sim.inputs.rules.action,
   rand: () => sim.rng.next(),
 });
-const rulesOf = (sim: Sim, castle: SimCastle): CastleRules & TargetRules => ({ ...castle.rules, action: sim.inputs.rules.action });
+const rulesOf = (sim: Sim, castle: SimCastle): CastleRules & TargetRules => ({
+  ...castle.rules, action: sim.inputs.rules.action, spellMinutes: sim.truce,
+});
 
 // ---- gold ----
 

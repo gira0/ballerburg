@@ -22,6 +22,7 @@ import {
 } from './state.js';
 import { BALL_DELAY, ELEVATION_RANGE, RELOAD, SHOT_COST, SHOT_GOLD_SHARE, WEAPON_COST, isWeapon, of } from './tables.js';
 import { countShot } from './tally.js';
+import { endTruce, tooEarlyToFire } from './truce.js';
 
 export type Order =
   /** A building or weapon with its grid corner at (b, c). */
@@ -229,6 +230,7 @@ export function fireRefusal(sim: Sim, owner: number, slot: number): Refusal | un
   if (w.power === 0) return 'power';
   if (blockedByRain(sim.magic.weather, w.type)) return 'rain';
   if (!isAimed(w)) return 'turning';
+  if (tooEarlyToFire(sim, owner)) return 'too early';
   const { gold } = castle.wealth;
   const limit = isComputer(castle) ? Math.trunc((gold * SHOT_GOLD_SHARE[castle.kind]!) / 100) : gold;
   return shotCost(sim, castle, w.type) > limit ? 'gold' : undefined;
@@ -252,6 +254,7 @@ function fire(sim: Sim, owner: number, slot: number): Refusal | undefined {
     wealth.gold -= cost;
   }
   countShot(sim, owner, w.type, wealth.usesPots ? 4 * (cost >> 2) : cost);
+  endTruce(sim);
   w.state = WEAPON_STATE.firing;
   w.countdown = 0;
   const start = sim.clock + 1;
