@@ -61,6 +61,19 @@
   body.three.touch #stage { height: calc(100dvh - var(--touch-height, 0px)); min-height: 0; margin: 0 -0.75rem; }
   body.three.touch #views button { min-height: 44px; }
   @media (orientation: landscape) and (max-height: 500px) { body.three.touch #stage { height: 100dvh; margin: 0; } }
+  /* Magic and research (P8.3rd, P8.3qg): below the match panel, or over the picture in 3D and on touch screens. */
+  .menu { max-width: 26rem; }
+  .menu .head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+  .menu > div { margin: 0.3rem 0; }
+  .menu .rows { display: flex; flex-direction: column; gap: 0.3rem; }
+  .menu .rows button { text-align: left; margin: 0; }
+  .menu .rows button:disabled { opacity: 1; color: #a9adb5; background: #30343c; border: 1px solid #4a4e57; }
+  body.three .menu, body.touch .menu { position: fixed; right: 0.5rem; bottom: 0.5rem; z-index: 2; margin: 0; width: min(20rem, calc(100vw - 1rem));
+    box-sizing: border-box; max-height: calc(100dvh - 1rem); overflow-y: auto; }
+  body.three:not(.touch) .menu { right: 2rem; bottom: 11.5rem; max-height: calc(100dvh - 12rem); }
+  body.touch .menu { bottom: calc(var(--touch-height, 0px) + 0.5rem); max-height: calc(100dvh - var(--touch-height, 0px) - 1rem); }
+  body.touch .menu button, body.touch .menu select { min-height: 44px; font-size: 1rem; touch-action: manipulation; }
+  @media (orientation: landscape) and (max-height: 500px) { body.touch .menu { right: 19.5rem; bottom: 0.5rem; width: 18rem; max-height: calc(100dvh - 1rem); } }
   body.touch .key { display: none; }
   body.touch #fire { background: #b3261e; color: #fff; border: 1px solid #e0524c; border-radius: 4px; }
 </style>
@@ -107,9 +120,11 @@ Files are read here in your browser and never uploaded.<br>
   <button id="confirmBtn">Build here</button> <button id="cancelBtn">Done<span class="key"> (Esc)</span></button></div>
   <div id="chosenRow" hidden><span id="chosenText"></span> <button id="repairBtn">Repair</button>
   <button id="tearBtn">Tear down</button></div>
+  <div><button id="magicBtn" aria-controls="magic" hidden>Magic</button> <button id="researchBtn" aria-controls="research" hidden>Research</button></div>
 </div>
 <div class="panel" id="chosenLevel" hidden></div>
-<div class="panel" id="magic" hidden></div>
+<div class="panel menu" id="magic" hidden></div>
+<div class="panel menu" id="research" hidden></div>
 <div class="panel" id="sound"></div>
 <div id="log"></div>
 <h2>How to play</h2>
@@ -122,6 +137,8 @@ one of your buildings to repair it or tear it down; damaged ones have a yellow o
 Choose place: green ground is free. With the mouse a click builds; on a touch screen tap the place, then Build here.
 Drag to turn the view, use the right button or two fingers to move it, the wheel or two fingers to zoom. A click on the small
 map goes there.</p>
+<p>Magic: with a Magierturm your magician can learn new spells and cast those it knows. The game draws which spell it learns.
+Research: a Universalgenie makes weapons and walls better, one research at a time. Cancelling gives half the price back.</p>
 <p>Keys: &larr; &rarr; heading, &uarr; &darr; elevation, <code>[</code> <code>]</code> power, Space or Enter fires.
 Without the 3D picture, move the mouse over the map to aim and click to fire, or drag a finger on the map to aim, hold the
 buttons to adjust, then tap Fire.</p>
@@ -159,8 +176,9 @@ buttons to adjust, then tap Fire.</p>
   import { mountLevel } from '../src/campaign/page.js';
   import { GameFiles } from '../src/render/gameFiles.js';
   import { BattleStage } from '../src/ui/battleStage.js';
-  import { mountMagic } from '../src/ui/magicMenu.js';
+  import { effectsText, paintMagic } from '../src/ui/magicMenu.js';
   import { buyMenu } from '../src/ui/matchControls.js';
+  import { mountMenus } from '../src/ui/matchMenus.js';
   import { mountGestures } from '../src/ui/viewGestures.js';
 
   const status = document.getElementById('status');
@@ -197,6 +215,10 @@ buttons to adjust, then tap Fire.</p>
   const gameFiles = new GameFiles(); // the 3D picture's files, from all three inputs
   let stage = null; // the 3D picture (battleStage.ts), null until its files are there
   const three = () => document.body.classList.contains('three');
+
+  // Magic and research (P8.3rd, P8.3qg)
+  const menus = mountMenus({ magic: $('magic'), research: $('research'), magicButton: $('magicBtn'), researchButton: $('researchBtn') },
+    { game: () => game, answer });
 
   const paint = (cells, colour) => {
     ctx.fillStyle = colour;
@@ -248,6 +270,7 @@ buttons to adjust, then tap Fire.</p>
     const weapon = game.match.sim.castles[HUMAN].weapons[slot()];
     const below = weapon && cellsOf(game, HUMAN).find((c) => c.b === weapon.b && c.c === weapon.c);
     if (below) square(below.x, below.z, below.size, '#ffd21f');
+    paintMagic(ctx, game);
     const { actions, clock: now } = game.match.sim;
     for (const a of actions) if (isBall(a) && a.start < now) square(a.ball.pos[0] - 256, a.ball.pos[2] - 256, 512, '#fff');
   }
@@ -262,6 +285,17 @@ buttons to adjust, then tap Fire.</p>
     weaponSelect.replaceChildren(...list.map((w) => new Option(w.name, w.slot)));
     if (list.some((w) => String(w.slot) === before)) weaponSelect.value = before;
     else chooseWeapon();
+  }
+
+  /** The buy menu follows the research. */
+  function listBuys() {
+    const list = buyMenu(game ?? undefined);
+    const key = list.map((b) => b.type).join();
+    if (buySelect.dataset.key === key) return;
+    const before = buySelect.value;
+    buySelect.dataset.key = key;
+    buySelect.replaceChildren(...list.map((b) => new Option(`${b.name}, ${b.cost} gold`, b.type)));
+    if (list.some((b) => String(b.type) === before)) buySelect.value = before;
   }
 
   /** The aim goes on from where the chosen weapon points. */
@@ -292,10 +326,11 @@ buttons to adjust, then tap Fire.</p>
     const each = (values) => s.names.map((name, i) => `${i === HUMAN ? 'you' : name} ${values[i]}`).join(', ');
     $('hud').textContent = s
       ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}. Gold ${s.cash}. ${playing ? `${weaponText(weapon)} ` : ''}`
-        + `Palace: ${each(s.palaceHp)}. Buildings: ${each(s.cellsAlive)}. Weapons: ${each(s.weapons)}. Shots: ${each(s.fired)}.`
+        + `Palace: ${each(s.palaceHp)}. Buildings: ${each(s.cellsAlive)}. Weapons: ${each(s.weapons)}. Shots: ${each(s.fired)}. ${effectsText(game)}`
       : '';
     $('result').textContent = s?.result ?? '';
     chosenLevel.follow(game);
+    menus.refresh();
   }
 
   /** The rows for a purchase that waits for its place, and for the chosen building. */
@@ -348,7 +383,8 @@ buttons to adjust, then tap Fire.</p>
     const seed = Date.now() >>> 0;
     const planned = chosenLevel.start(terrain, tables, seed, levelSelect.value, wind);
     game = planned ?? newGame(terrain, tables, seed, castles ?? anchors, wind);
-    buySelect.replaceChildren(...buyMenu(game).map((b) => new Option(`${b.name}, ${b.cost} gold`, b.type)));
+    listBuys();
+    menus.close();
     clock = performance.now();
     sounds.matchStarted(game, number);
     const hear = game.onShot;
@@ -378,6 +414,7 @@ buttons to adjust, then tap Fire.</p>
     else tickGame(game, ticks);
     logLines(freshEvents(game));
     listWeapons();
+    listBuys();
     if (isOver(game)) {
       sounds.matchOver();
       status.textContent = `Round over. ${matchStatus(game).result}`;
@@ -545,7 +582,6 @@ buttons to adjust, then tap Fire.</p>
     answer(stage.controls.tearDown(), 'Torn down.');
     askTear(false);
   });
-  mountMagic($('magic'), undefined); // the orders exist (sim/magic.ts); the menu for them is P8.3rd
 
   const CAMERA_KEYS = {
     q: (c) => c.turn(-0.1, 0), e: (c) => c.turn(0.1, 0), w: (c) => c.pan(0, 0.05), s: (c) => c.pan(0, -0.05),
@@ -661,7 +697,7 @@ buttons to adjust, then tap Fire.</p>
     await loadThree();
   });
 
-  for (const b of buyMenu()) buySelect.add(new Option(`${b.name}, ${b.cost} gold`, b.type));
+  listBuys();
   weaponSelect.addEventListener('change', () => { chooseWeapon(); draw(); });
   $('start').addEventListener('click', startMatch);
   $('restart').addEventListener('click', startMatch);

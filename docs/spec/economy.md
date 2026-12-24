@@ -42,6 +42,8 @@
   research bit 0x2 is set (0x40868a). One tick after completion the standing walls and towers change too, and gain the
   difference in durability; other research ids do the same for weapons (0x4074b0, 0x409610,
   [P8.3qa](../../notes/P8.3qa-cpu-in-match.md), which corrects [P4.14a](../../notes/P4.14a-wall-aim-counters.md)).
+- Cancelling a research gives half its price back one tick later (0x409f60). Some rows of the research menu need another research
+  first ([P8.3rd](../../notes/P8.3rd-magic-and-research-menus.md)).
 - Weapon cap: placement is refused when cap (0x237f497) <= WEAPON_ADDED (0x237f496) + WEAPON_REMOVED
   (0x237f495); both counters are per player, stride 0x160c ([P4.14a](../../notes/P4.14a-wall-aim-counters.md)).
 - Placing a weapon (ids 0x22 to 0x35) does not change the people counter (0x237f4a8). The code subtracts a per-type

@@ -21,6 +21,7 @@ What exists:
   plays one to a palace removal headless, given your own `extracted_out/port/cpr` and `Ballerburg.exe`.
 - `src/render/matchScene.ts`, `src/ui/`: the same match in 3D, once you also choose the installed game's `Graphics` folder
   (`notes/P8.4fa-3d-match.md`). `scripts/match3d-check.cjs` plays one headless with mouse and touch.
+  `scripts/menus-check.cjs` does the same for the magic and research menus (`notes/P8.3rd-magic-and-research-menus.md`).
 - `src/castleLayout.ts`: the game's own castles in that match, from `castle_layouts.json`, which `npm run assets` writes
   (`notes/P8.5ef-real-castle-layouts.md`). Without the file the match uses placeholder castles.
 - `src/sounds.ts`, `src/soundPlayer.ts`: effects and music of the match, from your own cpr folder, `Ballerburg.exe` and the disc's
