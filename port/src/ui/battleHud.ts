@@ -55,6 +55,8 @@ export interface HudHost {
   news(): string;
   restart(): void;
   usePanel(): void;
+  /** Puts the talking head into the compass (P8.4j). */
+  head?(compass: HTMLElement, disc: string): void;
 }
 
 export type Screen = 'castle' | 'weapon' | 'buildings' | 'weapons';
@@ -214,6 +216,7 @@ export class BattleHud {
   private buildCompass(): void {
     const side = this.group('compass');
     this.picture(side, L.COMPASS.disc);
+    this.host.head?.(side, this.art.sheets.compass.url);
     const markers = new Map<number, HTMLDivElement>();
     const arrow = box(side, 'wind');
     this.picture(side, L.COMPASS.windBox);
