@@ -219,6 +219,14 @@ function stepsOf(castle: SimCastle, w: SimWeapon, aim: Aim): { heading: number; 
   };
 }
 
+/** Heading (1/4096 turns) and elevation steps a weapon will turn to for the page's aim. */
+export function weaponSteps(g: Game, slot: number, aim: Aim, side = HUMAN): { heading: number; elevation: number } | undefined {
+  const castle = castleOf(g, side), w = castle.weapons[slot];
+  if (!w || w.flight) return undefined;
+  const { heading, elevation } = stepsOf(castle, w, aim);
+  return { heading: stepHeading(heading, castle.start.type), elevation };
+}
+
 /** Aim that a weapon really takes for the page's aim: whole steps, elevation within its limits. */
 export function weaponAim(g: Game, slot: number, aim: Aim, side = HUMAN): Aim {
   const castle = castleOf(g, side);

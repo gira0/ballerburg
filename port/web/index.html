@@ -105,6 +105,7 @@
   body.hud #stage { height: 100dvh; margin: 0; overflow: hidden; }
   body.hud #view, body.hud #news, body.hud .panel:not(.menu):not(#sound):not(#chosenLevel):not(#score), body.hud #hud, body.hud #readout { display: none; }
   body.hud #views { right: auto; max-width: 18rem; }
+  body.hud #weaponLook, body.hud #hitLook { display: none; }
   body.hud .menu { bottom: 16rem; max-height: calc(100dvh - 18rem); right: 15rem; }
   .gamehud { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; z-index: 1; user-select: none; -webkit-user-select: none;
     font: 600 15px system-ui, sans-serif; color: #ffeb9b; text-shadow: 1px 1px 0 #000, 0 0 3px #000; }
@@ -176,6 +177,9 @@ Files are read here in your browser and never uploaded.<br>
   <div id="views">
     <button data-look="0">My castle</button>
     <button data-look="1">Enemy</button>
+    <button id="weaponLook">Weapon</button>
+    <button id="hitLook" title="Hold to see where the last shot of this weapon came down">Last hit</button>
+    <button id="mapLook">Map</button>
     <button id="toTop">Menu</button>
     <button id="hudBtn">Game screen</button>
   </div>
@@ -337,7 +341,7 @@ buttons to adjust, then tap Fire.</p>
 
   // Magic and research (P8.3rd, P8.3qg)
   const menus = mountMenus({ magic: $('magic'), research: $('research'), magicButton: $('magicBtn'), researchButton: $('researchBtn') },
-    { game: () => game, answer });
+    { game: () => game, answer, aimMagic: (rival) => (rival === undefined ? stage?.views?.back() : stage?.views?.tower(rival)) });
 
   const paint = (cells, colour) => {
     ctx.fillStyle = colour;
@@ -382,7 +386,10 @@ buttons to adjust, then tap Fire.</p>
     if (ready()) {
       const path = game ? preview(game, HUMAN, slot(), aim) : flight(tables, terrain, aim);
       if (path) paint(path.cells, 'rgba(255, 255, 255, 0.45)');
-      if (stage) stage.path = game && chosen() && !isOver(game) ? path?.track : undefined;
+      if (stage) {
+        stage.path = game && chosen() && !isOver(game) ? path?.track : undefined;
+        stage.aiming = game && { slot: slot(), aim };
+      }
     }
     if (fired) paint(fired.cells, 'rgba(255, 80, 80, 0.7)');
     if (game) paintMatch();
@@ -563,6 +570,14 @@ buttons to adjust, then tap Fire.</p>
     redraw: () => draw(),
     lookAtCastle: (side) => stage?.lookAtCastle(side),
     lookAt: (x, z) => stage?.camera?.lookAt(x / WORLD_PER_UNIT, z / WORLD_PER_UNIT),
+    lookAtWeapon: () => stage?.views?.weapon(slot()),
+    hasHit: () => stage?.hitOf(slot()) !== undefined,
+    showHit: (on) => stage?.showHit(slot(), on),
+    wideView: () => stage?.views?.wide ?? false,
+    switchWide() {
+      if (stage?.views) stage.views.wide = !stage.views.wide;
+      draw();
+    },
     yaw: () => stage?.camera?.yaw ?? 0,
     lastImpact: () => (fired ? cellToWorld(...fired.cells.at(-1)) : undefined),
     magic: () => menuOpener('magicBtn'),
@@ -589,8 +604,19 @@ buttons to adjust, then tap Fire.</p>
     }
     hud ??= new BattleHud($('stage'), hudArt, hudHost);
     hud.root.hidden = false;
+    followHud();
     hud.resize($('stage').clientWidth, $('stage').clientHeight);
     hud.refresh();
+  }
+
+  let hudView = 'castle';
+  /** The battle screen has a view of its own for the chosen weapon and one for everything else. */
+  function followHud() {
+    const wanted = hud.screen === 'weapon' ? `weapon ${slot()}` : 'castle';
+    if (wanted === hudView || !stage?.views) return;
+    hudView = wanted;
+    if (hud.screen === 'weapon') stage.views.weapon(slot());
+    else stage.views.castle(HUMAN);
   }
 
   async function loadHud(number) {
@@ -652,9 +678,9 @@ buttons to adjust, then tap Fire.</p>
     ]);
     status.textContent = `Match on ${levelSelect.value}. Choose a weapon, aim, and fire.`;
     if (three()) stage.start(game);
+    hudView = 'castle';
+    if (hud) hud.screen = 'castle';
     tutorial.start(game);
-    // The first tutorial asks the player to find the enemy.
-    if (three() && tutorial.state()?.tutorial === 1) stage.camera.turn(Math.PI / 2, 0);
     delete weaponSelect.dataset.key;
     listWeapons();
     draw();
@@ -847,7 +873,7 @@ buttons to adjust, then tap Fire.</p>
   }
 
   mountGestures($('battle'), {
-    camera: () => stage?.camera,
+    views: () => stage?.views,
     tap: tapBattle,
     hover(at) {
       if (stage?.controls?.placing) stage.controls.point(at && stage.pickAt(...at)?.at);
@@ -860,6 +886,23 @@ buttons to adjust, then tap Fire.</p>
       tutorial.did(look === HUMAN ? 'castle' : 'hit view');
     });
   }
+  $('weaponLook').addEventListener('click', () => {
+    if (stage?.views?.name === 'weapon' && zeppelin()) stage.views.wide = !stage.views.wide;
+    else stage?.views?.weapon(slot());
+    tutorial.did('weapon view');
+  });
+  $('hitLook').addEventListener('pointerdown', () => {
+    stage?.showHit(slot(), true);
+    tutorial.did('hit view');
+  });
+  for (const end of ['pointerup', 'pointerleave', 'pointercancel']) $('hitLook').addEventListener(end, () => stage?.showHit(slot(), false));
+  $('hitLook').addEventListener('click', (event) => {
+    if (event.detail === 0) stage?.showHit(slot(), stage.views?.name !== 'impact'); // from the keyboard: on and off
+  });
+  $('mapLook').addEventListener('click', () => {
+    stage?.views?.free();
+    stage?.camera?.lookAt(0, 0, 1500);
+  });
   buySelect.addEventListener('change', draw);
   $('flyBtn').addEventListener('click', () => { if (zeppelin()) steer(zeppelin().moving ? 'down' : 'up'); });
   $('toTop').addEventListener('click', () => window.scrollTo(0, 0));
@@ -929,10 +972,10 @@ buttons to adjust, then tap Fire.</p>
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const action = actionFor(settings.current.keys, event.key); // the keys of the options (P8.5i)
     if (three()) {
-      const move = CAMERA_MOVES[action];
+      const move = CAMERA_MOVES[action], mover = stage.views ?? stage.camera;
       if (event.key === 'Escape') stopPlacing();
       else if (action === 'turnPiece') stage.controls?.turnPlacing();
-      else if (move && stage.camera && !event.target.closest('select, input')) move(stage.camera);
+      else if (move && mover && !event.target.closest('select, input')) move(mover);
     }
     if (action === 'fire') {
       if (event.target.closest('.panel button, select, input')) return; // the keyboard works the panel
@@ -1035,7 +1078,10 @@ buttons to adjust, then tap Fire.</p>
     // The 3D picture for scripts/match3d-check.cjs: frames on demand instead of the page's own.
     stage: () => stage,
     game: () => game,
-    hold() { live = false; },
+    hold() {
+      live = false;
+      if (stage) stage.still = true;
+    },
     sounds,
     tutorial,
     log: () => [...$('log').children].map((d) => d.textContent),
