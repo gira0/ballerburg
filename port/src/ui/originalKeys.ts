@@ -22,7 +22,7 @@ export interface KeyPage {
   /** The battle screen, when it is shown. */
   screen(): 'castle' | 'weapon' | 'buildings' | 'weapons' | undefined;
   /** Presses a button of the battle screen's right panel; false when there is none or it is off. */
-  panel(id: PanelId): boolean;
+  panel(id: PanelId | 'log'): boolean;
   /** Closes what lies over the match or is chosen; false when there was nothing. */
   close(): boolean;
   /** Weapons in the order of the game's list. */
@@ -204,6 +204,9 @@ export function handleKey(event: KeyboardEvent, page: KeyPage): void {
       break;
     case 'repair':
       page.repair();
+      break;
+    case 'messages':
+      page.panel('log'); // the plain page always shows its log
       break;
     case 'autoRepair':
       // The key is kept from the browser either way, which would reload the page on F5.
