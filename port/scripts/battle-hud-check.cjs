@@ -1,5 +1,6 @@
-// Headless check of the game's battle screen on the match page (P8.4fh): presses its buttons with the mouse on one level
-// and checks what each one does to the match.
+// Headless check of the game's battle screen on the match page (P8.4fh, P8.4fi): presses its buttons with the mouse on
+// one level and checks what each one does to the match, and that texts, frames, message log, countdown, compass, maps and
+// gauges are drawn with the fonts, pictures and colours of the game folder.
 // Usage (after `npm run build`):
 //   node scripts/battle-hud-check.cjs <cpr folder> <Graphics folder> <Ballerburg.exe> [folder for pictures]
 // The pictures show game art: they are only written when a folder is given; never commit or share them.
@@ -17,6 +18,12 @@ if (!exe) {
 const dist = path.resolve(__dirname, '..', 'dist');
 const types = { '.html': 'text/html', '.js': 'text/javascript' };
 const assert = (ok, message) => { if (!ok) throw new Error(message); };
+
+/** Images/Special/Gradients.raw of the converted archive. */
+function gradients() {
+  const { entries } = JSON.parse(fs.readFileSync(path.join(cpr, 'manifest.json'), 'utf8'));
+  return fs.readFileSync(path.join(cpr, entries.find((e) => e.names?.some((n) => /Gradients\.raw$/i.test(n))).file));
+}
 
 const server = http.createServer((req, res) => {
   const file = path.join(dist, decodeURIComponent(new URL(req.url, 'http://x').pathname));
@@ -61,8 +68,48 @@ async function main() {
     await page.waitForTimeout(500);
     await page.click(hud(id));
   };
+  /** Colours of a drawn canvas with their share, the most frequent first. */
+  const inks = (selector) => page.$eval(selector, (canvas) => {
+    const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+    const seen = new Map();
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 200) continue;
+      const key = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
+      seen.set(key, (seen.get(key) ?? 0) + 1);
+    }
+    return [...seen].sort((a, b) => b[1] - a[1]).map(([colour, n]) => ({ colour, n }));
+  });
+  const drawn = async (selector) => (await inks(selector)).reduce((n, ink) => n + ink.n, 0);
   await run(1);
   await snap('castle');
+
+  // Every text is a picture in the game's fonts, with the widths of the font file and the words as fallback content.
+  const texts = await page.$$eval('.gamehud canvas.line:not(.over)', (all) => all.filter((c) => c.textContent).map((c) => ({
+    text: c.textContent, width: c.width, inked: c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v) => v > 0),
+  })));
+  assert(texts.length > 15 && texts.every((t) => t.inked && t.width > 5), `texts ${JSON.stringify(texts)}`);
+  const plain = await page.$$eval('.gamehud *:not(canvas)', (all) => all.flatMap((el) =>
+    [...el.childNodes].filter((n) => n.nodeType === 3 && n.data.trim()).map((n) => n.data)));
+  assert(plain.length === 0, `texts in the browser's font: ${plain}`);
+  const own = await me();
+  assert(texts.some((t) => t.text === `${own.gold} (${own.tax}%)`), `top bar: ${texts.slice(0, 3).map((t) => t.text)}`);
+
+  // Compass: castles, wind and the four letters turn with the camera.
+  assert((await page.textContent(hud('compass'))).split(' ').length === 4, 'four letters');
+  const before = await page.$eval(hud('compass'), (c) => c.toDataURL());
+  await page.evaluate(() => { window.ballerburgPlay.stage().camera.turn(0.6, 0); window.ballerburgPlay.run(1); });
+  assert(before !== await page.$eval(hud('compass'), (c) => c.toDataURL()), 'the compass does not turn');
+  await page.evaluate(() => { window.ballerburgPlay.stage().camera.turn(-0.6, 0); window.ballerburgPlay.run(1); });
+
+  // Maps and gauges take their colours from the game's table.
+  const tables = await page.evaluate(async ({ bytes }) => {
+    const { colourTables } = await import('../src/ui/hudMaps.js');
+    return colourTables(new Uint8Array(bytes));
+  }, { bytes: [...gradients()] });
+  const allowed = new Set([0, 0x404040, 0xf00000, ...tables.building, ...tables.weapon]);
+  const strange = (await inks(hud('ownMap'))).filter((ink) => !allowed.has(ink.colour));
+  assert(strange.length === 0, `own map colours ${JSON.stringify(strange)}`);
+  assert((await inks(hud('ownMap'))).some((ink) => ink.colour === tables.building[255]), 'no sound building on the own map');
 
   // Tax arrows.
   const { tax } = await me();
@@ -84,13 +131,29 @@ async function main() {
     const slot = Number(document.getElementById('weapon').value);
     return { ...read(play.aim(), c.weapons[slot].type, c.start.type), aim: play.aim() };
   });
-  const before = await counters();
+  const start = await counters();
   for (let i = 0; i < 2; i++) await page.click(hud('left'));
   const turned = await counters();
-  assert(turned.aim.heading !== before.aim.heading, 'left arrow did not turn');
+  assert(turned.aim.heading !== start.aim.heading, 'left arrow did not turn');
   await page.click(hud('down'));
   assert((await counters()).value === turned.value - 1, `down arrow: ${turned.value} then ${(await counters()).value}`);
   await snap('weapon');
+  assert(await drawn(hud('leftGauge')) > 1000 && await drawn(hud('rightGauge')) > 1000, 'gauges are empty');
+  assert(/ Gold$/.test(await page.$eval(hud('leftGauge'), (c) => c.parentElement.textContent)), 'the price of a shot');
+
+  // The second map shows the castle that the weapon points at, and no other.
+  const point = (away) => page.evaluate(async (turn) => {
+    const play = window.ballerburgPlay, [a, b] = play.game().match.sim.castles;
+    const { castleGridToWorld } = await import('../src/castles.js');
+    const [x0, z0] = castleGridToWorld(a.start, 16, 12), [x1, z1] = castleGridToWorld(b.start, 16, 12);
+    play.setAim({ ...play.aim(), heading: (Math.round(Math.atan2(x1 - x0, z1 - z0) * 2048 / Math.PI) + turn + 8192) % 4096 });
+    play.run(1);
+  }, away);
+  await point(2048);
+  assert((await inks(hud('enemyMap'))).length === 1, 'a castle on the second map with the weapon turned away');
+  await point(0);
+  assert((await inks(hud('enemyMap'))).length > 2, 'no castle on the second map');
+  await snap('aimed');
   // A press on the other castle's map aims there.
   const aimed = await counters();
   await page.click(hud('enemyMap'), { position: { x: 60, y: 60 } });
@@ -104,6 +167,17 @@ async function main() {
   await page.click(hud('hitView'));
   await snap('hit');
   await page.click(hud('reset'));
+
+  // Shots of a weapon that reloads: the game's own words, and the log that opens from the info line.
+  await page.evaluate(() => window.ballerburgPlay.fire(document.getElementById('weapon').value));
+  const log = () => page.$$eval('.gamehud .bottom > canvas.line', (all) => all.map((c) => c.textContent).filter(Boolean));
+  await page.click(hud('log'));
+  assert(await page.isVisible(hud('messages')), 'the message log does not open');
+  assert((await log()).some((line) => /nachgeladen/.test(line)), `message log: ${await log()}`);
+  assert(await drawn(hud('messages')) > 100000, 'the log has no paper');
+  await snap('log');
+  await page.click(hud('log'));
+  assert(await page.isHidden(hud('messages')), 'the message log does not close');
 
   // Build list on the left edge: buy a building and put it down with the mouse.
   await panel('buildings');
@@ -137,8 +211,21 @@ async function main() {
     assert((await me()).cells < cells, 'not torn down');
   }
 
+  // The countdown of a Superwaffe: badge and number.
+  assert(await page.isHidden(hud('countdown')), 'a countdown without a Superwaffe');
+  await page.evaluate(() => {
+    const { sim } = window.ballerburgPlay.game().match;
+    sim.actions.push({ state: 0, owner: 1, key: 9, index: 0xfe, type: 0x11, start: sim.clock - 1, end: sim.clock + 16 * 42 + 8, b: 0, c: 0, turn: 0, count: 0 });
+    window.ballerburgPlay.redraw();
+  });
+  assert(await page.isVisible(hud('countdown')) && await page.textContent(hud('countdown')) === '42', 'no countdown');
+  await snap('countdown');
+  await page.evaluate(() => { window.ballerburgPlay.game().match.sim.actions.pop(); window.ballerburgPlay.redraw(); });
+
   // The support window sends gold, or the order says why not.
   await panel('support');
+  assert(await page.$eval('.gamehud .window > canvas', (c) => c.width === 512 && c.height === 290), 'no stone window');
+  await snap('support');
   await page.click(hud('give1'));
   await run(2);
   await page.click(hud('close'));
@@ -155,7 +242,7 @@ async function main() {
   assert(await page.isHidden('#gameHud'), 'game screen on a small window');
 
   assert(errors.length === 0, `page errors: ${errors.join('; ')}`);
-  console.log('battle screen: tax, panel words, weapon view, map aim, fire, build list, tear down, support, plain panel: ok');
+  console.log('battle screen: texts, compass, colours, gauges, message log, countdown, windows, tax, panel words, weapon view, map aim, fire, build list, tear down, support, plain panel: ok');
   await browser.close();
   server.close();
 }
