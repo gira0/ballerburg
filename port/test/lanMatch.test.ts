@@ -19,7 +19,7 @@ for (const seats of [2, 3, 4]) {
     const w = world();
     for (let i = 0; i < seats; i++) w.add(seats);
     const counts = { launch: 0, built: 0, hit: 0 };
-    const act = matchScript(10 + seats);
+    const act = matchScript(30 + seats); // a script under which no match ends before TICKS
     let read = 0;
     w.run(() => w.players.every((p) => p.client.ticks >= TICKS), (p) => {
       act(p);

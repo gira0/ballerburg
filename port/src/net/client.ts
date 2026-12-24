@@ -1,6 +1,6 @@
 // Lockstep client (P8.6a; docs/spec/network.md). It owns no socket and no timer: feed it the frames from the
 // relay with receive(), and call step() once per game tick. Works in Node and in the browser.
-import { HASH_TICKS, NET_TURN_TICKS, PROTOCOL_VERSION, hashDue, type ClientMsg, type RoomInfo, type ServerMsg } from './protocol.js';
+import { HASH_TICKS, NET_TURN_TICKS, PROTOCOL_VERSION, cleanChat, hashDue, type ClientMsg, type RoomInfo, type ServerMsg } from './protocol.js';
 
 /**
  * What the network layer needs from a match core. It must be deterministic: the same seed, seat count and
@@ -43,6 +43,10 @@ export class NetClient<S extends LockstepSim> {
   readonly dropped: { seat: number; tick: number }[] = [];
   /** Seats whose player is gone but may still come back. */
   away: readonly number[] = [];
+  /** Chat lines not yet taken; the page removes them as it shows them. */
+  readonly chats: { seat: number; text: string }[] = [];
+  /** Why the relay last did not take an order or a chat line. The page clears it. */
+  rejected: string | undefined;
   /** Set when the match starts. */
   ticket: Ticket | undefined;
   /** The relay has not answered rejoin() yet. The match stands still. */
@@ -83,6 +87,13 @@ export class NetClient<S extends LockstepSim> {
   /** Give an order. It takes effect on every peer in a later turn packet, not now. */
   order(o: unknown): void {
     this.post({ t: 'order', o });
+  }
+
+  /** Say something to the room. Returns false when there is nothing to send. */
+  chat(text: string): boolean {
+    const clean = cleanChat(text);
+    if (clean !== '') this.post({ t: 'chat', text: clean });
+    return clean !== '';
   }
 
   /** The match is over here; the relay need not hold the seat once this player goes. */
@@ -140,6 +151,10 @@ export class NetClient<S extends LockstepSim> {
         this.post({ t: 'pong' });
         break;
       case 'rejected':
+        this.rejected = m.why;
+        break;
+      case 'chat':
+        this.chats.push({ seat: m.seat, text: cleanChat(m.text) });
         break;
     }
   }
@@ -153,12 +168,15 @@ export class NetClient<S extends LockstepSim> {
     this.rejoining = false;
     this.seat = m.seat;
     this.seats = m.seats;
-    if (m.state === undefined) return;
+    if (m.turns === undefined) return;
     this.sim = this.makeSim(m.seed, m.seats, m.state);
     this.turns.length = 0;
     this.nextTurn = m.n + 1;
     this.ticks = this.nextTurn * NET_TURN_TICKS;
-    this.post({ t: 'ack', n: m.n, hash: this.sim.hash() });
+    if (m.state !== undefined) this.post({ t: 'ack', n: m.n, hash: this.sim.hash() });
+    // At once, so that a page does not show or sound what happened while the player was gone as if it were now.
+    this.turns.push(...m.turns);
+    while (this.step());
   }
 
   /** Run one tick. Returns false, and does nothing, while the turn packet for that tick has not arrived. */
