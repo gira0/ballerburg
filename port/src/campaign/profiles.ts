@@ -13,6 +13,8 @@ export interface Profile {
   mask: number;
   /** Best time in units per mission index; lower is better. */
   best: Record<number, number>;
+  /** Medals: two bits per category (records.ts); absent in older saves. */
+  medals?: number;
 }
 
 export interface Profiles {

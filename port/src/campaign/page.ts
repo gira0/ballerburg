@@ -6,11 +6,11 @@ import type { CollisionTables } from '../collision.js';
 import { HUMAN, giveGold, isOver, newLevelGame, setTax, sideName, status, type Game, type OrderResult } from '../play.js';
 import type { ShotTables } from '../shotPhysics.js';
 import { TAX_STEP, levelNow } from '../sim/economy.js';
-import { TICK_SHIFT } from '../turns.js';
 import { FREE_CHAPTER_LEVELS } from './freePlay.js';
 import { describeGoals } from './goals.js';
 import { CAMPAIGNS, LEVELS, isUnlocked } from './missions.js';
 import { loadProfiles, recordWin, saveProfiles, type KeyValue } from './profiles.js';
+import { keepRecords } from './records.js';
 import { parseChoice, planLevel, type Choice, type LevelPlan, type LevelSource } from './setup.js';
 import { entryFiles } from './userRecords.js';
 
@@ -112,7 +112,7 @@ export function mountLevel(
       shownStage = -1;
       return;
     }
-    const { people, tax: percent, tick } = status(game);
+    const { people, tax: percent } = status(game);
     tax.textContent = `People ${people} of ${sim.castles[HUMAN]!.wealth.peopleRoom}, tax ${percent}%. `;
     if (fresh) {
       shownStage = sim.stage;
@@ -135,7 +135,8 @@ export function mountLevel(
     }
     if (rec && choice && isOver(game) && saved !== game) {
       saved = game;
-      outcome.textContent = sim.castles[HUMAN]!.lost ? '' : keepWin(store, choice, tick >> TICK_SHIFT);
+      outcome.textContent = sim.castles[HUMAN]!.lost ? '' : keepWin(store, choice, sim.tally.castles[HUMAN]!.time);
+      keepRecords(store, sim, HUMAN, (i) => sideName(game, i)); // P8.5fh
       if (!sim.castles[HUMAN]!.lost) won?.(choice);
     }
   }

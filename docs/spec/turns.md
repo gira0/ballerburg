@@ -53,6 +53,8 @@
   own weapons. That player loses and the other one wins at the next round check, on both peers at the same tick
   ([P4.13c](../../notes/P4.13c-aufgeben-lan-both-peers.md), three matches).
 
+- After a round 0x4290b0 keeps the mission's best time with its score, two lists of nine records and 15 medals per player
+  (emulated original code, [P8.5fh](../../notes/P8.5fh-records-and-medals.md)). Ported in `port/src/campaign/records.ts`.
 - Score at the end of a match (0x4283b0, emulated original code, [P8.5ff](../../notes/P8.5fe-score-and-transporter.md)): strength of the castle times
   a bonus in percent. The bonus is 150, plus 5 for each of 13 values in which the castle is the best, plus 10 per level and 25 per castle
   that the enemies are ahead, plus up to 50 for a win before the par time. The par time is 10 / 15 / 45 / 60 minutes for Action /

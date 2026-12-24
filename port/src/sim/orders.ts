@@ -12,6 +12,7 @@ import { FIRST_RESEARCH, RESEARCH_COST } from '../cpuPlannerTables.js';
 import { repairOrder } from '../repair.js';
 import { blockedByRain } from '../spells.js';
 import { allowed, isAutoRepair, isTax, sendGold } from './economy.js';
+import { isPriority, writePriorities } from './repairWindow.js';
 import { cancelLearning, cast, learn, type MagicRefusal } from './magic.js';
 import { buildersSleep, peaceAtNight } from './daytime.js';
 import { STATE } from './queue.js';
@@ -52,6 +53,8 @@ export type Order =
   | { k: 'tax'; tax: number }
   /** What the Steinmetz repairs by himself: from which damage on, and the hundreds of gold he leaves (state.ts AutoRepair). */
   | { k: 'autoRepair'; threshold: number; keep: number }
+  /** Which buildings he repairs first (3) and which never (0), one value per row of the window (repairWindow.ts). */
+  | { k: 'priorities'; palace: number; walls: number; farms: number; others: number; weapons: number }
   /** 1000 gold for castle `to`. */
   | { k: 'give'; to: number };
 
@@ -322,6 +325,7 @@ const NUMBERS: Readonly<Record<Order['k'], readonly string[]>> = {
   aim: ['slot', 'heading', 'elevation', 'power'], fire: ['slot'], steer: ['slot', 'heading', 'go'], learn: [], cast: ['spell', 'target'], research: ['id'],
   stopResearch: [], stopLearning: [],
   tax: ['tax'], autoRepair: ['threshold', 'keep'], give: ['to'],
+  priorities: ['palace', 'walls', 'farms', 'others', 'weapons'],
 };
 
 function isOrder(o: unknown): o is Order {
@@ -364,6 +368,12 @@ export function giveOrder(sim: Sim, owner: number, o: unknown): Refusal | undefi
       if (!isAutoRepair(o.threshold, o.keep)) return 'malformed';
       castle.autoRepair = { ...castle.autoRepair, threshold: o.threshold, keep: o.keep };
       return undefined;
+    case 'priorities': {
+      const values = [o.palace, o.walls, o.farms, o.others, o.weapons] as const;
+      if (!values.every(isPriority)) return 'malformed';
+      castle.autoRepair = { ...castle.autoRepair, priority: writePriorities(values) };
+      return undefined;
+    }
   }
 }
 
