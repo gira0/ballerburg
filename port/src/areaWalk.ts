@@ -83,14 +83,14 @@ export interface WalkVisit {
 }
 
 /** Player whose castle box is near the hit, or -1 (EXE 0x405692..0x4057c1; players tested in order 0..3). */
-export function pickPlayer(x: number, y: number, boxes: readonly PlayerBox[]): number {
+export function pickPlayer(x: number, y: number, boxes: readonly PlayerBox[], margin = WALK_WINDOW): number {
   for (let p = 0; p < boxes.length && p < 4; p++) {
     const b = boxes[p]!;
     if (
-      x >= b.xmin - WALK_WINDOW &&
-      x <= b.xmax + WALK_WINDOW &&
-      y >= b.ymin - WALK_WINDOW &&
-      y <= b.ymax + WALK_WINDOW
+      x >= b.xmin - margin &&
+      x <= b.xmax + margin &&
+      y >= b.ymin - margin &&
+      y <= b.ymax + margin
     ) {
       return p;
     }
@@ -106,11 +106,11 @@ export interface GridWindow {
   gy1: number;
 }
 
-export function gridWindow(box: PlayerBox, x: number, y: number): GridWindow {
-  const xl = Math.max(x - WALK_WINDOW, box.xmin);
-  const xr = Math.min(x + WALK_WINDOW, box.xmax);
-  const yt = Math.max(y - WALK_WINDOW, box.ymin);
-  const yb = Math.min(y + WALK_WINDOW, box.ymax);
+export function gridWindow(box: PlayerBox, x: number, y: number, reach = WALK_WINDOW): GridWindow {
+  const xl = Math.max(x - reach, box.xmin);
+  const xr = Math.min(x + reach, box.xmax);
+  const yt = Math.max(y - reach, box.ymin);
+  const yb = Math.min(y + reach, box.ymax);
   const cell = (v: number) => Math.floor((v + WALK_GRID_ROUND) / (1 << WALK_GRID_SHIFT));
   return { gx0: cell(xl), gx1: cell(xr) + 1, gy0: cell(yt), gy1: cell(yb) + 1 };
 }
