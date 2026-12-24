@@ -15,6 +15,12 @@
   sample arrays ([P4.7d](../../notes/P4.7d-cell-weapon-grid-writer.md),
   [P4.7e](../../notes/P4.7e-ai-grid-reset.md)).
 
+## Upkeep of a CPU castle (P1.10, static)
+- Alarm level 0 to 2 (byte 0x237f49a, set by 0x418130): level 2 means fewer than 3 Bauernhaus, less than 500 gold and the palace
+  below 80 percent. At level 2 blast damage to its palace counts twice ([P1.10](../../notes/P1.10-open-functions.md), section 2).
+- Tax rate 30 percent below 10 people per Bauernhaus, else 40. Repair budget 50, 40 or 60 percent of the gold by personality;
+  one cell per call, chosen by a score (same section). Not ported (P8.3o).
+
 ## Turn decisions (P4.20)
 All rules here are ported (`port/src/cpuPlanner.ts`) and equal the original functions on 1,320 emulated decisions
 (`tools_src/cpu_planner_vectors.py`). Details and addresses: [P8.3q](../../notes/P8.3q-cpu-planner.md).
