@@ -17,7 +17,7 @@
 # Usage (run with -I; needs the Main.cpr extraction from tools_src/cpr_extract.py):
 #   python3 -I tools_src/mesh_body_layout.py [cpr_out_dir] [--json out.json]
 #   python3 -I tools_src/mesh_body_layout.py --selfcheck [cpr_out_dir]   (default extracted_out/cpr/Main)
-# Covers the 476 record-format payloads (474 .7do, 2 .6do); chunk-format payloads are P2.4n.
+# Covers the 482 record-format payloads (all .7do); chunk-format payloads are P2.4n.
 import collections
 import importlib.util
 import json
@@ -133,7 +133,7 @@ def selfcheck(out_dir):
     n_files = st.get('files', 0)
     print(json.dumps({k: v for k, v in s.items() if k != 'failures'}, indent=1))
     print('failures:', s['failures'][:5], 'total', len(s['failures']))
-    assert n_files == 476, n_files                       # record-format .6do and .7do payloads (474 + 2)
+    assert n_files == 482, n_files                       # record-format payloads, all .7do (P8.2h)
     assert st.get('pos_ok true') == n_files
     assert st.get('normals_ok true') == n_files
     assert st.get('runs_ok true') == n_files
@@ -141,9 +141,9 @@ def selfcheck(out_dir):
     assert st.get('id15_ok true') == n_files
     assert st.get('material_ok true') == n_files                     # every run material is an index into the id 8 table
     assert st.get('bounds_ok true') == n_files, st.get('bounds_ok true')
-    assert st.get('uv_ok true') == 458, st.get('uv_ok true')          # 458 payloads have an id 3 body of 8 bytes per vertex
+    assert st.get('uv_ok true') == 464, st.get('uv_ok true')          # 464 payloads have an id 3 body of 8 bytes per vertex
     assert st.get('uv_ok false', 0) == 0
-    assert s['vertices'] == 63882 and s['triangles'] == 43945, (s['vertices'], s['triangles'])
+    assert s['vertices'] == 64787 and s['triangles'] == 44542, (s['vertices'], s['triangles'])
     print('selfcheck ok')
 
 

@@ -154,17 +154,17 @@ def selfcheck(out_dir):
     s = survey(items)
     c6 = s['counts']['.6do']
     c7 = s['counts']['.7do']
-    # every payload of the two families is classified: 132 .6do and 477 .7do entries
-    assert sum(c6.values()) == 132, c6
-    assert sum(c7.values()) == 477, c7
-    assert c6 == {'chunk': 129, 'record': 2, 'other': 1}, c6
-    assert c7 == {'record': 474, 'chunk': 2, 'other': 1}, c7
-    # chunk-format payloads: 129 + 2 walk to the end tag, and each has the same 10 tags once
+    # every payload of the two families is classified: 133 .6do and 482 .7do entries
+    assert sum(c6.values()) == 133, c6
+    assert sum(c7.values()) == 482, c7
+    assert c6 == {'chunk': 133}, c6
+    assert c7 == {'record': 482}, c7
+    # chunk-format payloads: all 133 walk to the end tag, and each has the same 10 tags once
     for t in [0x80000001 + i for i in range(9)] + [0x8000000a]:
-        assert s['chunk_tags'].get(hex(t)) == 131, (hex(t), s['chunk_tags'].get(hex(t)))
+        assert s['chunk_tags'].get(hex(t)) == 133, (hex(t), s['chunk_tags'].get(hex(t)))
     assert s['nodes_total'] == 0 and s['node_check'] == {}, (s['nodes_total'], s['node_check'])   # 0x80000007 is empty everywhere
-    # record-format payloads (474 .7do + 2 .6do): exactly one id-8 mesh body each, 476 in all
-    assert s['record_ids'].get('8') == 476, s['record_ids']
+    # record-format payloads (482 .7do): exactly one id-8 mesh body each
+    assert s['record_ids'].get('8') == 482, s['record_ids']
     print(json.dumps({k: v for k, v in s.items() if k != 'unresolved'}, indent=1))
     print('unresolved:', [(e, n) for e, n, _ in s['unresolved']])
     print('selfcheck ok')

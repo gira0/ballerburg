@@ -60,7 +60,7 @@ def decode_block(buf):
 def load_blocks(out):
     """[(name, block bytes)] for every .6do payload that carries a 0x80000002 chunk, plus the walk-failure count."""
     files = sorted(glob.glob(os.path.join(out, 'entries', '*.6do.bin')))
-    assert len(files) == 132, 'expected 132 .6do payloads, got %d' % len(files)
+    assert len(files) == 133, 'expected 133 .6do payloads, got %d' % len(files)
     blocks, walk_fail = [], 0
     for f in files:
         d = open(f, 'rb').read()
@@ -121,12 +121,12 @@ def match(hexstr, out):
 def selfcheck(out):
     rec, decoded = manifest(out)
     print(json.dumps(rec, sort_keys=True))
-    # Numbers from the local Main.cpr (P2.4o, P2.4p): 132 payloads, 3 fail the chunk walk, 129 carry the block.
-    assert rec['files'] == 132, rec
-    assert rec['walk_fail'] == 3, rec
-    assert rec['blocks_found'] == 129, rec
+    # Numbers from the local Main.cpr (P8.2h): 133 payloads, all walk as chunk files and carry the block.
+    assert rec['files'] == 133, rec
+    assert rec['walk_fail'] == 0, rec
+    assert rec['blocks_found'] == 133, rec
     assert rec['blocks_decoded'] == rec['blocks_found'], 'manifest: found %d, decoded %d' % (rec['blocks_found'], rec['blocks_decoded'])
-    assert rec["bytes"] == 271248, rec          # total block bytes, 22604 vertices (P2.4o quoted 274,320; re-measured here)
+    assert rec["bytes"] == 277392, rec          # total block bytes, 23116 vertices
     assert rec['vertices'] * VERTEX_BYTES == rec['bytes'], rec
     assert rec['partial_group'] == 0, rec       # every block is whole 4-vertex groups
     assert rec['nonfinite_or_big'] == 0, rec

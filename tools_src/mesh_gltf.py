@@ -6,16 +6,20 @@
 #   NORMAL    <- record id 4 (float32 x3, copied byte for byte)
 #   TEXCOORD_0<- record id 3 (float32 x2) when present
 #   indices   <- record id 6 (byte corners) split by the id 7 runs (material, count); one glTF
-#                primitive per material value, uint32 indices. The material is kept in
+#                primitive per material value, uint32 indices, each triangle reversed (see below). The material is kept in
 #                primitive.extras.material; the id 8 table it indexes is not decoded.
 # Axes and units are the game's stored values (not verified against the renderer).
-# Chunk-format payloads (131, tags 0x80000001..0x8000000a; P8.2b) are converted as POSITION point clouds:
-#   POSITION  <- tag 0x80000002, SoA 4-vertex groups (decode_block in tools_src/chunk_block_positions.py,
-#                notes/P2.4p-block-reader.md; runtime-checked block identity)
+# Chunk-format payloads (tags 0x80000001..0x8000000a) are converted as triangles (P8.2h; faces: chunk_faces.py, P8.2d):
+#   POSITION  <- tag 0x80000002, SoA 4-vertex groups (decode_block in tools_src/chunk_block_positions.py)
 #   NORMAL    <- tag 0x80000003 when present (same SoA layout, same length as the positions; P2.4s)
-#   mode 0 (POINTS), no indices: the face stream of these models is not decoded (tags 0x80000005/6 are open).
-# The 2 payloads that fail both walks (object_mesh_list.classify) are listed under `skipped` with the
-# byte offset where the record walk breaks.
+#   TEXCOORD_0<- inline UV of the face corners. UVs belong to corners, so a vertex is written once per distinct
+#                (stored vertex, UV) pair; stored vertices that no face uses are left out.
+#   indices   <- tag 0x80000005 (list) or 0x80000006 (BSP tree), corners in strip order. The stored winding is
+#                clockwise seen from the visible side; glTF wants counter-clockwise, so each triangle is reversed.
+#   One primitive per (texture slot, lit flag); extras: texture_slot, texture_id (tag 0x80000009), lit. Flat faces
+#   have texture_slot null and no TEXCOORD_0. The colour table (tag 0x8000000a) is all white (checked) and not written.
+# A payload that fails both walks (object_mesh_list.classify) is listed under `skipped` with the byte offset where the
+# record walk breaks; the current extraction has none.
 #
 # Output (gitignored, default extracted_out/models/):
 #   <model>.gltf, <model>.bin for each converted model, and index.json with counts per model.
@@ -50,6 +54,7 @@ mbl = _load('mesh_body_layout')
 cbp = _load('chunk_block_positions')
 cbn = _load('chunk_block_normals')
 cbs = _load('chunk_block_survey')
+cfa = _load('chunk_faces')
 
 
 def _u32_bytes(values):
@@ -151,7 +156,7 @@ def convert_one(d, name, stem):
         seg = per_mat[mat]
         if not seg:
             continue
-        idx = list(seg)
+        idx = [c for i in range(0, len(seg), 3) for c in (seg[i], seg[i + 2], seg[i + 1])]    # to counter-clockwise
         v_idx = add_view(_u32_bytes(idx), 34963)
         a_idx = add_acc(v_idx, len(idx), 5125, 'SCALAR')
         prims.append({'attributes': dict(attrs), 'indices': a_idx, 'mode': 4,
@@ -190,6 +195,28 @@ def failing_record_offset(d):
         p += 8 + padded
 
 
+def chunk_mesh(tags, name):
+    """Return (corner vertices [(stored vertex, uv or None)], {(texture slot or None, lit): [index]}, source counts)."""
+    pos_n = len(tags[0x80000002]) // 12
+    if set(tags[0x8000000a]) != {0xff}:
+        raise ValueError('colour table is not all white in %s' % name)
+    _, faces, _ = cfa.model_faces(tags)
+    verts, index_of, groups = [], {}, {}
+    for f in faces:
+        if max(f.corners) >= pos_n:
+            raise ValueError('index out of range in %s' % name)
+        new = {}
+        for i, key in enumerate(zip(f.corners, f.uv or (None,) * len(f.corners))):
+            if key not in index_of:
+                index_of[key] = len(verts)
+                verts.append(key)
+            new[i] = index_of[key]
+        group = groups.setdefault((f.texture, f.lit), [])
+        for a, b, c in cfa.triangles(f._replace(corners=range(len(f.corners)))):
+            group += new[a], new[c], new[b]         # reversed: stored front faces are clockwise
+    return verts, groups, {'source_vertices': pos_n, 'faces': len(faces)}
+
+
 def convert_chunk(d, name, stem):
     """Return (gltf_dict, bin_bytes, info) for one chunk-format payload (tags 0x80000001..0x8000000a)."""
     tags = cbs.blocks(d)
@@ -197,62 +224,64 @@ def convert_chunk(d, name, stem):
         raise ValueError('no position block 0x80000002 in %s' % name)
     pos_buf = tags[0x80000002]
     pts = cbp.decode_block(pos_buf)             # raises unless whole 4-vertex groups
-    n = len(pts)
-    flat = [c for p in pts for c in p]
-    if not all(math.isfinite(c) for c in flat):
+    if not all(math.isfinite(c) for p in pts for c in p):
         raise ValueError('non-finite position in %s' % name)
-    mins = [min(flat[i::3]) for i in range(3)] if n else [0.0, 0.0, 0.0]
-    maxs = [max(flat[i::3]) for i in range(3)] if n else [0.0, 0.0, 0.0]
-
     nrm_buf = tags.get(0x80000003, b'')
-    nrm = None
-    if nrm_buf:
-        if len(nrm_buf) != len(pos_buf):
-            raise ValueError('normal block length %d != position %d in %s' % (len(nrm_buf), len(pos_buf), name))
-        nrm = cbn.decode_soa(nrm_buf)
+    if nrm_buf and len(nrm_buf) != len(pos_buf):
+        raise ValueError('normal block length %d != position %d in %s' % (len(nrm_buf), len(pos_buf), name))
+    nrm = cbn.decode_soa(nrm_buf) if nrm_buf else None
+    verts, groups, counts = chunk_mesh(tags, name)
+    n = len(verts)
 
     blob = bytearray()
     views, accessors = [], []
 
-    def add_view(data, target):
-        while len(blob) % 4:
-            blob.append(0)
-        off = len(blob)
+    def add(data, target, ctype, atype, count, extra=None):
+        off = len(blob)                         # every block is a multiple of 4 bytes long
         blob.extend(data)
         views.append({'buffer': 0, 'byteOffset': off, 'byteLength': len(data), 'target': target})
-        return len(views) - 1
-
-    def add_acc(view, count, atype, extra=None):
-        a = {'bufferView': view, 'componentType': 5126, 'count': count, 'type': atype}
-        if extra:
-            a.update(extra)
-        accessors.append(a)
+        accessors.append({'bufferView': len(views) - 1, 'componentType': ctype, 'count': count, 'type': atype,
+                          **(extra or {})})
         return len(accessors) - 1
 
-    attrs = {}
-    v = add_view(struct.pack('<%df' % (3 * n), *flat), 34962)
-    attrs['POSITION'] = add_acc(v, n, 'VEC3', {'min': mins, 'max': maxs})
+    def add_floats(rows, atype, extra=None):
+        flat = [c for row in rows for c in row]
+        return add(struct.pack('<%df' % len(flat), *flat), 34962, 5126, atype, len(rows), extra)
+
+    out_pos = [pts[i] for i, _ in verts]
+    axes = list(zip(*out_pos))
+    attrs = {'POSITION': add_floats(out_pos, 'VEC3', {'min': [min(a) for a in axes], 'max': [max(a) for a in axes]})}
     if nrm is not None:
-        nflat = [c for p in nrm for c in p]
-        v = add_view(struct.pack('<%df' % (3 * n), *nflat), 34962)
-        attrs['NORMAL'] = add_acc(v, n, 'VEC3')
+        attrs['NORMAL'] = add_floats([nrm[i] for i, _ in verts], 'VEC3')
+    has_uv = any(uv is not None for _, uv in verts)
+    a_uv = add_floats([uv or (0.0, 0.0) for _, uv in verts], 'VEC2') if has_uv else None
+
+    tex_ids = struct.unpack('<%dI' % (len(tags[0x80000009]) // 4), tags[0x80000009])
+    prims = []
+    for slot, lit in sorted(groups, key=lambda k: (k[0] is None, k[0] or 0, k[1])):
+        idx = groups[slot, lit]
+        prim_attrs = dict(attrs) if slot is None else dict(attrs, TEXCOORD_0=a_uv)
+        prims.append({'attributes': prim_attrs, 'mode': 4,
+                      'indices': add(_u32_bytes(idx), 34963, 5125, 'SCALAR', len(idx)),
+                      'extras': {'texture_slot': slot, 'texture_id': None if slot is None else tex_ids[slot],
+                                 'lit': lit}})
 
     gltf = {
         'asset': {'version': '2.0', 'generator': 'ballerburg-port tools_src/mesh_gltf.py'},
         'scene': 0,
         'scenes': [{'nodes': [0]}],
         'nodes': [{'mesh': 0, 'name': name}],
-        # mode 0 = POINTS: the face stream of chunk-format models is not decoded
-        'meshes': [{'name': name, 'primitives': [{'attributes': attrs, 'mode': 0,
-                                                  'extras': {'faces': 'not decoded'}}]}],
+        'meshes': [{'name': name, 'primitives': prims}],
         'accessors': accessors,
         'bufferViews': views,
         'buffers': [{'uri': stem + '.bin', 'byteLength': len(blob)}],
         'extras': {'source': name, 'tags': sorted('0x%08x' % t for t in tags),
                    'axes': 'game coordinates as stored (unverified)'},
     }
-    info = {'kind': 'chunk', 'name': name, 'file': stem + '.gltf', 'vertices': n, 'triangles': 0,
-            'runs': 0, 'materials': [], 'uv': False, 'normals': nrm is not None, 'primitives': 1}
+    info = {'kind': 'chunk', 'name': name, 'file': stem + '.gltf', 'vertices': n, **counts,
+            'triangles': sum(len(g) for g in groups.values()) // 3, 'runs': 0, 'materials': [],
+            'textures': [t for t in tex_ids if t != 0xffffffff], 'uv': has_uv, 'normals': nrm is not None,
+            'primitives': len(prims)}
     return gltf, bytes(blob), info
 
 
@@ -280,8 +309,7 @@ def convert_all(in_dir, out_dir):
             json.dump(gltf, f, indent=1)
         models.append(info)
     summary = {
-        'format': 'glTF 2.0 (.gltf + .bin per model; float32 attributes; uint32 indices for record models, '
-                  'chunk models are POINTS without indices)',
+        'format': 'glTF 2.0 (.gltf + .bin per model; float32 attributes, uint32 indices, triangles)',
         'models': models,
         'skipped': skipped,
         'totals': {'models': len(models),
@@ -311,49 +339,89 @@ def _read_gltf_check(out_dir, info):
             assert acc[p['attributes']['NORMAL']]['count'] == info['vertices'], info['name']
     tri = 0
     for prim in mesh['primitives']:
-        if 'indices' not in prim:           # chunk model: POINTS, no index stream
-            assert prim['mode'] == 0 and info['kind'] == 'chunk', info['name']
-            continue
+        assert prim['mode'] == 4, info['name']
         a = acc[prim['indices']]
         tri += a['count'] // 3
         v = g['bufferViews'][a['bufferView']]
         raw = blob[v['byteOffset']:v['byteOffset'] + v['byteLength']]
         idx = struct.unpack('<%dI' % a['count'], raw)
         assert max(idx) < info['vertices'], info['name']
+        if 'TEXCOORD_0' in prim['attributes']:
+            assert acc[prim['attributes']['TEXCOORD_0']]['count'] == info['vertices'], info['name']
     assert tri == info['triangles'], (info['name'], tri, info['triangles'])
     return info['vertices'], tri
 
 
+def _winding(out_dir, info):
+    """Compare triangle winding with the stored normals: (same side, opposite side, degenerate or perpendicular)."""
+    with open(os.path.join(out_dir, info['file']), encoding='utf-8') as f:
+        g = json.load(f)
+    with open(os.path.join(out_dir, info['file'][:-5] + '.bin'), 'rb') as f:
+        blob = f.read()
+
+    def read(i, code, width):
+        a = g['accessors'][i]
+        off = g['bufferViews'][a['bufferView']]['byteOffset']
+        count = a['count'] * (1 if a['type'] == 'SCALAR' else width)
+        v = struct.unpack_from('<%d%s' % (count, code), blob, off)
+        return list(zip(*[iter(v)] * width))
+
+    res = [0, 0, 0]
+    for p in g['meshes'][0]['primitives']:
+        if 'NORMAL' not in p['attributes']:
+            continue
+        pos, nrm = read(p['attributes']['POSITION'], 'f', 3), read(p['attributes']['NORMAL'], 'f', 3)
+        for tri in read(p['indices'], 'I', 3):
+            total = [sum(nrm[i][k] for i in tri) for k in range(3)]
+            side = cfa._dot(cfa._normal(pos, tri), total)
+            res[0 if side > 0 else 1 if side < 0 else 2] += 1
+    return res
+
+
+# counts of the current cpr_extract.py output (P8.2h)
+EXPECTED = {
+    'record': {'models': 482, 'vertices': 64787, 'triangles': 44542, 'uv': 464, 'normals': 482,
+               'winding': [44407, 44, 91]},
+    'chunk': {'models': 133, 'vertices': 15164, 'triangles': 16917, 'faces': 12741, 'source_vertices': 23116,
+              'uv': 40, 'normals': 7, 'winding': [4159, 6, 0]},
+}
+
+
+def _check_synthetic():
+    """Two quads that share an edge, one textured and one flat: corner split, strip order and reversal."""
+    def face(flags, corners, uv=()):
+        return (bytes([4, flags, 0, len(corners)]) + bytes(4) + b''.join(bytes([c, 0]) for c in corners)
+                + struct.pack('<%df' % len(uv), *uv))
+    recs = [b'\x78\0\x05\0' + b'\1\0\0\0', face(2, (0, 1, 2, 3), (0, 0, 1, 0, 0, 1, 1, 1)), face(0, (2, 3, 4, 5))]
+    recs[1] = recs[1][:4] + b'\1\0\0\0' + recs[1][8:]
+    tags = {0x80000001: bytes(7) + b'e', 0x80000002: bytes(96), 0x8000000a: b'\xff' * 1024,
+            0x80000005: b''.join(bytes([len(r)]) + r for r in recs)}
+    verts, groups, _ = chunk_mesh(tags, 'synthetic')
+    assert [v for v, _ in verts] == [0, 1, 2, 3, 2, 3, 4, 5], verts      # 2 and 3 split: with and without UV
+    assert groups == {(0, False): [0, 2, 1, 1, 2, 3], (None, False): [4, 6, 5, 5, 6, 7]}, groups
+
+
 def selfcheck(in_dir):
-    items = oml.load(in_dir)
-    kinds = {}
-    for _, _, d in items:
-        k, _ = oml.classify(d)
-        kinds[k] = kinds.get(k, 0) + 1
-    tmp = tempfile.mkdtemp(prefix='mesh_gltf_')
-    s = convert_all(in_dir, tmp)
-    t = s['totals']
-    print(json.dumps({'totals': t, 'payload_kinds': kinds}, indent=1))
-    assert t['record_models'] == 476, t['record_models']   # record-format payloads (P2.4m)
-    assert kinds.get('record', 0) == 476
-    assert t['chunk_models'] == 131 == kinds.get('chunk', 0), (t['chunk_models'], kinds)   # P8.2b
-    assert t['models'] == 607, t['models']
-    # two payloads (Objects\Buildings\erfinder_z2.7DO, Objects\Wolken\wolkenlayer01_03.6do) fail both
-    # walks of P2.4i; they are reported as skipped with the failing record offset (12 and 28)
-    assert kinds.get('other', 0) == 2, kinds
-    assert t['skipped'] == 2 and sorted(x['fail_offset'] for x in s['skipped']) == [12, 28], s['skipped']
-    assert t['vertices'] == 86742 and t['triangles'] == 43945, (t['vertices'], t['triangles'])
-    chunk = [m for m in s['models'] if m['kind'] == 'chunk']
-    assert sum(m['vertices'] for m in chunk) == 22860, sum(m['vertices'] for m in chunk)
-    assert sum(1 for m in chunk if m['normals']) == 7 and all(m['triangles'] == 0 for m in chunk)
-    v_sum = t_sum = 0
-    for info in s['models']:
-        v, tr = _read_gltf_check(tmp, info)
-        v_sum += v
-        t_sum += tr
-    assert v_sum == 86742 and t_sum == 43945, (v_sum, t_sum)
-    print('selfcheck ok (output in temp dir %s, %d models: %d record, %d chunk; %d skipped)'
-          % (tmp, t['models'], t['record_models'], t['chunk_models'], t['skipped']))
+    _check_synthetic()
+    with tempfile.TemporaryDirectory(prefix='mesh_gltf_') as tmp:
+        s = convert_all(in_dir, tmp)
+        got = {}
+        for info in s['models']:
+            g = got.setdefault(info['kind'], {'winding': [0, 0, 0]})
+            verts, tris = _read_gltf_check(tmp, info)
+            row = {'models': 1, 'vertices': verts, 'triangles': tris, 'uv': info['uv'],
+                   'normals': info.get('normals', True)}
+            row.update({k: info[k] for k in ('faces', 'source_vertices') if k in info})
+            for k, v in row.items():
+                g[k] = g.get(k, 0) + int(v)
+            g['winding'] = [a + b for a, b in zip(g['winding'], _winding(tmp, info))]
+    print(json.dumps(got, indent=1))
+    for kind, want in EXPECTED.items():
+        for k, v in want.items():
+            assert got[kind][k] == v, (kind, k, got[kind][k], v)
+    assert s['totals']['skipped'] == 0, s['skipped']
+    assert s['totals']['models'] == 615 and s['totals']['triangles'] == 61459, s['totals']
+    print('selfcheck ok (%d models)' % s['totals']['models'])
 
 
 def main(argv):

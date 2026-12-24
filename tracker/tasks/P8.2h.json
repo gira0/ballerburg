@@ -1,1 +1,1 @@
-{"t": "Write chunk models as triangles in mesh_gltf.py (faces from chunk_faces.py) and refresh the selfcheck counts of the four chunk/mesh tools for the current extraction", "s": "todo"}
+{"t": "Write chunk models as triangles in mesh_gltf.py (faces from chunk_faces.py) and refresh the selfcheck counts of the four chunk/mesh tools for the current extraction", "s": "done"}
