@@ -139,7 +139,7 @@ export class BattleStage {
   /** Draws one frame. `part` is how much of the next tick has passed, 0..1. */
   draw(part = 1): void {
     const { running } = this;
-    const group = running?.painter.update();
+    const group = running?.painter.update(part);
     if (group) this.view.setCastles(group);
     this.view.draw();
     if (!running) return;

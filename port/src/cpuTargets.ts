@@ -305,7 +305,7 @@ function openPlace(w: TargetWorld, list: readonly TargetEntry[], kind: number, t
   });
 }
 
-const BALLISTAS: readonly number[] = [0x2b, 0x2c];
+export const BALLISTAS: readonly number[] = [0x2b, 0x2c];
 const ZEPPELIN = 0x34;
 
 /**

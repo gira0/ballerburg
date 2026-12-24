@@ -8,6 +8,8 @@ import {
   type Game, type OrderResult,
 } from '../play.js';
 import { GRID_COLS, GRID_ROWS, footprint } from '../removal.js';
+import { aimAtZeppelin } from '../flightControls.js';
+import { BALLISTAS } from '../cpuTargets.js';
 import type { Colour, Mark, PickedPlace } from '../render/matchScene.js';
 import { fits, price, repairOffer, spendable } from '../sim/orders.js';
 import type { SimCastle, SimCell } from '../sim/state.js';
@@ -45,6 +47,8 @@ export type Tap =
   | { kind: 'weapon'; slot: number }
   | { kind: 'building' }
   | { kind: 'target'; aim: Aim }
+  /** The chosen zeppelin should fly to the point. */
+  | { kind: 'course' }
   | { kind: 'place' }
   | { kind: 'none' };
 
@@ -77,13 +81,24 @@ export class MatchControls {
       this.point(hit.at);
       return { kind: 'place' };
     }
+    if (hit.side === HUMAN && hit.zeppelin !== undefined && hit.zeppelin !== slot) {
+      this.chosen = undefined;
+      return { kind: 'weapon', slot: hit.zeppelin };
+    }
     if (hit.side === HUMAN && hit.cell !== undefined) {
       this.chosen = this.castle.cells[hit.cell];
       const weapon = this.weaponSlot();
       return weapon === undefined ? { kind: 'building' } : { kind: 'weapon', slot: weapon };
     }
     this.chosen = undefined;
-    if (this.castle.weapons[slot] === undefined) return { kind: 'none' };
+    const weapon = this.castle.weapons[slot];
+    if (weapon === undefined) return { kind: 'none' };
+    if (weapon.flight) return { kind: 'course' };
+    const { sim } = this.game.match;
+    const flight = hit.side === undefined || hit.zeppelin === undefined ? undefined : sim.castles[hit.side]!.weapons[hit.zeppelin]?.flight;
+    if (flight && BALLISTAS.includes(weapon.type)) {
+      return { kind: 'target', aim: aimAtZeppelin(sim.inputs.terrain, this.castle, weapon, flight) };
+    }
     return { kind: 'target', aim: aimAtPoint(this.game, slot, hit.at) };
   }
 

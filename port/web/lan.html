@@ -34,7 +34,8 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
 <canvas id="view" width="512" height="512" tabindex="0"></canvas>
 <div class="panel">
   <div>Weapon: <select id="weapon" disabled></select> <button id="fire" disabled>Fire (Space)</button></div>
-  <div>Heading and power: click the map to turn, <code>[</code> <code>]</code> power, arrows fine tune. <span id="readout"></span></div>
+  <div>Heading and power: click the map to turn, <code>[</code> <code>]</code> power, arrows fine tune.
+    A zeppelin flies where you click, &uarr; starts it, &darr; stops it, Fire loads and drops its bomb. <span id="readout"></span></div>
   <div>Buy: <select id="buy"></select> <button id="buyBtn" disabled>Buy</button> <button id="repair" disabled>Repair the most damaged</button></div>
 </div>
 <div id="result"></div>
@@ -44,7 +45,8 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   import { levelToRgba, VIEW_SIZE } from '../src/levelView.js';
   import { readShotTables } from '../src/shotPhysics.js';
   import { CELL, loadCollisionTables } from '../src/collision.js';
-  import { clampAim, headingToward } from '../src/aim.js';
+  import { cellToWorld, clampAim, headingToward } from '../src/aim.js';
+  import { flightAction, flightText } from '../src/flightControls.js';
   import { findLevels, relativeKey } from '../src/assetFolder.js';
   import { levelNumber, VIEW_CENTRE } from '../src/castles.js';
   import { parseLayoutDoc } from '../src/castleLayout.js';
@@ -235,6 +237,9 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   const mine = () => client?.sim?.sim.castles[client.seat];
   const playing = () => mine() !== undefined && !client.sim.sim.over && !mine().lost;
 
+  /** The chosen weapon when it is a zeppelin: it takes a course in place of an aim. */
+  const zeppelin = () => mine()?.weapons[slot()]?.flight;
+
   function draw() {
     if (!picture) return;
     ctx.drawImage(picture, 0, 0);
@@ -252,7 +257,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     const weapon = list.find((w) => w.slot === slot());
     if (weapon && playing()) {
       ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
-      for (const [c, r] of preview(game, client.seat, weapon.slot, aim).cells) ctx.fillRect(c, r, 1, 1);
+      for (const [c, r] of preview(game, client.seat, weapon.slot, aim)?.cells ?? []) ctx.fillRect(c, r, 1, 1);
     }
     const square = (x, z, size, colour) => {
       ctx.fillStyle = colour;
@@ -267,13 +272,24 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
       ctx.fillStyle = '#ffd21f';
       ctx.fillRect(weapon.cell[0], weapon.cell[1], 1, 1);
     }
+    lan.sim.castles.forEach((castle, side) => {
+      for (const w of castle.weapons) {
+        if (!w?.flight) continue;
+        const [x, , z] = w.flight.pos;
+        square(x - 768, z - 768, 1536, '#fff');
+        square(x - 512, z - 512, 1024, COLOURS[side][0]);
+      }
+    });
     for (const a of lan.sim.actions) if (isBall(a) && a.start < lan.sim.clock) square(a.ball.pos[0] - 256, a.ball.pos[2] - 256, 512, '#fff');
 
     const seconds = Math.floor(lan.sim.clock * TICK_SECONDS);
     $('hud').textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}. Gold ${mine().wealth.gold}. `
       + lan.sim.castles.map((c, i) => `${i === client.seat ? 'You' : `Player ${i + 1}`} (${NAMES[i]}): `
         + `${c.lost ? 'out' : `palace ${c.cells.find((k) => k?.type === PALACE_TYPE)?.durability ?? 0}`}`).join(', ');
-    $('readout').textContent = `heading ${(aim.heading * 360 / 4096).toFixed(0)}°, power ${aim.power}`
+    const flying = zeppelin();
+    if (flying) aim = currentAim(game, slot(), client.seat);
+    $('fire').textContent = `${flying ? flightAction(flying) : 'Fire'} (Space)`;
+    $('readout').textContent = flying ? `zeppelin ${flightText(mine(), flying)}` : `heading ${(aim.heading * 360 / 4096).toFixed(0)}°, power ${aim.power}`
       + (weapon ? `, weapon ${player.waiting.has(weapon.slot) ? 'turning' : weapon.refusal ?? 'ready'}` : '');
     $('weapon').disabled = !playing() || list.length === 0;
     $('fire').disabled = !playing() || !weapon || player.waiting.has(weapon.slot) || !['turning', undefined].includes(weapon.refusal);
@@ -292,6 +308,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     aim = clampAim(next);
     draw();
   }
+  const steer = (to) => { if (playing()) complain(player.steer(slot(), to)); };
 
   $('fire').addEventListener('click', fire);
   $('buyBtn').addEventListener('click', () => { if (playing()) complain(player.buy(Number($('buy').value))); });
@@ -313,6 +330,10 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     if (!from) return;
     const rect = canvas.getBoundingClientRect();
     const to = [(e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height].map((v) => Math.floor(v * VIEW_SIZE));
+    if (zeppelin()) {
+      steer(cellToWorld(...to));
+      return;
+    }
     const heading = headingToward(from, to);
     if (heading !== undefined) setAim({ ...aim, heading });
   });
@@ -323,7 +344,8 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
       fire();
     } else if (AIM_KEYS[e.key]) {
       e.preventDefault();
-      setAim(stepAim(aim, AIM_KEYS[e.key]));
+      if (zeppelin()) steer(AIM_KEYS[e.key]);
+      else setAim(stepAim(aim, AIM_KEYS[e.key]));
     }
   });
 

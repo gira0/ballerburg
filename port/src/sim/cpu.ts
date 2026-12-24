@@ -9,7 +9,7 @@ import {
 } from '../cpuPlanner.js';
 import type { CpuCastle } from '../cpuPlannerState.js';
 import {
-  NO_TARGET, assignTargets, chooseOpponent, compassTo, indexOf, isCellRef, isTarget, ownerOf, walkTargets,
+  BALLISTAS, NO_TARGET, assignTargets, chooseOpponent, compassTo, indexOf, isCellRef, isTarget, ownerOf, walkTargets,
   type Rival, type TargetCastle, type TargetMemory, type TargetRules, type TargetWorld,
 } from '../cpuTargets.js';
 import { fullDurability } from '../damage.js';
@@ -24,7 +24,7 @@ import {
 } from './state.js';
 import { ELEVATION_RANGE, WEAPON_COST, of } from './tables.js';
 import { windAt } from './wind.js';
-import { flightAhead, flightHeight, type Flight } from './zeppelin.js';
+import { flightTarget, type Flight } from './zeppelin.js';
 
 /** A computer castle fires every 16 ticks, once it has three farms (0x415449). */
 const FIRE_MASK = 15;
@@ -210,27 +210,17 @@ function aimComputer(sim: Sim, castle: SimCastle, w: SimWeapon, target: readonly
   w.wantHeading = shot.step;
 }
 
-const BALLISTAS: readonly number[] = [0x2b, 0x2c];
-/** How far ahead of a zeppelin a ballista aims, in ticks. */
-const LEAD = 16;
-
 /** The zeppelin that a ballista aims at, unless it has fallen since the last assignment. */
 const flightAt = (sim: Sim, ref: number): Flight | undefined =>
   (isTarget(ref) ? sim.castles[ownerOf(ref)]?.weapons[indexOf(ref)]?.flight : undefined);
 
 /** Exported for the test against the original. */
 export function aimAtFlight(sim: Sim, castle: SimCastle, w: SimWeapon, flight: Flight): void {
-  const { pos, prev } = flight;
   const sight = fogAim(sim.magic.weather, castle.level);
   const error = aimErrorOf(sim, castle);
-  let target = pos;
-  if (pos[0] !== prev[0] || pos[2] !== prev[2]) {
-    const [x, z] = flightAhead(flight, LEAD);
-    target = [x, flightHeight(sim.inputs.terrain, x, z), z];
-  }
   const [x, z] = weaponCentre(castle, w);
   const shot = aimBallista({
-    from: [x, muzzle(castle, w)[1], z], target, drift: rangeOf(sim, w.type).drift, limits: of(ELEVATION_RANGE, w.type), error,
+    from: [x, muzzle(castle, w)[1], z], target: flightTarget(sim.inputs.terrain, flight), drift: rangeOf(sim, w.type).drift, limits: of(ELEVATION_RANGE, w.type), error,
     wind: sight.seesWind ? windAt(sim, sim.clock) : CALM, mode: castle.start.type,
   });
   w.power = shot.power;
