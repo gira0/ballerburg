@@ -15,7 +15,7 @@ import { GRID_COLS, GRID_EMPTY, GRID_ROWS, damageCell, type RemovalEvent } from 
 import { buildingCost } from '../economy.js';
 import { cdiv, type Vec3 } from '../shotPhysics.js';
 import { sandGold } from '../spells.js';
-import { SHAPE_TRANSPORTER, TYPE_TRANSPORTER, airTargets, strikeAir, type AirHit } from './airTargets.js';
+import { airTargets, strikeAir, type AirHit } from './airTargets.js';
 import { BUILDING_TYPES, type Face, type Plane } from './faces.js';
 import { countDamage, countHit } from './tally.js';
 import { LAST_BLOCK, TILE_RESERVED, cellCentre, type LandedHit, type Sim, type SimCastle, type SimCell } from './state.js';
@@ -236,13 +236,7 @@ export function applyImpact(
   const result: ImpactResult = { blast: [] };
   const flying = struckAir(flag);
   // It takes all of the hit: no blast, and the statistics do not count it (0x403fcf..0x404010).
-  if (flying) {
-    const { owner, slot } = flying;
-    const air = strikeAir(sim, owner, slot, hitType);
-    // Sound and speech treat a transporter as a weapon that is lost (0x403ffa).
-    if (air.removed && air.shape === SHAPE_TRANSPORTER) removals.push({ kind: 'weapon', owner, slot, type: TYPE_TRANSPORTER, left: sim.castles[owner]!.liveWeapons });
-    return { blast: [], air };
-  }
+  if (flying) return { blast: [], air: strikeAir(sim, flying.owner, flying.slot, hitType, removals) };
   const struck = struckCell(flag);
   if (struck) {
     countHit(sim);

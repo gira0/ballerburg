@@ -1,16 +1,18 @@
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { FLAG_COUNT, HEIGHT_COUNT } from '../src/collision.js';
 import { FIRST_RESEARCH, RESEARCH_COST } from '../src/cpuPlannerTables.js';
 import { indexOf, isTarget, ownerOf } from '../src/cpuTargets.js';
 import { fullDurability } from '../src/damage.js';
-import type { ShotTables } from '../src/shotPhysics.js';
+import { readShotTables, type ShotTables } from '../src/shotPhysics.js';
 import { castleBox, freePlayRules } from '../src/sim/cpuState.js';
 import { hashSim } from '../src/sim/hash.js';
 import { giveOrder, spendable } from '../src/sim/orders.js';
 import { researchTicks } from '../src/sim/research.js';
 import { createSim, tickSim } from '../src/sim/sim.js';
-import { TYPE_FARM, TYPE_PALACE, WEAPON_STATE, type CastleSetup, type Sim, type SimEvent } from '../src/sim/state.js';
+import { TYPE_FARM, TYPE_PALACE, WEAPON_STATE, addZeppelin, type CastleSetup, type Sim, type SimEvent } from '../src/sim/state.js';
 import { RELOAD, of } from '../src/sim/tables.js';
 
 // Synthetic terrain and shots only (flat ground, no game bytes).
@@ -82,7 +84,9 @@ test('research is refused without a finished Erfinder, without gold, in Action a
   assert.equal(giveOrder(match({ setup: { pieces: PIECES.filter(([type]) => type !== INVENTOR) } }), 0, order), 'missing');
   assert.equal(giveOrder(match({ gold: 10 }), 0, order), 'gold');
   assert.equal(giveOrder(match({ action: true }), 0, order), 'mode');
-  assert.equal(giveOrder(match(), 0, { k: 'research', id: 0x5a }), 'mode');
+  const strict = match();
+  strict.castles[0]!.rules.research &= ~1;
+  assert.equal(giveOrder(strict, 0, { k: 'research', id: 0x5a }), 'mode');
   assert.equal(giveOrder(match(), 0, { k: 'research', id: 0x59 }), 'unknown type');
   assert.equal(giveOrder(match(), 0, { k: 'research', id: 0x6e }), 'unknown type');
   assert.notEqual(giveOrder(match(), 0, { k: 'research', id: 91.5 }), undefined);
@@ -168,9 +172,51 @@ test('castles know which way leads away from the others, and remember their wall
   assert.deepEqual([left!.cpu.marks[20 * 24 + 6], left!.cpu.marks[20 * 24 + 10], left!.cpu.marks[0]], [1, 2, 0]);
 });
 
-test('the rules of a free match give each queen her weapon, and no zeppelin', () => {
+test('the rules of a free match give each queen her weapon, and all of them the zeppelin', () => {
   const weapons = [0, 1, 2, 3].map((side) => freePlayRules(side, true).rules.weapons);
-  assert.deepEqual(weapons, [0xe661c, 0xe6e0c, 0xee60c, 0xf660c].map((mask) => mask & ~0x40000));
+  assert.deepEqual(weapons, [0xe661c, 0xe6e0c, 0xee60c, 0xf660c]);
   assert.deepEqual([0, 1, 2, 3].map((side) => freePlayRules(side, true).research), [0xf3408, 0xf1c08, 0xf5408, 0xf9408]);
-  assert.deepEqual([0, 1, 2, 3].map((side) => freePlayRules(side).rules.research), [0xf377f, 0xf1f7f, 0xf577f, 0xf977f].map((m) => m & ~1));
+  assert.deepEqual([0, 1, 2, 3].map((side) => freePlayRules(side).rules.research), [0xf377f, 0xf1f7f, 0xf577f, 0xf977f]);
+});
+
+const exe = fileURLToPath(new URL('../../../extracted/exe/Ballerburg.exe', import.meta.url)); // dist/test/ -> repository root
+
+test('computer castles bomb each other with zeppelins and shoot them down, with the same hashes twice', { skip: !existsSync(exe) }, () => {
+  const POWDER_MILL = 0x15, ZEPPELIN = 0x34, FEUERBALLISTA = 0x2c, BOMB = 0x39;
+  const real = readShotTables(readFileSync(exe));
+  const play = () => {
+    const castle = (col: number, level: number): CastleSetup => ({
+      start: { col, row: 0, type: 0 }, level, kind: 1, gold: 60000, income: 60, tax: 40, people: 100, weaponCap: 9,
+      pieces: [[TYPE_PALACE, 12, 8], ...FARMS, [POWDER_MILL, 4, 4], [12, 20, 10], [FEUERBALLISTA, 20, 10], [12, 20, 14], [FEUERBALLISTA, 20, 14]],
+    });
+    const sim = createSim([castle(-20, 10), castle(12, 8)], {
+      terrain, shots: real, gravity: 34, rules: { action: false, buildingLimit: 200 },
+    }, 3);
+    const seen = { loads: 0, bombs: 0, bombed: 0, bolts: 0, struck: 0, down: 0 };
+    const hashes: number[] = [];
+    let flying = 0;
+    for (let i = 0; i < 12000; i++) {
+      for (const c of sim.castles) {
+        const palace = c.cells.find((x) => x?.type === TYPE_PALACE)!;
+        palace.durability = Math.max(palace.durability, 100); // the match must go on
+        if (i % 2000 === 0 && !c.weapons.some((w) => w?.flight)) addZeppelin(c, terrain);
+      }
+      const loaded = sim.castles.map((c) => c.weapons.some((w) => w?.flight?.loaded));
+      for (const e of run(sim, 1)) {
+        if (e.kind === 'launch') seen[e.type === ZEPPELIN ? 'bombs' : 'bolts'] += Number([ZEPPELIN, FEUERBALLISTA].includes(e.type));
+        if (e.kind === 'landed' && e.type === BOMB && e.blast.some((h) => h.target !== e.side)) seen.bombed += 1;
+        if (e.kind === 'landed' && e.end === 'air') seen.struck += 1;
+      }
+      sim.castles.forEach((c, k) => { if (!loaded[k] && c.weapons.some((w) => w?.flight?.loaded)) seen.loads += 1; });
+      const now = sim.castles.flatMap((c) => c.weapons).filter((w) => w?.flight).length;
+      if (now < flying) seen.down += flying - now;
+      flying = now;
+      if (i % 64 === 0) hashes.push(hashSim(sim));
+    }
+    return { seen, hashes };
+  };
+  const first = play();
+  const { seen } = first;
+  assert.ok(Object.values(seen).every((n) => n > 0) && seen.bombs <= seen.loads && seen.down <= seen.struck, JSON.stringify(seen));
+  assert.deepEqual(play().hashes, first.hashes);
 });

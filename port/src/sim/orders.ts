@@ -19,11 +19,12 @@ import { readyFor } from './researchMenu.js';
 import {
   CELL_BUILDING, CELL_REPAIRING, LAST_BLOCK, TILE_RESERVED, TYPE_PALACE, TYPE_POWDER_MILL, TYPE_SUPERWEAPON,
   WEAPON_STATE, barrel, clearRuins, count, enqueue, isComputer, muzzle, platformFor,
-  type OrderRecord, type Sim, type SimAction, type SimCastle, type SimWeapon,
+  type LaunchRecord, type OrderRecord, type Sim, type SimCastle, type SimWeapon,
 } from './state.js';
 import { BALL_DELAY, ELEVATION_RANGE, RELOAD, SHOT_COST, SHOT_GOLD_SHARE, WEAPON_COST, isWeapon, of } from './tables.js';
 import { countShot } from './tally.js';
 import { endTruce, tooEarlyToFire } from './truce.js';
+import { TYPE_ZEPPELIN, flightRefusal, orderFlight } from './zeppelin.js';
 
 export type Order =
   /** A building or weapon with its grid corner at (b, c). */
@@ -34,6 +35,8 @@ export type Order =
   /** Turn a weapon: heading in half degrees, elevation in steps, power 1..255. */
   | { k: 'aim'; slot: number; heading: number; elevation: number; power: number }
   | { k: 'fire'; slot: number }
+  /** Turn a zeppelin with a bomb on board to a heading (1/4096 turns), and fly (1) or hover (0). */
+  | { k: 'steer'; slot: number; heading: number; go: number }
   /** Research a spell; the game draws it, `spell` can only name one it could draw (magic.ts learn). */
   | { k: 'learn'; spell?: number }
   /** Cast a learnt spell; `target` is the enemy castle of a directed spell. */
@@ -53,7 +56,7 @@ export type Order =
 /** Why an order was refused. */
 export type Refusal =
   | 'over' | 'lost' | 'malformed' | 'mode' | 'unknown type' | 'limit' | 'no place' | 'gold' | 'missing' | 'busy'
-  | 'intact' | 'reloading' | 'turning' | 'power' | 'known' | 'not ready' | 'rain' | MagicRefusal;
+  | 'intact' | 'reloading' | 'turning' | 'power' | 'known' | 'not ready' | 'rain' | 'flying' | 'no bomb' | MagicRefusal;
 
 /** Queue records with this bit in the key survive the removal of their cell (0x4077d0). */
 export const KEY_PROTECTED = 0x40;
@@ -143,11 +146,11 @@ function build(sim: Sim, owner: number, o: Extract<Order, { k: 'build' }>): Refu
     && castle.liveBuildings + pending(sim, owner, countsAsBuilding) >= sim.inputs.rules.buildingLimit - 2) {
     return 'limit';
   }
-  if (!fits(castle, type, b, c)) return 'no place';
+  if (type !== TYPE_ZEPPELIN && !fits(castle, type, b, c)) return 'no place';
   if (spendable(castle) < cost) return 'gold';
   charge(castle, cost, potFor(type));
   const platform = platformFor(type);
-  const tiles = footprintTiles(type, b, c);
+  const tiles = type === TYPE_ZEPPELIN ? [] : footprintTiles(type, b, c);
   if (!weapon || platform !== undefined) {
     clearRuins(castle, tiles);
     for (const t of tiles) castle.cellGrid[t] = TILE_RESERVED;
@@ -218,6 +221,7 @@ function tearDown(sim: Sim, owner: number, piece: { type: number; demolished?: b
 function aim(sim: Sim, owner: number, o: Extract<Order, { k: 'aim' }>): Refusal | undefined {
   const w = sim.castles[owner]!.weapons[o.slot];
   if (w === undefined) return 'missing';
+  if (w.flight) return 'malformed';
   const [low, high] = of(ELEVATION_RANGE, w.type);
   if (o.heading < 0 || o.heading >= HEADING_STEPS || o.elevation < low || o.elevation > high) return 'malformed';
   if (o.power < 1 || o.power > 255) return 'power';
@@ -242,6 +246,7 @@ export function fireRefusal(sim: Sim, owner: number, slot: number): Refusal | un
   const castle = sim.castles[owner]!;
   const w = castle.weapons[slot];
   if (w === undefined) return 'missing';
+  if (w.flight) return flightRefusal(sim, owner, w.flight);
   if (w.state !== WEAPON_STATE.ready || w.countdown !== 0) return 'reloading';
   if (w.power === 0) return 'power';
   if (blockedByRain(sim.magic.weather, w.type)) return 'rain';
@@ -252,11 +257,38 @@ export function fireRefusal(sim: Sim, owner: number, slot: number): Refusal | un
   return shotCost(sim, castle, w.type) > limit ? 'gold' : undefined;
 }
 
+/** Puts a launch into the queue for the next tick (0x406c10). */
+function launchOrder(sim: Sim, owner: number, slot: number, from: Pick<LaunchRecord, 'from' | 'heading' | 'elevation' | 'power'>): void {
+  const { type } = sim.castles[owner]!.weapons[slot]!;
+  const start = sim.clock + 1;
+  const shot = sim.nextShot;
+  sim.nextShot += 1;
+  enqueue(sim, {
+    state: STATE.launch, owner, key: owner, index: slot, type, start,
+    end: start + of(RELOAD, type) * 16 + of(BALL_DELAY, type), ...from, shot,
+  });
+}
+
+/** The order reaches the zeppelin on the next tick (0x4075a0). Tearing the weapon down does not cancel it. */
+function steer(sim: Sim, owner: number, o: Extract<Order, { k: 'steer' }>): Refusal | undefined {
+  const w = sim.castles[owner]!.weapons[o.slot];
+  if (w?.flight === undefined) return 'missing';
+  if (o.heading < 0 || o.heading > 0xfff || (o.go !== 0 && o.go !== 1)) return 'malformed';
+  if (!w.flight.loaded) return 'no bomb';
+  order(sim, owner, STATE.steer, { type: w.type, index: o.slot, b: o.heading, c: o.go, key: owner | KEY_PROTECTED });
+  return undefined;
+}
+
 function fire(sim: Sim, owner: number, slot: number): Refusal | undefined {
   const refusal = fireRefusal(sim, owner, slot);
   if (refusal !== undefined) return refusal;
   const castle = sim.castles[owner]!;
   const w = castle.weapons[slot]!;
+  if (w.flight) {
+    orderFlight(sim, owner, w.flight);
+    launchOrder(sim, owner, slot, { from: w.flight.pos, heading: w.flight.heading, elevation: 0, power: 0 });
+    return undefined;
+  }
   const cost = shotCost(sim, castle, w.type);
   const { wealth } = castle;
   if (wealth.usesPots) {
@@ -273,20 +305,13 @@ function fire(sim: Sim, owner: number, slot: number): Refusal | undefined {
   endTruce(sim);
   w.state = WEAPON_STATE.firing;
   w.countdown = 0;
-  const start = sim.clock + 1;
-  const shot = sim.nextShot;
-  sim.nextShot += 1;
-  enqueue(sim, {
-    state: STATE.launch, owner, key: owner, index: slot, type: w.type, start,
-    end: start + of(RELOAD, w.type) * 16 + of(BALL_DELAY, w.type),
-    from: muzzle(castle, w), ...barrel(castle, w), power: w.power, shot,
-  } satisfies SimAction);
+  launchOrder(sim, owner, slot, { from: muzzle(castle, w), ...barrel(castle, w), power: w.power });
   return undefined;
 }
 
 const NUMBERS: Readonly<Record<Order['k'], readonly string[]>> = {
   build: ['type', 'b', 'c'], repair: ['cell'], demolish: ['cell'], dismiss: ['slot'],
-  aim: ['slot', 'heading', 'elevation', 'power'], fire: ['slot'], learn: [], cast: ['spell', 'target'], research: ['id'],
+  aim: ['slot', 'heading', 'elevation', 'power'], fire: ['slot'], steer: ['slot', 'heading', 'go'], learn: [], cast: ['spell', 'target'], research: ['id'],
   stopResearch: [], stopLearning: [],
   tax: ['tax'], autoRepair: ['threshold', 'keep'], give: ['to'],
 };
@@ -313,6 +338,7 @@ export function giveOrder(sim: Sim, owner: number, o: unknown): Refusal | undefi
     case 'dismiss': return tearDown(sim, owner, castle.weapons[o.slot], o.slot);
     case 'aim': return aim(sim, owner, o);
     case 'fire': return fire(sim, owner, o.slot);
+    case 'steer': return steer(sim, owner, o);
     case 'learn': return learn(sim, owner, o.spell);
     case 'cast': return cast(sim, owner, o.spell, o.target);
     case 'research': return research(sim, owner, o.id);

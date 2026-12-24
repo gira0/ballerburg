@@ -33,18 +33,11 @@ export type CastleRules = CpuRules & Omit<TargetRules, 'action'>;
 // One bit per queen: her weapon (type - 0x22) and the research for it (id - 0x5a).
 const QUEEN_WEAPON = [1 << 4, 1 << 11, 1 << 15, 1 << 16] as const;
 const QUEEN_RESEARCH = [1 << 13, 1 << 11, 1 << 14, 1 << 15] as const;
-const ZEPPELIN_WEAPON = 1 << 18;
-const ZEPPELIN_RESEARCH = 1;
-
-/** The match cannot fly a zeppelin yet (P8.3pg), so nobody may research or build one. */
-export const withoutZeppelin = (rules: CastleRules): CastleRules => ({
-  ...rules, weapons: (rules.weapons & ~ZEPPELIN_WEAPON) >>> 0, research: (rules.research & ~ZEPPELIN_RESEARCH) >>> 0,
-});
 
 /**
  * Rules of a Freies Spiel for the castle `side`, which serves the queen of the same number: the masks and limits of the
  * records Lv8_2_1 (`quick`, Schnellspiel) and Lv8_3_1 (Taktik; Strategie has the same). `research` is what is known at the
- * start. Two things differ from the records: no zeppelin (the match cannot fly one) and no spells (P8.3rb).
+ * start. One thing differs from the records: no spells (P8.3rb).
  */
 export function freePlayRules(side: number, quick = false): { rules: CastleRules; research: number } {
   const queen = side & 3;
@@ -54,8 +47,8 @@ export function freePlayRules(side: number, quick = false): { rules: CastleRules
     research,
     rules: {
       buildings: 0x1f7c3041,
-      weapons: ((quick ? 0xe660c : 0xe760f) | QUEEN_WEAPON[queen]!) & ~ZEPPELIN_WEAPON,
-      research: (0xf177f | QUEEN_RESEARCH[queen]!) & ~ZEPPELIN_RESEARCH,
+      weapons: (quick ? 0xe660c : 0xe760f) | QUEEN_WEAPON[queen]!,
+      research: 0xf177f | QUEEN_RESEARCH[queen]!,
       spells: 0,
       bigWeapon: queen,
       nightWork: false,

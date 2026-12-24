@@ -7,9 +7,9 @@ import { castleGridToWorld } from '../castles.js';
 import { direction } from '../direction.js';
 import { PEOPLE_PER_FARM } from '../removalLosses.js';
 import { SINE } from '../shotPhysics.js';
-import { enterGift } from './airTargets.js';
 import { SPELL } from '../spells.js';
-import { withoutZeppelin, type CastleRules } from './cpuState.js';
+import { enterGift } from './airTargets.js';
+import type { CastleRules } from './cpuState.js';
 import { TYPE_FARM, TYPE_PALACE, TYPE_SUPERWEAPON, TYPE_TREASURY, count, type Sim, type SimCastle } from './state.js';
 import { FIRST_WEAPON, isWeapon } from './tables.js';
 
@@ -98,7 +98,7 @@ const LAST_MISSION_CHAPTER = 4;
 function rulesOf(sim: Sim, rec: LevelRecord, { side }: SimCastle): CastleRules {
   const castles = (sides: number): number =>
     sim.castles.reduce((mask, other, i) => mask | (((sides >> other.side) & 1) << i), 0);
-  return withoutZeppelin({
+  return {
     buildings: rec.buildAllowed[side]!,
     weapons: rec.weaponsAllowed[side]!,
     research: rec.researchAllowed[side]!,
@@ -119,7 +119,7 @@ function rulesOf(sim: Sim, rec: LevelRecord, { side }: SimCastle): CastleRules {
     ...(sim.inputs.rules.goals!.chapter <= LAST_MISSION_CHAPTER && {
       mission: { human: sim.castles.findIndex((c) => c.side === rec.human), keep: rec.keep[rec.human]! },
     }),
-  });
+  };
 }
 
 /** Puts the parts of a level record that the game reads during the match in force: at the start and at each new stage. */

@@ -33,6 +33,9 @@ What exists:
   `node scripts/speech-check.cjs` checks them headless.
 - `scripts/level-picker-check.cjs`: chooses every level in the page headless and compares the files read, the picture, one
   shot and the castle cells with your own folder (`notes/P8.7ad-level-picker-headless.md`). Same arguments as `play-smoke.cjs`.
+- `src/sim/zeppelin.ts`, `src/flightControls.ts`: the zeppelin in the match and on the page
+  (`notes/P8.3pg-zeppelin-and-flying-hits.md`). `scripts/zeppelin-check.cjs` flies and bombs with one headless, with mouse and
+  touch, in 3D and on the map. Same arguments as `match3d-check.cjs`.
 - `scripts/speed-report.mjs`: time per tick, scene build time, draw calls and triangles on a small and a large level with
   2 and 4 castles, with limits on the counts (`notes/P8.7d-speed.md`).
 - `src/settings.ts`, `src/ui/optionsPanel.ts`, `web/options.html`: volumes, picture detail and keys, kept in the browser, also as a box

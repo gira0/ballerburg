@@ -3,15 +3,17 @@
 // original draws them, with pictures and words from the player's own files. The orders go through the page.
 import type { Aim } from '../aim.js';
 import { fullDurability } from '../damage.js';
-import { HUMAN, castleOf, currentAim, dismissWeapon, giveGold, pieceName, repairCell, setTax, sideName, status, weaponsOf, isOver,
+import { HUMAN, buy, castleOf, currentAim, dismissWeapon, giveGold, pieceName, repairCell, setTax, sideName, status, weaponsOf, isOver,
   type Game, type OrderResult } from '../play.js';
 import { footprint } from '../removal.js';
 import { TICK_SECONDS } from '../sounds.js';
-import { HoldRepeat } from '../touch.js';
+import { flightText } from '../flightControls.js';
+import { HoldRepeat, type AimStep } from '../touch.js';
 import { WEAPON_STATE, cellCentre, weaponCentre, type SimCastle } from '../sim/state.js';
 import { WEAPON_COST, of } from '../sim/tables.js';
 import { repairOffer } from '../sim/orders.js';
 import { windAt } from '../sim/wind.js';
+import { TYPE_ZEPPELIN } from '../sim/zeppelin.js';
 import { buyMenu, type MatchControls } from './matchControls.js';
 import { enemiesOf } from './magicMenu.js';
 import type { HudArt } from './hudArt.js';
@@ -26,6 +28,8 @@ export interface HudHost {
   chooseSlot(slot: number): void;
   aim(): Aim;
   setAim(aim: Aim): void;
+  /** Steers the chosen zeppelin: a step of the aim buttons, or a world point to fly to. */
+  steer(to: AimStep | readonly [number, number]): void;
   fire(): void;
   answer(result: OrderResult, done: string): void;
   redraw(): void;
@@ -270,7 +274,7 @@ export class BattleHud {
         square(own, 1 + cell.b * step, 1 + (L.MAPS.down + cell.c) * step, footprint(cell.type) || 1,
           hurt >= 100 ? '#4f8cff' : percentColour(hurt));
       }
-      for (const w of me.weapons) if (w) square(own, 1 + w.b * step, 1 + (L.MAPS.down + w.c) * step, 2, '#ffd21f');
+      for (const w of me.weapons) if (w && !w.flight) square(own, 1 + w.b * step, 1 + (L.MAPS.down + w.c) * step, 2, '#ffd21f');
       const chosen = this.host.controls()?.selection() ? this.host.controls()!.marks()[0] : undefined;
       if (chosen) {
         own.strokeStyle = '#fff';
@@ -283,7 +287,7 @@ export class BattleHud {
         square(other, px - (n * step) / 2, py - (n * step) / 2, n, colour);
       };
       for (const cell of enemy.castle.cells) if (cell) spot(...cellCentre(cell), footprint(cell.type) || 1, '#e0524c');
-      for (const w of enemy.castle.weapons) if (w) spot(...weaponCentre(enemy.castle, w), 2, '#ffd0cd');
+      for (const w of enemy.castle.weapons) if (w && !w.flight) spot(...weaponCentre(enemy.castle, w), 2, '#ffd0cd');
       const hit = this.host.lastImpact();
       if (hit) spot(...(hit as [number, number]), 1, '#fff');
     });
@@ -399,12 +403,13 @@ export class BattleHud {
       if (this.screen === 'weapon') {
         const w = this.weapon();
         if (!w) return;
-        const under = me.cells.find((c) => c && c.b === w.b && c.c === w.c);
+        const under = w.flight ? undefined : me.cells.find((c) => c && c.b === w.b && c.c === w.c);
         right(under ? conditionPercent(under.durability, fullDurability(under.type)) : undefined, pieceName(w.type));
         const count = w.state === WEAPON_STATE.reloading ? w.countdown : 0;
         const full = Math.max(count, count > 0 ? this.reloads.get(this.host.slot()) ?? 0 : 0);
         this.reloads.set(this.host.slot(), full);
-        if (count > 0) left(Math.round(100 * (1 - count / full)), `${this.art.word(L.PHRASES.reloading, 'Lädt nach')} ${Math.ceil(count * TICK_SECONDS)} s`);
+        if (w.flight) left(w.flight.loaded ? 100 : 0, flightText(me, w.flight));
+        else if (count > 0) left(Math.round(100 * (1 - count / full)), `${this.art.word(L.PHRASES.reloading, 'Lädt nach')} ${Math.ceil(count * TICK_SECONDS)} s`);
         else left(100, `${this.art.word(L.PHRASES.ready, 'Bereit')}: ${of(WEAPON_COST, w.type)} Gold`);
         return;
       }
@@ -480,7 +485,7 @@ export class BattleHud {
           .filter((b) => (b.type >= FIRST_WEAPON) === (this.screen === 'weapons'))
           .map((b) => ({
             name: `${b.name}  ${b.cost}`, on: !isOver(game) && gold >= b.cost, chosen: this.host.controls()?.placing?.type === b.type,
-            ready: 0, press: () => { this.host.controls()?.startPlacing(b.type); this.host.redraw(); },
+            ready: 0, press: () => this.choosePiece(b.type, b.name),
           }));
       } else {
         rows = weaponsOf(game).map((w) => ({
@@ -572,7 +577,7 @@ export class BattleHud {
     if (this.screen === 'weapon') {
       const w = this.weapon(), me = castleOf(game, HUMAN);
       if (!w) return undefined;
-      const index = me.cells.findIndex((c) => c && c.b === w.b && c.c === w.c);
+      const index = w.flight ? -1 : me.cells.findIndex((c) => c && c.b === w.b && c.c === w.c);
       const offer = index < 0 || game.match.sim.inputs.rules.action ? undefined : repairOffer(me, index);
       return {
         repair: offer && offer.units > 0 ? offer.spend : undefined,
@@ -604,9 +609,20 @@ export class BattleHud {
     this.host.answer(setTax(game, tax), `Tax ${tax}%.`);
   }
 
+  /** A zeppelin needs no place, it hovers over the palace. */
+  private choosePiece(type: number, name: string): void {
+    if (type === TYPE_ZEPPELIN) {
+      this.host.answer(buy(this.host.game()!, type), `Bought: ${name}.`);
+      return;
+    }
+    this.host.controls()?.startPlacing(type);
+    this.host.redraw();
+  }
+
   private step(turn: number, raise: number): void {
     const game = this.host.game()!, w = this.weapon();
-    if (w) this.host.setAim(stepWeapon(this.host.aim(), w.type, castleOf(game, HUMAN).start.type, turn, raise));
+    if (w?.flight) this.host.steer(turn > 0 ? 'left' : turn < 0 ? 'right' : raise > 0 ? 'up' : 'down');
+    else if (w) this.host.setAim(stepWeapon(this.host.aim(), w.type, castleOf(game, HUMAN).start.type, turn, raise));
   }
 
   private reset(): void {
@@ -661,6 +677,7 @@ export class BattleHud {
     }
     const tap = controls.tap({ side: enemy.side, at }, this.host.slot());
     if (tap.kind === 'target') this.host.setAim(tap.aim);
+    else if (tap.kind === 'course') this.host.steer(at);
   }
 }
 

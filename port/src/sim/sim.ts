@@ -32,13 +32,18 @@ import { endResearch, stopResearch, tickResearch, upgradePieces } from './resear
 import { checkRound, palaceFell, superweaponFinished } from './round.js';
 import {
   CELL_REPAIRING, LAST_BLOCK, TYPE_FARM, TYPE_PALACE, TYPE_POWDER_MILL, TYPE_SUPERWEAPON, TYPE_TREASURY, WEAPON_STATE, addCell, addWeapon,
+  addZeppelin,
   barrel, cellCentre, count, enqueue, isComputer, muzzle, newSim, squareAt, startAutoRepair, weaponCentre,
   type BallRecord, type CastleSetup, type ImpactRecord, type LaunchRecord, type OrderRecord, type Sim, type SimAction,
   type SimCastle, type SimInputs, type SimWeapon,
 } from './state.js';
 import { RELOAD, isWeapon, of } from './tables.js';
 import { tickTally } from './tally.js';
+import { endTruce } from './truce.js';
 import { windAt } from './wind.js';
+import {
+  TYPE_BOMB, TYPE_ZEPPELIN, bombAway, bombOnBoard, launchFlight, steer, tickFlight, type Flight,
+} from './zeppelin.js';
 
 /** Income, people and the round check run every 32 ticks (0x414eae). */
 const SLOW_MASK = 31;
@@ -46,6 +51,8 @@ const SLOW_MASK = 31;
 const HIT_CRATER = 0x14, HIT_POWDER_MILL = 0x16;
 /** Most gold a castle can hold (0x415167). */
 const MAX_GOLD = 100000;
+/** A zeppelin's bomb does not start on a building. */
+const NO_CELL = -1;
 
 export function createSim(setups: readonly CastleSetup[], inputs: SimInputs, seed: number): Sim {
   const sim = newSim(setups, inputs, seed, (type) => rangeEntry(inputs.shots, type, inputs.gravity));
@@ -88,6 +95,10 @@ function startOrder(sim: Sim, a: OrderRecord): void {
       break;
     case STATE.weapon: {
       settle(castle, price(a.type) ?? 0);
+      if (a.type === TYPE_ZEPPELIN) {
+        a.index = addZeppelin(castle, sim.inputs.terrain);
+        break;
+      }
       const below = castle.cells[castle.cellGrid[a.b * GRID_COLS + a.c]!];
       if (below === undefined) {
         // The tower fell between the order and now. The game does not test this; here the gold is lost with it.
@@ -95,6 +106,13 @@ function startOrder(sim: Sim, a: OrderRecord): void {
         break;
       }
       a.index = addWeapon(castle, a.type, a.b, a.c, () => rangeOf(sim, a.type).power);
+      break;
+    }
+    case STATE.steer:
+    case STATE.load: {
+      const flight = castle.weapons[a.index]?.flight;
+      if (flight && a.state === STATE.load) bombOnBoard(flight);
+      else if (flight) steer(flight, a.b, a.c !== 0);
       break;
     }
     case STATE.repair:
@@ -167,8 +185,27 @@ function ballRecord(a: Pick<BallRecord, 'owner' | 'index' | 'shot' | 'under'>, b
   return { state: STATE.ball, owner, key, index, type: ball.type, start, end: start + 1, ball, shot, under, trail: [] };
 }
 
+/** Launch order of a zeppelin (0x407a80): on the next tick its bomb falls, or a new one is on board. */
+function launchBomb(sim: Sim, a: LaunchRecord, flight: Flight): void {
+  const { owner, index, type, shot } = a;
+  const bomb = launchFlight(flight, sim.inputs.shots);
+  const start = sim.clock + 1;
+  if (bomb === undefined) {
+    enqueue(sim, { state: STATE.load, owner, key: owner, index, type, start, end: start, b: 0, c: 0, turn: 0, count: 0 });
+    return;
+  }
+  endTruce(sim);
+  enqueue(sim, ballRecord({ owner, index, shot, under: NO_CELL }, bomb, start));
+  sim.events.push({ kind: 'launch', side: owner, type, slot: index, shot });
+}
+
 /** Launch (0x407a80): the balls join the queue, each with its own random turn. */
 function launchShot(sim: Sim, a: LaunchRecord): void {
+  const flight = castleOf(sim, a.owner).weapons[a.index]?.flight;
+  if (flight) {
+    launchBomb(sim, a, flight);
+    return;
+  }
   sim.rng = new Lcg(sim.clock);
   const { type, from, heading, elevation, power } = a;
   const { research, weapons, cellGrid } = castleOf(sim, a.owner);
@@ -191,8 +228,10 @@ export function reloadTicks(sim: Sim, castle: SimCastle, type: number): number {
 function startBall(sim: Sim, a: BallRecord): void {
   const castle = castleOf(sim, a.owner);
   const w = castle.weapons[a.index];
-  // The game runs this for the balls a rocket sheds as well.
-  if (w !== undefined) {
+  if (a.type === TYPE_BOMB) {
+    if (w?.flight) bombAway(castle, w.flight);
+  } else if (w !== undefined) {
+    // The game runs this for the balls a rocket sheds as well.
     w.state = WEAPON_STATE.reloading;
     w.countdown = reloadTicks(sim, castle, w.type);
     const target = targetPoint(sim, w);
@@ -268,7 +307,7 @@ function tickBall(sim: Sim, a: BallRecord): void {
       return shielded ? -1 : 0;
     },
     onStep: (_, step) => {
-      if (step) strikeBuildings(sim, rec, step, { owner: a.owner, cell: a.under });
+      if (step) strikeBuildings(sim, rec, step, a.type === TYPE_BOMB ? { owner: a.owner, slot: a.index } : { owner: a.owner, cell: a.under });
       if (rec.flag !== 0) impact = strike(sim, rec.flag, rec.hit, a);
     },
   });
@@ -322,7 +361,11 @@ function endBall(sim: Sim, a: BallRecord): void {
 // ---- frame pass 0x414010 ----
 
 /** Reload and turning of one weapon (0x4143aa..0x4143cb, 0x423f10). */
-function tickWeapon(w: SimWeapon): void {
+function tickWeapon(sim: Sim, castle: SimCastle, w: SimWeapon): void {
+  if (w.flight) {
+    tickFlight(sim, castle, w, w.flight);
+    return;
+  }
   if (w.state === WEAPON_STATE.reloading) {
     const before = w.countdown;
     if (before > 0) w.countdown -= 1;
@@ -394,7 +437,7 @@ export function tickSim(sim: Sim, onTurn?: number): void {
   const burnt: RemovalEvent[] = [];
   tickFires(sim, burnt);
   reportRemoval(sim, burnt, true);
-  for (const castle of sim.castles) for (const w of castle.weapons) if (w) tickWeapon(w);
+  for (const castle of sim.castles) for (const w of castle.weapons) if (w) tickWeapon(sim, castle, w);
   magicSeconds(sim);
   const slow = sim.clock & SLOW_MASK;
   if (slow === 0) {
