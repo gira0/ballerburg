@@ -23,7 +23,8 @@ Evidence, addresses and commands: [P8.4f](../../notes/P8.4f-battle-view-3d.md).
 
 ## Port
 - `GameFiles` finds the three inputs in the folders the user picks. `loadLevel`, `levelCastles` and `loadCastles` give
-  plain data, `BattleView` draws it. None of them knows the match code; a match hands over `CastleInput` values.
+  plain data, `BattleView` draws it. None of them knows the match code; a match is turned into
+  models by `matchScene.ts` ([P8.4fa](../../notes/P8.4fa-3d-match.md)).
 - Checks: `port/scripts/render-texture-check.mjs` (texture ids) and `port/scripts/view3d-check.cjs` (28 levels drawn).
 
 ## Open
@@ -31,4 +32,4 @@ Evidence, addresses and commands: [P8.4f](../../notes/P8.4f-battle-view-3d.md).
 - Unverified against the running game (P8.4ff): the mirror direction of shiny parts, the drawing order of clouds and
   backdrop, and that the picture is not mirrored left to right.
 - Not drawn yet: trees and scatter objects (P8.4fb), shadows and night windows (P8.4fc), damage (P8.4fd), movement
-  (P8.4fe), the match itself (P8.4fa).
+  (P8.4fe). In a match, shots and impacts are plain marks (P8.4fg).

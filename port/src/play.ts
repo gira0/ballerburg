@@ -45,6 +45,18 @@ export const WEAPON_NAMES: Readonly<Record<number, string>> = {
   0x31: 'Weapon 0x31', 0x32: 'Höllenorgel', 0x33: 'Raketenwerfer',
 };
 
+/** Building names of the manual (docs/spec/economy.md). The twelve wall types are shapes of two sizes. */
+export const BUILDING_NAMES: Readonly<Record<number, string>> = {
+  ...Object.fromEntries([0, 1, 2, 3, 4, 5].map((t) => [t, 'Mauer'])),
+  ...Object.fromEntries([6, 7, 8, 9, 10, 11].map((t) => [t, 'Große Mauer'])),
+  12: 'Turm', 13: 'Großer Turm', 15: 'Burgtor', 17: 'Superwaffe', 18: 'Bauernhaus', 19: 'Schänke', 20: 'Steinmetz',
+  21: 'Munitionsfabrik', 22: 'Waffenschmiede', 24: 'Schatzkammer', 25: 'Windmühle', 26: 'Universalgenie',
+  27: 'Magierturm', 28: 'Götterstatue', 29: 'Palast', 0x1f: 'Plattform', 0x20: 'Plattform',
+};
+
+export const pieceName = (type: number): string =>
+  BUILDING_NAMES[type] ?? WEAPON_NAMES[type] ?? `Type 0x${type.toString(16)}`;
+
 /** Castle without a layout file: palace, three farms (a computer castle needs them to fire), walls and three weapons. */
 const PLACEHOLDER_PIECES: CastlePlan['pieces'] = [
   [PALACE_TYPE, 12, 8], [TYPE_FARM, 4, 4], [TYPE_FARM, 4, 9], [TYPE_FARM, 4, 14], [0, 17, 7], [0, 17, 12],
@@ -69,6 +81,8 @@ export interface Game {
   lines: string[];
   /** Called for every launch, and for every ball of a shot that comes down (the page's sounds, soundPlayer.ts). */
   onShot?: (shot: FiredShot) => void;
+  /** Called for every event of the match, after onShot (the 3D picture, render/matchScene.ts). */
+  onEvent?: (event: SimEvent) => void;
 }
 
 /** A plan of the placeholder castle whose palace has its centre in a view cell. */
@@ -144,7 +158,7 @@ export function weaponsOf(g: Game): WeaponView[] {
   return castle.weapons.flatMap((w, slot) => (w === undefined ? [] : [{
     slot,
     type: w.type,
-    name: WEAPON_NAMES[w.type] ?? `Weapon 0x${w.type.toString(16)}`,
+    name: pieceName(w.type),
     cell: worldToCell(...weaponCentre(castle, w)),
     refusal: g.waiting.has(slot) ? 'turning' as const : fireRefusal(g.match.sim, HUMAN, slot),
     reload: w.state === WEAPON_STATE.reloading ? w.countdown : 0,
@@ -181,15 +195,20 @@ export function currentAim(g: Game, slot: number): Aim | undefined {
 /** Path of a shot over the level: what the page draws and the sounds use. */
 export type ShotPath = Pick<Flight, 'cells' | 'ticks' | 'end' | 'flagged'>;
 
+/** A path with the ball's world position after every tick, the muzzle first. */
+export interface TrackedPath extends ShotPath { readonly track: readonly Vec3[] }
+
 /** Path of a weapon's shot without the random turn of its balls, and without the buildings in its way. */
-export function preview(g: Game, side: number, slot: number, aim?: Aim): ShotPath | undefined {
+export function preview(g: Game, side: number, slot: number, aim?: Aim): TrackedPath | undefined {
   const castle = castleOf(g, side);
   const w = castle.weapons[slot];
   if (w === undefined) return undefined;
   const aimed = aim ? { ...w, ...stepsOf(castle, w, aim) } : w;
   const ball = straightBall(g.shots, { type: w.type, from: muzzle(castle, aimed), ...barrel(castle, aimed), power: aimed.power });
   const cells = [worldToCell(ball.pos[0], ball.pos[2])];
+  const track: Vec3[] = [ball.pos];
   const add = (at: Vec3): void => {
+    track.push(at);
     const [col, row] = worldToCell(at[0], at[2]);
     const last = cells.at(-1)!;
     if (last[0] !== col || last[1] !== row) cells.push([col, row]);
@@ -199,19 +218,23 @@ export function preview(g: Game, side: number, slot: number, aim?: Aim): ShotPat
     rec.prev = movePredicted(g.shots, ball, CALM, g.gravity);
     rec.cur = ball.pos;
     const flag = collide(rec, g.terrain, 1);
-    if ((flag & FLAG_OUT_OF_WORLD) !== 0) return { cells, ticks, end: 'left-view', flagged: false };
+    if ((flag & FLAG_OUT_OF_WORLD) !== 0) return { cells, track, ticks, end: 'left-view', flagged: false };
     add(flag === 0 ? ball.pos : rec.hit);
-    if (flag !== 0) return { cells, ticks, end: 'hit', flagged: (flag & FLAG_HIT_BIT) !== 0 };
+    if (flag !== 0) return { cells, track, ticks, end: 'hit', flagged: (flag & FLAG_HIT_BIT) !== 0 };
   }
 }
 
 /** Aim that brings a weapon's shot down nearest to a view cell, by trying powers (for scripted play). */
 export function aimAt(g: Game, slot: number, target: readonly [number, number]): Aim {
+  return aimAtPoint(g, slot, target.map((v) => (v - VIEW_CENTRE + 0.5) * CELL) as [number, number]);
+}
+
+/** Aim that brings a weapon's shot down nearest to a world point (x, z), at the weapon's highest elevation. */
+export function aimAtPoint(g: Game, slot: number, to: readonly [number, number]): Aim {
   const castle = castleOf(g, HUMAN);
   const w = castle.weapons[slot];
   if (w === undefined) throw new RangeError(`no weapon in slot ${slot}`);
   const [x, z] = weaponCentre(castle, w);
-  const to = target.map((v) => (v - VIEW_CENTRE + 0.5) * CELL) as [number, number];
   const heading = (Math.round((Math.atan2(to[0] - x, to[1] - z) / (2 * Math.PI)) * 4096) + 4096) % 4096;
   const elevation = of(ELEVATION_RANGE, w.type)[1] * 11;
   let best = { heading, elevation, power: POWER_MIN };
@@ -219,8 +242,8 @@ export function aimAt(g: Game, slot: number, target: readonly [number, number]):
   const attempt = (power: number): void => {
     const aim = { heading, elevation, power };
     const path = preview(g, HUMAN, slot, aim)!;
-    const [col, row] = path.cells.at(-1)!;
-    const miss = path.end === 'left-view' ? 1e6 : Math.hypot(col - target[0], row - target[1]);
+    const end = path.track.at(-1)!;
+    const miss = path.end === 'left-view' ? Infinity : Math.hypot(end[0] - to[0], end[2] - to[1]);
     if (miss < bestMiss) [best, bestMiss] = [aim, miss];
   };
   for (let power = 4; power <= POWER_MAX; power += 4) attempt(power);
@@ -259,6 +282,23 @@ export function buy(g: Game, type: number): OrderResult {
   const place = freePlace(castleOf(g, HUMAN), type);
   if (place === undefined) return result('no place');
   return result(orderInMatch(g.match, HUMAN, { k: 'build', type, b: place[0], c: place[1] }));
+}
+
+/** The player puts a building or weapon with its grid corner at (b, c), with quarter turns. */
+export function place(g: Game, type: number, b: number, c: number, turn = 0): OrderResult {
+  return result(orderInMatch(g.match, HUMAN, { k: 'build', type, b, c, turn }));
+}
+
+/** The player repairs a building as far as the gold goes. */
+export const repairCell = (g: Game, cell: number): OrderResult => result(orderInMatch(g.match, HUMAN, { k: 'repair', cell }));
+
+/** The player tears down a building, with the weapons on it. */
+export const tearDownCell = (g: Game, cell: number): OrderResult => result(orderInMatch(g.match, HUMAN, { k: 'demolish', cell }));
+
+/** The player tears down a weapon; what it stands on stays, except its own platform. */
+export function dismissWeapon(g: Game, slot: number): OrderResult {
+  g.waiting.delete(slot);
+  return result(orderInMatch(g.match, HUMAN, { k: 'dismiss', slot }));
 }
 
 /** The player's weapon turns to the aim and fires once it points there. Refused while it reloads. */
@@ -313,7 +353,7 @@ export function describeEvent(e: SimEvent): string | undefined {
       if (e.hit === undefined) return `${who(e.side)} shot missed.`;
       return `${who(e.side)} hit ${who(e.hit.target)}'s castle for ${e.hit.damage}${e.hit.removed ? ', cell destroyed' : ''}.`;
     case 'built':
-      return e.side === HUMAN ? `Type ${e.type} is ready.` : undefined;
+      return e.side === HUMAN ? `${pieceName(e.type)} is ready.` : undefined;
     case 'over':
       return 'Round over.';
     default:
@@ -351,6 +391,7 @@ export function tickGame(g: Game, ticks = 1): void {
       const line = describeEvent(e);
       if (line !== undefined) g.lines.push(line);
       report(g, e);
+      g.onEvent?.(e);
     }
   }
 }
