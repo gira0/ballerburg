@@ -189,7 +189,7 @@ buttons to adjust, then tap Fire.</p>
   import { CELL } from '../src/collision.js';
   import { VIEW_CENTRE } from '../src/castles.js';
   import { PALACE_TYPE } from '../src/match.js';
-  import { isBall } from '../src/sim/state.js';
+  import { isBall, weaponCentre } from '../src/sim/state.js';
   import { TICK_SECONDS } from '../src/sounds.js';
   import { AIM_KEYS, HoldRepeat, clickFires, stepAim } from '../src/touch.js';
   import {
@@ -481,6 +481,8 @@ buttons to adjust, then tap Fire.</p>
     if (!r.ok) {
       sounds.error();
       logLines([r.reason]);
+    } else if (!three()) {
+      tutorial.did('hit view'); // the map always shows both castles
     }
     draw();
     return r;
@@ -516,7 +518,13 @@ buttons to adjust, then tap Fire.</p>
 
   function aimAtPointer(event) {
     pointer = cellAt(event);
-    const h = headingToward(origin(), pointer);
+    // From the middle of the weapon to the very point: on a phone a cell is three pixels wide, too coarse for a small target.
+    const weapon = game?.match.sim.castles[HUMAN].weapons[slot()];
+    const rect = canvas.getBoundingClientRect();
+    const at = [(event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height].map((v) => v * VIEW_SIZE);
+    const h = weapon
+      ? headingToward(weaponCentre(game.match.sim.castles[HUMAN], weapon).map((v) => v / CELL + VIEW_CENTRE), at)
+      : headingToward(origin(), pointer);
     if (h !== undefined) setAim({ ...aim, heading: h });
   }
 
