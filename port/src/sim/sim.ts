@@ -113,6 +113,7 @@ function startOrder(sim: Sim, a: OrderRecord): void {
     case STATE.steer:
     case STATE.load: {
       const flight = castle.weapons[a.index]?.flight;
+      if (a.state === STATE.steer) sim.attacker = a.owner; // 0x40a23d
       if (flight && a.state === STATE.load) bombOnBoard(flight);
       else if (flight) steer(flight, a.b, a.c !== 0);
       break;
@@ -248,9 +249,9 @@ function startBall(sim: Sim, a: BallRecord): void {
 }
 
 /** Damage of a hit. What falls with it explodes on the next tick. */
-function strike(sim: Sim, flag: number, at: Vec3, { owner, ball }: BallRecord): ImpactResult {
+function strike(sim: Sim, flag: number, at: Vec3, { ball }: BallRecord): ImpactResult {
   const removals: RemovalEvent[] = [];
-  const impact = applyImpact(sim, flag, at, hitType(ball), removals, owner);
+  const impact = applyImpact(sim, flag, at, hitType(ball), removals);
   reportRemoval(sim, removals);
   return impact;
 }
@@ -285,9 +286,8 @@ function startImpact(sim: Sim, a: ImpactRecord): void {
     if (burns(sim, a.flag)) startFire(sim, a.at[0], a.at[2], kind);
     return;
   }
-  if (a.attacker !== undefined) sim.attacker = a.attacker;
   const removals: RemovalEvent[] = [];
-  const { blast } = applyImpact(sim, a.flag, a.at, a.type, removals, a.attacker);
+  const { blast } = applyImpact(sim, a.flag, a.at, a.type, removals);
   sim.events.push({ kind: 'explosion', type: a.type, at: a.at, blast, by: sim.attacker });
   reportRemoval(sim, removals);
 }

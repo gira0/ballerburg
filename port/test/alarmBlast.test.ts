@@ -87,7 +87,7 @@ test('blasts near a palace do the damage of the original at every alarm level', 
       collide(rec, sim.inputs.terrain, 0, {
         onStep: (_, segment) => {
           if (segment) strikeBuildings(sim, rec, segment, NOBODY);
-          if (rec.flag !== 0) applyImpact(sim, rec.flag, rec.hit, step.type, [], step.shooter);
+          if (rec.flag !== 0) applyImpact(sim, rec.flag, rec.hit, step.type, []);
         },
       });
       assert.equal(digest(standing(sim)), step.left, `damage in ${where}`);
