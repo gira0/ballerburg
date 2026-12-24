@@ -14,14 +14,13 @@ import { surfaceAt, type CollisionTables } from '../collision.js';
 import { direction } from '../direction.js';
 import { SINE, isqrt, s16, type ShotTables, type Vec3 } from '../shotPhysics.js';
 import type { Ball } from './balls.js';
-import { raiseSquares } from './impacts.js';
+import { SHAPE_ZEPPELIN, enterAir } from './airTargets.js';
 import type { Refusal } from './orders.js';
 import { TYPE_PALACE, TYPE_POWDER_MILL, cellCentre, count, isComputer, type Sim, type SimCastle, type SimWeapon } from './state.js';
 import { FIRST_WEAPON, SHOT_COST, of } from './tables.js';
+import { countShot } from './tally.js';
 
 export const TYPE_ZEPPELIN = 0x34;
-/** Its shape on the map, a building type for the faces and squares (impacts.ts). */
-export const ZEPPELIN_SHAPE = 0x21;
 /** The bomb's hit type 0x17 as a weapon id, like the balls of a rocket (balls.ts). */
 export const TYPE_BOMB = FIRST_WEAPON + 0x17;
 
@@ -73,7 +72,7 @@ export function newFlight(castle: SimCastle, terrain: CollisionTables): Flight {
     pos, prev: pos, heading: 0, wantHeading: 0, turn: castle.start.type, goal: [x, z], home: palace ? cellCentre(palace) : [x, z],
     loaded: false, moving: false, busy: false, returning: false, damage: 0,
   };
-  raiseSquares(castle.tops, ZEPPELIN_SHAPE, x, z);
+  enterAir(castle, SHAPE_ZEPPELIN, x, z);
   return flight;
 }
 
@@ -110,7 +109,7 @@ export function tickFlight(sim: Sim, castle: SimCastle, w: SimWeapon, f: Flight)
     const x = Math.min(0x7ffe, Math.max(-0x8000, ax)), z = Math.min(0x7fff, Math.max(-0x8000, az));
     f.pos = [x, flightHeight(sim.inputs.terrain, x, z), z];
     f.turn = f.heading >> 10;
-    raiseSquares(castle.tops, ZEPPELIN_SHAPE, x, z);
+    enterAir(castle, SHAPE_ZEPPELIN, x, z);
   }
   // The shorter way round; half a turn goes straight through the numbers.
   const way = f.wantHeading - f.heading, far = Math.abs(way);
@@ -146,13 +145,19 @@ export function flightRefusal(castle: SimCastle, f: Flight): Refusal | undefined
 }
 
 /** Pays for a bomb or gives the order to drop it. The launch itself comes on the next tick (launchFlight). */
-export function orderFlight(castle: SimCastle, f: Flight): void {
+export function orderFlight(sim: Sim, owner: number, f: Flight): void {
+  const castle = sim.castles[owner]!;
   if (!f.loaded && !f.returning) {
     // From the castle's gold, not from the pots of a computer.
-    castle.wealth.gold -= bombCost(castle);
-  } else if (isComputer(castle)) {
-    f.returning = true;
-    delete f.goal;
+    const cost = bombCost(castle);
+    castle.wealth.gold -= cost;
+    sim.tally.castles[owner]!.ammunition += cost;
+  } else {
+    countShot(sim, owner, TYPE_ZEPPELIN, 0);
+    if (isComputer(castle)) {
+      f.returning = true;
+      delete f.goal;
+    }
   }
   f.busy = true;
 }

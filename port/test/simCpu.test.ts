@@ -168,9 +168,9 @@ test('castles know which way leads away from the others, and remember their wall
   assert.deepEqual([left!.cpu.marks[20 * 24 + 6], left!.cpu.marks[20 * 24 + 10], left!.cpu.marks[0]], [1, 2, 0]);
 });
 
-test('the rules of a free match give each queen her weapon, and no zeppelin', () => {
+test('the rules of a free match give each queen her weapon, and all of them the zeppelin', () => {
   const weapons = [0, 1, 2, 3].map((side) => freePlayRules(side, true).rules.weapons);
-  assert.deepEqual(weapons, [0xe661c, 0xe6e0c, 0xee60c, 0xf660c].map((mask) => mask & ~0x40000));
+  assert.deepEqual(weapons, [0xe661c, 0xe6e0c, 0xee60c, 0xf660c]);
   assert.deepEqual([0, 1, 2, 3].map((side) => freePlayRules(side, true).research), [0xf3408, 0xf1c08, 0xf5408, 0xf9408]);
-  assert.deepEqual([0, 1, 2, 3].map((side) => freePlayRules(side).rules.research), [0xf377f, 0xf1f7f, 0xf577f, 0xf977f].map((m) => m & ~1));
+  assert.deepEqual([0, 1, 2, 3].map((side) => freePlayRules(side).rules.research), [0xf377f, 0xf1f7f, 0xf577f, 0xf977f]);
 });

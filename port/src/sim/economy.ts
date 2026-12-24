@@ -3,11 +3,13 @@
 // start values, 0x414a58 the arrival of a gold transporter. Everything here is integer arithmetic on the hashed state.
 
 import type { LevelRecord } from '../campaign/levelRecord.js';
+import { castleGridToWorld } from '../castles.js';
 import { direction } from '../direction.js';
 import { PEOPLE_PER_FARM } from '../removalLosses.js';
 import { SINE } from '../shotPhysics.js';
+import { enterGift } from './airTargets.js';
 import type { CastleRules } from './cpuState.js';
-import { TYPE_FARM, TYPE_PALACE, TYPE_TREASURY, cellCentre, count, type Sim, type SimCastle } from './state.js';
+import { TYPE_FARM, TYPE_PALACE, TYPE_TREASURY, count, type Sim, type SimCastle } from './state.js';
 import { FIRST_WEAPON, isWeapon } from './tables.js';
 
 export const TYPE_WINDMILL = 0x19;
@@ -137,15 +139,18 @@ export function sendGold(sim: Sim, owner: number, to: number): GiftRefusal | und
   if (count(castle, TYPE_TREASURY) === 0) return 'missing';
   if (castle.gift !== undefined) return 'busy';
   const [x, z] = placeOf(castle, TYPE_TREASURY);
-  castle.gift = { to, x, z };
+  // The goal stays the same when the palace falls on the way.
+  const [goalX, goalZ] = placeOf(sim.castles[to]!, TYPE_PALACE);
+  castle.gift = { to, x, z, goalX, goalZ, damage: 0 };
+  enterGift(castle);
   castle.wealth.gold = Math.max(0, castle.wealth.gold - GIFT_GOLD);
   return undefined;
 }
 
-/** Centre of the first building of a type in whole units, or of the castle's first cell when it is gone. */
+/** Grid corner of the newest building of a type, or of the castle when there is none (0x408b5a..0x408da7, 0x408c49..0x408e32). */
 function placeOf(castle: SimCastle, type: number): [number, number] {
-  const cell = castle.cells.find((c) => c?.type === type) ?? castle.cells.find((c) => c !== undefined);
-  return cell ? cellCentre(cell) : [castle.start.col * 1024, -castle.start.row * 1024];
+  const cell = castle.cellOrder.map((i) => castle.cells[i]).find((c) => c?.type === type);
+  return cell ? castleGridToWorld(castle.start, cell.b, cell.c) : castleGridToWorld(castle.start, 0, 0);
 }
 
 /** One tick of a castle's transporter (0x41487e..0x414b86). */
@@ -153,12 +158,12 @@ export function tickGift(sim: Sim, castle: SimCastle): void {
   const { gift } = castle;
   if (gift === undefined) return;
   const target = sim.castles[gift.to]!;
-  const [x, z] = placeOf(target, TYPE_PALACE);
-  const dx = x - gift.x, dz = z - gift.z;
+  const dx = gift.goalX - gift.x, dz = gift.goalZ - gift.z;
   if (Math.abs(dx) > ARRIVED || Math.abs(dz) > ARRIVED) {
     const way = direction(dx, -dz) & 0xfff;
     gift.x += (SINE[(way + 0x400) & 0xfff]! * WALK) >> 12;
     gift.z += (SINE[way]! * WALK) >> 12;
+    enterGift(castle);
     return;
   }
   if (target.wealth.usesPots) target.wealth.unassigned += GIFT_GOLD;
