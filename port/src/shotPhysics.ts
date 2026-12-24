@@ -2,6 +2,8 @@
 // tools_src/shot_physics.py (re-implementation of FUN_00406e60 and FUN_004a0090).
 // No game bytes: the per-type tables are read from the user's own EXE (readShotTables).
 
+import { readBuildingFaces, type BuildingFaces } from './sim/faces.js';
+
 export type Vec3 = readonly [number, number, number];
 export type Wind = readonly [number, number]; // x, z
 export const CALM: Wind = [0, 0];
@@ -86,6 +88,8 @@ export interface ShotTables {
   muzzle(type: number): number;
   /** Elevation of a newly built weapon, in 1/4096 turns. */
   elevation(type: number): number;
+  /** Collision faces of the buildings. Without them shots pass through all buildings (tests with made-up tables). */
+  readonly faces?: BuildingFaces;
 }
 
 /** Elevation a new weapon gets (0x408f14): step 38 (70 for types 0x30 and 0x33) held inside the type's range, 11 units per step. */
@@ -106,5 +110,6 @@ export function readShotTables(exe: Uint8Array): ShotTables {
       const o = ELEVATION - IMAGE_BASE + 2 * t;
       return newWeaponElevation(t, exe[o]!, exe[o + 1]!);
     },
+    faces: readBuildingFaces(exe),
   };
 }

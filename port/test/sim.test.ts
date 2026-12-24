@@ -8,6 +8,8 @@ import { hashSim } from '../src/sim/hash.js';
 import { giveOrder, price, type Order } from '../src/sim/orders.js';
 import { createSim, incomeOf, tickSim } from '../src/sim/sim.js';
 import { TYPE_FARM, TYPE_PALACE, TYPE_TREASURY, WEAPON_STATE, type CastleSetup, type Sim } from '../src/sim/state.js';
+import { windTable, type WindSetting } from '../src/sim/wind.js';
+import { box } from './boxFaces.js';
 
 // Synthetic terrain and shots only (flat ground, no game bytes).
 const terrain = { heights: new Int16Array(HEIGHT_COUNT), flags: new Uint8Array(FLAG_COUNT) };
@@ -117,7 +119,7 @@ test('weapons are bought up to the limit, small ones only on a wall or tower wit
   assert.equal(sim.castles[0]!.liveWeapons, 3);
 });
 
-test('a shot costs gold, reloads, and strikes a building of the enemy only', () => {
+test('a shot costs gold, reloads, and its balls come down one after the other', () => {
   const sim = match();
   const w = sim.castles[0]!.weapons[1]!;
   // Straight ahead along +x: the heading of the first weapon already points to the other castle.
@@ -127,12 +129,57 @@ test('a shot costs gold, reloads, and strikes a building of the enemy only', () 
   assert.equal(giveOrder(sim, 0, { k: 'fire', slot: 1 }), 'reloading');
   run(sim, 8);
   assert.equal(w.state, WEAPON_STATE.reloading);
-  const own = JSON.stringify(sim.castles[0]!.cells.map((c) => c?.durability));
   while (sim.actions.length > 0) tickSim(sim);
-  assert.equal(JSON.stringify(sim.castles[0]!.cells.map((c) => c?.durability)), own);
   const landed = sim.events.filter((e) => e.kind === 'landed');
   assert.equal(landed.length, 5, 'a Trebuchet throws five stones');
-  assert.ok(landed.every((e) => e.hit === undefined || e.hit.target === 1));
+});
+
+/** A match whose buildings can be struck; the shots of the first castle fly low to the right. */
+function siege(wind?: WindSetting): Sim {
+  const sim = match({ gold: 5000 });
+  Object.assign(sim.inputs, {
+    shots: { ...shots, faces: () => box(200, 5000) }, ...(wind && { wind: windTable(3, wind) }),
+  });
+  return sim;
+}
+const landings = (sim: Sim) => sim.events.flatMap((e) => (e.kind === 'landed' ? [e] : []));
+
+test('a shot strikes its own castle too when a building is in the way, and not the block it stands on', () => {
+  const sim = siege();
+  // A tower right in front of the cannon.
+  assert.equal(giveOrder(sim, 0, { k: 'build', type: 0, b: 23, c: 10 }), undefined);
+  run(sim, buildTicks(0) + 2);
+  assert.equal(giveOrder(sim, 0, { k: 'fire', slot: 0 }), undefined);
+  while (landings(sim).length === 0) tickSim(sim);
+  const [{ hit, end }] = landings(sim) as [ReturnType<typeof landings>[0]];
+  assert.equal(end, 'castle');
+  assert.equal(hit?.target, 0);
+  assert.equal(hit.size, 256, 'the tower, not the block of 512 units under the cannon');
+});
+
+test('fires, wind and the heights of the squares belong to the state hash', () => {
+  const sim = siege();
+  const before = hashSim(sim);
+  sim.fires.push({ x: 0, z: 0, kind: 0, left: 600 });
+  const burning = hashSim(sim);
+  sim.baseWind = [1, 0];
+  const windy = hashSim(sim);
+  sim.castles[1]!.tops[0] = 5;
+  assert.equal(new Set([before, burning, windy, hashSim(sim)]).size, 4);
+});
+
+test('wind moves the place where a shot comes down', () => {
+  const place = (wind?: WindSetting) => {
+    const sim = siege(wind);
+    Object.assign(sim.inputs.shots, { drag: () => ({ num: 90, den: 40 }) });
+    assert.equal(giveOrder(sim, 0, { k: 'fire', slot: 0 }), undefined);
+    while (landings(sim).length === 0) tickSim(sim);
+    return landings(sim)[0]!.at;
+  };
+  const calm = place();
+  assert.deepEqual(place({ strength: 0, change: 5 }), calm);
+  // Without changes the wind blows along +x.
+  assert.ok(place({ strength: 8, change: 0 })[0] > calm[0]);
 });
 
 test('a removed weapon does not fire: its launch leaves the queue with it', () => {
