@@ -98,6 +98,52 @@
   #tutorialPicture { max-width: 100%; }
   #tutorialText { white-space: pre-line; }
   body.touch #fire { background: #b3261e; color: #fff; border: 1px solid #e0524c; border-radius: 4px; }
+  /* The game's battle screen (P8.4fh), over the 3D picture on screens with a mouse that are large enough. */
+  #hudBtn { display: none; }
+  body.three.playing #hudBtn { display: inline-block; }
+  body.touch #hudBtn { display: none; }
+  body.hud #stage { height: 100dvh; margin: 0; overflow: hidden; }
+  body.hud #view, body.hud #news, body.hud .panel:not(.menu):not(#sound):not(#chosenLevel):not(#score), body.hud #hud, body.hud #readout { display: none; }
+  body.hud #views { right: auto; max-width: 18rem; }
+  body.hud .menu { bottom: 16rem; max-height: calc(100dvh - 18rem); right: 15rem; }
+  .gamehud { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; z-index: 1; user-select: none; -webkit-user-select: none;
+    font: 600 15px system-ui, sans-serif; color: #ffeb9b; text-shadow: 1px 1px 0 #000, 0 0 3px #000; }
+  .gamehud div, .gamehud canvas, .gamehud button { position: absolute; }
+  .gamehud .group { left: 0; top: 0; width: 0; height: 0; }
+  .gamehud .top { left: calc(50% - 512px); }
+  .gamehud .bottom { left: calc(50% - 512px); top: calc(100% - 768px); }
+  .gamehud .compass { left: calc(100% - 1024px); }
+  .gamehud .right { left: calc(100% - 26px); width: 207px; transition: left 0.4s; pointer-events: auto; top: calc(100% - 768px); }
+  .gamehud .right:hover, .gamehud .right:focus-within { left: calc(100% - 208px); }
+  .gamehud .right:not(:hover, :focus-within) button { color: transparent; text-shadow: none; }
+  .gamehud .left { left: -182px; top: calc(100% - 768px); transition: left 0.4s; pointer-events: auto; }
+  .gamehud .left:hover, .gamehud .left:focus-within, .gamehud .left.open { left: 0; }
+  .gamehud .stone { left: 0; top: calc(100% - 224px); width: 100%; height: 224px; background-position: center 0; pointer-events: auto; }
+  .gamehud .bottom > div, .gamehud .bottom > div > div { pointer-events: none; }
+  .gamehud .text { white-space: nowrap; line-height: 20px; }
+  .gamehud .text.centre { transform: translateX(-50%); }
+  .gamehud button { margin: 0; padding: 0; border: 0; background-color: transparent; background-repeat: no-repeat; color: inherit; font: inherit;
+    text-shadow: inherit; pointer-events: auto; cursor: pointer; }
+  .gamehud button:hover { filter: brightness(1.2); }
+  .gamehud button:active { filter: brightness(0.85); }
+  .gamehud button:disabled { filter: grayscale(1) brightness(0.65); cursor: default; }
+  .gamehud button.looks { background-position: var(--up); filter: none; }
+  .gamehud button.looks:hover { background-position: var(--over); }
+  .gamehud button.looks:active, .gamehud button.looks.chosen { background-position: var(--down); color: #2b1d00; text-shadow: none; }
+  .gamehud button.looks:disabled { background-position: var(--off); color: #b9b4a0; }
+  .gamehud button.label { white-space: nowrap; overflow: hidden; }
+  .gamehud .right button { padding-left: 34px; text-align: left; }
+  .gamehud .left button { padding-right: 34px; text-align: right; }
+  .gamehud .name { inset: 0 34px 0 8px; line-height: 32px; text-align: right; }
+  .gamehud .reload { left: 14px; bottom: 3px; height: 3px; background: #6fdc6f; }
+  .gamehud canvas { pointer-events: auto; cursor: crosshair; }
+  .gamehud .track { background: #b4b4b4; }
+  .gamehud .fill { left: 0; top: 0; height: 100%; border-right: 2px solid #000; box-sizing: border-box; }
+  .gamehud .wind { width: 8px; height: 40px; transform-origin: 4px 44px; background: #d32f2f; clip-path: polygon(50% 0, 100% 35%, 65% 35%, 65% 100%, 35% 100%, 35% 35%, 0 35%); }
+  .gamehud .window { left: calc(50% - 180px); top: 120px; width: 360px; box-sizing: border-box; padding: 0.5rem 1rem 1rem; background: #2a2d34f2;
+    border: 3px ridge #8d8d8d; pointer-events: auto; }
+  .gamehud .window > * { position: static; display: block; margin: 0.5rem 0; }
+  .gamehud .window button { width: 100%; padding: 0.4rem; background: #444a55; border: 1px solid #888; }
 </style>
 </head>
 <body>
@@ -131,6 +177,7 @@ Files are read here in your browser and never uploaded.<br>
     <button data-look="0">My castle</button>
     <button data-look="1">Enemy</button>
     <button id="toTop">Menu</button>
+    <button id="hudBtn">Game screen</button>
   </div>
   <div id="tutorial" hidden></div>
   <div id="news" role="status"></div>
@@ -145,6 +192,7 @@ Files are read here in your browser and never uploaded.<br>
   <button id="buyBtn" disabled title="Buys it on the free place nearest to your palace">Buy</button></div>
   <div id="placeRow" hidden><span id="placeText"></span> <button id="turnBtn">Turn<span class="key"> (R)</span></button>
   <button id="confirmBtn">Build here</button> <button id="cancelBtn">Done<span class="key"> (Esc)</span></button></div>
+  <div id="giveRow" hidden>Send 1000 gold to: <select id="giveTo"></select> <button id="giveBtn">Send</button></div>
   <div id="chosenRow" hidden><span id="chosenText"></span> <button id="repairBtn">Repair</button>
   <button id="tearBtn">Tear down</button></div>
   <div><button id="magicBtn" aria-controls="magic" hidden>Magic</button> <button id="researchBtn" aria-controls="research" hidden>Research</button></div>
@@ -165,6 +213,9 @@ one of your buildings to repair it or tear it down; damaged ones have a yellow o
 Choose place: green ground is free. With the mouse a click builds; on a touch screen tap the place, then Build here.
 Drag to turn the view, use the right button or two fingers to move it, the wheel or two fingers to zoom. A click on the small
 map goes there.</p>
+<p>On a large screen with a mouse the 3D match shows the game's own battle screen: the right edge holds the views, building, magic and
+research, the left edge your weapons, and the two maps choose a building of yours or aim at the other castle. The Game screen
+button switches back to the plain panel.</p>
 <p>Magic: with a Magierturm your magician can learn new spells and cast those it knows. The game draws which spell it learns.
 Research: a Universalgenie makes weapons and walls better, one research at a time. Cancelling gives half the price back.</p>
 <p>Keys: &larr; &rarr; heading, &uarr; &darr; elevation, <code>[</code> <code>]</code> power, Space or Enter fires.
@@ -214,6 +265,11 @@ buttons to adjust, then tap Fire.</p>
   import { buyMenu } from '../src/ui/matchControls.js';
   import { mountMenus } from '../src/ui/matchMenus.js';
   import { mountGestures } from '../src/ui/viewGestures.js';
+  import { BattleHud } from '../src/ui/battleHud.js';
+  import { HudArt } from '../src/ui/hudArt.js';
+  import { MIN_SCALE, hudScale } from '../src/ui/hudLayout.js';
+  import { themeOf } from '../src/render/levelScene.js';
+  import { giveGold } from '../src/play.js';
 
   const status = document.getElementById('status');
   const readout = document.getElementById('readout');
@@ -370,6 +426,8 @@ buttons to adjust, then tap Fire.</p>
     $('buyBtn').disabled = !playing || buySelect.length === 0;
     $('placeBtn').disabled = $('buyBtn').disabled;
     updateControls(playing);
+    listTargets(playing);
+    updateHud();
     const seconds = s ? Math.floor(s.tick * TICK_SECONDS) : 0;
     const each = (values) => s.names.map((name, i) => `${i === HUMAN ? 'you' : name} ${values[i]}`).join(', ');
     $('hud').textContent = s
@@ -401,6 +459,81 @@ buttons to adjust, then tap Fire.</p>
       $('repairBtn').disabled = picked.repair === undefined;
     } else {
       askTear(false);
+    }
+  }
+
+  /** The castles that gold can go to; the order itself says why it is refused (no Schatzkammer, too little gold). */
+  function listTargets(playing) {
+    const sides = playing ? game.match.sim.castles.flatMap((c, side) => (side === HUMAN || c.lost ? [] : [side])) : [];
+    $('giveRow').hidden = sides.length === 0;
+    const key = sides.join();
+    if ($('giveTo').dataset.key === key) return;
+    $('giveTo').dataset.key = key;
+    $('giveTo').replaceChildren(...sides.map((side) => new Option(sideName(game, side), side)));
+  }
+
+  // ---- the game's battle screen (P8.4fh) ----
+
+  let hudArt = null; // pictures of the loaded level's screen, null when the folder has none
+  let hud = null;
+  let plain = false; // the player chose the plain panel
+  const hudFits = () => hudScale(window.innerWidth, window.innerHeight) >= MIN_SCALE && !document.body.classList.contains('touch');
+
+  const menuOpener = (button) => ($(button).hidden ? undefined : () => $(button).click());
+  const hudHost = {
+    game: () => game,
+    controls: () => stage?.controls,
+    slot,
+    chooseSlot(at) {
+      weaponSelect.value = String(at);
+      chooseWeapon();
+      draw();
+    },
+    aim: () => aim,
+    setAim,
+    fire,
+    answer,
+    redraw: () => draw(),
+    lookAtCastle: (side) => stage?.lookAtCastle(side),
+    lookAt: (x, z) => stage?.camera?.lookAt(x / WORLD_PER_UNIT, z / WORLD_PER_UNIT),
+    yaw: () => stage?.camera?.yaw ?? 0,
+    lastImpact: () => (fired ? cellToWorld(...fired.cells.at(-1)) : undefined),
+    magic: () => menuOpener('magicBtn'),
+    research: () => menuOpener('researchBtn'),
+    goal: () => ($('chosenLevel').hidden ? '' : $('chosenLevel').textContent.trim()),
+    news: () => $('news').textContent,
+    restart: () => startMatch(),
+    usePanel() {
+      plain = true;
+      draw();
+    },
+  };
+
+  /** Shows the battle screen while a match is on, on a screen that has room for it. */
+  function updateHud() {
+    // A tutorial follows the page's own buttons, so it keeps the panel view.
+    const offered = game !== null && hudArt !== null && !tutorial.state();
+    const wanted = offered && three() && !plain && hudFits();
+    document.body.classList.toggle('playing', offered);
+    document.body.classList.toggle('hud', wanted);
+    if (!wanted) {
+      if (hud) hud.root.hidden = true;
+      return;
+    }
+    hud ??= new BattleHud($('stage'), hudArt, hudHost);
+    hud.root.hidden = false;
+    hud.resize($('stage').clientWidth, $('stage').clientHeight);
+    hud.refresh();
+  }
+
+  async function loadHud(number) {
+    hud?.remove();
+    hud = null;
+    hudArt = null;
+    try {
+      hudArt = await HudArt.load(gameFiles, themeOf(number));
+    } catch (err) {
+      console.info(`No battle screen: ${err.message}`);
     }
   }
 
@@ -575,6 +708,7 @@ buttons to adjust, then tap Fire.</p>
     try {
       stage ??= new BattleStage($('battle'), gameFiles);
       if (!await stage.load(number)) return;
+      await loadHud(number);
       document.body.classList.add('three');
       status.textContent = `${levelSelect.value} in 3D. ${ready() ? 'Start the match.' : 'Choose your Ballerburg.exe to play.'}`;
     } catch (err) {
@@ -609,11 +743,13 @@ buttons to adjust, then tap Fire.</p>
     if (!hit) return;
     const tap = controls.tap(hit, slot());
     askTear(false);
+    if (hud && tap.kind === 'building') hud.screen = 'castle';
     if (tap.kind === 'weapon') {
       weaponSelect.value = String(tap.slot);
       chooseWeapon();
       tutorial.did('building');
       tutorial.did('weapon');
+      if (hud) hud.screen = 'weapon';
     } else if (tap.kind === 'building') {
       tutorial.did('building');
     } else if (tap.kind === 'target') {
@@ -643,6 +779,12 @@ buttons to adjust, then tap Fire.</p>
     stage.controls.startPlacing(Number(buySelect.value));
     draw();
   });
+  $('giveBtn').addEventListener('click', () => answer(giveGold(game, Number($('giveTo').value)), 'Gold sent.'));
+  $('hudBtn').addEventListener('click', () => {
+    plain = !plain;
+    draw();
+  });
+  window.addEventListener('resize', () => { if (game !== null) draw(); });
   $('turnBtn').addEventListener('click', () => stage.controls.turnPlacing());
   $('confirmBtn').addEventListener('click', buildHere);
   $('cancelBtn').addEventListener('click', stopPlacing);
@@ -786,6 +928,7 @@ buttons to adjust, then tap Fire.</p>
   window.ballerburgPlay = {
     start: startMatch,
     state: () => (game ? matchStatus(game) : null),
+    aim: () => aim,
     weapons: () => (game ? weaponsOf(game) : []),
     /** Aims at the first CPU's palace, or at its first building of the given types. */
     aimAtCpu(at, types) {
