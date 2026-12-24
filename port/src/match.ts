@@ -9,7 +9,7 @@
 // No game bytes are copied here: tables are passed in by the caller.
 
 import type { CollisionTables } from './collision.js';
-import type { ShotTables } from './shotPhysics.js';
+import type { ShotTables, Wind } from './shotPhysics.js';
 import { giveOrder, type Refusal } from './sim/orders.js';
 import { createSim, tickSim } from './sim/sim.js';
 import { TYPE_PALACE, type CastleSetup, type Sim } from './sim/state.js';
@@ -70,6 +70,8 @@ export interface MatchConfig {
   shots: ShotTables;
   /** 33..40 (aim.ts matchGravity). */
   gravity: number;
+  /** Wind of the match (sim/wind.ts); calm without it. */
+  wind?: readonly Wind[];
   /** One per side. A castle without `limitMinutes` gets the limit of the mode. */
   castles: readonly CastleSetup[];
   seed: number;
@@ -100,7 +102,9 @@ export function newMatch(cfg: MatchConfig): Match {
     chapter,
     level,
     mode,
-    sim: createSim(setups, { terrain, shots, gravity, rules: { action: !economy, buildingLimit: BUILDING_LIMIT } }, cfg.seed),
+    sim: createSim(setups, {
+      terrain, shots, gravity, rules: { action: !economy, buildingLimit: BUILDING_LIMIT }, ...(cfg.wind && { wind: cfg.wind }),
+    }, cfg.seed),
     turn: { turn: 0, current: 0, alive: Array.from({ length: SLOTS }, (_, k) => k < castles.length) },
   };
 }

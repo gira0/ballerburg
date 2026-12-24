@@ -5,6 +5,7 @@ import type { LayoutDoc } from '../src/castleLayout.js';
 import { LanPlayer } from '../src/net/lanPlayer.js';
 import { LanSim, lanCastles, lanDigest } from '../src/net/lanSim.js';
 import { aimAt, weaponsOf } from '../src/play.js';
+import { box } from './boxFaces.js';
 import { testData } from './lanData.js';
 import { World, random, type Player } from './netWorld.js';
 
@@ -101,7 +102,8 @@ test('players whose level or level data differ are refused', () => {
   const moved = testData();
   const otherShots = { ...data, shots: { ...data.shots, speed: (t: number) => (t === 0x2e ? 61 : 60) } };
   (moved.castles as unknown[])[1] = moved.castles[2];
-  const bad = [higher, moved, otherShots].map((d) => {
+  const otherFaces = { ...data, shots: { ...data.shots, faces: () => box(201, 1000) } };
+  const bad = [higher, moved, otherShots, otherFaces].map((d) => {
     assert.notEqual(lanDigest(d), digest);
     return w.add(2, undefined, d.level, lanDigest(d));
   });
