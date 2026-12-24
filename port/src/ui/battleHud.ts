@@ -444,7 +444,8 @@ export class BattleHud {
       mission: { press: () => this.open('mission'), on: () => this.host.goal() !== '' },
       magic: { press: () => this.host.magic()?.(), on: () => this.host.magic() !== undefined },
       research: { press: () => this.host.research()?.(), on: () => this.host.research() !== undefined },
-      autorepair: { press: () => undefined, on: () => false }, // the port has no auto repair
+      // The Steinmetz repairs with the game's starting settings (sim/autoRepair.ts); no order changes them yet.
+      autorepair: { press: () => undefined, on: () => false },
       weapons: { press: () => this.show('weapons'), on: () => true },
       buildings: { press: () => this.show('buildings'), on: () => true },
       weaponView: { press: () => this.weaponView(), on: () => weaponsOf(this.host.game()!).length > 0 },
