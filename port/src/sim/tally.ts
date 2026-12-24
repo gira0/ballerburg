@@ -96,13 +96,13 @@ export function sampleOf(sim: Sim, owner: number): Sample {
   const { gold, people } = castle.wealth;
   const skill = Math.trunc(t.research / 50) + Math.trunc(magic / 50) + isqrt(hitRate(t) * 25);
   return {
-    strength: sim.inputs.rules.action
+    strength: (sim.inputs.rules.action
       ? Math.trunc(weapons / 10) + Math.trunc(t.damage / 10) + skill
-      : isqrt(gold) + Math.trunc(buildings / 100) + Math.trunc(weapons / 100) + people + Math.trunc(t.damage / 100) + skill,
-    buildings: Math.trunc(buildings / 10),
+      : isqrt(gold >>> 0) + Math.trunc(buildings / 100) + Math.trunc(weapons / 100) + people + Math.trunc(t.damage / 100) + skill) & 0xffff,
+    buildings: Math.trunc(buildings / 10) & 0xffff,
     weapons: Math.trunc(weapons / 100) & 0xff,
     research: Math.trunc(t.research / 100) & 0xff,
-    magic: Math.trunc(magic / 10),
+    magic: Math.trunc(magic / 10) & 0xffff,
   };
 }
 
