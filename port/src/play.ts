@@ -246,7 +246,11 @@ const REASONS: Readonly<Record<Refusal | 'turn', string>> = {
   mode: 'This mode has no building.', 'unknown type': 'That cannot be bought.', limit: 'The castle is full.',
   'no place': 'No free place in the castle.', gold: 'Not enough gold.', missing: 'It is gone.', busy: 'It is being worked on.',
   intact: 'It is not damaged.', reloading: 'The weapon is reloading.', turning: 'The weapon is turning.',
-  power: 'The power must be 1 to 255.',
+  power: 'The power must be 1 to 255.', rain: 'Gunpowder does not fire in the rain.',
+  'no tower': 'You need a Magierturm.', resting: 'Your magician is resting.', researching: 'Your magician is researching.',
+  unlearnt: 'Your magician has not learnt that spell.', 'wrong queen': 'Only another queen grants that spell.',
+  'bad target': 'Choose an enemy castle.', 'too early': 'It is too early for magic.',
+  'not offered': 'The magician cannot learn that now.', 'nothing to learn': 'There is nothing left to learn.',
 };
 
 const result = (refusal: Refusal | 'turn' | undefined): OrderResult =>

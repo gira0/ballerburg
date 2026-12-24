@@ -8,6 +8,8 @@ import { buildingCost } from '../economy.js';
 import { HEADING_STEPS } from '../cpuAim.js';
 import { GRID_COLS, GRID_EMPTY, GRID_ROWS, RUIN_BASE, footprint, footprintTiles } from '../removal.js';
 import { repairOrder } from '../repair.js';
+import { blockedByRain } from '../spells.js';
+import { cast, learn, type MagicRefusal } from './magic.js';
 import { STATE } from './queue.js';
 import {
   CELL_BUILDING, CELL_REPAIRING, LAST_BLOCK, TILE_RESERVED, TYPE_PALACE, TYPE_POWDER_MILL, TYPE_SUPERWEAPON,
@@ -24,12 +26,16 @@ export type Order =
   | { k: 'dismiss'; slot: number }
   /** Turn a weapon: heading in half degrees, elevation in steps, power 1..255. */
   | { k: 'aim'; slot: number; heading: number; elevation: number; power: number }
-  | { k: 'fire'; slot: number };
+  | { k: 'fire'; slot: number }
+  /** Research a spell; the game draws it, `spell` can only name one it could draw (magic.ts learn). */
+  | { k: 'learn'; spell?: number }
+  /** Cast a learnt spell; `target` is the enemy castle of a directed spell. */
+  | { k: 'cast'; spell: number; target: number };
 
 /** Why an order was refused. */
 export type Refusal =
   | 'over' | 'lost' | 'malformed' | 'mode' | 'unknown type' | 'limit' | 'no place' | 'gold' | 'missing' | 'busy'
-  | 'intact' | 'reloading' | 'turning' | 'power';
+  | 'intact' | 'reloading' | 'turning' | 'power' | 'rain' | MagicRefusal;
 
 /** Queue records with this bit in the key survive the removal of their cell (0x4077d0). */
 export const KEY_PROTECTED = 0x40;
@@ -182,6 +188,7 @@ export function fireRefusal(sim: Sim, owner: number, slot: number): Refusal | un
   if (w === undefined) return 'missing';
   if (w.state !== WEAPON_STATE.ready || w.countdown !== 0) return 'reloading';
   if (w.power === 0) return 'power';
+  if (blockedByRain(sim.magic.weather, w.type)) return 'rain';
   if (!isAimed(w)) return 'turning';
   const { gold } = castle.wealth;
   const limit = isComputer(castle) ? Math.trunc((gold * SHOT_GOLD_SHARE[castle.kind]!) / 100) : gold;
@@ -220,7 +227,7 @@ function fire(sim: Sim, owner: number, slot: number): Refusal | undefined {
 
 const NUMBERS: Readonly<Record<Order['k'], readonly string[]>> = {
   build: ['type', 'b', 'c'], repair: ['cell'], demolish: ['cell'], dismiss: ['slot'],
-  aim: ['slot', 'heading', 'elevation', 'power'], fire: ['slot'],
+  aim: ['slot', 'heading', 'elevation', 'power'], fire: ['slot'], learn: [], cast: ['spell', 'target'],
 };
 
 function isOrder(o: unknown): o is Order {
@@ -228,7 +235,8 @@ function isOrder(o: unknown): o is Order {
   const fields = o as Record<string, unknown>;
   if (typeof fields.k !== 'string' || !Object.hasOwn(NUMBERS, fields.k)) return false;
   return NUMBERS[fields.k as Order['k']].every((name) => Number.isInteger(fields[name]))
-    && (fields.turn === undefined || Number.isInteger(fields.turn));
+    && (fields.turn === undefined || Number.isInteger(fields.turn))
+    && (fields.spell === undefined || Number.isInteger(fields.spell));
 }
 
 /** Gives an order for `owner`. Returns why it was refused, or undefined when it was taken. */
@@ -244,6 +252,8 @@ export function giveOrder(sim: Sim, owner: number, o: unknown): Refusal | undefi
     case 'dismiss': return tearDown(sim, owner, castle.weapons[o.slot], o.slot);
     case 'aim': return aim(sim, owner, o);
     case 'fire': return fire(sim, owner, o.slot);
+    case 'learn': return learn(sim, owner, o.spell);
+    case 'cast': return cast(sim, owner, o.spell, o.target);
   }
 }
 

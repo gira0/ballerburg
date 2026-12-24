@@ -8,6 +8,7 @@ import { Lcg } from '../src/computerOpponent.js';
 import { GRID_COLS } from '../src/removal.js';
 import { readShotTables, type ShotTables, type Vec3 } from '../src/shotPhysics.js';
 import { applyImpact, strikeBuildings } from '../src/sim/impacts.js';
+import { newMagic } from '../src/sim/magic.js';
 import { giveOrder } from '../src/sim/orders.js';
 import { tickSim } from '../src/sim/sim.js';
 import {
@@ -42,10 +43,11 @@ function scene(shots: ShotTables, terrain: number, cells: Cells, wind?: [number,
   const setups = golden.castles.map(([col, row, type]): CastleSetup => ({
     start: { col, row, type }, pieces: [], level: 0, kind: 0, gold: 0, income: 0, tax: 0, people: 0, weaponCap: 20,
   }));
-  const sim = newSim(setups, {
+  const castles = newSim(setups, {
     terrain: madeUpTerrain(terrain), shots, gravity: 34, rules: { action: false, buildingLimit: 200 },
     ...(wind && { wind: windTable(wind[0], { strength: wind[1], change: wind[2] }) }),
   }, 1, () => ({ power: 0, drift: 0 }));
+  const sim = Object.assign(castles, { magic: newMagic(castles, setups) });
   for (const [owner, castle] of sim.castles.entries()) {
     Object.assign(castle, { ground: GROUND });
     for (const [i, [type, b, c]] of golden.layout.entries()) {
@@ -104,7 +106,7 @@ test('battles with wind, blasts, explosions and fires go tick by tick as in the 
   const shots = readShotTables(readFileSync(exe));
   for (const [n, { terrain, cells, wind, base, clock, shots: orders, ticks, explosions, left }] of golden.battles.entries()) {
     const sim = scene(shots, terrain, cells, wind);
-    sim.baseWind = base;
+    sim.magic.weather.wind = base;
     sim.clock = clock;
     const todo = [...orders];
     for (const [i, sha] of ticks.entries()) {
