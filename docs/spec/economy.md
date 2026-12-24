@@ -52,7 +52,7 @@
   (0x237f495); both counters are per player, stride 0x160c ([P4.14a](../../notes/P4.14a-wall-aim-counters.md)).
 - Placing a weapon (ids 0x22 to 0x35) does not change the people counter (0x237f4a8). The code subtracts a per-type
   weight, but no code fills that table (0x2378cac to 0x2378cbf), so every weight is 0
-  ([P4.16b](../../notes/P4.16b-weight-table-never-filled.md); static proof, runtime check open in P4.16c).
+  ([P4.16b](../../notes/P4.16b-weight-table-never-filled.md); static proof, seen at runtime in [P4.16c](../../notes/P4.16c-population-weights-runtime.md)).
 - Weapon names for ids from 0x22 up: [P4.6l](../../notes/P4.6l-cost-ids-34-53-names.md).
 
 ## Unterstützen: sending gold (verified by code and emulation, [P4.18e](../../notes/P4.18e-unterstuetzen-recipient-credit.md))
@@ -85,7 +85,8 @@
 - Ported in `port/src/sim/economy.ts` and `port/src/campaign/setup.ts`.
 
 - Runtime vectors of a played Strategie match (income, purchases, one research, repairs, shots):
-  `tools_src/golden/economy.json`, replayed by `tools_src/economy_golden.py --selfcheck`.
+  `tools_src/golden/economy.json`, replayed by `tools_src/economy_golden.py --selfcheck`. The port gets the same gold at all 200
+  incomes of the person's castle from the same orders ([P8.3pj](../../notes/P8.3pj-port-follows-captures.md)).
 
 ## Unverified or open
 - Start value and meaning of WEAPON_REMOVED (0x237f495) at turn start: runtime only (P7).
@@ -96,4 +97,3 @@
 - The manual's advice of 40 % tax fits the code: 40 is where the people neither come nor go ([P4.22a](../../notes/P4.22a-hit-types-caps.md), [P0.4](../../notes/P0.4-manual-readme.md)).
 - Income: the per-turn routine is FUN_00418fc0 (0x4191ca) with four pots capped at 3000. Its percentages come from a per-player kind row at 0x5354ce (kinds 0..2; no others occur, see above). The gates are CountBuildings (FUN_004210e0, counter groups from 0x536520) and NextUnmetBuildCode (FUN_0041aaa0, returns 0x11 when the build order is complete); see [P8.3cb](../../notes/P8.3cb-income-mode-gates.md), arithmetic in `port/src/income.ts`. Open: the letter-mask loop and its count (follow-up P8.3cc).
 - Types 14 and 23: no writer of a cell with these types was found; names stay open ([P8.3ca](../../notes/P8.3ca-repair-income.md)).
-- No golden vectors for the economy (task P7.6).

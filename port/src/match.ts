@@ -87,9 +87,11 @@ export function orderInMatch(m: Match, side: number, order: unknown): Refusal | 
 /** Advances the match by one game tick. Returns true when the round is over. */
 export function tickMatch(m: Match): boolean {
   if (m.sim.over) return true;
-  tickSim(m.sim);
+  const tick = m.sim.clock;
+  tickSim(m.sim, turnsEnabled(m.chapter, m.level) ? m.turn.current : undefined);
   const alive = m.turn.alive.map((_, k) => m.sim.castles[k]?.lost === false);
-  m.turn = stepTurn({ ...m.turn, alive }, m.sim.clock, m.chapter, m.level);
+  // The turn passes at the end of its tick, after the round check (0x415012, then 0x41583a).
+  m.turn = stepTurn({ ...m.turn, alive }, tick, m.chapter, m.level);
   return m.sim.over;
 }
 

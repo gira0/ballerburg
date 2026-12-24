@@ -356,8 +356,8 @@ function clampGold(sim: Sim, owner: number): void {
   if (kept > 0) shareIncome(sim, owner);
 }
 
-/** Advances the match by one tick. Does nothing once the round is over. */
-export function tickSim(sim: Sim): void {
+/** Advances the match by one tick; `onTurn` is the side on turn in a HotSeat match. Does nothing once the round is over. */
+export function tickSim(sim: Sim, onTurn?: number): void {
   if (sim.over) return;
   const report = (events: readonly RemovalEvent[]): void => reportRemoval(sim, events);
   pump<SimAction>(sim, sim.clock, {
@@ -387,7 +387,7 @@ export function tickSim(sim: Sim): void {
   const slow = sim.clock & SLOW_MASK;
   if (slow === 0) {
     for (const castle of sim.castles) payIncome(sim, castle);
-    checkRound(sim);
+    checkRound(sim, onTurn);
   }
   for (const [owner, castle] of sim.castles.entries()) {
     tickPeople(sim, castle);
