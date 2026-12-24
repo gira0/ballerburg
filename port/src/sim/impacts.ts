@@ -9,6 +9,7 @@
 import { gridWindow, pickPlayer, type PlayerBox } from '../areaWalk.js';
 import { CASTLE_CELL, type CastleStart } from '../castles.js';
 import { CELL, FLAG_HIT, s16, type ShotRecord, type WalkSegment } from '../collision.js';
+import { blastDamage } from '../cpuPlanner.js';
 import { directDamage } from '../damage.js';
 import { GRID_COLS, GRID_EMPTY, GRID_ROWS, damageCell, type RemovalEvent } from '../removal.js';
 import { buildingCost } from '../economy.js';
@@ -219,7 +220,8 @@ export function applyImpact(
     if (distance >= radius || behindWall(castle, at, [placed.x, placed.z])) continue;
     done.add(cellId(placed));
     const full = BLAST_DAMAGE[hitType]!;
-    let damage = full - cdiv(full * distance, radius);
+    const { level, cpu: { alarm } } = castle;
+    let damage = blastDamage({ level, alarm }, building.shape.type, full - cdiv(full * distance, radius));
     if ((castle.research & RESEARCH_BLAST) !== 0) damage >>= 1;
     sandShare(sim, shooter, placed.owner, building.shape.type, damage);
     result.blast.push(damagePlaced(sim, placed, damage, removals));
