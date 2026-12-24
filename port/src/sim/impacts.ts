@@ -12,12 +12,11 @@ import { CELL, FLAG_HIT, s16, type ShotRecord, type WalkSegment } from '../colli
 import { blastDamage } from '../cpuPlanner.js';
 import { directDamage } from '../damage.js';
 import { GRID_COLS, GRID_EMPTY, GRID_ROWS, damageCell, type RemovalEvent } from '../removal.js';
-import { buildingCost } from '../economy.js';
 import { cdiv, type Vec3 } from '../shotPhysics.js';
 import { sandGold } from '../spells.js';
 import { airTargets, strikeAir, type AirHit } from './airTargets.js';
 import { BUILDING_TYPES, type Face, type Plane } from './faces.js';
-import { countDamage, countHit } from './tally.js';
+import { costOf, countDamage, countHit } from './tally.js';
 import { LAST_BLOCK, TILE_RESERVED, cellCentre, type LandedHit, type Sim, type SimCastle, type SimCell } from './state.js';
 
 /** A cell of a castle. */
@@ -222,19 +221,22 @@ function damageBuilding(
 export const damagePlaced = (sim: Sim, placed: Placed, damage: number, removals: RemovalEvent[], bomb = false): LandedHit =>
   damageBuilding(sim, placed, damage, placed.building.shape.type, removals, bomb);
 
-/** Gold for damage to a castle under Magischer Sand, paid before the damage is applied (0x4038f6, 0x4043ba). */
-function sandShare(sim: Sim, shooter: number | undefined, victim: number, type: number, damage: number): void {
-  if (shooter === undefined) return;
+/**
+ * Gold for damage to a castle under Magischer Sand, paid before the damage is applied (0x4038f6, 0x4043ba). It goes to
+ * the player in 0x23b4300 (`sim.attacker`), whose statistics also count the damage: who fired, steered or tore down
+ * last, also for an explosion that nobody fired.
+ */
+function sandShare(sim: Sim, victim: number, type: number, damage: number): void {
   const { players } = sim.magic;
-  sim.castles[shooter]!.wealth.gold += sandGold(players[shooter]!, players[victim]!, buildingCost(type) ?? 0, type, damage);
+  sim.castles[sim.attacker]!.wealth.gold +=
+    sandGold(players[sim.attacker]!, players[victim]!, costOf(type), type, damage);
 }
 
 /**
- * Damage of a hit with flag `flag` (see collision.ts and FLAG_BUILDING) at `at`. `removals` gets what falls, `shooter` the
- * gold of the Magischer Sand.
+ * Damage of a hit with flag `flag` (see collision.ts and FLAG_BUILDING) at `at`. `removals` gets what falls.
  */
 export function applyImpact(
-  sim: Sim, flag: number, at: Vec3, hitType: number, removals: RemovalEvent[], shooter?: number,
+  sim: Sim, flag: number, at: Vec3, hitType: number, removals: RemovalEvent[],
 ): ImpactResult {
   const result: ImpactResult = { blast: [] };
   const flying = struckAir(flag);
@@ -245,7 +247,7 @@ export function applyImpact(
   if (struck) {
     countHit(sim);
     const { type } = sim.castles[struck.owner]!.cells[struck.cell]!;
-    sandShare(sim, shooter, struck.owner, type, directDamage(hitType));
+    sandShare(sim, struck.owner, type, directDamage(hitType));
     result.hit = damageBuilding(sim, struck, directDamage(hitType), type, removals, bomb);
   }
   const radius = BLAST_RADIUS[hitType]!;
@@ -265,7 +267,7 @@ export function applyImpact(
     const { level, cpu: { alarm } } = castle;
     let damage = blastDamage({ level, alarm }, building.shape.type, full - cdiv(full * distance, radius));
     if ((castle.research & RESEARCH_BLAST) !== 0) damage >>= 1;
-    sandShare(sim, shooter, placed.owner, building.shape.type, damage);
+    sandShare(sim, placed.owner, building.shape.type, damage);
     result.blast.push(damagePlaced(sim, placed, damage, removals, bomb));
   }
   return result;
