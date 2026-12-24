@@ -87,7 +87,7 @@
   body.three.playing #hudBtn { display: inline-block; }
   body.touch #hudBtn { display: none; }
   body.hud #stage { height: 100dvh; margin: 0; overflow: hidden; }
-  body.hud #view, body.hud #news, body.hud .panel:not(.menu):not(#sound):not(#chosenLevel), body.hud #hud, body.hud #readout { display: none; }
+  body.hud #view, body.hud #news, body.hud .panel:not(.menu):not(#sound):not(#chosenLevel):not(#score), body.hud #hud, body.hud #readout { display: none; }
   body.hud #views { right: auto; max-width: 18rem; }
   body.hud .menu { bottom: 16rem; max-height: calc(100dvh - 18rem); right: 15rem; }
   .gamehud { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; z-index: 1; user-select: none; -webkit-user-select: none;
@@ -246,7 +246,7 @@ buttons to adjust, then tap Fire.</p>
   import { HudArt } from '../src/ui/hudArt.js';
   import { MIN_SCALE, hudScale } from '../src/ui/hudLayout.js';
   import { themeOf } from '../src/render/levelScene.js';
-  import { giveGold, sideName } from '../src/play.js';
+  import { giveGold } from '../src/play.js';
 
   const status = document.getElementById('status');
   const readout = document.getElementById('readout');
