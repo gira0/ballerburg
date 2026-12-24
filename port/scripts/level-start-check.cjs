@@ -23,6 +23,8 @@ const server = http.createServer((req, res) => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const browser = await chromium.launch();
   const context = await browser.newContext(); // all tabs share the player profiles
+  // No kept copies: a page that restores them while this check picks the files loads its level twice, and the second load ends the match.
+  await context.addInitScript(() => { IDBFactory.prototype.open = () => { throw new Error('no storage'); }; });
   const errors = [];
   async function newTab() {
     const tab = await context.newPage();
