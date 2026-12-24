@@ -4,7 +4,7 @@ import { FREE_CHAPTER_LEVELS } from '../campaign/freePlay.js';
 import { FREE_CHAPTER } from '../campaign/goals.js';
 import { TICK_SHIFT } from '../turns.js';
 import type { Sim, SimRules } from './state.js';
-import { hitRate, sampleOf } from './tally.js';
+import { hitRate, sampleOf, stands } from './tally.js';
 
 /** What is compared between the castles: the best in each gets points. */
 export interface ScoreValues {
@@ -30,6 +30,7 @@ export type ScoreField = keyof ScoreValues;
 export interface CastleScore {
   /** Index in sim.castles. */
   castle: number;
+  /** Of the winning team and still standing. */
   won: boolean;
   points: number;
   values: ScoreValues;
@@ -64,6 +65,8 @@ const mean = (levels: readonly number[]): number =>
 export function scoresOf(sim: Sim): CastleScore[] {
   const { castles, tally, inputs: { rules } } = sim;
   const par = parMinutes(rules) * 60;
+  const winner = castles.map((castle) => castle.team === tally.winners);
+  const won = castles.map((castle, i) => winner[i]! && stands(sim, castle));
   const values = castles.map((castle, i): ScoreValues => {
     const t = tally.castles[i]!;
     const now = sampleOf(sim, i);
@@ -73,7 +76,9 @@ export function scoresOf(sim: Sim): CastleScore[] {
       shots: t.shots, hits: t.hits, rate: t.shots < MIN_SHOTS ? -1 : hitRate(t), damage: t.damage, income: t.income,
       gold: castle.wealth.gold, castle: now.buildings * 10 + now.weapons * 100, ammunition: t.ammunition,
       research: (last?.research ?? 0) * 100, magic: (last?.magic ?? 0) * 10, people: castle.wealth.people,
-      peopleLost: castle.wealth.peopleLost + sim.magic.players[i]!.losses, time: t.time,
+      peopleLost: castle.wealth.peopleLost + sim.magic.players[i]!.losses,
+      // The last sample takes the win from a fallen castle of the winners and stamps its time again (0x4179c7).
+      time: winner[i] && !won[i] ? timeOf(sim) : t.time,
     };
   });
   const top = (field: ScoreField): number => Math.max(0, ...values.map((v) => v[field]));
@@ -91,14 +96,13 @@ export function scoresOf(sim: Sim): CastleScore[] {
     const levels = (own: boolean): number[] =>
       castles.filter((c) => (c.team === castle.team) === own).map((c) => c.level || PERSON_LEVEL);
     const friends = levels(true), enemies = levels(false);
-    const won = castle.team === tally.winners;
     const { time, samples } = tally.castles[i]!;
-    const timeBonus = won && time < par ? Math.trunc(((par - time) * 50) / par) : 0;
+    const timeBonus = won[i] && time < par ? Math.trunc(((par - time) * 50) / par) : 0;
     const percent = 150 + (mean(enemies) - mean(friends)) * 10 + timeBonus + best.length * 5
       + ((enemies.length || 1) - friends.length) * 25;
     const strength = samples.map((s) => s.strength).filter((s) => s !== 0).at(-1) ?? 0;
     return {
-      castle: i, won, points: Math.max(0, Math.trunc((percent * strength) / 100)), values: v, best, timeBonus, percent, strength,
+      castle: i, won: won[i]!, points: Math.max(0, Math.trunc((percent * strength) / 100)), values: v, best, timeBonus, percent, strength,
     };
   });
   scores.sort((a, b) => b.points - a.points);
