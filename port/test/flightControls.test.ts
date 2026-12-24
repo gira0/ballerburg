@@ -5,6 +5,7 @@ import { FLAG_COUNT, HEIGHT_COUNT } from '../src/collision.js';
 import { Helm, aimAtZeppelin, flightAction, flightText, stepCourse } from '../src/flightControls.js';
 import { LanPlayer } from '../src/net/lanPlayer.js';
 import { LanSim } from '../src/net/lanSim.js';
+import { loadMatch, saveMatch } from '../src/net/snapshot.js';
 import {
   CPU, HUMAN, buildChoices, buy, castleOf, currentAim, fireWeapon, newGame, palaceOf, preview, steerZeppelin, tickGame, weaponsOf,
   type FiredShot, type Game,
@@ -15,6 +16,7 @@ import { castleScene } from '../src/render/castleModels.js';
 import { CastlePainter, MATCH_TYPES, modelHeights, pick, pointerRay } from '../src/render/matchScene.js';
 import type { MeshPart } from '../src/render/models.js';
 import type { ShotTables } from '../src/shotPhysics.js';
+import { hashSim } from '../src/sim/hash.js';
 import { cellCentre, type SimEvent } from '../src/sim/state.js';
 import { TYPE_ZEPPELIN, type Flight } from '../src/sim/zeppelin.js';
 import { MatchControls, buyMenu } from '../src/ui/matchControls.js';
@@ -197,4 +199,25 @@ test('two players on the LAN fly and bomb with the same hash', () => {
   const [a, b] = w.players.map((p) => p.hashes.slice(0, 90));
   assert.deepEqual(a, b);
   for (const p of w.players) assert.equal(p.client.desync, undefined);
+});
+
+test('a match saved at any point of a flight goes on as the one that was not', () => {
+  const { g, slot, flight } = withZeppelin();
+  const me = castleOf(g, HUMAN), helm = new Helm(), palace = cellCentre(palaceOf(g, CPU)!);
+  const other = withZeppelin().g;
+  const orders = new Map([[2, 'fire'], [6, 'course'], [300, 'fire'], [302, 'none'], [600, 'none']]);
+  for (let tick = 0; tick <= 600; tick++) {
+    const what = orders.get(tick);
+    if (what === 'fire') assert.equal(fireWeapon(g, slot, AIM).ok, true);
+    if (what === 'course') assert.equal(steerZeppelin(g, helm.order(me, slot, palace)!).ok, true);
+    if (what) {
+      loadMatch(other.match, saveMatch(g.match));
+      const { flight: copy } = castleOf(other, HUMAN).weapons[slot]!;
+      assert.deepEqual(copy, flight);
+    }
+    tickGame(g);
+    tickGame(other);
+    if (tick >= 2) assert.equal(hashSim(other.match.sim), hashSim(g.match.sim), `tick ${tick}`);
+  }
+  assert.equal(flight.loaded, false);
 });
