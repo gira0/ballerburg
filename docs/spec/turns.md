@@ -23,6 +23,8 @@
   the only side left, gets the win flag 1. So a palace that falls just after the turn change shows "verloren" ([P7.7](../../notes/P7.7-exact-ticks-round-end.md)).
 - HotSeat turns change at tick 480 * n exactly (44 of 44 captured turns). Golden vectors: `tools_src/golden/turns.json`
   ([P7.7](../../notes/P7.7-exact-ticks-round-end.md)).
+- HotSeat (static reading): the turn box also opens before the first turn (0x40e048), nobody comments (0x42bcc5), and in Action a fallen palace does
+  not end the match (0x41864d). Playable in the port ([P8.5h](../../notes/P8.5h-hotseat-page.md)).
 - Time limit: the check compares `tick >> 4` with `minutes * 60`, so 16 ticks count as one second. In HotSeat the side on
   turn loses at the first check above the limit, tick 960 * minutes + 32; the other side gets no win flag (3 of 3 runs,
   limit forced to 1 or 2 minutes, [P7.7](../../notes/P7.7-exact-ticks-round-end.md)).
