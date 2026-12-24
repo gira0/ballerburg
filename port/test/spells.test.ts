@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { COUNTER_GROUP, GRID_COLS, emptyCastle, footprintTiles, type Castle } from '../src/removal.js';
 import { world } from './goldenCastle.js';
+import { COUNTER_GROUP, GRID_COLS, emptyCastle, footprintTiles, type Castle } from '../src/removal.js';
 import {
   Queen, READY, SPELL, SPELLS, SPELL_COST_TABLE_VA, SPELL_DURATION_TABLE_VA, SPELL_RECOVERY_TABLE_VA,
   blockedByRain, castRefusal, castSpell, endSpell, fogAim, magicianSecond, newMagician, newWeather, runSpell,

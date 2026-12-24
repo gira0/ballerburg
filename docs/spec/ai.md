@@ -1,13 +1,12 @@
 # Computer opponent
 
 ## Verified (static)
-- The planner runs per CPU player on its own tick slot: `tick % (T[v] << 4) == 2p`, then 0x415880 picks an
-  order of the steps weapon (0x41a300), wall (0x41c6a0), economy building (0x41aff0) and research (0x418e80)
-  ([P4.7](../../notes/P4.7-ai-turn-aim.md), slot corrected by [P8.3p](../../notes/P8.3p-real-time-match-core.md),
-  names by [P8.3q](../../notes/P8.3q-cpu-planner.md)).
-- `v` is the CPU level 1 to 10 during play ([P4.7c](../../notes/P4.7c-cpu-level-and-aim.md)). The notes disagree on
-  the period: P8.3p reads the byte at 0x519293 + 2v (15 down to 5, 240 to 80 ticks), P8.3q reads 8 down to 1 for the
-  planner and 15 down to 5 for repair. **Unverified** which is right.
+- Per CPU player two passes run on their own tick slots: `tick % (A[v] << 4) == 2p + 1` starts the planner (0x415880), then upkeep;
+  `tick % (B[v] << 4) == 2p` does repair, then the split of the income. The planner picks an order of the steps weapon (0x41a300),
+  wall (0x41c6a0), economy building (0x41aff0) and research (0x418e80) ([P4.7](../../notes/P4.7-ai-turn-aim.md), names corrected by
+  [P8.3q](../../notes/P8.3q-cpu-planner.md), the second slot also in [P8.3p](../../notes/P8.3p-real-time-match-core.md)).
+- `v` is the CPU level 1 to 10 during play ([P4.7c](../../notes/P4.7c-cpu-level-and-aim.md)). The byte pairs (A, B) at 0x519292 + 2v fall from (8, 15) at level 1
+  to (1, 5) at level 10, so planning goes from 128 to 16 ticks and repair and income split from 240 to 80; **unverified** at runtime.
 - Every 16 ticks a computer castle with at least three Bauernhäuser aims all loaded weapons anew, each with a new random error, and
   fires those that already point there (0x41553d, [P8.3p](../../notes/P8.3p-real-time-match-core.md)).
 - Target choice scores the opponent's cells on a 24 x 32 grid and uses the game's own random generator
@@ -29,7 +28,7 @@ All rules here are ported (`port/src/cpuPlanner.ts`) and equal the original func
   stands only where no wall is within 5 tiles in a straight line.
 - Economy: a wish list per personality, at the best covered place. Low levels choose a random place more often (40 percent at level 1, 0 at level 9).
 - Upkeep: one repair per call by score, tax rate and alarm level (0x419af0, 0x418130).
-- The port decides but does not act yet: the match does not carry out these orders (P8.3qa) and the target choice is open (P8.3qb).
+- The port decides but does not act yet: the match (`port/src/sim/sim.ts`) does not carry out these orders (P8.3qa) and the target choice is open (P8.3qb).
 
 ## Aim (P8.3md)
 - FUN_00422960 sets power and heading right before a weapon fires. First shot: power from the distance and a range table per weapon
