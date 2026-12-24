@@ -178,7 +178,11 @@ export interface SimInputs {
   readonly wind?: readonly Wind[];
 }
 
-export interface LandedHit { target: number; type: number; x: number; z: number; size: number; damage: number; removed: boolean }
+export interface LandedHit {
+  target: number; type: number; x: number; z: number; size: number; damage: number; removed: boolean;
+  /** Durability before the damage. */
+  before?: number;
+}
 
 export type SimEvent =
   | { kind: 'built'; side: number; type: number }
@@ -189,11 +193,12 @@ export type SimEvent =
     ticks: number; end: 'ground' | 'castle' | 'left' | 'shield'; flagged: boolean; at: Vec3; hit?: LandedHit;
     blast: readonly LandedHit[];
   }
-  /** Explosion of a fallen building. */
-  | { kind: 'explosion'; at: Vec3; blast: readonly LandedHit[] }
+  /** Explosion of a fallen building. `by` gets the credit. */
+  | { kind: 'explosion'; at: Vec3; blast: readonly LandedHit[]; by?: number }
   | { kind: 'repaired'; side: number; cell: number }
   | { kind: 'researched'; side: number; id: number }
-  | { kind: 'removal'; what: RemovalEvent }
+  /** `by` is the player who caused it last; `fire` when a fire did. */
+  | { kind: 'removal'; what: RemovalEvent; by: number; fire?: true }
   | { kind: 'lost'; side: number }
   /** A spell was learnt or cast, or started or ended. */
   | { kind: 'magic'; side: number; spell: number; what: 'learnt' | 'cast' | 'start' | 'end' }
