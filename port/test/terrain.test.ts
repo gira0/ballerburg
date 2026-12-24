@@ -103,7 +103,7 @@ function localLevel00Table(): Uint8Array | null {
   if (!existsSync(manifestPath)) return null;
   const base = manifestPath.slice(0, manifestPath.lastIndexOf('/'));
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as { records: { name: string; file?: string }[] };
-  const rec = manifest.records.find((r) => /Level\\Level00\.pln$/.test(r.name) && r.file);
+  const rec = manifest.records.find((r) => /Level\\Level00\.tre$/.test(r.name) && r.file);
   if (!rec?.file) return null;
   const bytes = readFileSync(`${base}/${rec.file}`);
   return bytes.length >= TRE_SIZE ? new Uint8Array(bytes.subarray(0, TRE_SIZE)) : null;
@@ -121,8 +121,8 @@ test(
   { skip: tre ? false : 'no local media: run ./setup.sh and cpr_extract.py (see notes/P8.3g-terrain-port.md)' },
   () => {
     const seeds = [...new Set(golden.pairs.map((p) => p.seed))];
-    // The k == 0 reads (T[-1] modelled as 0) are not a rare case: about half the golden seeds hit them
-    // (notes/P8.3hb-terrain-k0-correction.md). The expected set comes from the Python reference, not from a list here.
+    // The k == 0 reads are rare: seeds 28533 and 41880 have one each, as the game showed
+    // (notes/P8.3ha-terrain-heap-word.md). The expected set comes from the Python reference, not from a list here.
     const k0Ts = seeds.filter((s) => scatter(tre!, s, 2000).zeroReads > 0).sort((a, b) => a - b);
     const py = `
 import sys, json, hashlib
