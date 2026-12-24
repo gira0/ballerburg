@@ -1,6 +1,6 @@
 // One tick of a real-time match (P8.3p; notes/P8.3p-real-time-match-core.md): the action pump 0x4079a0 with its
 // handlers, then the frame pass 0x414010 (reload and turning, income, round check, computer castles), then the clock.
-// The page calls tickSim about 15.3 times a second. Same seed and same orders give the same state (hash.ts).
+// The page calls tickSim about 16.1 times a second (62 ms, P8.3ja). Same seed and same orders give the same state (hash.ts).
 //
 // What a computer castle does is in cpu.ts, research in research.ts, spells in magic.ts, people and level rules in
 // economy.ts, who has won in round.ts.

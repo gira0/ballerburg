@@ -4,7 +4,8 @@
 - Solo matches (Freies Spiel is chapter 8, campaigns are chapters 1 to 4) have no turn advance: all sides play in
   real time ([P4.5k](../../notes/P4.5k-hotseat-turn-advance.md)).
 - HotSeat (chapter 5, level above 8 by the code's gate) alternates the player every 30 * 16 = 480 ticks, about
-  31 s; writer 0x41583a ([P4.5k](../../notes/P4.5k-hotseat-turn-advance.md)).
+  30 s of play; writer 0x41583a ([P4.5k](../../notes/P4.5k-hotseat-turn-advance.md)). The game runs 16.13 ticks a second, and
+  the clock stands still while the turn-change box is open ([P8.3ja](../../notes/P8.3ja-time-limit-runtime.md)).
 - Actions are 64-byte records at 0x23a4300, run by tick through handler tables; pump 0x4079a0
   ([P4.6i](../../notes/P4.6i-build-queue-consumer.md), [P4.7d](../../notes/P4.7d-cell-weapon-grid-writer.md)).
 - One tick is: the pump, then the frame pass 0x414010 (reload and turning, every 32 ticks income and round check, computer
