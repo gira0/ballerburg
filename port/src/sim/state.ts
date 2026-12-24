@@ -184,8 +184,8 @@ export type SimEvent =
     ticks: number; end: 'ground' | 'castle' | 'left' | 'shield'; flagged: boolean; at: Vec3; hit?: LandedHit;
     blast: readonly LandedHit[];
   }
-  /** Explosion of a fallen building. */
-  | { kind: 'explosion'; at: Vec3; blast: readonly LandedHit[] }
+  /** Explosion of a fallen building, or falling ice; `type` as the hit types of impacts.ts. */
+  | { kind: 'explosion'; type: number; at: Vec3; blast: readonly LandedHit[] }
   | { kind: 'repaired'; side: number; cell: number }
   | { kind: 'researched'; side: number; id: number }
   | { kind: 'removal'; what: RemovalEvent }

@@ -103,8 +103,8 @@ test('event text covers hits, misses and the round end', () => {
   const blast = [{ ...hit, damage: 5 }, { ...hit, damage: 3, removed: true }];
   assert.equal(describeEvent({ ...landed, end: 'castle', hit, blast }), "You hit CPU's castle for 20, cell destroyed.");
   assert.equal(describeEvent({ ...landed, end: 'ground', blast }), "You hit CPU's castle for 8, cell destroyed.");
-  assert.equal(describeEvent({ kind: 'explosion', at: [0, 0, 0], blast }), "An explosion hit CPU's castle for 8, cell destroyed.");
-  assert.equal(describeEvent({ kind: 'explosion', at: [0, 0, 0], blast: [] }), undefined);
+  assert.equal(describeEvent({ kind: 'explosion', type: 0x16, at: [0, 0, 0], blast }), "An explosion hit CPU's castle for 8, cell destroyed.");
+  assert.equal(describeEvent({ kind: 'explosion', type: 0x16, at: [0, 0, 0], blast: [] }), undefined);
   assert.equal(describeEvent({ kind: 'lost', side: 0 }), undefined);
   assert.equal(describeEvent({ kind: 'over', losers: [CPU] }), 'Round over.');
 });
