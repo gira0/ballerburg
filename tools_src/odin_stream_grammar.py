@@ -78,10 +78,10 @@ def selfcheck(out_dir):
     s = survey(items)
     print(s)
     # Control: the grammar must hold for .7do payloads (end record reached in every parsed file).
-    assert s['7do'] == {'end': 474, 'badsize': 3}, s['7do']       # 3 .7do files do not fit; the rest end on -1
-    assert s['7do_records'] == 13731, s['7do_records']
-    # Finding: 0x80000002 blocks do not parse at any tested start offset (131 files, all four offsets).
-    assert s['block_files'] == 131, s['block_files']
+    assert s['7do'] == {'end': 482}, s['7do']       # every .7do file ends on -1
+    assert s['7do_records'] == 13896, s['7do_records']
+    # Finding: 0x80000002 blocks do not parse at any tested start offset (133 files, all four offsets).
+    assert s['block_files'] == 133, s['block_files']
     for start in (0, 4, 8, 12):
         assert s['blocks'].get((start, 'end'), 0) == 0, (start, s['blocks'])
     print('selfcheck ok')

@@ -6,7 +6,7 @@
 # Consumers of +0x12c: sgl_DrawOdinMesh (0x5006e30) reads it as an int op stream ([int header][op,size,payload]*
 #   [-1]); FUN_0501c690 / FUN_0501c7b0 walk it as 'd' records: n = int at 0, stop at -2, step
 #   ceil((n+3)/4)*64+16 bytes.
-# Test here (every .6do block, 131 files): the block has no -1 or -2 word, its first word is a float
+# Test here (every .6do block, 133 files): the block has no -1 or -2 word, its first word is a float
 # (negative as int, so the 'd' walk never reaches -2), and no start offset fits the op grammar (see
 # odin_stream_grammar.py). Sizes are multiples of 12 (float triples), so the payload is a float array.
 # Embeds no game bytes.
@@ -85,11 +85,11 @@ def survey(items):
 def selfcheck(out_dir):
     s = survey(oml.load(out_dir))
     print(dict(s))
-    assert s['files'] == 131 and s['pos_blocks'] == 131, s
+    assert s['files'] == 133 and s['pos_blocks'] == 133, s
     assert s['sentinel_found'] == 0, s                 # no -1 / -2 terminator in any raw block
-    assert s['mult12'] == 131, s                       # float triples
-    assert s['walk_d_fail'] == 131, s                  # 'd' walker never reaches -2
-    assert s['first_word_negative'] == 54, s           # measured: 54 of 131 first words are negative as int32 (floats, not counts)
+    assert s['mult12'] == 133, s                       # float triples
+    assert s['walk_d_fail'] == 133, s                  # 'd' walker never reaches -2
+    assert s['first_word_negative'] == 54, s           # measured: 54 of 133 first words are negative as int32 (floats, not counts)
     print('selfcheck ok (no parser found: see notes/P2.4o-chunk-block-consumer.md)')
 
 
