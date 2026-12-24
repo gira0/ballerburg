@@ -137,7 +137,6 @@ function build(sim: Sim, owner: number, o: Extract<Order, { k: 'build' }>): Refu
   const cost = price(type);
   if (cost === undefined) return 'unknown type';
   if (sim.inputs.rules.action || !allowed(sim, castle, type)) return 'mode';
-  if (tooLateToBuild(sim, castle)) return 'too late';
   const weapon = isWeapon(type);
   if (weapon) {
     if (castle.liveWeapons + pending(sim, owner, countsAsWeapon) >= castle.weaponCap) return 'limit';
@@ -145,6 +144,7 @@ function build(sim: Sim, owner: number, o: Extract<Order, { k: 'build' }>): Refu
     && castle.liveBuildings + pending(sim, owner, countsAsBuilding) >= sim.inputs.rules.buildingLimit - 2) {
     return 'limit';
   }
+  if (tooLateToBuild(sim, castle)) return 'too late';
   if (!fits(castle, type, b, c)) return 'no place';
   if (spendable(castle) < cost) return 'gold';
   charge(castle, cost, potFor(type));
@@ -179,8 +179,8 @@ function repair(sim: Sim, owner: number, index: number): Refusal | undefined {
   const cell = castle.cells[index];
   if (cell === undefined) return 'missing';
   if (sim.inputs.rules.action) return 'mode';
-  if (tooLateToRepair(sim, castle)) return 'too late';
   if (cell.durability >= fullDurability(cell.type) && (cell.flags & CELL_BUILDING) === 0) return 'intact';
+  if (tooLateToRepair(sim, castle)) return 'too late';
   const offer = repairOffer(castle, index);
   if (offer === undefined || cell.demolished) return 'busy';
   if (offer.units <= 0) return 'gold';
