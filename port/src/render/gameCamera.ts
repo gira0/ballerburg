@@ -34,7 +34,7 @@ function gridPoint({ start, ground }: CastleSpot, b: number, c: number, above = 
 }
 
 /** Yaw of the look from one point (x, z) to another. The factor keeps the game's arc cosine in its range (0x43b134). */
-function yawTo([x, z]: readonly [number, number], [tx, tz]: readonly [number, number]): number {
+export function yawTo([x, z]: readonly [number, number], [tx, tz]: readonly [number, number]): number {
   const dx = tx - x, dz = tz - z, way = Math.hypot(dx, dz);
   const a = way === 0 ? 0 : Math.acos((0.99999 * dz) / way);
   return dx > 0 ? TURN - a : a;

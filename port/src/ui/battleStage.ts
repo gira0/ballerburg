@@ -2,10 +2,10 @@
 // Draws whatever the match state holds; the player's orders go through matchControls.ts.
 import { settings } from '../settings.js';
 import type { Vec3 } from '../shotPhysics.js';
-import { HUMAN, palaceOf, type Game } from '../play.js';
-import { cellToWorld } from '../aim.js';
+import { HUMAN, preview, weaponSteps, type Game } from '../play.js';
+import type { Aim } from '../aim.js';
 import { SHAPE_TRANSPORTER, airTargets } from '../sim/airTargets.js';
-import { cellCentre } from '../sim/state.js';
+import type { SimWeapon } from '../sim/state.js';
 import { BattleView } from '../render/battleView.js';
 import type { GameFiles } from '../render/gameFiles.js';
 import { castleGround, castleGroup, levelCastles, loadCastleModels, loadLevel, ModelCache, type LevelScene } from '../render/levelScene.js';
@@ -17,14 +17,14 @@ import { loadEffects, type EffectFiles } from '../render/effectFiles.js';
 import { effectsFor, type EffectLayer } from '../render/effectLayer.js';
 import { craterRuns, flashRuns, spriteRuns } from '../render/effectMesh.js';
 import { MatchEffects } from '../render/matchEffects.js';
-import { WORLD_PER_UNIT } from '../render/terrainMesh.js';
+import { groundAt } from '../render/terrainMesh.js';
+import { GameViews } from './gameViews.js';
 import { MatchControls } from './matchControls.js';
 
 const OWN_FLYER = [1, 0.82, 0.12, 1] as const, FLYER = [1, 0.62, 0.24, 1] as const;
 const NOON = 0x40;
-/** Camera distance that shows one castle, and the whole map. */
-const CASTLE_DISTANCE = 220, MAP_DISTANCE = 1500;
-const CASTLE_PITCH = 0.6;
+/** Camera distance that shows the whole map. */
+const MAP_DISTANCE = 1500;
 /** Marks under a building reach this far around it, in castle cells. */
 const RIM = 0.35;
 
@@ -36,7 +36,8 @@ interface Level {
   readonly heights: ReadonlyMap<number, number>;
 }
 
-interface Running { readonly game: Game; readonly side: number; readonly painter: CastlePainter; readonly effects: MatchEffects }
+interface Running { readonly game: Game; readonly side: number; readonly painter: CastlePainter; readonly effects: MatchEffects;
+  readonly views: GameViews }
 
 /** Pixels of a level's light picture, untouched by colour management. */
 async function decodeLight(jpeg: Uint8Array): Promise<Uint8ClampedArray> {
@@ -50,6 +51,15 @@ export class BattleStage {
   controls: MatchControls | undefined;
   /** Way of the shot the player aims, in world units. */
   path: readonly Vec3[] | undefined;
+  /** The weapon the player aims and how; the weapon view follows it. */
+  aiming: { readonly slot: number; readonly aim: Aim } | undefined;
+  /** Cuts from view to view instead of gliding. */
+  still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /** Where the last shot of each own weapon should come down. */
+  private readonly hits = new Map<SimWeapon, Vec3>();
+  /** Time of the last picture, and the part of a tick it showed. */
+  private drawn = 0;
+  private part = 1;
   private readonly view: BattleView;
   private readonly marks: MarkLayer;
   private readonly layer: EffectLayer;
@@ -70,6 +80,8 @@ export class BattleStage {
 
   get ready(): boolean { return this.level !== undefined; }
   get camera() { return this.level && this.view.camera; }
+  /** The views of the running match. */
+  get views(): GameViews | undefined { return this.running?.views; }
 
   /** Shows a level with its own castles. Resolves to false when a newer load has taken over. */
   async load(number: number): Promise<boolean> {
@@ -112,17 +124,22 @@ export class BattleStage {
     game.onEvent = (e) => {
       hear?.(e);
       effects.event(e);
+      if (e.kind === 'launch' && e.side === mine) this.remember(game, mine, e.slot);
     };
-    this.running = { game, side: mine, painter, effects };
+    const views = new GameViews(this.view.camera, (x, z) => groundAt(scene.collision, x, z), sim.castles, mine,
+      scene.tables.farthest[scene.level]!);
+    this.running = { game, side: mine, painter, effects, views };
+    this.hits.clear();
     this.controls = new MatchControls(game, mine);
-    this.path = undefined;
-    this.lookAtCastle(mine);
+    this.path = this.aiming = undefined;
+    views.still = true; // a match starts without a glide
+    views.castle(mine);
   }
 
   leave(): void {
     this.running = undefined;
     this.controls = undefined;
-    this.path = undefined;
+    this.path = this.aiming = undefined;
   }
 
   /** Runs `step` for each tick, and follows the match in between. */
@@ -134,35 +151,55 @@ export class BattleStage {
     }
   }
 
-  /** Turns the camera to a castle, seen from the side away from the other one. */
-  lookAtCastle(side: number): void {
-    const running = this.running;
-    if (!running) return;
-    const { game, side: mine } = running;
-    const spot = (s: number): readonly [number, number] => {
-      const palace = palaceOf(game, s);
-      return palace ? cellCentre(palace) : cellToWorld(...(s === HUMAN ? game.anchors.human : game.anchors.cpu));
-    };
-    const other = side !== mine ? mine : game.match.sim.castles.findIndex((c, i) => i !== mine && !c.lost);
-    const [x, z] = spot(side), [ox, oz] = spot(other < 0 ? (mine === 0 ? 1 : 0) : other);
-    const { camera } = this.view;
-    camera.lookAt(x / WORLD_PER_UNIT, z / WORLD_PER_UNIT, CASTLE_DISTANCE);
-    // From behind your own castle towards the other one, and the same way at the other one.
-    camera.yaw = side === mine ? Math.atan2(ox - x, oz - z) : Math.atan2(x - ox, z - oz);
-    camera.pitch = CASTLE_PITCH;
+  /** The game's castle view, of any castle. */
+  lookAtCastle(side: number): void { this.views?.castle(side); }
+
+  /** Keeps where a shot will come down, as the game does when it leaves. A shot out of the world has no such place. */
+  private remember(game: Game, side: number, slot: number): void {
+    const w = game.match.sim.castles[side]!.weapons[slot], path = preview(game, side, slot);
+    if (!w || !path) return;
+    if (path.end === 'hit') this.hits.set(w, path.track.at(-1)!);
+    else this.hits.delete(w);
+  }
+
+  /** Place of a weapon's last shot. Magischer Sand hides it (0x2378c84). */
+  hitOf(slot: number): Vec3 | undefined {
+    if (!this.running) return undefined;
+    const { game, side } = this.running, { sim } = game.match, w = sim.castles[side]!.weapons[slot];
+    return w && sim.magic.players[side]!.sand === 0 ? this.hits.get(w) : undefined;
+  }
+
+  /** The impact view, for as long as the button is held. */
+  showHit(slot: number, on: boolean): void {
+    const at = this.hitOf(slot);
+    if (!on) this.views?.back();
+    else if (at) this.views?.impact(slot, at);
+  }
+
+  private follow(seconds: number, part: number): void {
+    if (!this.running) return;
+    const { game, side, views } = this.running, { aiming } = this;
+    views.still = this.still;
+    const steps = aiming && weaponSteps(game, aiming.slot, aiming.aim, side);
+    const aim = steps && { slot: aiming.slot, ...steps };
+    views.update(seconds, { placing: this.controls?.placing !== undefined, aim, part });
   }
 
   /** What lies under a point of the canvas, in CSS pixels. */
   pickAt(x: number, y: number): PickedPlace | undefined {
     const { clientWidth: w, clientHeight: h } = this.canvas;
     if (!this.running || !this.level) return undefined;
+    this.follow(0, this.part);
     const ray = pointerRay(this.view.camera, w / h, (2 * x) / w - 1, 1 - (2 * y) / h);
     return pick(this.running.game.match.sim, this.level.heights, ray);
   }
 
   /** Draws one frame. `part` is how much of the next tick has passed, 0..1. */
   draw(part = 1): void {
-    const { running } = this;
+    const { running } = this, now = performance.now();
+    this.part = part;
+    this.follow(Math.min(0.1, (now - this.drawn) / 1000), part);
+    this.drawn = now;
     const group = running?.painter.update(part);
     if (group) this.view.setCastles(group);
     this.view.setMoving(running?.effects.ballModels(part) ?? [], this.level?.effects.balls ?? new Map());

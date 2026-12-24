@@ -107,7 +107,7 @@ export const LEFT = {
   menu: ['left', 0, 0, 207, 32] as Part, weapon: ['left', 0, 128, 207, 32] as Part,
 };
 
-export const PHRASES = { tearDown: 216, repair: 217, hitView: 170, reset: 171, back: 239, ready: 238, reloading: 142 } as const;
+export const PHRASES = { tearDown: 216, repair: 217, hitView: 170, bombView: 261, flightView: 262, reset: 171, back: 239, ready: 238, reloading: 142 } as const;
 
 /** Scale of the screen on a stage of this size. Below MIN_SCALE the buttons are too small to use. */
 export const MIN_SCALE = 0.6, MAX_SCALE = 1.5;
