@@ -24,9 +24,15 @@ export class TestSim implements LockstepSim {
   private readonly players: Player[];
   private shots: Shot[] = [];
 
-  constructor(seed: number, seats: number) {
+  constructor(seed: number, seats: number, state?: string) {
     this.rng = seed >>> 0;
     this.players = Array.from({ length: seats }, () => ({ alive: true, gold: 100, hp: 1000, angle: 0 }));
+    if (state !== undefined) Object.assign(this, JSON.parse(state));
+  }
+
+  save(): string {
+    const { t, rng, players, shots } = this;
+    return JSON.stringify({ t, rng, players, shots });
   }
 
   private draw(): number {
