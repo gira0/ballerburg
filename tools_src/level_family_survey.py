@@ -45,19 +45,19 @@ def entry_bytes(out_dir, rec):
 def level_facts(family, data):
     """Header facts stated in the notes. Returns a dict of checkable values."""
     facts = {'len': len(data)}
-    if family == 'hmm':
+    if family == 'pln':
         count = struct.unpack('<I', data[:4])[0]
         facts['u32_count'] = count
         # The body is count entries of 4 bytes after the count word (16384 * 4 + 4 = 65540).
         facts['body_is_count_x4'] = len(data) == 4 + 4 * count
     if family == 'tre':
-        facts['len_is_16384'] = len(data) == 16384
-    if family == 'pln':
         facts['len_is_12288'] = len(data) == 12288
-    if family == 'him':
+    if family == 'hmm':
         facts['len_is_4096'] = len(data) == 4096
-    if family == 'alp':
+    if family == 'him':
         facts['len_is_6144'] = len(data) == 6144
+    if family == 'alp':
+        facts['len_is_16384'] = len(data) == 16384
     facts['jpeg_magic'] = data[:3] == b'\xff\xd8\xff'
     return facts
 
@@ -89,7 +89,7 @@ def survey(out_dir):
             'lengths': dict(sorted(lengths.items())),
             'top_magic': magic.most_common(4),
         }
-        if fam == 'hmm':
+        if fam == 'pln':
             block['body_is_count_x4'] = sum(1 for f in facts_all if f.get('body_is_count_x4'))
         if fam in LEVEL_FAMILIES:
             result['families'][fam] = block
@@ -130,16 +130,11 @@ def selfcheck(out_dir=None):
     def check(name, ok):
         checks.append((name, bool(ok)))
 
-    # Level families: counts from the manifest (27 of 28 levels carry .him, Level08.him is empty).
-    check('alp: 28 records, all 6144 bytes', fam['alp']['with_payload'] == 28 and list(fam['alp']['lengths']) == [6144])
-    check('him: 27 payloads of 4096 bytes', fam['him']['with_payload'] == 27 and list(fam['him']['lengths']) == [4096])
-    check('pln: 27 payloads of 12288 bytes and 1 raw 106-byte stub', fam['pln']['lengths'].get(12288) == 27 and fam['pln']['lengths'].get(106) == 1)
-    check('tre: 27 payloads of 16384 bytes', fam['tre']['lengths'].get(16384) == 27)
-    check('tre: the one other payload is the JPEG anomaly', fam['tre']['with_payload'] == 28
-          and any(a['family'] == 'tre' for a in res['anomalies']))
-    check('hmm: 27 payloads of 65540 bytes, all count x 4 + 4', fam['hmm']['lengths'].get(65540) == 27
-          and fam['hmm']['body_is_count_x4'] == 27)
-    check('hmm: 1 payload of 12288 bytes (not the 65540 layout)', fam['hmm']['lengths'].get(12288) == 1)
+    # Level families: 28 levels, one payload each, and each family has the one size the loader reads.
+    for name, size in (('alp', 16384), ('him', 6144), ('hmm', 4096), ('pln', 65540), ('tre', 12288)):
+        check('%s: 28 payloads, all %d bytes' % (name, size), fam[name]['lengths'] == {size: 28})
+    check('pln: count x 4 + 4 bytes in all 28', fam['pln']['body_is_count_x4'] == 28)
+    check('no JPEG payload in a level slot', not res['anomalies'])
     # Object families: record counts from the manifest, no decode.
     check('6do: 133 records', obj['6do']['records'] == 133)
     check('7do: 482 records', obj['7do']['records'] == 482)

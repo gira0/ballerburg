@@ -62,16 +62,16 @@ def selfcheck(out_dir):
     objs = load_objects(out_dir)
     s = survey(objs)
     six, seven = s['6do'], s['7do']
-    assert six['payloads'] == 132, six['payloads']
+    assert six['payloads'] == 133, six['payloads']
     assert sum(six['size_hist'].values()) == six['payloads']
     assert max(six['size_hist'].values()) < six['payloads']
-    assert six['magic_80000001'] == 129, six['magic_80000001']
-    assert six['word1_339'] == 129, six['word1_339']
-    assert six['tag_6do_at_8'] == 129, six['tag_6do_at_8']
-    assert sum(six['other_first_words'].values()) == 132 - 129
-    assert seven['payloads'] == 477, seven['payloads']
-    assert seven['word1_is_8'] == 474, seven['word1_is_8']  # 3 payloads differ (see notes)
-    assert sum(seven['type_word_hist'].values()) == 477 and seven['type_word_hist'].get(2147483649) == 2
+    assert six['magic_80000001'] == 133, six['magic_80000001']
+    assert six['word1_339'] == 133, six['word1_339']
+    assert six['tag_6do_at_8'] == 133, six['tag_6do_at_8']
+    assert not six['other_first_words'], six['other_first_words']
+    assert seven['payloads'] == 482, seven['payloads']
+    assert seven['word1_is_8'] == 482, seven['word1_is_8']
+    assert sum(seven['type_word_hist'].values()) == 482 and 0x80000001 not in seven['type_word_hist']
     print('selfcheck ok: 6do payloads %d (magic 0x80000001 x%d, count 339 x%d); 7do payloads %d (word1=8 x%d)'
           % (six['payloads'], six['magic_80000001'], six['word1_339'], seven['payloads'], seven['word1_is_8']))
 

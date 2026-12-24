@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
-"""P2.4j: test whether the 65540-byte tail record under Level27.jpg is a height grid, and whether
-smoothness or similarity separates a Level07 pairing from Level27 (hypothesis from notes/P2.4g).
+"""P2.4j: compare the 65540-byte grid at the tail of Main.cpr with the 27 other level grids.
+
+The tail grid is Level07.pln. The extractor gave it the name Level27.jpg until P8.7aa, so P2.4j had to ask
+which level it belongs to; the directory answers that (notes/P2.2m-outdated-selfchecks.md). The measures below
+stay as a check that it is a terrain grid of its own.
 
 Input: the CPR directory written by tools_src/cpr_extract.py (extracted_out/cpr/Main/manifest.json and
 entries/). Only sizes, offsets and numbers are printed; no game bytes are written anywhere.
@@ -31,9 +34,8 @@ HDR = 4
 TABLE = 0x8000
 LEN = HDR + 2 * TABLE  # 65540
 COUNT = 16384
-TAIL_OFF = 138655616   # Level27.jpg record (P2.4g)
-TAIL_LEVEL = 27
-TAIL_NAME = "Level\\Level27.jpg"
+TAIL_OFF = 138655616   # Level07.pln record
+TAIL_LEVEL = 7
 
 
 def load_grids(manifest_path):
@@ -41,7 +43,7 @@ def load_grids(manifest_path):
     recs = json.load(open(manifest_path))["records"]
     inline, tail = {}, []
     for r in recs:
-        m = re.fullmatch(r"Level\\Level(\d\d)\.(hmm|jpg)", r["name"])
+        m = re.fullmatch(r"Level\\Level(\d\d)\.pln", r["name"])
         if not r.get("file") or not m:
             continue
         p = os.path.join(base, r["file"])
@@ -51,10 +53,10 @@ def load_grids(manifest_path):
             if struct.unpack("<I", f.read(4))[0] != COUNT:
                 continue
         lv = int(m.group(1))
-        if m.group(2) == "hmm":
-            inline[lv] = p
-        else:
+        if r["off"] == TAIL_OFF:
             tail.append((lv, r["off"], r["name"], p))
+        else:
+            inline[lv] = p
     return inline, tail
 
 
@@ -93,10 +95,9 @@ def corr(a, b):
 
 def analyse(manifest):
     inline, tail = load_grids(manifest)
-    tails = [t for t in tail if t[1] == TAIL_OFF]
-    if not tails:
+    if not tail:
         raise SystemExit("tail record at %d not found" % TAIL_OFF)
-    tlv, toff, tname, tpath = tails[0]
+    tlv, toff, tname, tpath = tail[0]
     A = {lv: table(p, 0) for lv, p in inline.items()}
     B = {lv: table(p, 1) for lv, p in inline.items()}
     TA = table(tpath, 0)
@@ -112,7 +113,7 @@ def analyse(manifest):
 
 
 def report(r):
-    print("in-line hmm grids (table A is a 128x128 int16 grid): %d" % len(r["inline"]))
+    print("in-line pln grids (table A is a 128x128 int16 grid): %d" % len(r["inline"]))
     print("tail grid: %s at %d, level tag %02d" % (r["tail_name"], r["tail_off"], r["tail_level"]))
     rs = list(r["rough"].values())
     print("roughness A in-line: min %.2f  median %.2f  max %.2f" % (min(rs), statistics.median(rs), max(rs)))
@@ -126,7 +127,6 @@ def report(r):
     print("  " + " ".join("%02d:%+.3f" % (lv, r["corr"][lv]) for lv in sorted(r["corr"])))
     best = max(r["corr"], key=lambda lv: abs(r["corr"][lv]))
     print("max |corr| %.4f at level %02d" % (abs(r["corr"][best]), best))
-    print("corr(tail A, Level27 in-line A) = %+.4f" % r["corr"][27])
     print("neighbour corr of in-line grids (lv vs lv+1): mean %+.4f  min %+.4f  max %+.4f"
           % (statistics.mean(r["nb"]), min(r["nb"]), max(r["nb"])))
 
@@ -135,7 +135,7 @@ def selfcheck(manifest):
     r = analyse(manifest)
     report(r)
     assert len(r["inline"]) == 27, len(r["inline"])
-    assert 7 not in r["inline"], "Level07 has an in-line grid after all"
+    assert 7 not in r["inline"], "Level07 has a second grid"
     assert r["tail_off"] == TAIL_OFF and r["tail_level"] == TAIL_LEVEL
     assert len(r["TA"]) == COUNT and len(r["TB"]) == COUNT
     # smoothness of the tail grid sits inside the in-line range (it is a terrain-like grid)

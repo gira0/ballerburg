@@ -11,7 +11,7 @@ Terrain: the srand call of the level load (ret 0x40de99) sets the CRT-style LCG 
 (FUN_004013f0, call 0x437d1d) saves and restores that state, so the state after it equals the state before it.
 pre_draws = number of LCG steps from the seed to the state the scatter saw (FUN_00411f20 path, notes/P4.2c). The
 placement check (only for runs with obj_store events, i.e. captured after P7.3b) reruns the scatter on the level
-table that the loader reads as `tre` (the file cpr_extract names Level00.pln.bin, notes/P2.4e) and compares
+table that the loader reads as `tre` (Level00.tre.bin of cpr_extract) and compares
 (x, y, layer) for all points in order.
 
 AI: shots that impacted, as logged by the 0x42587e prediction (notes/P4.7c, ai_shot_stats.py), for CPU castle
@@ -108,7 +108,7 @@ def placement_check(mod, tre, seed, ev):
 
 
 def level00_table():
-    hits = sorted(glob.glob(os.path.join(REPO, "extracted_out", "cpr", "Main", "**", "*_Level00.pln.bin"), recursive=True))
+    hits = sorted(glob.glob(os.path.join(REPO, "extracted_out", "cpr", "Main", "**", "*_Level00.tre.bin"), recursive=True))
     if not hits:
         return None
     with open(hits[0], "rb") as f:
@@ -237,7 +237,7 @@ def build(runs_dir):
         "lcg": {"multiplier": hex(MUL), "increment": hex(INC), "modulus": "2^32", "rand": "(state >> 16) & 0x7fff",
                 "srand_argument": "timeGetTime() & 0xffff at each level load (notes/P4.2c)"},
         "scatter": {"count": SCATTER_COUNT, "points_per_layer": POINTS_PER_LAYER, "layers": LAYERS,
-                    "placement_table": "Level00.pln.bin (loader's tre read, notes/P2.4e)"},
+                    "placement_table": "Level00.tre.bin (loader's tre read)"},
         "summary": pairs_summary(rows),
         "pairs": rows,
     }
@@ -286,7 +286,7 @@ def selfcheck():
         assert pts[:3] == [(21699, -17811, 0), (28501, 10533, 0), (26223, -21040, 0)], pts[:3]
         print("placement check seed 12345 ok (%d points)" % len(pts))
     else:
-        print("placement check skipped: no extracted_out/cpr/Main Level00.pln.bin")
+        print("placement check skipped: no extracted_out/cpr/Main Level00.tre.bin")
     print("golden_terrain_ai selfcheck: ok")
 
 

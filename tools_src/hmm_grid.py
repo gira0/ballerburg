@@ -1,5 +1,6 @@
-# P2.4c decoder for the Level<nn>.hmm grid entries of Main.cpr (layout only; no game bytes are embedded).
-# Input: the directory written by tools_src/cpr_extract.py (extracted_out/cpr/Main/entries/*Level*.hmm.bin).
+# P2.4c decoder for the Level<nn>.pln grid entries of Main.cpr (layout only; no game bytes are embedded).
+# The tool and its note say .hmm: the extractor named the records one step off before P8.7aa.
+# Input: the directory written by tools_src/cpr_extract.py (extracted_out/cpr/Main/entries/*Level*.pln.bin).
 # Layout (verified on the local media, see notes/P2.4c-hmm-grid.md):
 #   bytes 0..3   u32 cell count = 16384 (128 x 128)
 #   bytes 4..    16384 cells of 4 bytes, each cell = two little-endian u16 planes: lo (bytes 0-1), hi (bytes 2-3)
@@ -10,7 +11,6 @@
 # on success). It does not check the lo plane against the loader (P4.2b): no 2d.pln on disk has been found yet.
 import glob
 import os
-import re
 import struct
 import sys
 
@@ -21,10 +21,10 @@ GOOD_LEN = HDR + 4 * CELLS  # 65540
 
 
 def load_level(entries_dir, n):
-    pat = os.path.join(entries_dir, '*_Level%02d.hmm.bin' % n)
+    pat = os.path.join(entries_dir, '*_Level%02d.pln.bin' % n)
     found = glob.glob(pat)
     if len(found) != 1:
-        raise ValueError('expected one .hmm entry for level %d, found %d' % (n, len(found)))
+        raise ValueError('expected one .pln entry for level %d, found %d' % (n, len(found)))
     with open(found[0], 'rb') as fh:
         return fh.read()
 
@@ -53,20 +53,10 @@ def write_pgm(path, plane):
 
 
 def selfcheck(entries_dir):
-    lengths = {}
-    bad = []
     for n in range(28):
-        data = load_level(entries_dir, n)
-        lengths[n] = len(data)
-        if len(data) == GOOD_LEN:
-            count, lo, hi = decode(data)
-            assert count == CELLS, 'level %d count %d' % (n, count)
-            assert len(lo) == CELLS and len(hi) == CELLS
-        else:
-            bad.append(n)
-    assert len(lengths) == 28, 'expected 28 .hmm entries'
-    assert bad == [7], 'anomalous levels %r, expected [7] (Level07.hmm, 12288 bytes, count word 0)' % (bad,)
-    assert sum(1 for n in lengths if lengths[n] == GOOD_LEN) == 27
+        count, lo, hi = decode(load_level(entries_dir, n))  # raises unless the entry has 65540 bytes
+        assert count == CELLS, 'level %d count %d' % (n, count)
+        assert len(lo) == CELLS and len(hi) == CELLS
     # The lo/hi planes are not identical in general; Level00 has 9267 equal cells and 7117 differing ones.
     count, lo, hi = decode(load_level(entries_dir, 0))
     equal = sum(1 for a, b in zip(lo, hi) if a == b)
@@ -74,7 +64,7 @@ def selfcheck(entries_dir):
     assert sum(1 for a, b in zip(lo, hi) if a != b) == 7117
     # The flat floor value 0x0700 (1792) fills rows 64..127 of Level00 lo in the first column block.
     assert all(lo[r * SIDE] == 1792 for r in range(64, 128)), 'Level00 lo floor not at rows 64..127'
-    print('hmm_grid selfcheck: 28 entries (27 of 65540 bytes, Level07 anomaly), counts 16384, Level00 checks pass')
+    print('hmm_grid selfcheck: 28 entries of 65540 bytes, counts 16384, Level00 checks pass')
 
 
 def main(argv):
