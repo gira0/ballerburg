@@ -49,7 +49,7 @@ export interface AimingWeapon {
   target: TargetRef;
   lastTarget: TargetRef;
   /** Only for a zeppelin: it flies to its goal, and takes no new one on its way home. */
-  readonly flight?: { goal?: readonly [number, number]; readonly returning: boolean };
+  readonly flight?: { goal: readonly [number, number]; readonly returning: boolean };
 }
 
 export interface TargetCastle extends CpuCastle {

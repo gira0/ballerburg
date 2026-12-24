@@ -215,7 +215,7 @@ function startBall(sim: Sim, a: BallRecord): void {
   const castle = castleOf(sim, a.owner);
   const w = castle.weapons[a.index];
   if (a.type === TYPE_BOMB) {
-    if (w?.flight) bombAway(w.flight);
+    if (w?.flight) bombAway(castle, w.flight);
   } else if (w !== undefined) {
     // The game runs this for the balls a rocket sheds as well.
     w.state = WEAPON_STATE.reloading;
