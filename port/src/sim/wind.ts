@@ -1,0 +1,43 @@
+// Wind of a match (P8.3pc; 0x411f20, notes/P8.3pa-shot-impacts.md): 256 entries of 32 ticks each, drawn from the seed
+// of the match before it starts, and a base wind that a storm changes. Checked against the original function in an
+// emulator (tools_src/impact_vectors.py).
+
+import { Lcg } from '../computerOpponent.js';
+import { CALM, SINE, type Wind } from '../shotPhysics.js';
+import type { Sim } from './state.js';
+
+/** Speed per wind strength 0..8 of the menu: int32 at 0x534ed8. */
+export const WIND_SPEED = [0, 10, 25, 45, 70, 100, 135, 175, 220] as const;
+/** Shortest time without a change per setting 0..5 of the menu, in entries: int32 at 0x534ec0. 0 never changes. */
+export const WIND_HOLD = [64, 32, 16, 8, 4, 1] as const;
+const ENTRIES = 256;
+/** A stretch that would end behind this entry lasts to the end of the table. */
+const LAST_CHANGE = 0xf6;
+/** Largest turn at a change: 60 degrees in 1/4096 turns. */
+const SWING = 682;
+
+export interface WindSetting { strength: number; change: number }
+
+export function windTable(seed: number, { strength, change }: WindSetting): Wind[] {
+  const speed = WIND_SPEED[strength], hold = WIND_HOLD[change];
+  if (speed === undefined || hold === undefined) throw new RangeError(`wind strength ${strength}, change ${change}`);
+  const blow = (angle: number): Wind => [(speed * SINE[(angle + 0x400) & 0xfff]!) >> 12, (speed * SINE[angle]!) >> 12];
+  if (change === 0) return new Array<Wind>(ENTRIES).fill(blow(0));
+  const rng = new Lcg(seed);
+  const table: Wind[] = [];
+  let angle = 0;
+  while (table.length < ENTRIES) {
+    let end = table.length + (rng.next() & 31) + hold;
+    if (end > LAST_CHANGE) end = ENTRIES;
+    angle = (angle + rng.below(2 * SWING + 1) - SWING) & 0xfff;
+    const wind = blow(angle);
+    while (table.length < end) table.push(wind);
+  }
+  return table;
+}
+
+/** Wind that a ball meets at a tick (0x4a0090). */
+export function windAt(sim: Sim, tick: number): Wind {
+  const [x, z] = sim.inputs.wind?.[(tick >> 5) & (ENTRIES - 1)] ?? CALM;
+  return [x + sim.baseWind[0], z + sim.baseWind[1]];
+}

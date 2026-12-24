@@ -13,14 +13,15 @@ import { Lcg } from './computerOpponent.js';
 import { headingStep, stepHeading } from './cpuAim.js';
 import { BUILDING_COSTS } from './economy.js';
 import { PALACE_TYPE, losers, newMatch, orderInMatch, tickMatch, type Match } from './match.js';
-import { CALM, type ShotTables, type Vec3 } from './shotPhysics.js';
+import { type ShotTables, type Vec3 } from './shotPhysics.js';
 import { movePredicted, straightBall } from './sim/balls.js';
 import { fireRefusal, price, type Refusal } from './sim/orders.js';
 import {
-  TYPE_FARM, WEAPON_STATE, barrel, cellCentre, muzzle, weaponCentre, type CastleSetup, type SimCastle, type SimCell,
+  TYPE_FARM, WEAPON_STATE, barrel, cellCentre, muzzle, weaponCentre, type CastleSetup, type LandedHit, type SimCastle, type SimCell,
   type SimEvent, type SimWeapon,
 } from './sim/state.js';
 import { ELEVATION_RANGE, WEAPON_COST, of } from './sim/tables.js';
+import { windAt, windTable, type WindSetting } from './sim/wind.js';
 
 /** Solo chapter: no turns, the match runs in real time (turns.ts). */
 export const PLAY_CHAPTER = 8;
@@ -32,6 +33,8 @@ export const CPU = 1;
  * People and tax are placeholders: a Schnellspiel starts without people, and their growth is not ported.
  */
 export const MATCH_START = { gold: 1500, income: 15, weaponCap: 8, people: 30, tax: 40 } as const;
+/** The menu's first setting: Windstärke and Windänderung 0. */
+const NO_WIND: WindSetting = { strength: 0, change: 0 };
 /** Placeholder: the computer's level (1..10). */
 export const CPU_LEVEL = 5;
 /** Placeholder: the CPU castle anchor, mirrored on the start cell of the human. */
@@ -86,6 +89,7 @@ const setupFor = (plan: CastlePlan, level: number, kind: number): CastleSetup =>
 export function newGame(
   terrain: CollisionTables, shots: ShotTables, seed = 1,
   castles: CastleAnchors | MatchCastles = { human: HUMAN_ANCHOR, cpu: CPU_ANCHOR },
+  wind: WindSetting = NO_WIND,
 ): Game {
   const real = 'anchors' in castles ? castles : undefined;
   const anchors = 'anchors' in castles ? castles.anchors : castles;
@@ -102,6 +106,7 @@ export function newGame(
       terrain,
       shots,
       gravity,
+      wind: windTable(seed, wind),
       seed,
       castles: [
         setupFor(real?.human ?? placeholderPlan(anchors.human), 0, 0),
@@ -199,7 +204,7 @@ export function preview(g: Game, side: number, slot: number, aim?: Aim): ShotPat
   };
   const rec: ShotRecord = { prev: ball.pos, cur: ball.pos, hit: [0, 0, 0], flag: 0 };
   for (let ticks = 1; ; ticks++) {
-    rec.prev = movePredicted(g.shots, ball, CALM, g.gravity);
+    rec.prev = movePredicted(g.shots, ball, windAt(g.match.sim, g.match.sim.clock + ticks), g.gravity);
     rec.cur = ball.pos;
     const flag = collide(rec, g.terrain, 1);
     if ((flag & FLAG_OUT_OF_WORLD) !== 0) return { cells, ticks, end: 'left-view', flagged: false };
@@ -309,12 +314,31 @@ export interface FiredShot {
 
 const who = (side: number): string => (side === HUMAN ? 'You' : 'CPU');
 
+/**
+ * Text of a hit and its blast with the total damage, seen from `side`; undefined without damage. `by` fired the shot.
+ * A blast looks at the buildings of one castle only.
+ */
+export function hitText(
+  hits: readonly LandedHit[], by: number | undefined, side: number, name: (side: number) => string,
+): string | undefined {
+  if (hits.length === 0) return undefined;
+  const removed = hits.filter((h) => h.removed).length;
+  const lost = removed === 0 ? '' : removed === 1 ? ', cell destroyed' : `, ${removed} cells destroyed`;
+  const { target } = hits[0]!;
+  const own = by === target ? 'own ' : '';
+  const castle = target === side ? `your ${own}castle` : `${name(target)}'s ${own}castle`;
+  return `hit ${castle} for ${hits.reduce((sum, h) => sum + h.damage, 0)}${lost}`;
+}
+
 /** Text of one event of the match for the log; undefined for events the log leaves out. */
 export function describeEvent(e: SimEvent): string | undefined {
   switch (e.kind) {
     case 'landed':
-      if (e.hit === undefined) return `${who(e.side)} shot missed.`;
-      return `${who(e.side)} hit ${who(e.hit.target)}'s castle for ${e.hit.damage}${e.hit.removed ? ', cell destroyed' : ''}.`;
+      return `${who(e.side)} ${hitText(e.hit ? [e.hit, ...e.blast] : e.blast, e.side, HUMAN, who) ?? 'shot missed'}.`;
+    case 'explosion': {
+      const text = hitText(e.blast, undefined, HUMAN, who);
+      return text && `An explosion ${text}.`;
+    }
     case 'built':
       return e.side === HUMAN ? `Type ${e.type} is ready.` : undefined;
     case 'over':
