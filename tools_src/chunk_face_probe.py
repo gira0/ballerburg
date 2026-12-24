@@ -1,8 +1,8 @@
-# P8.2c: probe of the face-related tags 0x80000005 and 0x80000006 of the 131 chunk-format models in Main.cpr.
+# P8.2c: probe of the face-related tags 0x80000005 and 0x80000006 of the 133 chunk-format models in Main.cpr.
 #
 # Question: is there an index (face) stream in these tags? Tested layouts: u16, u8 and u32 little-endian
 # index runs below the vertex count (the SoA position count from tag 0x80000002). Nothing decodes as a
-# clean index list (see notes/P8.2c-chunk-face-probe.md). The tool reports the counts and the best run
+# clean index list (see notes/P8.2c-chunk-face-probe.md); the faces are linked records, see chunk_faces.py. The tool reports the counts and the best run
 # lengths so the negative result can be checked; it embeds no game bytes.
 #
 # Usage (run with -I):
@@ -94,11 +94,11 @@ def selfcheck(out):
     rec = probe(out)
     print(json.dumps(rec, sort_keys=True))
     # Numbers from the local Main.cpr (notes/P8.2c-chunk-face-probe.md).
-    assert rec['models'] == 131, rec
-    assert rec['with_t5'] == 128 and rec['with_t6'] == 3, rec
+    assert rec['models'] == 133, rec
+    assert rec['with_t5'] == 130 and rec['with_t6'] == 3, rec
     assert rec['neither'] == 0, rec
     assert rec['with_t5'] + rec['with_t6'] == rec['models'], rec
-    assert rec['t5_count_byte_8'] == 128, rec         # every tag 0x80000005 starts with count byte 8
+    assert rec['t5_count_byte_8'] == 130, rec         # every tag 0x80000005 starts with count byte 8
     assert rec['models_u16_run_ge_30'] == 0, rec      # no index stream in any layout tested
     assert rec['best_u16_run_t6'] <= 30, rec
     # Layout self-test: the run finder counts only values below nv.

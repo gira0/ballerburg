@@ -80,8 +80,8 @@ def selfcheck(out):
     print(json.dumps({k: v for k, v in rec.items() if k != 'nrm_files'}, sort_keys=True))
     for row in rec['nrm_files']:
         print('  %-28s vertices %5d unit fraction %.3f' % (row[0], row[1], row[2]))
-    # Numbers from the local Main.cpr (P2.4s, verified by this run): 129 blocks carry 0x80000002, 7 carry 0x80000003.
-    assert rec['pos_blocks'] == 129, rec
+    # Numbers from the local Main.cpr (P8.2h): 133 blocks carry 0x80000002, 7 carry 0x80000003.
+    assert rec['pos_blocks'] == 133, rec
     assert rec['nrm_blocks'] == 7, rec
     assert rec['nrm_pos_match'] == 7, rec                  # every normal block has the same length as its position block
     assert rec['nrm_vertices'] == 256 + 256 + 256 + 52 + 1024 * 3, rec['nrm_vertices']
