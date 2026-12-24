@@ -16,7 +16,7 @@ import { headingStep } from '../src/cpuAim.js';
 import { FIRST_RESEARCH, RESEARCH_COST } from '../src/cpuPlannerTables.js';
 import { directDamage, fullDurability } from '../src/damage.js';
 import {
-  HUMAN, buy, castleOf, fireWeapon, giveGold, isOver, orderFor, place, repairCell, setTax, weaponsOf, type Game,
+  HUMAN, buy, castleOf, fireWeapon, giveGold, isOver, orderFor, place, repairCell, setAutoRepair, setTax, weaponsOf, type Game,
 } from '../src/play.js';
 import { GRID_COLS, GRID_ROWS, type CastleWeapon } from '../src/removal.js';
 import type { Vec3 } from '../src/shotPhysics.js';
@@ -67,6 +67,8 @@ export interface Style {
   opening: number;
   /** Farms wanted before the castle spends on magic and research. */
   farms: number;
+  /** With fewer farms than this the castle holds its fire and saves for the next one. */
+  hold: number;
   /** Least worth of the damage of a shot as a share of its price, before the farms stand and after. */
   thrift: readonly [early: number, late: number];
   /** How much more an enemy's farms, weapons, masons, and what the goals name count than their price. */
@@ -76,6 +78,8 @@ export interface Style {
   goal: number;
   /** The palace is repaired once this share of it is missing. */
   palace: number;
+  /** Hundreds of gold that the Steinmetz leaves when he repairs by himself. With little he takes what a weapon would cost. */
+  keep: number;
   /** Gold kept for the palace while it is damaged. */
   reserve: number;
   /** What the magician is for. Blitz takes a weapon from an enemy that has few. */
@@ -83,7 +87,7 @@ export interface Style {
   research: boolean;
 }
 export const STYLE: Style = {
-  opening: 3, farms: 5, thrift: [1.5, 0.5], farm: 4, weapon: 3, mason: 3, goal: 3, palace: 0.5, reserve: 0, magic: 'shields', research: true,
+  opening: 3, farms: 5, hold: 3, thrift: [1.5, 0.5], farm: 4, weapon: 3, mason: 3, goal: 3, palace: 0.5, keep: 5, reserve: 0, magic: 'shields', research: true,
 };
 
 export class ScriptedPlayer {
@@ -241,6 +245,7 @@ export class ScriptedPlayer {
   private shoot(): void {
     const { g, me } = this;
     const { sim } = g.match;
+    if (!sim.inputs.rules.action && this.have(TYPE_FARM) < this.style.hold && this.can(TYPE_FARM)) return;
     const thrift = this.style.thrift[this.have(TYPE_FARM) < this.style.farms && !sim.inputs.rules.action ? 0 : 1];
     for (const { slot, type, refusal } of weaponsOf(g)) {
       const cost = shotCost(sim, me, type);
@@ -356,6 +361,9 @@ export class ScriptedPlayer {
     return place(this.g, type, b, c).ok;
   }
 
+  /** Whether the level allows no weapon that hits a castle, as in the zeppelin mission 4_1. */
+  private get unarmed(): boolean { return !WEAPONS.some((type) => allowed(this.g.match.sim, this.me, type)); }
+
   private get calm(): boolean {
     const { sim } = this.g.match;
     return sim.magic.weather.storms === 0 && this.rec.wind.strength === 0;
@@ -376,11 +384,18 @@ export class ScriptedPlayer {
     const enemies = sim.castles.flatMap((c, side) => (c.team !== me.team && !c.lost ? [{ c, side }] : []));
     const guns = enemies.flatMap(({ c }) => (c.rules.attack & 1 ? c.weapons.flatMap((w) => (w ? [w.type] : [])) : []));
     const cast = (spell: number, target = HUMAN): boolean => orderFor(g, { k: 'cast', spell, target }).ok;
-    const attack = this.style.magic === 'attack' || this.style.magic === 'blitz' || me.rules.weapons === 0;
+    const attack = this.style.magic === 'attack' || this.style.magic === 'blitz' || this.unarmed;
     if (shield === 0 && guns.length > 1 && !attack) {
       const metal = guns.filter((t) => t >= 0x2e).length;
       const shields = [SPELL.ROYAL_SHIELD, ...(metal * 2 > guns.length ? [SPELL.METAL_SHIELD, SPELL.SHIELD] : [SPELL.SHIELD, SPELL.METAL_SHIELD])];
       if (shields.some((s) => cast(s))) return;
+    }
+    if (this.unarmed) {
+      // Only a Gewitter brings down buildings then, and it goes to the castle that the goals name.
+      const named = enemies.find(({ c }) => this.rec.keep[c.side] !== 0) ?? enemies[0];
+      if (named && cast(SPELL.THUNDERSTORM, named.side)) return;
+      const storms = (magician.known & (1 << (SPELL.THUNDERSTORM - SPELL.SHIELD))) !== 0;
+      if (storms) return;
     }
     const armed = enemies.filter(({ c }) => c.liveWeapons > 0 && count(c, TYPE_FARM) >= FARMS_TO_FIRE).sort((a, b) => a.c.liveWeapons - b.c.liveWeapons);
     if (this.style.magic === 'blitz' && armed.length > 0) {
@@ -404,6 +419,7 @@ export class ScriptedPlayer {
 
   private repair(): void {
     const { me } = this;
+    if (me.autoRepair.keep !== this.style.keep && !this.g.match.sim.inputs.rules.action) setAutoRepair(this.g, me.autoRepair.threshold, this.style.keep);
     const gold = spendable(me);
     const worth = (cell: SimCell): number => (cell.type === TYPE_PALACE ? 3 : [TYPE_FARM, MASON, TYPE_TREASURY].includes(cell.type) ? 2 : cell.type > 0x11 ? 1 : 0);
     let best: number | undefined, most = 0;
@@ -485,7 +501,7 @@ export class ScriptedPlayer {
       return rec.winPeople > 10 * this.have(TYPE_FARM) && this.want(TYPE_FARM);
     };
     if (weapons < Math.min(opening, me.weaponCap) && count(me, TYPE_FARM) >= 3 && this.arm(weapons * 100)) return;
-    if (me.rules.weapons === 0 && this.have(MAGIC_TOWER) === 0 && this.want(MAGIC_TOWER)) return;
+    if (this.unarmed && this.have(MAGIC_TOWER) === 0 && this.want(MAGIC_TOWER)) return;
     if (this.have(TYPE_WINDMILL) === 0 && this.want(TYPE_WINDMILL, 100)) return;
     if (this.have(TYPE_FARM) < farms && this.want(TYPE_FARM, 100)) return;
     if (needs()) return;

@@ -12,9 +12,9 @@ npm run assets    # needs extracted/ (./setup.sh), Python with Pillow and, for t
 
 What exists:
 
-- `src/shotPhysics.ts`: the integer flight model of `notes/P7.2-shot-physics.md`. The collision test
-  (0x4019b0) is not ported, so the caller supplies the number of ticks. Types 0x30, 0x33 and the spiral
-  motion are not covered.
+- `src/shotPhysics.ts`: the integer flight model of `notes/P7.2-shot-physics.md`. `src/collision.ts` is the collision test
+  (0x4019b0, `notes/P8.3ab-collision-walk-capture.md`) that ends a flight, `src/sim/balls.ts` flies all balls of a match,
+  with the thrust and spiral of the rockets (types 0x30 and 0x33), and `src/sim/impacts.ts` does the damage.
 - `src/levelView.ts` and `web/index.html`: draw one level (`notes/P8.5a-browser-level-view.md`). `npm run build` writes `dist/web/`; serve `dist/` over HTTP. Colours are placeholders, no game art.
 - `src/play.ts` and the match panel of `web/index.html`: a match against a CPU castle with turns, weapons, buy menu,
   round end and restart (placeholder economy; `notes/P8.5e-browser-match.md`). `node scripts/play-smoke.cjs`
@@ -40,6 +40,8 @@ What exists:
 - `web/menu.html`, `src/campaign/`: players, the 32 missions and the free play. Start opens the battle page with the chosen level;
   a won mission opens the next one (`notes/P8.5fa-play-missions-and-modes.md`). `scripts/level-start-check.cjs` starts every
   mission and mode from the menu headless. Same arguments as `play-smoke.cjs`.
+- `test/scriptedPlayer.ts`, `scripts/play-levels-check.mjs`: a scripted player that plays the missions and the free-play modes
+  to their end, each twice with equal states (`notes/P8.5j-scripted-player.md`). `--part 0/4` splits the work.
 - `src/videos.ts`, `src/videoPlayer.ts`: the intro, the weapon clips at the start of a mission and the film at the end of a
   campaign, from `extracted_out/port/videos`, which `npm run assets` writes with ffmpeg (`notes/P8.4g-videos.md`).
   `node scripts/video-check.cjs ../extracted_out/port/videos` checks them headless.
