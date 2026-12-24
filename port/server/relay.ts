@@ -19,11 +19,14 @@ export interface ListenOptions extends Partial<RelayOptions> {
   host?: string;
   port?: number;
   pollMs?: number;
-  /** The built port/dist folder. Only web/*.html and src/**\/*.js below it are served. */
+  /** The built port/dist folder. Only sw.js, the files of web/ and src/**\/*.js below it are served. */
   root?: string;
 }
 
-const SERVED: Readonly<Record<string, string>> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript' };
+const SERVED: Readonly<Record<string, string>> = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript',
+  '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', // P8.7c
+};
 
 function serve(root: string | undefined, request: IncomingMessage, response: ServerResponse): void {
   const url = request.url ?? '/';
@@ -34,7 +37,8 @@ function serve(root: string | undefined, request: IncomingMessage, response: Ser
   }
   const file = root === undefined ? undefined : resolve(root, `.${path}`);
   const type = SERVED[extname(path)];
-  const inside = file !== undefined && ['web', 'src'].some((dir) => file.startsWith(resolve(root!, dir) + sep));
+  const inside = file !== undefined
+    && (file === resolve(root!, 'sw.js') || ['web', 'src'].some((dir) => file.startsWith(resolve(root!, dir) + sep)));
   if (!inside || type === undefined || !statSync(file, { throwIfNoEntry: false })?.isFile()) {
     response.writeHead(404).end();
     return;
@@ -45,6 +49,7 @@ function serve(root: string | undefined, request: IncomingMessage, response: Ser
 
 export function startRelay({ host = '127.0.0.1', port = 0, pollMs = 10, root, ...options }: ListenOptions = {}): Promise<RunningRelay> {
   const relay = new Relay(options);
+  relay.restore(performance.now());
   const http = createServer((request, response) => serve(root, request, response));
   const server = new WebSocketServer({ server: http, maxPayload: MAX_SNAPSHOT_BYTES });
   server.on('connection', (socket) => {

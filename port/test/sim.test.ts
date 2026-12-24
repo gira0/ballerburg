@@ -6,7 +6,7 @@ import { fullDurability } from '../src/damage.js';
 import type { ShotTables } from '../src/shotPhysics.js';
 import { freePlayRules } from '../src/sim/cpuState.js';
 import { hashSim } from '../src/sim/hash.js';
-import { giveOrder, price, type Order } from '../src/sim/orders.js';
+import { giveOrder, price, spendable, type Order } from '../src/sim/orders.js';
 import { createSim, incomeOf, tickSim } from '../src/sim/sim.js';
 import { TYPE_FARM, TYPE_PALACE, TYPE_TREASURY, WEAPON_STATE, type CastleSetup, type Sim } from '../src/sim/state.js';
 import { windTable, type WindSetting } from '../src/sim/wind.js';
@@ -83,9 +83,11 @@ test('a building starts on the next tick and is finished after its build time', 
   const sim = match();
   const { finished, building } = sim.castles[0]!;
   assert.equal(giveOrder(sim, 0, { k: 'build', type: TYPE_TREASURY, b: 0, c: 0 }), undefined);
-  assert.equal(sim.castles[0]!.wealth.gold, 1500 - price(TYPE_TREASURY)!);
+  const { wealth } = sim.castles[0]!;
+  assert.deepEqual([wealth.gold, spendable(sim.castles[0]!)], [1500, 1500 - price(TYPE_TREASURY)!], 'the price is reserved');
   assert.equal(giveOrder(sim, 0, { k: 'build', type: 0, b: 0, c: 0 }), 'no place', 'the place is taken at once');
   run(sim, 2);
+  assert.deepEqual([wealth.gold, wealth.account], [1500 - price(TYPE_TREASURY)! + incomeOf(sim.castles[0]!), 0], 'and paid at the start');
   const site = cellOf(sim, TYPE_TREASURY);
   assert.ok(site.construction && site.durability < 5);
   assert.equal(giveOrder(sim, 0, { k: 'repair', cell: sim.castles[0]!.cells.indexOf(site) }), 'busy');
@@ -231,4 +233,24 @@ test('orders with wrong fields are refused and change nothing', () => {
   for (const order of bad) assert.notEqual(giveOrder(sim, 0, order), undefined, JSON.stringify(order));
   assert.equal(giveOrder(sim, 5, { k: 'fire', slot: 0 }), 'lost');
   assert.equal(hashSim(sim), before);
+});
+
+test('an order sets from which damage on and down to how much gold the Steinmetz repairs by himself', () => {
+  const MASON = 20;
+  const after = (threshold: number, keep: number): number => {
+    const sim = match({ setup: { pieces: [...PIECES, [MASON, 8, 4]] } });
+    const palace = cellOf(sim, TYPE_PALACE);
+    palace.durability -= 40; // a fifth
+    assert.equal(giveOrder(sim, 0, { k: 'autoRepair', threshold, keep }), undefined);
+    run(sim, 400);
+    return palace.durability;
+  };
+  const full = fullDurability(TYPE_PALACE);
+  assert.equal(after(100, 5), full);
+  assert.equal(after(80, 5), full);
+  assert.equal(after(75, 5), full - 40, 'less than 25 percent of damage');
+  assert.equal(after(100, 20), full - 40, 'the castle has less than 2000 gold');
+  for (const [threshold, keep] of [[101, 5], [-5, 5], [52, 5], [100, 100], [100, -1]]) {
+    assert.equal(giveOrder(match(), 0, { k: 'autoRepair', threshold, keep }), 'malformed');
+  }
 });

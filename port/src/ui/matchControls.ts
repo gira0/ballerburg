@@ -66,9 +66,13 @@ export class MatchControls {
   /** The chosen building. Held as the record itself, because a new building can take the number of a lost one. */
   private chosen: SimCell | undefined;
 
-  constructor(readonly game: Game) {}
+  /**
+   * `side` is the castle of the person at this page. The purchase and repair calls below order for castle 0 only:
+   * a network page with another seat uses tap() and marks(), and sends its own orders.
+   */
+  constructor(readonly game: Game, readonly side = HUMAN) {}
 
-  private get castle(): SimCastle { return castleOf(this.game, HUMAN); }
+  private get castle(): SimCastle { return castleOf(this.game, this.side); }
 
   // ---- pointer ----
 
@@ -79,14 +83,14 @@ export class MatchControls {
       this.point(hit.at);
       return { kind: 'place' };
     }
-    if (hit.side === HUMAN && hit.cell !== undefined) {
+    if (hit.side === this.side && hit.cell !== undefined) {
       this.chosen = this.castle.cells[hit.cell];
       const weapon = this.weaponSlot();
       return weapon === undefined ? { kind: 'building' } : { kind: 'weapon', slot: weapon };
     }
     this.chosen = undefined;
     if (this.castle.weapons[slot] === undefined) return { kind: 'none' };
-    return { kind: 'target', aim: aimAtPoint(this.game, slot, hit.at) };
+    return { kind: 'target', aim: aimAtPoint(this.game, slot, hit.at, this.side) };
   }
 
   /** Moves the purchase to a world point, with its middle there. */
@@ -171,7 +175,7 @@ export class MatchControls {
   /** Squares for the 3D picture: the chosen building, or the free places and the purchase over them. */
   marks(): Mark[] {
     const { castle, placing } = this;
-    const square = (b: number, c: number, size: number, colour: Colour): Mark => ({ side: HUMAN, b, c, size, colour });
+    const square = (b: number, c: number, size: number, colour: Colour): Mark => ({ side: this.side, b, c, size, colour });
     if (!placing) {
       const cell = this.cellIndex() === undefined ? undefined : this.chosen;
       return cell ? [square(cell.b, cell.c, footprint(cell.type), CHOSEN)] : [];

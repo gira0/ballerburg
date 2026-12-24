@@ -18,6 +18,8 @@ export const WEAPON_SHARE: readonly [number, number][] = [[36, 0.40], [37, 0.06]
 export class Lcg {
   private s: number;
   constructor(seed: number) { this.s = seed >>> 0; }
+  /** The generator's 32 bits (0x53c3b8). */
+  get word(): number { return this.s; }
   /** 0..32767, as rand(). */
   next(): number {
     this.s = (Math.imul(this.s, 0x343fd) + 0x269ec3) >>> 0;

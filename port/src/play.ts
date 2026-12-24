@@ -17,6 +17,7 @@ import { headingStep, stepHeading } from './cpuAim.js';
 import { BUILDING_COSTS } from './economy.js';
 import { PALACE_TYPE, losers, newMatch, orderInMatch, tickMatch, type Match } from './match.js';
 import { type ShotTables, type Vec3 } from './shotPhysics.js';
+import { SHAPE_TRANSPORTER, type AirHit } from './sim/airTargets.js';
 import { movePredicted, straightBall } from './sim/balls.js';
 import { freePlayRules } from './sim/cpuState.js';
 import { START_TAX, allowed, levelNow } from './sim/economy.js';
@@ -357,6 +358,10 @@ export function place(g: Game, type: number, b: number, c: number, turn = 0): Or
 /** The player repairs a building as far as the gold goes. */
 export const repairCell = (g: Game, cell: number): OrderResult => result(orderInMatch(g.match, HUMAN, { k: 'repair', cell }));
 
+/** What the Steinmetz repairs by himself: damage from 100 - `threshold` percent on, down to `keep` hundreds of gold. */
+export const setAutoRepair = (g: Game, threshold: number, keep: number): OrderResult =>
+  result(orderInMatch(g.match, HUMAN, { k: 'autoRepair', threshold, keep }));
+
 /** The player tears down a building, with the weapons on it. */
 export const tearDownCell = (g: Game, cell: number): OrderResult => result(orderInMatch(g.match, HUMAN, { k: 'demolish', cell }));
 
@@ -425,12 +430,20 @@ export function hitText(
   return `hit ${castle} for ${hits.reduce((sum, h) => sum + h.damage, 0)}${lost}`;
 }
 
+/** What a shot did to something that flies, seen by the player `side`. */
+export function airText(air: AirHit, side: number, name: (side: number) => string): string {
+  const whose = air.owner === side ? 'your' : `${name(air.owner)}'s`;
+  const effect = air.removed ? ' and shot it down' : air.damage > 0 ? ` for ${air.damage}` : ' without effect';
+  return `hit ${whose} ${air.shape === SHAPE_TRANSPORTER ? 'gold transporter' : 'flying weapon'}${effect}`;
+}
+
 /** Text of one event of the match for the log; undefined for events the log leaves out. */
 export function describeEvent(
   e: SimEvent, who: (side: number) => string = (side) => (side === HUMAN ? 'You' : 'CPU'),
 ): string | undefined {
   switch (e.kind) {
     case 'landed':
+      if (e.air) return `${who(e.side)} ${airText(e.air, HUMAN, who)}.`;
       return `${who(e.side)} ${hitText(e.hit ? [e.hit, ...e.blast] : e.blast, e.side, HUMAN, who) ?? 'shot missed'}.`;
     case 'explosion': {
       const text = hitText(e.blast, undefined, HUMAN, who);
@@ -454,9 +467,10 @@ export function describeEvent(
   }
 }
 
-function report(g: Game, e: SimEvent): void {
+/** Tells the page's listeners (sounds, speech, 3D picture) about one event of the match. Changes nothing in the sim. */
+export function announce(g: Game, e: SimEvent): void {
   if (e.kind === 'launch') {
-    g.fired[e.side]! += 1;
+    g.fired[e.side] = (g.fired[e.side] ?? 0) + 1;
     const flight = g.onShot && preview(g, e.side, e.slot);
     if (flight) g.onShot!({ weapon: e.type, flight, stage: 'launch', id: e.shot, side: e.side, report: null });
   } else if (e.kind === 'landed') {
@@ -472,6 +486,7 @@ function report(g: Game, e: SimEvent): void {
       ...(hit && { struck: { cell: cells.at(-1)!, type: hit.type } }),
     });
   }
+  g.onEvent?.(e);
 }
 
 /** Runs the match for some ticks. The page calls it as time passes (sounds.ts TICK_SECONDS). */
@@ -483,8 +498,7 @@ export function tickGame(g: Game, ticks = 1): void {
     for (const e of sim.events.splice(0)) {
       const line = describeEvent(e, (side) => sideName(g, side));
       if (line !== undefined) g.lines.push(line);
-      report(g, e);
-      g.onEvent?.(e);
+      announce(g, e);
     }
     g.onTick?.();
   }
@@ -527,7 +541,7 @@ export function status(g: Game): Status {
     tick: g.match.sim.clock,
     over: isOver(g),
     result: resultText(g),
-    cash: wealth.gold,
+    cash: wealth.gold + wealth.account,
     tax,
     people: wealth.people,
     stage: g.match.sim.stage,

@@ -5,7 +5,7 @@ import { clampAim, type Aim } from '../aim.js';
 import { freePlace } from '../castleLayout.js';
 import { headingStep } from '../cpuAim.js';
 import { weaponAim } from '../play.js';
-import { fireRefusal, price, type Refusal } from '../sim/orders.js';
+import { fireRefusal, price, spendable, type Refusal } from '../sim/orders.js';
 import type { NetClient } from './client.js';
 import type { LanSim } from './lanSim.js';
 
@@ -47,7 +47,7 @@ export class LanPlayer {
     if (price(type) === undefined) return 'unknown type';
     const place = freePlace(castle, type);
     if (!place) return 'no place';
-    if (castle.wealth.gold < price(type)!) return 'gold';
+    if (spendable(castle) < price(type)!) return 'gold';
     this.client.order({ k: 'build', type, b: place[0], c: place[1] });
     return undefined;
   }
