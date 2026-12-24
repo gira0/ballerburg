@@ -9,10 +9,8 @@ import {
   MENU_TRACK, SOUND, VOLUME_STEPS, effectGain, lossCue, readSoundTables, shotCues, soundFiles, streamGain, trackFile,
   type Cue, type SoundTables,
 } from './sounds.js';
+import { settings } from './settings.js';
 import { mountSpeech, type PageSpeech } from './speechPlayer.js';
-
-/** Placeholder: slider positions at the start (the game keeps its own in the options file). */
-const START_VOLUME = 4;
 
 export interface PageSounds {
   /** Follows a match: every shot of it is heard, and the level's track plays. The speech is that of castle `side`. */
@@ -64,7 +62,6 @@ export function mountSounds(
   const musicSlider = part<HTMLInputElement>('music');
   const musicInput = part<HTMLInputElement>('folder');
   const speech = mountSpeech(panel, musicInput, exeInput);
-  effectSlider.value = musicSlider.value = String(START_VOLUME);
 
   function showStatus(): void {
     part('status').textContent = [
@@ -223,8 +220,14 @@ export function mountSounds(
     showStatus();
     updateStream();
   });
-  effectSlider.addEventListener('input', setVolumes);
-  musicSlider.addEventListener('input', setVolumes);
+  // The sliders here and those of the options (P8.5i) are the same values.
+  effectSlider.addEventListener('input', () => settings.update({ effects: Number(effectSlider.value) }));
+  musicSlider.addEventListener('input', () => settings.update({ music: Number(musicSlider.value) }));
+  settings.follow((s) => {
+    effectSlider.value = String(s.effects);
+    musicSlider.value = String(s.music);
+    setVolumes();
+  });
 
   // Buttons and menus sound like the game's (notes/P5.6c-sound-index-writers.md section 1). Disabled ones are silent.
   const control = (e: Event): HTMLButtonElement | HTMLSelectElement | null => {

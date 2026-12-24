@@ -1,5 +1,5 @@
 // Touch controls of the browser page (P8.7b). Pure helpers, so they run in node without a browser:
-// the aim steps shared by the keyboard and the on-screen buttons, and the timing of a held button.
+// the aim steps shared by the keyboard (keys in settings.ts) and the on-screen buttons, and the timing of a held button.
 import { clampAim, type Aim } from './aim.js';
 
 export type AimStep = 'left' | 'right' | 'up' | 'down' | 'weaker' | 'stronger';
@@ -12,11 +12,6 @@ export const AIM_STEPS: Readonly<Record<AimStep, Readonly<Partial<Aim>>>> = {
   down: { elevation: -16 },
   weaker: { power: -1 },
   stronger: { power: 1 },
-};
-
-/** Keyboard keys of the same steps. */
-export const AIM_KEYS: Readonly<Record<string, AimStep>> = {
-  ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', '[': 'weaker', ']': 'stronger',
 };
 
 export function stepAim(aim: Aim, step: AimStep): Aim {
