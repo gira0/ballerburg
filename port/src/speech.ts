@@ -1,9 +1,8 @@
-// Which speech clip the cannonball carriers say after a shot of the browser match, and whether they say it at all
-// (P8.4c; notes/P8.4c-match-speech.md). Pure functions and one small state class: no DOM, no audio, no game bytes.
+// Which speech clip the cannonball carriers say in the browser match, and whether they say it at all
+// (P8.4c, P8.4d; notes/P8.4c-match-speech.md, notes/P8.4d-match-speech-periodic.md). Pure functions and one small state class: no DOM, no audio, no game bytes.
 // The comment level and length of each clip are read from the user's own EXE, the clips from their Sound folder.
 
 import { fullDurability } from './damage.js';
-import { HUMAN, type FiredShot } from './play.js';
 
 /** One speech event of the game: `variants` clips that follow each other, `id` is the id of the first. */
 export interface SpeechEvent {
@@ -13,6 +12,33 @@ export interface SpeechEvent {
 }
 
 const line = (id: number, name: string, variants: number): SpeechEvent => ({ id, name, variants });
+
+/** Hint lines, looked at once a second (FUN_0042a6a0; notes/P5.6d-speech-triggers-loops.md section 1). */
+export const HINTS = {
+  fewPeople: line(165, 'H201', 4),
+  noTreasury: line(169, 'H202', 2),
+  fullPurse: line(171, 'H203', 2),
+  zeppelin: line(173, 'H206', 2),
+  noMason: line(175, 'H207', 2),
+  noUpgrade: line(177, 'H208', 2),
+  queenWeapon: line(179, 'H209', 2),
+} as const;
+
+/** Comparisons with a computer enemy: `behind` when it has more than twice as much, `ahead` when the player has. */
+export const COMPARISONS = {
+  people: { behind: line(297, 'C101', 2), ahead: line(306, 'C105', 2) },
+  weapons: { behind: line(299, 'C102', 2), ahead: line(308, 'C106', 2) },
+  research: { behind: line(301, 'C103', 2), ahead: line(310, 'C107', 2) },
+  damage: { behind: line(303, 'C104', 3), ahead: line(312, 'C108', 2) },
+} as const;
+
+/** Idle chatter: one of them every second. */
+export const CHATTER = {
+  noShot: line(480, 'F201', 7),
+  longMatch: line(487, 'F202', 3),
+  calm: line(314, 'C203', 9),
+  bored: line(490, 'F203', 9),
+} as const;
 
 /** The player's shot damages or destroys an enemy building (FUN_00403820: 0x403c62, 0x403e0a). */
 export const ENEMY_DAMAGED = line(323, 'D201', 9);
@@ -76,7 +102,11 @@ const OWN_WEAPONS: Readonly<Record<number, SpeechEvent>> = {
 
 /** Every event this module can ask for (for the check against the disc). */
 export function speechEvents(): SpeechEvent[] {
-  const all = [ENEMY_DAMAGED, ENEMY_ONE_SHOT, ...Object.values(ENEMY_WEAPONS), ...Object.values(OWN_WEAPONS)];
+  const all = [
+    ENEMY_DAMAGED, ENEMY_ONE_SHOT, ...Object.values(ENEMY_WEAPONS), ...Object.values(OWN_WEAPONS),
+    ...Object.values(HINTS), ...Object.values(CHATTER),
+    ...Object.values(COMPARISONS).flatMap((c) => [c.behind, c.ahead]),
+  ];
   for (const loss of [...Object.values(ENEMY_BUILDINGS), ...Object.values(OWN_BUILDINGS)]) {
     all.push(loss.line);
     if (loss.last) all.push(loss.last);
@@ -84,28 +114,22 @@ export function speechEvents(): SpeechEvent[] {
   return [...new Map(all.map((e) => [e.id, e])).values()].sort((a, b) => a.id - b.id);
 }
 
-function lossLine(own: boolean, type: number, left: number): SpeechEvent | undefined {
+/**
+ * The line for a lost building or weapon. `left` is what the game's counter of the lost building's type still holds
+ * (types 0x0f share one counter). Weapons have a line whatever is left.
+ */
+export function lossLine(own: boolean, type: number, left: number): SpeechEvent | undefined {
   if (type >= 0x22) return (own ? OWN_WEAPONS : ENEMY_WEAPONS)[type];
   const loss = (own ? OWN_BUILDINGS : ENEMY_BUILDINGS)[type];
   if (loss === undefined || (loss.onlyLast && left > 0)) return undefined;
   return left === 0 && loss.last ? loss.last : loss.line;
 }
 
-/**
- * The lines the game asks for after a shot, in its order; the gate decides which one is heard. `left` is the number
- * of standing cells of the struck type that the struck side still has. Speech is always the human player's.
- */
-export function shotSpeech(shot: FiredShot, left: number): SpeechEvent[] {
-  const { report, struck } = shot;
-  if (report === null || struck === undefined) return [];
-  const own = report.target === HUMAN;
-  if (!report.removed) return !own && struck.type > 0x10 ? [ENEMY_DAMAGED] : [];
-  const events: SpeechEvent[] = [];
+/** The request for a hit of the player on an enemy building, made before any line about a lost one. */
+export function hitSpeech(type: number, damage: number, removed: boolean): SpeechEvent | undefined {
+  if (!removed) return type > 0x10 ? ENEMY_DAMAGED : undefined;
   // Damage of a removed cell is its whole remaining durability, so this means that it was undamaged.
-  if (!own && report.damage === fullDurability(struck.type)) events.push(ENEMY_ONE_SHOT);
-  const loss = lossLine(own, struck.type, left);
-  if (loss) events.push(loss);
-  return events;
+  return damage === fullDurability(type) ? ENEMY_ONE_SHOT : undefined;
 }
 
 /** Highest comment level of the options slider (0x2399e07, 0..5), which is also the game's default. */
@@ -144,19 +168,28 @@ function quietBucket(ticks: number): number {
 }
 
 /**
- * Chance in percent that an event of the shot lines passes (FUN_0042bc60, notes/P5.7d-comment-chance-rule.md).
- * `count` is how often the id was already accepted. Only the id ranges of speechEvents() are here.
+ * Chance in percent that a request passes (FUN_0042bc60, notes/P5.7d-comment-chance-rule.md). `count` is how often
+ * the id was already accepted. Only the id ranges of speechEvents() are here.
  */
 export function speechChance(id: number, count: number, bucket: number): number {
+  // Hints: once, and no quiet time is needed.
+  if (id >= 165 && id <= 180) return count === 0 ? 100 : 0;
   if (bucket === 0) return 0;
   if (id === 181 || id === 182) return 0;
   if (id >= 198 && id <= 204) return bucket >= 2 ? Math.max(0, 100 - 20 * count) : 0;
   if (id >= 205 && id <= 296) return bucket >= 2 ? Math.trunc(100 / (count + 1)) : 0;
+  if (id >= 297 && id <= 313) return bucket === 3 && count === 0 ? 100 : 0;
+  if (id >= 314 && id <= 322) return bucket === 3 ? 100 : 0;
   if (id >= 323 && id <= 343) return Math.max(0, 100 - 20 * count);
   if (id >= 344 && id <= 416) return Math.trunc(100 / (count + 1));
   if (id >= 417 && id <= 432) return 100;
-  throw new RangeError(`speech event ${id} is not a shot line`);
+  if (id >= 480 && id <= 498) return bucket === 3 ? 100 : 0;
+  throw new RangeError(`no chance rule for speech event ${id}`);
 }
+
+/** Lines whose accepted requests count towards the reset of the per-line counters (0x42c180..0x42c20b). */
+const isChatter = (id: number): boolean => (id >= 297 && id <= 322) || (id >= 480 && id <= 498);
+const CHATTER_PER_RESET = 10;
 
 /** Path of a clip under the disc's Sound folder, in lower case (format string 0x529c78). */
 export const clipFile = (event: SpeechEvent, variant: number): string =>
@@ -164,13 +197,14 @@ export const clipFile = (event: SpeechEvent, variant: number): string =>
 
 /**
  * The game's speech state of one match: when the last line began and ends, and how often each was said.
- * The shot lines all have priority 1, so a line never cuts off another one.
+ * The lines here all have priority 1, so a line never cuts off another one.
  */
 export class SpeechGate {
   private readonly counts = new Uint8Array(EVENT_COUNT);
   private last = 0;
   private end = 0;
   private talking = false;
+  private chatter = 0;
 
   /** `random` returns 0..32767, like the game's generator (FUN_00411ef0). */
   constructor(private readonly tables: SpeechTables, private readonly random: () => number) {}
@@ -186,6 +220,11 @@ export class SpeechGate {
     this.talking = true;
     this.last = now;
     this.counts[event.id]! += 1;
+    if (isChatter(event.id) && ++this.chatter > CHATTER_PER_RESET) {
+      this.counts.fill(0, 0, 30);
+      this.counts.fill(0, 132);
+      this.chatter = 0;
+    }
     // A line above the chosen comment level is counted, but not heard (0x42c14a).
     if (this.tables.level(event.id) > commentLevel) return null;
     const variant = this.random() % event.variants;

@@ -1,49 +1,24 @@
 // Aim routine of the computer opponent (P8.3md), ported from FUN_00422960 (power and heading), FUN_004256b0
 // (correction after an impact), FUN_00412230 (range tables) and FUN_004a02d0 (direction of a vector).
 // port/test/cpuAim.test.ts replays results of the original functions (tools_src/cpu_aim_vectors.py).
-// Not ported: the direct aim of types 0x2b and 0x2c at flying units (branch at 0x422b45), and range tables of
-// the spiral types 0x30 and 0x33. Findings: notes/P8.3md-cpu-aim-routine.md. No game bytes in this file.
+// Not ported: the direct aim of types 0x2b and 0x2c at flying units (branch at 0x422b45).
+// Findings: notes/P8.3md-cpu-aim-routine.md; rockets (types 0x30 and 0x33) since P8.3p. No game bytes in this file.
 import { FLAG_COUNT, FLAG_OUT_OF_WORLD, HEIGHT_COUNT, collide, type CollisionTables, type ShotRecord } from './collision.js';
-import { SINE, cdiv, launch, s16, step, type ShotTables, type Vec3, type Wind } from './shotPhysics.js';
+import { direction } from './direction.js';
+import { movePredicted, straightBall } from './sim/balls.js';
+import { CALM, SINE, cdiv, s16, type ShotTables, type Vec3, type Wind } from './shotPhysics.js';
 
 /** Distance of the range tables, in world units: power[type] is the power that carries a shot this far. */
 export const RANGE_DISTANCE = 0xa000;
 /** The same distance in the 256-unit steps of the aim routine. */
 const RANGE_STEPS = 0xa0;
 /** Headings are stored in half degrees, 0..719. */
-const HEADING_STEPS = 720;
-const CALM: Wind = [0, 0];
+export const HEADING_STEPS = 720;
+export { direction };
 
 /** Integer square root of the low 32 bits, as 0x401820 computes it: the squares of a long miss overflow in the game too. */
 const isqrt = (n: number): number => Math.floor(Math.sqrt(n >>> 0));
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
-
-// ---- direction of a vector (0x4a02d0) ----
-
-/** Tangents of 0..45 degrees in 1/4096 turns, built like the game's table at 0x239ad40. */
-const TANGENT: readonly number[] = Array.from({ length: 512 }, (_, i) => cdiv(SINE[i]! * 4096, SINE[i + 1024]!));
-
-function arcTangent(ratio: number): number {
-  let i = 255;
-  for (let s = 128; s > 0; s >>= 1) i += ratio <= TANGENT[i]! ? -s : s;
-  return i;
-}
-
-/** Angle of (dx, dz) in 1/4096 turns: 0 points to +x, 1024 to -z. Heading = direction + 1024. */
-export function direction(dx: number, dz: number): number {
-  if (dx === 0 && dz === 0) return 0;
-  const x = Math.abs(dx), z = Math.abs(dz);
-  let a: number;
-  if (dx > 0) {
-    if (dz <= 0) a = z < x ? arcTangent(cdiv(z * 4096, x)) : 0x400 - arcTangent(cdiv(x * 4096, z));
-    else a = z < x ? -arcTangent(cdiv(z * 4096, x)) : arcTangent(cdiv(x * 4096, z)) - 0x400;
-  } else if (dz > 0) {
-    a = x <= z ? -arcTangent(cdiv(x * 4096, z)) - 0x400 : arcTangent(cdiv(z * 4096, x)) - 0x800;
-  } else {
-    a = z < x ? -arcTangent(cdiv(z * 4096, x)) - 0x800 : arcTangent(cdiv(x * 4096, z)) + 0x400;
-  }
-  return a & 0xfff;
-}
 
 // ---- range tables (0x412230) ----
 
@@ -59,18 +34,16 @@ const RANGE_START: Vec3 = [0, -10, -31200];
 
 /** Landing of a shot on flat ground: the middle of the last step, as in 0x406e60. */
 function flatLanding(tables: ShotTables, type: number, power: number, gravity: number, wind: Wind): { x: number; z: number; out: boolean } {
-  let vel = launch(tables.speed(type) * power, tables.elevation(type), 0);
-  let pos = RANGE_START;
-  const rec: ShotRecord = { prev: pos, cur: pos, hit: [0, 0, 0], flag: 0 };
+  const ball = straightBall(tables, { type, from: RANGE_START, heading: 0, elevation: tables.elevation(type), power });
+  const rec: ShotRecord = { prev: ball.pos, cur: ball.pos, hit: [0, 0, 0], flag: 0 };
   for (;;) {
-    const prev = pos;
-    ({ pos, vel } = step(pos, vel, tables.drag(type), wind, gravity));
+    const prev = movePredicted(tables, ball, wind, gravity);
     rec.prev = prev;
-    rec.cur = pos;
+    rec.cur = ball.pos;
     const flag = collide(rec, FLAT, 1);
     if (flag === 0) continue;
     const out = (flag & FLAG_OUT_OF_WORLD) !== 0;
-    return { x: cdiv(prev[0] + pos[0], 2), z: cdiv(prev[2] + pos[2], 2), out };
+    return { x: cdiv(prev[0] + ball.pos[0], 2), z: cdiv(prev[2] + ball.pos[2], 2), out };
   }
 }
 
@@ -163,6 +136,11 @@ export interface AimResult {
 /** Heading in 1/4096 turns of a stored heading step (0x42459e). */
 export function stepHeading(headingStep: number, mode = 0): number {
   return (mode * 1024 - cdiv(headingStep * 91, 16)) & 0xfff;
+}
+
+/** Heading step whose stepHeading is nearest to a heading. */
+export function headingStep(heading: number, mode = 0): number {
+  return Math.round((((mode * 1024 - heading) & 0xfff) * 16) / 91) % HEADING_STEPS;
 }
 
 /** Push of the wind across (0x425160) and along (0x425200) a heading. */

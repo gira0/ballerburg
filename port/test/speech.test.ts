@@ -1,25 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Flight } from '../src/aim.js';
 import { fullDurability } from '../src/damage.js';
-import { CPU, HUMAN, type FiredShot } from '../src/play.js';
 import {
-  ENEMY_DAMAGED, ENEMY_ONE_SHOT, SpeechGate, clipFile, readSpeechTables, shotSpeech, speechChance, speechEvents,
-  type SpeechTables,
+  CHATTER, COMPARISONS, ENEMY_DAMAGED, ENEMY_ONE_SHOT, HINTS, SpeechGate, clipFile, hitSpeech, lossLine,
+  readSpeechTables, speechChance, speechEvents, type SpeechTables,
 } from '../src/speech.js';
 
-const flight: Flight = { cells: [[60, 64], [61, 64]], end: 'hit', ticks: 90, hit: [61, 64], track: [], impact: [5120, 0, 512], flagged: false };
-const hit = (target: number, type: number, damage: number, removed: boolean): FiredShot => ({
-  weapon: 0x24, flight, report: { target, cell: 0, damage, removed }, struck: { cell: [61, 64], type },
-});
-const names = (shot: FiredShot, left: number): string[] => shotSpeech(shot, left).map((e) => e.name);
 // Made-up tables: level 3 for every line, 32 ticks for every clip.
 const tables: SpeechTables = { level: () => 3, length: () => 32 };
 const low = () => 0;
 
 test('events: distinct ids, no overlap of their variants, all inside the chance rule', () => {
   const events = speechEvents();
-  assert.equal(events.length, 48);
+  assert.equal(events.length, 67);
   events.forEach((e, i) => {
     const next = events[i + 1];
     if (next) assert.ok(e.id + e.variants <= next.id, `${e.name} overlaps ${next.name}`);
@@ -27,36 +20,50 @@ test('events: distinct ids, no overlap of their variants, all inside the chance 
   });
 });
 
-test('a miss and a hit on the ground say nothing', () => {
-  assert.deepEqual(shotSpeech({ weapon: 0x24, flight, report: null }, 0), []);
+test('a hit: damaged buildings above type 0x10, and undamaged ones destroyed at once', () => {
+  assert.equal(hitSpeech(0x12, 4, false)?.name, 'D201');
+  assert.equal(hitSpeech(0x1d, 4, false)?.name, 'D201');
+  assert.equal(hitSpeech(0x10, 4, false), undefined);
+  assert.equal(hitSpeech(0x13, fullDurability(0x13), true)?.name, 'D203');
+  assert.equal(hitSpeech(0x13, 3, true), undefined);
 });
 
-test('damage: only the player\'s hit on an enemy building above type 0x10 is commented', () => {
-  assert.deepEqual(names(hit(CPU, 0x12, 4, false), 1), ['D201']);
-  assert.deepEqual(names(hit(CPU, 0x1d, 4, false), 1), ['D201']);
-  assert.deepEqual(names(hit(CPU, 0x10, 4, false), 1), []);
-  assert.deepEqual(names(hit(CPU, 0, 4, false), 1), []);
-  assert.deepEqual(names(hit(HUMAN, 0x12, 4, false), 1), []);
+test('lost buildings and weapons of both sides; some lines only for the last one', () => {
+  const name = (own: boolean, type: number, left: number): string | undefined => lossLine(own, type, left)?.name;
+  assert.equal(name(false, 0x13, 0), 'D404');
+  assert.equal(name(false, 0x13, 1), undefined);
+  assert.equal(name(false, 0x12, 1), 'D401');
+  assert.equal(name(false, 0x12, 0), 'D502');
+  assert.equal(name(true, 0x12, 0), 'B102');
+  assert.equal(name(true, 0x12, 2), 'B301');
+  assert.equal(name(true, 0x10, 0), undefined);
+  assert.equal(name(true, 0x2e, 0), 'B209');
+  assert.equal(name(false, 0x31, 0), 'D301');
+  assert.equal(name(false, 0x28, 0), undefined);
 });
 
-test('enemy building lost: one-shot line first, some lines only for the last one', () => {
-  assert.deepEqual(names(hit(CPU, 0x13, fullDurability(0x13), true), 0), ['D203', 'D404']);
-  assert.deepEqual(names(hit(CPU, 0x13, 3, true), 1), []);
-  assert.deepEqual(names(hit(CPU, 0x12, 3, true), 1), ['D401']);
-  assert.deepEqual(names(hit(CPU, 0x12, 3, true), 0), ['D502']);
-  assert.deepEqual(names(hit(CPU, 0x18, 3, true), 2), ['D402']);
-  assert.deepEqual(names(hit(CPU, 0, fullDurability(0), true), 1), ['D203']);
-  assert.deepEqual(names(hit(CPU, 0x1d, 3, true), 0), []);
+test('chance rule: hints once, comparisons and chatter after 80 s of quiet', () => {
+  assert.equal(speechChance(HINTS.fewPeople.id, 0, 0), 100);
+  assert.equal(speechChance(HINTS.fewPeople.id, 1, 3), 0);
+  assert.equal(speechChance(COMPARISONS.people.behind.id, 0, 2), 0);
+  assert.equal(speechChance(COMPARISONS.people.behind.id, 0, 3), 100);
+  assert.equal(speechChance(COMPARISONS.people.behind.id, 1, 3), 0);
+  assert.equal(speechChance(CHATTER.calm.id, 5, 3), 100);
+  assert.equal(speechChance(CHATTER.bored.id, 5, 2), 0);
 });
 
-test('own losses and weapons have their own lines', () => {
-  assert.deepEqual(names(hit(HUMAN, 0x12, fullDurability(0x12), true), 0), ['B102']);
-  assert.deepEqual(names(hit(HUMAN, 0x12, 1, true), 2), ['B301']);
-  assert.deepEqual(names(hit(HUMAN, 0x13, 1, true), 2), ['B302']);
-  assert.deepEqual(names(hit(HUMAN, 0x10, 1, true), 0), []);
-  assert.deepEqual(names(hit(HUMAN, 0x2e, 1, true), 0), ['B209']);
-  assert.deepEqual(names(hit(CPU, 0x31, 1, true), 0), ['D301']);
-  assert.deepEqual(names(hit(CPU, 0x28, 1, true), 0), []);
+test('every eleventh chatter line resets the counters', () => {
+  const gate = new SpeechGate(tables, low);
+  const second = 16;
+  let now = 0;
+  const after = (event: typeof CHATTER.calm): string | null => gate.request(event, (now += 90 * second), 5);
+  assert.notEqual(gate.request(HINTS.fewPeople, 16, 5), null);
+  assert.notEqual(after(COMPARISONS.people.behind), null);
+  assert.equal(after(HINTS.fewPeople), null);
+  assert.equal(after(COMPARISONS.people.behind), null);
+  for (let i = 0; i < 10; i++) assert.notEqual(after(CHATTER.calm), null);
+  assert.notEqual(after(HINTS.fewPeople), null);
+  assert.notEqual(after(COMPARISONS.people.behind), null);
 });
 
 test('chance rule: quiet time and counters', () => {
@@ -70,7 +77,7 @@ test('chance rule: quiet time and counters', () => {
   assert.equal(speechChance(235, 2, 2), 33);
   assert.equal(speechChance(385, 1, 1), 50);
   assert.equal(speechChance(421, 9, 1), 100);
-  assert.throws(() => speechChance(300, 0, 3), RangeError);
+  assert.throws(() => speechChance(10, 0, 3), RangeError);
 });
 
 test('gate: silent for the first 160 ticks and for 160 ticks after a line', () => {
