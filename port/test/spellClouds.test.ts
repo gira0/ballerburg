@@ -3,13 +3,17 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { FLAG_COUNT, HEIGHT_COUNT } from '../src/collision.js';
 import { Lcg } from '../src/computerOpponent.js';
 import { Particles, type Particle } from '../src/render/particles.js';
 import { CLOUDS, SpellClouds, cloudParticle, cloudsOf, type Cloud } from '../src/render/spellClouds.js';
 import type { SpellRecord } from '../src/sim/magic.js';
+import { giveOrder } from '../src/sim/orders.js';
 import { STATE } from '../src/sim/queue.js';
-import type { Sim, SimEvent } from '../src/sim/state.js';
-import { SPELL, spellInfo } from '../src/spells.js';
+import { createSim, tickSim } from '../src/sim/sim.js';
+import { TYPE_PALACE, type CastleSetup, type Sim, type SimEvent } from '../src/sim/state.js';
+import { MAGIC_TOWER, SPELL, spellInfo } from '../src/spells.js';
+import { box } from './boxFaces.js';
 
 interface GoldenParticle {
   at: number[]; half: number[]; colour: number[]; kind: number; left: number; speed: number[]; push: number[]; grow: number[]; fade: number[]; drift: number;
@@ -97,4 +101,28 @@ test('a view that joins later shows the rest of a cloud, and a fallen Statue clo
   sim.statuePlayer = -1;
   late.event(fell(28, 'ruin'));
   assert.equal(late.tick(randOf()).length, 0);
+});
+
+test('a spell cast in a match clouds the other castle while it runs', () => {
+  const castle = (col: number): CastleSetup => ({ start: { col, row: 0, type: 0 }, pieces: [[TYPE_PALACE, 12, 8], [MAGIC_TOWER, 4, 4]],
+    level: 0, kind: 0, gold: 1900, income: 12, tax: 40, people: 30, weaponCap: 3 });
+  const terrain = { heights: new Int16Array(HEIGHT_COUNT), flags: new Uint8Array(FLAG_COUNT) };
+  const shots = { speed: () => 20, drag: () => ({ num: 0, den: 1 }), muzzle: () => 130, elevation: () => 418, faces: () => box(260, 1000) };
+  for (const [spell, shown] of [[SPELL.PLAGUE, 95], [SPELL.EARTHQUAKE, 63], [SPELL.THUNDERSTORM, 7], [SPELL.RAIN, 0]] as const) {
+    const sim = createSim([castle(-20), castle(12)], { terrain, shots, gravity: 34, rules: { action: false, buildingLimit: 200 } }, 1);
+    for (let i = 0; i < 16; i++) tickSim(sim);
+    sim.magic.players[0]!.magician.known |= 1 << (spell - 0x6e);
+    assert.equal(giveOrder(sim, 0, { k: 'cast', spell, target: 1 }), undefined);
+    const clouds = new SpellClouds(sim), rand = randOf(), first = sim.clock + 65;
+    let ticks = 0;
+    for (let i = 0; i < 400; i++) {
+      const at = sim.clock;
+      tickSim(sim);
+      for (const p of clouds.tick(rand)) {
+        if (ticks++ === 0) assert.equal(at, first, 'the cloud starts with the spell');
+        assert.ok(p.x >= 12 * 20 && p.x < 12 * 20 + 160 && p.z <= 0 && p.z > -120, 'over castle 1');
+      }
+    }
+    assert.equal(ticks, shown, spellInfo(spell).name);
+  }
 });
