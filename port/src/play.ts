@@ -15,6 +15,7 @@ import type { LevelPlan } from './campaign/setup.js';
 import { Lcg } from './computerOpponent.js';
 import { headingStep, stepHeading } from './cpuAim.js';
 import { BUILDING_COSTS } from './economy.js';
+import { pageHeading, type SteerOrder } from './flightControls.js';
 import { PALACE_TYPE, losers, newMatch, orderInMatch, tickMatch, type Match } from './match.js';
 import { type ShotTables, type Vec3 } from './shotPhysics.js';
 import { movePredicted, straightBall } from './sim/balls.js';
@@ -27,6 +28,7 @@ import {
 } from './sim/state.js';
 import { ELEVATION_RANGE, WEAPON_COST, of } from './sim/tables.js';
 import { windAt, windTable, type WindSetting } from './sim/wind.js';
+import { TYPE_ZEPPELIN, bombOf } from './sim/zeppelin.js';
 
 /** Solo chapter: no turns, the match runs in real time (turns.ts). */
 export const PLAY_CHAPTER = 8;
@@ -51,6 +53,7 @@ export const WEAPON_NAMES: Readonly<Record<number, string>> = {
   0x22: 'Katapult', 0x23: 'Feuerkatapult', 0x24: 'Langer Fritz', 0x25: 'Heiße Gina', 0x26: 'Trebuchet', 0x2b: 'Ballista',
   0x2c: 'Feuerballista', 0x2d: 'Arcaballista', 0x2e: 'Kanone', 0x2f: 'Doppelkanone', 0x30: 'Raketenwerfer II',
   0x31: 'Weapon 0x31', 0x32: 'Höllenorgel', 0x33: 'Raketenwerfer',
+  [TYPE_ZEPPELIN]: 'Zeppelin',
 };
 
 /** Building names of the manual (docs/spec/economy.md). The twelve wall types are shapes of two sizes. */
@@ -216,7 +219,7 @@ function stepsOf(castle: SimCastle, w: SimWeapon, aim: Aim): { heading: number; 
 export function weaponAim(g: Game, slot: number, aim: Aim, side = HUMAN): Aim {
   const castle = castleOf(g, side);
   const w = castle.weapons[slot];
-  if (w === undefined) return clampAim(aim);
+  if (w === undefined || w.flight) return clampAim(aim);
   const { heading, elevation, power } = stepsOf(castle, w, aim);
   return { heading: stepHeading(heading, castle.start.type), elevation: elevation * 11, power };
 }
@@ -225,6 +228,7 @@ export function weaponAim(g: Game, slot: number, aim: Aim, side = HUMAN): Aim {
 export function currentAim(g: Game, slot: number, side = HUMAN): Aim | undefined {
   const castle = castleOf(g, side);
   const w = castle.weapons[slot];
+  if (w?.flight) return { heading: pageHeading(w.flight.heading), elevation: 0, power: POWER_MIN };
   return w && { ...barrel(castle, w), power: w.power };
 }
 
@@ -234,13 +238,17 @@ export type ShotPath = Pick<Flight, 'cells' | 'ticks' | 'end' | 'flagged'>;
 /** A path with the ball's world position after every tick, the muzzle first. */
 export interface TrackedPath extends ShotPath { readonly track: readonly Vec3[] }
 
-/** Path of a weapon's shot without the random turn of its balls, and without the buildings in its way. */
+/**
+ * Path of a weapon's shot without the random turn of its balls, and without the buildings in its way. A zeppelin's bomb
+ * falls from where it is; undefined when it has none.
+ */
 export function preview(g: Game, side: number, slot: number, aim?: Aim): TrackedPath | undefined {
   const castle = castleOf(g, side);
   const w = castle.weapons[slot];
-  if (w === undefined) return undefined;
+  if (w === undefined || (w.flight && !w.flight.loaded)) return undefined;
   const aimed = aim ? { ...w, ...stepsOf(castle, w, aim) } : w;
-  const ball = straightBall(g.shots, { type: w.type, from: muzzle(castle, aimed), ...barrel(castle, aimed), power: aimed.power });
+  const ball = w.flight ? bombOf(w.flight, g.shots)
+    : straightBall(g.shots, { type: w.type, from: muzzle(castle, aimed), ...barrel(castle, aimed), power: aimed.power });
   const cells = [worldToCell(ball.pos[0], ball.pos[2])];
   const track: Vec3[] = [ball.pos];
   const add = (at: Vec3): void => {
@@ -270,6 +278,7 @@ export function aimAtPoint(g: Game, slot: number, to: readonly [number, number],
   const castle = castleOf(g, side);
   const w = castle.weapons[slot];
   if (w === undefined) throw new RangeError(`no weapon in slot ${slot}`);
+  if (w.flight) return currentAim(g, slot, side)!; // it takes a course instead (flightControls.ts)
   const [x, z] = weaponCentre(castle, w);
   const heading = (Math.round((Math.atan2(to[0] - x, to[1] - z) / (2 * Math.PI)) * 4096) + 4096) % 4096;
   const elevation = of(ELEVATION_RANGE, w.type)[1] * 11;
@@ -327,11 +336,11 @@ export function buildChoices(g?: Game): { type: number; cost: number; name: stri
   return g.match.sim.inputs.rules.action ? [] : all.filter((b) => allowed(g.match.sim, castleOf(g, HUMAN), b.type));
 }
 
-/** The player buys a building or weapon; it takes the free place nearest to the palace. */
+/** The player buys a building or weapon; it takes the free place nearest to the palace. A zeppelin needs none (0x40fa28). */
 export function buy(g: Game, type: number): OrderResult {
   if (isOver(g)) return result('over');
   if (price(type) === undefined) return result('unknown type');
-  const place = freePlace(castleOf(g, HUMAN), type);
+  const place = type === TYPE_ZEPPELIN ? [0, 0] as const : freePlace(castleOf(g, HUMAN), type);
   if (place === undefined) return result('no place');
   return result(orderInMatch(g.match, HUMAN, { k: 'build', type, b: place[0], c: place[1] }));
 }
@@ -358,11 +367,18 @@ export function dismissWeapon(g: Game, slot: number): OrderResult {
   return result(orderInMatch(g.match, HUMAN, { k: 'dismiss', slot }));
 }
 
-/** The player's weapon turns to the aim and fires once it points there. Refused while it reloads. */
+/** The player's zeppelin takes a course (flightControls.ts). */
+export const steerZeppelin = (g: Game, order: SteerOrder): OrderResult => result(orderInMatch(g.match, HUMAN, order));
+
+/**
+ * The player's weapon turns to the aim and fires once it points there. Refused while it reloads. A zeppelin takes a bomb
+ * on board, or drops it.
+ */
 export function fireWeapon(g: Game, slot: number, aim: Aim): OrderResult {
   const castle = castleOf(g, HUMAN);
   const w = castle.weapons[slot];
   if (w === undefined) return result('missing');
+  if (w.flight) return result(orderInMatch(g.match, HUMAN, { k: 'fire', slot }));
   const refusal = orderInMatch(g.match, HUMAN, { k: 'aim', slot, ...stepsOf(castle, w, aim) });
   if (refusal !== undefined) return result(refusal);
   const blocked = fireRefusal(g.match.sim, HUMAN, slot);

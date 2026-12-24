@@ -203,7 +203,8 @@ async function shoot(page, touch) {
 /** The last picture holds exactly the buildings and weapons of the match. */
 async function checkShown(page) {
   const { shown, wanted } = await page.evaluate(() => ({
-    shown: [...window.ballerburgPlay.stage().counts().shown].sort(),
+    // Drawn here once more: the page's own clock can run a tick between two calls.
+    shown: [...(window.ballerburgPlay.stage().draw(1), window.ballerburgPlay.stage().counts().shown)].sort(),
     wanted: window.ballerburgPlay.game().match.sim.castles.flatMap((castle, side) => [
       // types 0x1f to 0x21 are the platforms that weapons bring along
       ...castle.cells.filter((x) => x && !(x.type >= 0x1f && x.type <= 0x21)).map((x) => `c${side} ${x.type} ${x.b} ${x.c}`),

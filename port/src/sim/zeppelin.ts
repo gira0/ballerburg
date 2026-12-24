@@ -34,6 +34,8 @@ const TURN = 0x10;
 const ARRIVED = 0x96;
 /** A computer castle drops the bomb this close to its goal. */
 const DROP_DISTANCE = 0x100;
+/** Ticks that a ballista aims ahead. */
+const LEAD = 16;
 /** Start of the bomb below the zeppelin, and its first speed. */
 const BOMB_BELOW = 200;
 const BOMB_SPEED = 0x28;
@@ -82,13 +84,24 @@ export function newFlight(castle: SimCastle, terrain: CollisionTables): Flight {
 
 /** x and z after `ticks` ticks straight on, without the edge of the world. */
 export function flightAhead({ pos, heading }: Flight, ticks: number): [number, number] {
-  // The ballistas look 16 ticks ahead with one rounding (0x422b45).
+  // One rounding, however many ticks.
   const way = (angle: number): number => (SINE[angle & 0xfff]! * SPEED * ticks) >> 12;
   return [pos[0] + way(heading + 0x400), pos[2] + way(heading)];
 }
 
 /** Height at which it flies over a point. */
 export const flightHeight = (terrain: CollisionTables, x: number, z: number): number => s16(surfaceAt(terrain, x, z) - ALTITUDE);
+
+/** Close enough to its goal to stop there. */
+export const arrived = ({ pos, goal }: Flight): boolean =>
+  Math.abs(goal[0] - pos[0]) <= ARRIVED && Math.abs(goal[1] - pos[2]) <= ARRIVED;
+
+/** The point a ballista aims at: 16 ticks ahead of a zeppelin that moves (0x422b45). */
+export function flightTarget(terrain: CollisionTables, f: Flight): Vec3 {
+  if (f.pos[0] === f.prev[0] && f.pos[2] === f.prev[2]) return f.pos;
+  const [x, z] = flightAhead(f, LEAD);
+  return [x, flightHeight(terrain, x, z), z];
+}
 
 /** One tick of a zeppelin (0x414445..0x41484e). */
 export function tickFlight(sim: Sim, castle: SimCastle, w: SimWeapon, f: Flight): void {
@@ -97,11 +110,10 @@ export function tickFlight(sim: Sim, castle: SimCastle, w: SimWeapon, f: Flight)
   w.target = f.prev[1] & 0xffff;
   w.lastTarget = f.prev[2] & 0xffff;
   if (!f.loaded || f.goal[0] !== NO_GOAL) {
-    const dx = f.goal[0] - f.pos[0], dz = f.pos[2] - f.goal[1];
-    if (Math.abs(dx) <= ARRIVED && Math.abs(dz) <= ARRIVED) {
+    if (arrived(f)) {
       f.moving = f.busy = f.returning = false;
     } else {
-      f.wantHeading = direction(dx, dz) & 0xfff;
+      f.wantHeading = direction(f.goal[0] - f.pos[0], f.pos[2] - f.goal[1]) & 0xfff;
       if (f.heading === f.wantHeading) {
         f.busy = false;
         f.moving = true;
