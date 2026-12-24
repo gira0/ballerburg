@@ -61,7 +61,8 @@ async function checkPhone(browser, name, options, errors) {
   assert(await page.isVisible('#touch'), `${name}: no touch bar`);
   const layout = await page.evaluate(() => {
     const box = (e) => e.getBoundingClientRect();
-    const all = [...document.querySelectorAll('#touch button, #touch select')];
+    const all = [...document.querySelectorAll('#touch button, #touch select')]
+      .filter((e) => e.getClientRects().length > 0); // the 3D match has more buttons
     return {
       count: all.length,
       small: all.filter((e) => box(e).height < 44 || box(e).width < 44).map((e) => e.id || e.dataset.step),

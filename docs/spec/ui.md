@@ -27,3 +27,9 @@ Evidence: [notes/P5.1-ui-layout.md](../../notes/P5.1-ui-layout.md). Numbers: `py
 - Mission goals are fields of the level record; nine missions have a second stage
   ([notes/P8.5f](../../notes/P8.5f-menus-campaign-modes.md)). **Unverified** at run time.
 - **Not wired:** the battle page does not yet start the chosen mission or record a win (P8.5fa).
+
+## Port: the match page ([P8.4fa](../../notes/P8.4fa-3d-match.md))
+- `port/web/index.html` plays the match in 3D. The controls are the port's own: press a weapon, press a target, Fire; press a building to
+  repair it or tear it down; Choose place puts a purchase on free ground. Mouse and touch do the same things.
+- The game's own battle screen (panels, buttons) is not rebuilt yet (P8.4fh). The magic menu exists but stays hidden until a match can
+  cast spells (P8.3rb).
