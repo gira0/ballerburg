@@ -11,7 +11,7 @@ import { GRID_COLS, GRID_EMPTY, GRID_ROWS, RUIN_BASE, footprint, footprintTiles 
 import { FIRST_RESEARCH, RESEARCH_COST } from '../cpuPlannerTables.js';
 import { repairOrder } from '../repair.js';
 import { blockedByRain } from '../spells.js';
-import { allowed, isTax, sendGold } from './economy.js';
+import { allowed, isAutoRepair, isTax, sendGold } from './economy.js';
 import { cancelLearning, cast, learn, type MagicRefusal } from './magic.js';
 import { STATE } from './queue.js';
 import { KEY_RESEARCH, cancelResearch, researchRefusal, researchTicks } from './research.js';
@@ -45,6 +45,8 @@ export type Order =
   | { k: 'stopLearning' }
   /** Tax in percent, 0..80 in steps of 5. */
   | { k: 'tax'; tax: number }
+  /** What the Steinmetz repairs by himself: from which damage on, and the hundreds of gold he leaves (state.ts AutoRepair). */
+  | { k: 'autoRepair'; threshold: number; keep: number }
   /** 1000 gold for castle `to`. */
   | { k: 'give'; to: number };
 
@@ -286,7 +288,7 @@ const NUMBERS: Readonly<Record<Order['k'], readonly string[]>> = {
   build: ['type', 'b', 'c'], repair: ['cell'], demolish: ['cell'], dismiss: ['slot'],
   aim: ['slot', 'heading', 'elevation', 'power'], fire: ['slot'], learn: [], cast: ['spell', 'target'], research: ['id'],
   stopResearch: [], stopLearning: [],
-  tax: ['tax'], give: ['to'],
+  tax: ['tax'], autoRepair: ['threshold', 'keep'], give: ['to'],
 };
 
 function isOrder(o: unknown): o is Order {
@@ -323,6 +325,10 @@ export function giveOrder(sim: Sim, owner: number, o: unknown): Refusal | undefi
     case 'tax':
       if (!isTax(o.tax)) return 'malformed';
       castle.tax = o.tax;
+      return undefined;
+    case 'autoRepair':
+      if (!isAutoRepair(o.threshold, o.keep)) return 'malformed';
+      castle.autoRepair = { ...castle.autoRepair, threshold: o.threshold, keep: o.keep };
       return undefined;
   }
 }
