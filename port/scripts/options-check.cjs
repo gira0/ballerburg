@@ -125,7 +125,7 @@ const server = http.createServer((req, res) => {
   assert.equal(await page.evaluate(() => window.ballerburgPlay.game().match.sim.clock), stopped, 'P pauses');
   await page.keyboard.press('p');
   await page.waitForFunction((t) => window.ballerburgPlay.game().match.sim.clock > t, stopped);
-  await page.keyboard.press('F5'); // its window is not there yet; the page must not reload
+  await page.keyboard.press('F5'); // the page must not reload
   assert(await page.evaluate(() => window.ballerburgPlay.game() !== null));
   await page.keyboard.press('Escape'); // in the plain panel: nothing to leave, so the options
   if (await page.isVisible('dialog [data-option="detail"]')) await page.keyboard.press('Escape');
