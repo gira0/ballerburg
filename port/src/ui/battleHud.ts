@@ -444,7 +444,7 @@ export class BattleHud {
       mission: { press: () => this.open('mission'), on: () => this.host.goal() !== '' },
       magic: { press: () => this.host.magic()?.(), on: () => this.host.magic() !== undefined },
       research: { press: () => this.host.research()?.(), on: () => this.host.research() !== undefined },
-      // The Steinmetz repairs with the game's starting settings (sim/autoRepair.ts); no order changes them yet.
+      // The order for its settings exists (play.ts setAutoRepair), the window that changes them does not.
       autorepair: { press: () => undefined, on: () => false },
       weapons: { press: () => this.show('weapons'), on: () => true },
       buildings: { press: () => this.show('buildings'), on: () => true },
