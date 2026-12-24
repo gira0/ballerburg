@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**418 / 499 tasks done (83%)** `█████████████████████████░░░░░`
+**423 / 506 tasks done (83%)** `█████████████████████████░░░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -21,7 +21,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | P5 UI & content | `███████████████████░` | 25/27 |
 | P6 Networking & side programs | `████████████████░░░░` | 18/22 |
 | P7 Dynamic verification | `███████████████░░░░░` | 8/11 |
-| P8 Port | `██████████████░░░░░░` | 88/126 |
+| P8 Port | `██████████████░░░░░░` | 93/133 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -502,11 +502,15 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P8.3nb` Port: Freies Spiel start castles, Action weapon win rule, gold and income factor, score par time (notes/P4.13-mode-start-sets.md)
 - ⬜ `P8.3o` Port the CPU castle upkeep: alarm level with double blast damage to the palace, tax rate and scored repair (P1.10)
 - ✅ `P8.3p` Real-time match core: build, buy, repair, reload, fire and removal from one tick queue, with a state hash
-- ⬜ `P8.3pa` Splash damage of a shot in the match core (0x403820, 0x405670; port/src/damage.ts applyAreaHit) and hits on the own castle
+- ✅ `P8.3pa` Splash damage of a shot in the match core (0x403820, 0x405670; port/src/damage.ts applyAreaHit) and hits on the own castle
 - ⬜ `P8.3pb` People growth, tax and the start values of each level and mode in the match core (0x414010 tick 1 of 32, level record)
-- ⬜ `P8.3pc` Wind in the match core: wind table and base wind for every ball and for the aim of the computer castles
+- ✅ `P8.3pc` Wind in the match core: wind table and base wind for every ball and for the aim of the computer castles
 - ⬜ `P8.3pd` Page controls: choose the place of a purchase, repair and tear down single buildings (orders exist in port/src/sim/orders.ts)
 - ⬜ `P8.3pe` Capture one solo match to compare gold, reload and repair ticks with the match core
+- ⬜ `P8.3pf` Research in a match enters the walls again with their new type (0x409610, 0x4097de, 0x409812): faces and heights after Mauerausbau
+- ⬜ `P8.3pg` Hits on flying weapons in the match (class 0 of 0x403820, 0x403f74; faces of types 0x1e and 0x21)
+- ⬜ `P8.3ph` Compare impacts, fires and explosions of the port with one captured match of the running game
+- ⬜ `P8.3pi` Take wind strength and change of a campaign level from its level record (0x2399970, 0x2399971) instead of the page
 - ✅ `P8.3q` Port the computer opponent's castle decisions: purchase, walls and towers, economy buildings, research, spells, repair, tax and alarm
 - ⬜ `P8.3qa` Port: carry out the CPU's castle decisions in the match (action queue 0x406730, 0x4072d0, 0x406af0, 0x4071c0, payment, building time, blastDamage)
 - ⬜ `P8.3qb` Port the CPU's target choice: opponent 0x41f780, cell scores 0x41f9d0 and 0x4204e0, weapon to target 0x41fde0 and 0x4202d0
@@ -546,7 +550,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P8.5ed` Map start-table castle level to its Lv record and plateau ids, then test the layout frame on the non-flat castles
 - ✅ `P8.5ee` Find the castle layout offset per level: palace grid to castle centre, with the Lv record mapping still open
 - ✅ `P8.5ef` Place the real castle layouts (plateau lists, 0x100 grid) in the browser match instead of the placeholder pattern
-- ⬜ `P8.5eg` Port the building collision faces (FUN_00402b40) so shots strike buildings at their real height
+- ✅ `P8.5eg` Port the building collision faces (FUN_00402b40) so shots strike buildings at their real height
 - ✅ `P8.5eh` Fire from the weapons of the castle layout (plateau types 0x22 and up) instead of the palace cell
 - ✅ `P8.5f` Port: menus for the 32 campaign missions and free-play modes, unlocks and profiles, mission goals from the level records
 - ⬜ `P8.5fa` Port: start the chosen mission or mode on the battle page: judge it, record the win, use the P8.5f free-play rules in match.ts (finishes P8.3nb)
@@ -554,9 +558,12 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ⬜ `P8.5fc` Runtime check of the mission goals: stage change (elapsed time, what is rebuilt), Vulkan 5 timing, Eis 6 people count, gold owed unit
 - ⬜ `P8.6` Multiplayer (WebSocket/WebRTC) if protocol understood
 - ✅ `P8.6a` Multiplayer base: WebSocket relay and lockstep clients with a test simulation
-- ⬜ `P8.6aa` Multiplayer: connect the real-time match core (P8.3p) through LockstepSim
-- ⬜ `P8.6ab` Multiplayer: lobby and match in the browser page
+- ✅ `P8.6aa` Multiplayer: connect the real-time match core (P8.3p) through LockstepSim
+- ✅ `P8.6ab` Multiplayer: lobby and match in the browser page
 - ⬜ `P8.6ac` Multiplayer: rejoin after a drop (state snapshot)
+- ⬜ `P8.6ad` Multiplayer: test a match between two machines on a real network
+- ⬜ `P8.6ae` Multiplayer: mode, time limit and start values of a network match, computer players
+- ⬜ `P8.6af` Multiplayer: 3D view and sound in the network match
 - ⬜ `P8.7` Web build, input for touch, packaging
 - ✅ `P8.7a` Web build loads the user's own converted assets from a chosen folder
 - ✅ `P8.7aa` Level picker uses the loader's names (one-step shift, P2.4e) in the web page
