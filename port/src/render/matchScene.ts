@@ -12,11 +12,11 @@ import {
 } from '../sim/state.js';
 import { TYPE_ZEPPELIN } from '../sim/zeppelin.js';
 import type { OrbitCamera } from './camera.js';
-import { FIRST_WEAPON, castleScene, parseLevelRecord, parsePlateau, type CastleInput, type CastleItem, type PlacedModel } from './castleModels.js';
+import { FIRST_WEAPON, SWAYING, castleScene, parseLevelRecord, parsePlateau, type CastleInput, type CastleItem, type PlacedModel } from './castleModels.js';
 import type { RenderTables } from './exeTables.js';
 import type { GameFiles } from './gameFiles.js';
 import type { CastleGroup, CastleModels, LevelScene } from './levelScene.js';
-import { STILL } from './motion.js';
+import { STILL, type MotionState } from './motion.js';
 import { groundAt, HALF, WORLD_PER_UNIT } from './terrainMesh.js';
 
 type Tables = Pick<RenderTables, 'sizes' | 'wallHeights' | 'damageStages' | 'riseHeights' | 'reloads'>;
@@ -66,6 +66,10 @@ function sinceShot(sim: Sim, castle: SimCastle, w: SimWeapon): number | undefine
 export class CastlePainter {
   private readonly grounds: readonly number[];
   private readonly turns = new WeakMap<SimCell, number>();
+  /** Quarter turns of the buildings last seen per place, for their ruins. */
+  private readonly lastTurns = new Map<string, number>();
+  /** Alien levels have their own lit windows. */
+  alien = false;
   /** Per castle: its state in the last picture, and the models for it. */
   private readonly drawn: { state: string; placed: readonly PlacedModel[] }[] = [];
   /** Buildings whose turn came from a plateau list. */
@@ -113,16 +117,29 @@ export class CastlePainter {
       changed = true;
       const player = i % castles.length;
       const { start } = castles[player]!;
-      const motion = { ...STILL, propeller: (PROPELLER_TURN * (this.sim.clock + part)) % (2 * Math.PI) };
-      this.drawn[i] = { state, placed: castleScene({ player, start, items: list }, this.grounds[player]!, this.tables, { motion }).models };
+      // The zeppelins (the second half of the list) turn their propellers; the castles are drawn without moving parts.
+      const how = i < castles.length ? { alien: this.alien, parts: 'still' as const }
+        : { motion: { ...STILL, propeller: (PROPELLER_TURN * (this.sim.clock + part)) % (2 * Math.PI) } };
+      this.drawn[i] = { state, placed: castleScene({ player, start, items: list }, this.grounds[player]!, this.tables, how).models };
     }
     if (!changed) return null;
     this.shown = items.flatMap((list, i) =>
-      list.map(({ type, x, y }) => `${type < FIRST_WEAPON ? 'c' : 'w'}${i % castles.length} ${type} ${x} ${y}`));
+      list.filter((item) => !item.destroyed).map(({ type, x, y }) => `${type < FIRST_WEAPON ? 'c' : 'w'}${i % castles.length} ${type} ${x} ${y}`));
     return { placed: this.drawn.flatMap((d) => d.placed), models: this.models, unknown: new Map() };
   }
 
-  /** The models of the last picture. */
+  /** Flags, sails and the magician's gem as they move now. Cheap enough for every picture. */
+  swaying(motion: MotionState): PlacedModel[] {
+    return this.sim.castles.flatMap((castle, player) => {
+      const items = this.items(castle).filter((i) => !i.destroyed && SWAYING.has(i.type));
+      return castleScene({ player, start: castle.start, items }, this.grounds[player]!, this.tables, { motion, parts: 'moving' }).models;
+    });
+  }
+
+  /** Ruins in the last picture, for the checks. */
+  get ruins(): number { return this.sim.castles.reduce((n, c) => n + c.ruins.filter((r) => r).length, 0); }
+
+  /** The models of the last picture that stand still. */
   get placed(): readonly PlacedModel[] { return this.drawn.flatMap((d) => d.placed); }
 
   sinceShot(side: number, w: SimWeapon): number | undefined { return sinceShot(this.sim, this.sim.castles[side]!, w); }
@@ -137,9 +154,15 @@ export class CastlePainter {
   }
 
   private items(castle: SimCastle): CastleItem[] {
-    const buildings = castle.cells.flatMap((cell) => (cell && !isPlatform(cell.type) ? [{
-      type: cell.type, x: cell.b, y: cell.c, turn: this.turns.get(cell) ?? (cell.flags >> 12) & 3,
-      durability: cell.durability, unbuilt: 1 - builtShare(cell),
+    const place = (type: number, b: number, c: number): string => `${castle.side} ${type} ${b} ${c}`;
+    const buildings = castle.cells.flatMap((cell) => {
+      if (!cell || isPlatform(cell.type)) return [];
+      const turn = this.turns.get(cell) ?? (cell.flags >> 12) & 3;
+      this.lastTurns.set(place(cell.type, cell.b, cell.c), turn);
+      return [{ type: cell.type, x: cell.b, y: cell.c, turn, durability: cell.durability, unbuilt: 1 - builtShare(cell) }];
+    });
+    const ruins = castle.ruins.flatMap((r) => (r ? [{
+      type: r.type, x: r.b, y: r.c, turn: this.lastTurns.get(place(r.type, r.b, r.c)) ?? (r.flags >> 12) & 3, destroyed: true,
     }] : []));
     const weapons = castle.weapons.flatMap((w) => {
       if (!w || w.flight) return [];
@@ -150,7 +173,7 @@ export class CastlePainter {
         ...(since !== undefined && { sinceShot: since }),
       }];
     });
-    return [...buildings, ...weapons];
+    return [...buildings, ...ruins, ...weapons];
   }
 }
 

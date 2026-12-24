@@ -29,6 +29,8 @@ export class OrbitCamera {
   /** Angle below the horizon. */
   pitch = 0.45;
   distance = 1500;
+  /** Moves the eye and the point looked at together, for one picture (camera shake). */
+  shift: V3 = [0, 0, 0];
 
   private near = NEAR;
   private shown: Pose | undefined;
@@ -102,10 +104,14 @@ export class OrbitCamera {
   }
 
   eye(): V3 {
-    if (this.shown) return this.shown.at;
+    const [sx, sy, sz] = this.shift;
+    if (this.shown) {
+      const [x, y, z] = this.shown.at;
+      return [x + sx, y + sy, z + sz];
+    }
     const f = this.forward();
-    const x = this.x - f[0] * this.distance, z = this.z - f[2] * this.distance;
-    const y = this.ground(this.x, this.z) - f[1] * this.distance;
+    const x = this.x + sx - f[0] * this.distance, z = this.z + sz - f[2] * this.distance;
+    const y = this.ground(this.x, this.z) + sy - f[1] * this.distance;
     // Off the map there is no ground, only the backdrop.
     const inside = Math.abs(x) <= HALF && Math.abs(z) <= HALF;
     return [x, inside ? Math.min(y, this.ground(x, z) - CLEARANCE) : y, z];
@@ -113,9 +119,14 @@ export class OrbitCamera {
 
   /** Directions of the picture's right and lower edge in the world, for the eye's real direction of view. */
   private frame(eye: V3): { forward: V3; right: V3; down: V3 } {
-    const d: V3 = this.shown ? this.forward() : [this.x - eye[0], this.ground(this.x, this.z) - eye[1], this.z - eye[2]];
+    if (this.shown) return this.axesOf(this.forward());
+    const [sx, sy, sz] = this.shift;
+    const d: V3 = [this.x + sx - eye[0], this.ground(this.x, this.z) + sy - eye[1], this.z + sz - eye[2]];
     const n = Math.hypot(...d);
-    const f: V3 = [d[0] / n, d[1] / n, d[2] / n];
+    return this.axesOf([d[0] / n, d[1] / n, d[2] / n]);
+  }
+
+  private axesOf(f: V3): { forward: V3; right: V3; down: V3 } {
     const right: V3 = [Math.cos(this.yaw), 0, -Math.sin(this.yaw)];
     const down: V3 = [f[1] * right[2] - f[2] * right[1], f[2] * right[0] - f[0] * right[2], f[0] * right[1] - f[1] * right[0]];
     return { forward: f, right, down };

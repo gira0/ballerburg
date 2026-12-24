@@ -20,6 +20,8 @@ export interface CastleTally {
   hits: number;
   /** 0x23809f0: worth in gold of the damage done, also to the own castle. Fires and most spells do not count. */
   damage: number;
+  /** 0x23809f4: the part of the damage that zeppelin bombs did. */
+  airDamage: number;
   /** 0x23809f8: gold spent on shots. */
   ammunition: number;
   /** 0x23809fc: gold for finished research. */
@@ -42,7 +44,7 @@ export interface Tally {
 export const newTally = (castles: number): Tally => ({
   pace: 0,
   castles: Array.from({ length: castles }, () => ({
-    shots: 0, hits: 0, damage: 0, ammunition: 0, research: 0, income: 0, time: 0, samples: [],
+    shots: 0, hits: 0, damage: 0, airDamage: 0, ammunition: 0, research: 0, income: 0, time: 0, samples: [],
   })),
 });
 
@@ -66,9 +68,12 @@ export function countHit(sim: Sim): void {
 }
 
 /** Damage to a building, not more than it had left (0x403be0, 0x403e40, 0x404600, 0x404760). */
-export function countDamage(sim: Sim, type: number, damage: number): void {
+export function countDamage(sim: Sim, type: number, damage: number, bomb: boolean): void {
   const percent = Math.trunc((damage * 100) / fullDurability(type));
-  sim.tally.castles[sim.attacker]!.damage += Math.trunc((percent * costOf(type)) / 100);
+  const worth = Math.trunc((percent * costOf(type)) / 100);
+  const t = sim.tally.castles[sim.attacker]!;
+  t.damage += worth;
+  if (bomb) t.airDamage += worth;
 }
 
 export function stampTime(sim: Sim, owner: number): void {

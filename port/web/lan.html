@@ -88,6 +88,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   import { mountOptionsButton } from '../src/ui/optionsPanel.js';
   import { aimAt, buildChoices, currentAim, preview, weaponsOf } from '../src/play.js';
   import { mountScore } from '../src/campaign/scorePanel.js';
+  import { keepRecords } from '../src/campaign/records.js';
   import { SHAPE_TRANSPORTER, airTargets } from '../src/sim/airTargets.js';
   import { mountChat } from '../src/ui/lanChat.js';
   import { NetClient } from '../src/net/client.js';
@@ -177,9 +178,9 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     if (ready() && client === null) say('Create a room, or list the waiting rooms.');
   };
 
-  // This tab's seat in a running match, so that a reload does not lose it. The files must be chosen again.
+  // This browser's seat in a running match, so that a reload or a closed tab does not lose it. The files must be chosen again.
   const SAVED = 'ballerburg-lan-seat';
-  const saved = () => JSON.parse(sessionStorage.getItem(SAVED) ?? 'null');
+  const saved = () => JSON.parse(localStorage.getItem(SAVED) ?? 'null');
 
   buttons();
 
@@ -328,12 +329,12 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     }
     if (client.refused) {
       say(`Refused: ${client.refused}.`);
-      sessionStorage.removeItem(SAVED);
+      localStorage.removeItem(SAVED);
       link.close();
       return;
     }
     if (client.sim !== before) {
-      sessionStorage.setItem(SAVED, JSON.stringify({ relay: link.relay, seats: client.seats, setup: encodeSetup(client.sim.setup), ticket: client.ticket }));
+      localStorage.setItem(SAVED, JSON.stringify({ relay: link.relay, seats: client.seats, setup: encodeSetup(client.sim.setup), ticket: client.ticket }));
       clock = performance.now();
       sounds.matchStarted(client.sim.game, levelNumber(client.sim.data.level), client.seat);
       listening = true;
@@ -392,6 +393,12 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   const slot = () => Number($('weapon').value);
   const mine = () => client?.sim?.sim.castles[client.seat];
   const score = mountScore($('score'));
+  let keptSim = null; // P8.5fh
+  const keepOnce = (sim) => {
+    if (keptSim === sim) return;
+    keptSim = sim;
+    keepRecords(localStorage, sim, client.seat, (castle) => `Player ${castle + 1}`);
+  };
   const playing = () => mine() !== undefined && link.online && !client.rejoining && !client.sim.sim.over && !mine().lost;
 
   /** The chosen weapon when it is a zeppelin: it takes a course in place of an aim. */
@@ -416,10 +423,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
       ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
       const path = preview(game, client.seat, weapon.slot, aim);
       for (const [c, r] of path?.cells ?? []) ctx.fillRect(c, r, 1, 1);
-      if (stage) {
-        stage.path = path?.track;
-        stage.aiming = { slot: weapon.slot, aim };
-      }
+      if (stage) stage.path = path?.track;
     } else if (stage) stage.path = undefined;
     const square = (x, z, size, colour) => {
       ctx.fillStyle = colour;
@@ -461,9 +465,10 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     $('buyBtn').disabled = !playing() || lan.setup.mode === 0;
     $('repair').disabled = !playing() || lan.setup.mode === 0;
     score.follow(lan.sim, (castle) => (castle === client.seat ? 'You' : `Player ${castle + 1}`));
+    if (lan.sim.over && client.seat >= 0) keepOnce(lan.sim);
     if (lan.sim.over) {
       if (saved()) client.over();
-      sessionStorage.removeItem(SAVED);
+      localStorage.removeItem(SAVED);
       $('result').textContent = (!mine().lost ? 'Your castle is standing: you win.'
         : lan.sim.castles.every((c) => c.lost) ? 'No castle is left: a draw.' : 'Your castle fell: you lose.')
         + ' Reload the page to play again.';

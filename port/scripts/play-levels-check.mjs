@@ -41,15 +41,16 @@ const source = { files, read: async (path) => read(cpr + path), castles: parseCa
 /** The way to play (scriptedPlayer.ts Style) in missions that the usual way loses, found by trying out many. */
 const WAYS = {
   '2_1': { opening: 1, hold: 0, thrift: [1.5, 2], farm: 16, weapon: 20, mason: 8, goal: 1, palace: 0.1, reserve: 150, magic: 'blitz' },
+  '2_4': { opening: 1, hold: 0, thrift: [3, 0.2], farm: 16, weapon: 8, goal: 8, reserve: 150, magic: 'blitz' },
   '2_6': { opening: 0, hold: 0, thrift: [6, 0.5], farm: 2, weapon: 0, mason: 1, goal: 1, palace: 0.25, reserve: 700, magic: 'none' },
   '3_2': { opening: 4, thrift: [3, 2], farm: 8, weapon: 8, mason: 1, goal: 8, palace: 0.25, keep: 99, reserve: 700, magic: 'attack', research: false },
   '3_5': { opening: 1, farms: 6, hold: 2, thrift: [6, 2], farm: 16, weapon: 20, goal: 1, palace: 0.1 },
-  '3_7': { opening: 4, hold: 0, farm: 0, weapon: 0, mason: 8, goal: 8, palace: 0.25, keep: 20, magic: 'attack', research: false },
+  '3_7': { opening: 4, hold: 2, thrift: [3, 0.2], weapon: 20, mason: 8, goal: 1, palace: 0.1, keep: 20, reserve: 150, magic: 'attack', research: false },
   '3_8': { opening: 4, farms: 9, hold: 2, thrift: [3, 0.5], weapon: 20, goal: 8, reserve: 150, magic: 'none' },
   '4_3': { opening: 0, farms: 6, hold: 0, thrift: [1.5, 2], farm: 8, weapon: 0, mason: 8, magic: 'none' },
   '4_5': { opening: 2, thrift: [0.3, 2], mason: 8, goal: 8, reserve: 150, magic: 'blitz', research: false },
-  '4_6': { opening: 4, farms: 6, thrift: [3, 0.2], farm: 16, goal: 1, palace: 0.25, reserve: 150 },
-  '4_7': { opening: 6, farms: 6, hold: 0, thrift: [3, 1], farm: 2, mason: 1, keep: 20, reserve: 150, magic: 'attack' },
+  '4_6': { opening: 1, thrift: [6, 1], weapon: 8, goal: 1, palace: 0.1, keep: 20, reserve: 700 },
+  '4_7': { opening: 4, farms: 9, hold: 0, thrift: [1.5, 1], farm: 16, weapon: 20, mason: 8, goal: 1, palace: 0.25, keep: 99, reserve: 700, research: false },
   // These two are won only with `--gift 600`.
   '4_2': { opening: 4, thrift: [0.3, 0.2], hurry: 2, swap: 1.3, palace: 0.1, keep: 20 },
   '4_8': { opening: 2, keep: 20 },

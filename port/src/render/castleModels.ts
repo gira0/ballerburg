@@ -136,6 +136,8 @@ const FLAGS: Readonly<Record<number, { readonly at: readonly [number, number, nu
   [TREASURY]: { at: [0, -2.99, 0], from: 0x80 },
   [PALACE]: { at: [-3.7, -24.85, 5.16], from: 0x9a },
 };
+/** Buildings with parts that move by themselves. */
+export const SWAYING: ReadonlySet<number> = new Set([GATE, TREASURY, WINDMILL, MAGICIAN, PALACE]);
 const SAILS_AT = [0, -12.291, -4.327] as const;
 
 /**
@@ -277,14 +279,17 @@ export interface CastleSurroundings {
   readonly motion?: MotionState;
   /** Alien levels have their own lit windows. */
   readonly alien?: boolean;
+  /** Only what stands still, or only what moves by itself (flags, sails, gem); all by default. */
+  readonly parts?: 'still' | 'moving';
 }
 
 /** All models of a castle whose ground lies at `ground` (y, down, render units; the height at its start cell). */
 export function castleScene(castle: CastleInput, ground: number,
   tables: Pick<RenderTables, 'sizes' | 'wallHeights' | 'damageStages' | 'riseHeights' | 'reloads'>,
-  { motion = STILL, alien = false }: CastleSurroundings = {}): CastleScene {
+  { motion = STILL, alien = false, parts }: CastleSurroundings = {}): CastleScene {
   const models: PlacedModel[] = [];
   const unknown = new Map<number, number>();
+  const still = parts !== 'moving', moving = parts !== 'still';
   const toGround = flatten(ground);
   const sizeOf = (type: number): number => {
     const n = tables.sizes[type];
@@ -319,26 +324,29 @@ export function castleScene(castle: CastleInput, ground: number,
     const share = durabilityShare(type, durability);
     const stage = underConstruction ? constructionStage(type, durability, unbuilt, stages) : damageStage(share, stages);
     const at = itemPlace(castle, item, size, ground + unbuilt * tables.riseHeights[type]!);
-    solid(B + damagedModel(whole, stage), at);
-    decal(GROUND[type], item, size);
+    if (still) {
+      solid(B + damagedModel(whole, stage), at);
+      decal(GROUND[type], item, size);
+    }
     // Shadow, lights and moving parts come with the finished building.
     if (underConstruction) return;
     const yaw = castleYaw(castle, item.turn);
     const flag = FLAGS[type];
-    if (flag && share >= flag.from) {
+    if (moving && flag && share >= flag.from) {
       solid(flagModel(motion.flag % FLAG_PICTURES), multiply(multiply(at, place(...flag.at)), turnY(motion.wind - yaw)));
     }
-    if (type === MAGICIAN) solid(`${B}diamant`, multiply(at, turnY(motion.gem)));
+    if (moving && type === MAGICIAN) solid(`${B}diamant`, multiply(at, turnY(motion.gem)));
     const turning = type === WINDMILL && durability >= full >> 1;
     const sails = multiply(place(...SAILS_AT), turnZ(motion.sails));
     const upright = multiply(at, turnY(motion.wind + Math.PI / 2 - yaw));
-    if (turning) {
+    if (moving && turning) {
       solid(`${B}windmuehle_spitze_z0`, upright);
       solid(`${B}windrad_z0`, multiply(upright, sails));
       shadow('windrad_z0', multiply(upright, sails));
     }
-    if (!NO_SHADOW.includes(type)) shadow(shadowModel(whole, stage), turning ? upright : at);
-    if (stage === 0 && LIT.includes(type)) {
+    // The mill's own shadow turns with its head.
+    if (!NO_SHADOW.includes(type) && (turning ? moving : still)) shadow(shadowModel(whole, stage), turning ? upright : at);
+    if (still && stage === 0 && LIT.includes(type)) {
       models.push({ model: windowModel(whole, alien), at, layer: 'windows' });
     }
   };
@@ -382,7 +390,8 @@ export function castleScene(castle: CastleInput, ground: number,
 
   for (const item of castle.items) {
     const gun = WEAPONS[item.type], whole = BUILDINGS[item.type];
-    if (item.destroyed && (gun || whole)) {
+    if (!still && !SWAYING.has(item.type)) continue;
+    if (item.destroyed) {
       // A weapon on a wall goes without a trace of its own; one on the ground leaves the rubble of its base.
       if (!gun) ruin(item, item.type);
       else if (item.type < ZEPPELIN && !wallUnder(item)) ruin(item, WEAPON_GROUND[item.type] ?? WEAPON_BASE);
