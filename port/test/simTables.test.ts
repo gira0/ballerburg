@@ -3,8 +3,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { directDamage } from '../src/damage.js';
+import { RESEARCH_TIME } from '../src/sim/research.js';
 import {
-  BALLS, BALL_DELAY, BLOCK_TOP, ELEVATION_RANGE, FIRST_WEAPON, LAST_WEAPON, MUZZLE, PLAN_PERIOD, RELOAD, SHOT_COST,
+  BALLS, BALL_DELAY, BLOCK_TOP, ELEVATION_RANGE, FIRST_WEAPON, LAST_WEAPON, MUZZLE, RELOAD, SHOT_COST,
   SHOT_GOLD_SHARE, SPREAD, WEAPON_COST,
 } from '../src/sim/tables.js';
 
@@ -33,7 +34,7 @@ test('the weapon tables equal the EXE', { skip: !existsSync(exe) }, () => {
   assert.deepEqual(ELEVATION_RANGE.map((r) => [...r]), weapons.map((t) => [byte(0x535268 + 2 * t), byte(0x535269 + 2 * t)]));
   assert.deepEqual(MUZZLE.map((r) => [...r]), weapons.map((t) => [word(0x534eb0 + 4 * t), word(0x534eb2 + 4 * t)]));
   assert.deepEqual([...BLOCK_TOP], BLOCK_TOP.map((_, t) => word(0x534f18 + 2 * t)));
-  assert.deepEqual(PLAN_PERIOD.slice(1), PLAN_PERIOD.slice(1).map((_, i) => byte(0x519295 + 2 * i)));
+  assert.deepEqual([...RESEARCH_TIME], RESEARCH_TIME.map((_, i) => word(0x535090 + 2 * (0x5a + i))), 'research time');
   assert.deepEqual([...SHOT_GOLD_SHARE], SHOT_GOLD_SHARE.map((_, k) => byte(0x5354d7 + 20 * k)));
   for (let hit = 0; hit < 25; hit++) assert.equal(directDamage(hit), byte(0x5356f7 + 10 * hit), `damage of hit type ${hit}`);
 });

@@ -18,7 +18,7 @@ const mod = (v: number, m: number): number => ((v % m) + m) % m;
 export const s16 = (v: number): number => mod(v + 0x8000, 0x10000) - 0x8000;
 /** C integer division (truncates towards zero). */
 export const cdiv = (a: number, b: number): number => Math.trunc(a / b);
-const isqrt = (n: number): number => Math.floor(Math.sqrt(n)); // exact for n < 2^32
+export const isqrt = (n: number): number => Math.floor(Math.sqrt(n)); // exact for n < 2^32
 
 /** The game's 4096-entry sine table (pointer at 0x2385498). */
 export const SINE: readonly number[] = Array.from({ length: 4096 }, (_, i) =>

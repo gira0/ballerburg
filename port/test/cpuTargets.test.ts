@@ -3,11 +3,11 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { applyIncome } from '../src/income.js';
-import type { CpuCastle, CpuWorld } from '../src/cpuPlannerState.js';
+import type { CpuCastle } from '../src/cpuPlannerState.js';
 import { incomeGates } from '../src/cpuPlanner.js';
 import {
   NO_TARGET, LIST_LENGTH, assignTargets, chooseOpponent, compassTo, forgetTarget, isCellRef, isTarget, rateTarget, walkTargets,
-  type AimingWeapon, type Attacker, type TargetEntry, type TargetMemory, type TargetRules,
+  type AimingWeapon, type TargetCastle, type TargetEntry, type TargetMemory, type TargetRules, type TargetWorld,
 } from '../src/cpuTargets.js';
 import {
   COUNTER_GROUP, RUIN_BASE, emptyCastle, footprintTiles, isUnderConstruction, type Castle,
@@ -106,8 +106,17 @@ function rows({ list }: TargetMemory): Row[] {
 
 function replay(v: Vector): Vector['want'] {
   const { p, q, op } = v;
-  const castles = v.castles.map((_, i) => buildCpu(v, i));
-  const w: CpuWorld = { castles, tick: v.tick, night: false, fires: [], weaponsDecide: false, rand: () => 0 };
+  const castles = v.castles.map((_, i): TargetCastle => {
+    const weapons: AimingWeapon[] = [];
+    const list = golden.castles[v.castles[i]!]!.weapons;
+    for (const [slot, type] of list) {
+      const [target, lastTarget] = i === p && v.aims ? v.aims[slot]! : [NO_TARGET, NO_TARGET];
+      weapons[slot] = { type, target, lastTarget };
+    }
+    const targets = i === p ? memory(v.list, v.cursor) : memory([], 0xff);
+    return { ...buildCpu(v, i), targets, weapons, weaponOrder: list.map(([slot]) => slot) };
+  });
+  const w: TargetWorld = { castles, tick: v.tick, night: false, fires: [], weaponsDecide: false, rand: () => 0 };
   const cpuRules = named(golden.fields.rules, v.rules);
   const { human, attack, enemies, chooseMinutes, goals, teams, defeated, samples, unassigned } = v.extra;
   const rules: TargetRules = {
@@ -115,17 +124,8 @@ function replay(v: Vector): Vector['want'] {
     ...(v.chapter <= 4 && { mission: { human, keep: goals[human]! } }),
     action: v.chapter >= 7 && v.freeMode === 0,
   };
-  const attackers = castles.map((_, i): Attacker => {
-    const weapons: AimingWeapon[] = [];
-    const list = golden.castles[v.castles[i]!]!.weapons;
-    for (const [slot, type] of list) {
-      const [target, lastTarget] = i === p && v.aims ? v.aims[slot]! : [NO_TARGET, NO_TARGET];
-      weapons[slot] = { type, target, lastTarget };
-    }
-    return { targets: i === p ? memory(v.list, v.cursor) : memory([], 0xff), weapons, weaponOrder: list.map(([slot]) => slot) };
-  });
   const me = castles[p]!;
-  const { targets, weapons, weaponOrder } = attackers[p]!;
+  const { targets, weapons, weaponOrder } = me;
   switch (op) {
     case 'choose':
       chooseOpponent(w, p, rules, castles.map((_, i) => ({ strength: samples[i]!, team: teams[i]!, defeated: defeated[i] !== 0 })));
@@ -139,10 +139,10 @@ function replay(v: Vector): Vector['want'] {
         economy: next.pots[3],
       };
     }
-    case 'walk': walkTargets(w, p, attackers, rules); break;
-    case 'rate': rateTarget(w, p, q, v.cell, attackers, rules); break;
-    case 'gone': forgetTarget(attackers.map((a) => a.targets), q, v.cell, castles[q]!.castle.cellOrder[0]!); break;
-    case 'assign': assignTargets(w, p, attackers, rules); break;
+    case 'walk': walkTargets(w, p, rules); break;
+    case 'rate': rateTarget(w, p, q, v.cell, rules); break;
+    case 'gone': forgetTarget(castles.map((c) => c.targets), q, v.cell, castles[q]!.castle.cellOrder[0]!); break;
+    case 'assign': assignTargets(w, p, rules); break;
   }
   return {
     list: rows(targets),

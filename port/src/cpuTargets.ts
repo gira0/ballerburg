@@ -50,12 +50,13 @@ export interface AimingWeapon {
   lastTarget: TargetRef;
 }
 
-/** A computer castle with its weapons in list order, newest first. */
-export interface Attacker {
+export interface TargetCastle extends CpuCastle {
   readonly targets: TargetMemory;
   readonly weapons: readonly (AimingWeapon | undefined)[];
+  /** Slots in list order, newest first. */
   readonly weaponOrder: readonly number[];
 }
+export interface TargetWorld extends CpuWorld { readonly castles: readonly TargetCastle[] }
 
 /** Rules of the level record for one computer castle (0x2399880). */
 export interface TargetRules {
@@ -72,7 +73,7 @@ export interface TargetRules {
 }
 
 const cdiv = (a: number, b: number): number => Math.trunc(a / b);
-const seconds = (w: CpuWorld): number => w.tick >> 4;
+const seconds = (w: TargetWorld): number => w.tick >> 4;
 const DEFAULT_CHOOSE_SECONDS = 14400;
 const FIRST_CHOICE_SECONDS = 4;
 /** From this level on a castle stays with its opponent for a while. */
@@ -82,7 +83,7 @@ const STEADY_LEVEL = 6;
 export interface Rival { strength: number; team: number; defeated: boolean }
 
 /** The strongest castle it may attack; of equals the last. Also updates `enemies` (0x41f780). */
-export function chooseOpponent(w: CpuWorld, p: number, rules: TargetRules, rivals: readonly Rival[]): void {
+export function chooseOpponent(w: TargetWorld, p: number, rules: TargetRules, rivals: readonly Rival[]): void {
   const me = w.castles[p]!;
   me.enemies = rules.enemies;
   for (const [q, rival] of rivals.entries()) if (rival.defeated) me.enemies &= 0xf - (1 << q);
@@ -155,7 +156,7 @@ const NEIGHBOUR_RINGS = 4;
  * Worth of the buildings around a cell, or undefined when fortifications shelter all of its tiles. Rows are looked at
  * until one is open, and the neighbours count again for every tile, so a sheltered row adds to the score.
  */
-function surroundings(target: CpuCastle, cell: CastleCell, front: number, kind: number, sign: number): number | undefined {
+function surroundings(target: TargetCastle, cell: CastleCell, front: number, kind: number, sign: number): number | undefined {
   const { castle } = target;
   const own = castle.cellGrid[cell.b * GRID_COLS + cell.c];
   const size = FOOTPRINT[cell.type]!;
@@ -186,9 +187,9 @@ function surroundings(target: CpuCastle, cell: CastleCell, front: number, kind: 
 const percent = (cell: CastleCell): number => cdiv(cell.durability * 100, FULL_DURABILITY[cell.type]!);
 
 /** Price of all weapons of `target`. The game follows the attacker's list from the target's newest weapon on. */
-function weaponValue(target: CpuCastle, targetOrder: readonly number[], ownOrder: readonly number[]): number {
+function weaponValue(target: TargetCastle, ownOrder: readonly number[]): number {
   let sum = 0;
-  for (let slot = targetOrder[0]; slot !== undefined;) {
+  for (let slot = target.weaponOrder[0]; slot !== undefined;) {
     // An empty slot reads as type 0.
     sum += ITEM_COST[target.castle.weapons[slot]?.type ?? 0]!;
     const at = ownOrder.indexOf(slot);
@@ -203,7 +204,7 @@ const MASON_REPAIRING = 3;
 const MAUERAUSBAU_ID = 0x5e;
 
 /** Extra worth of some buildings by the state of their castle. */
-function special(w: CpuWorld, target: CpuCastle, cell: CastleCell, score: number, rules: TargetRules): number {
+function special(w: TargetWorld, target: TargetCastle, cell: CastleCell, score: number, rules: TargetRules): number {
   const { castle } = target;
   switch (cell.type) {
     case T.FARM: return score + 3 * Math.max(0, countType(castle, T.FARM, true) - 2);
@@ -225,9 +226,7 @@ function special(w: CpuWorld, target: CpuCastle, cell: CastleCell, score: number
 }
 
 /** Scores cell `index` of castle `q` for castle `p` and enters it in the list (0x4204e0). */
-export function rateTarget(
-  w: CpuWorld, p: number, q: number, index: number, attackers: readonly Attacker[], rules: TargetRules,
-): void {
+export function rateTarget(w: TargetWorld, p: number, q: number, index: number, rules: TargetRules): void {
   const me = w.castles[p]!, target = w.castles[q]!;
   const cell = target.castle.cells[index]!;
   const { type } = cell;
@@ -254,20 +253,19 @@ export function rateTarget(
     const palace = me.castle.cells[me.palaceCell];
     const palaceLoss = 100 - (palace === undefined ? 0 : percent(palace));
     score += TARGET_WEIGHT[weapon.type]![kind]! * cdiv(palaceLoss + 100, 100);
-    score += cdiv(weaponValue(target, attackers[q]!.weaponOrder, attackers[p]!.weaponOrder), 10 * WEAPON_VALUE_DIVISOR[kind]!);
+    score += cdiv(weaponValue(target, me.weaponOrder), 10 * WEAPON_VALUE_DIVISOR[kind]!);
   }
-  enter(attackers[p]!.targets.list, q, index, Math.min(250, Math.max(0, score * sign)));
+  enter(me.targets.list, q, index, Math.min(250, Math.max(0, score * sign)));
 }
 
 const FIRST_TICK = 10;
 
 /** One step of the walk over the opponent's cells, every tick (0x41f9d0). */
-export function walkTargets(w: CpuWorld, p: number, attackers: readonly Attacker[], rules: TargetRules): void {
-  const { opponent } = w.castles[p]!;
+export function walkTargets(w: TargetWorld, p: number, rules: TargetRules): void {
+  const { opponent, targets } = w.castles[p]!;
   if (w.tick < FIRST_TICK || opponent === p) return;
-  const { targets } = attackers[p]!;
   const { cellOrder } = w.castles[opponent]!.castle;
-  const rate = (cell: number): void => rateTarget(w, p, opponent, cell, attackers, rules);
+  const rate = (cell: number): void => rateTarget(w, p, opponent, cell, rules);
   if (targets.cursor === 0xff) {
     for (const cell of [...cellOrder]) rate(cell);
     targets.cursor = cellOrder[0] ?? 0xff;
@@ -289,7 +287,7 @@ function lastPlace(list: readonly TargetEntry[], weapon: AimingWeapon): number {
 }
 
 /** The first target that can take one more weapon of this type, or -1 (0x4227a0). */
-function openPlace(w: CpuWorld, list: readonly TargetEntry[], kind: number, type: number): number {
+function openPlace(w: TargetWorld, list: readonly TargetEntry[], kind: number, type: number): number {
   const most = WEAPONS_PER_TARGET[kind]!;
   const step = cdiv((most - 1) << 16, LIST_LENGTH - 1);
   const burns = FIRE_WEAPONS.includes(type);
@@ -308,9 +306,8 @@ const ZEPPELIN = 0x34;
  * Gives every weapon its target, type by type. A weapon stays with the target of its last shot unless a better one is
  * open, because a new target means aiming from the start. Ballistas only shoot at zeppelins.
  */
-export function assignTargets(w: CpuWorld, p: number, attackers: readonly Attacker[], rules: TargetRules): void {
-  const { targets: { list }, weapons, weaponOrder } = attackers[p]!;
-  const kind = w.castles[p]!.personality;
+export function assignTargets(w: TargetWorld, p: number, rules: TargetRules): void {
+  const { targets: { list }, weapons, weaponOrder, personality: kind } = w.castles[p]!;
   for (const entry of list) entry.count = 0;
   const take = (weapon: AimingWeapon, place: number): void => {
     list[place]!.count += 1;
@@ -336,7 +333,7 @@ export function assignTargets(w: CpuWorld, p: number, attackers: readonly Attack
     const weapon = weapons[slot]!;
     if (!BALLISTAS.includes(weapon.type)) continue;
     weapon.target = NO_TARGET;
-    for (const [q, other] of attackers.entries()) {
+    for (const [q, other] of w.castles.entries()) {
       if (((rules.attack >> q) & 1) === 0) continue;
       for (const s of other.weaponOrder) if (other.weapons[s]!.type === ZEPPELIN) weapon.target = (q << 14) | s;
     }

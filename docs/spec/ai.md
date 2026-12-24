@@ -9,8 +9,9 @@
 - The planner picks an order of the steps weapon (0x41a300), wall (0x41c6a0), economy building (0x41aff0) and research (0x418e80).
 - Every 16 ticks a computer castle with at least three Bauernhäuser aims all loaded weapons anew, each with a new random error, and
   fires those that already point there (0x41553d, [P8.3p](../../notes/P8.3p-real-time-match-core.md)).
-- Target choice scores the opponent's cells on a 24 x 32 grid and uses the game's own random generator
-  ([P4.7](../../notes/P4.7-ai-turn-aim.md)).
+- Target choice: the castle rates one cell of its opponent per tick (0 to 250) and keeps the best twelve. When it plans, it gives every weapon one
+  of them, by weapon type and by how many weapons shoot there already. The port equals the original on 940 emulated decisions, the
+  income split included ([P8.3qa](../../notes/P8.3qa-cpu-in-match.md)).
 - After each impact a CPU castle corrects its aim: a quarter of the heading error and 1/32 of the range error,
   clamped to +-127 ([P4.7c](../../notes/P4.7c-cpu-level-and-aim.md)).
 - A per-player grid of 2-bit cells remembers where walls (1) and towers (2) stood. It is never cleared by design and overlaps
@@ -28,7 +29,8 @@ All rules here are ported (`port/src/cpuPlanner.ts`) and equal the original func
   stands only where no wall is within 5 tiles in a straight line.
 - Economy: a wish list per personality, at the best covered place. Low levels choose a random place more often (40 percent at level 1, 0 at level 9).
 - Upkeep: one repair per call by score, tax rate and alarm level (0x419af0, 0x418130).
-- The port decides but does not act yet: the match does not carry out these orders (P8.3qa) and the target choice is open (P8.3qb).
+- In a match the port carries out all these orders except spells (`port/src/sim/cpu.ts`,
+  [P8.3qa](../../notes/P8.3qa-cpu-in-match.md)). It takes the gold with the order, the game one tick later.
 
 ## Aim (P8.3md)
 - FUN_00422960 sets power and heading right before a weapon fires. First shot: power from the distance and a range table per weapon
@@ -40,7 +42,9 @@ All rules here are ported (`port/src/cpuPlanner.ts`) and equal the original func
 
 ## Port
 - `port/src/computerOpponent.ts` plays one CPU castle with this rule (`port/src/cpuAim.ts`, identical to the original on all test vectors).
-  In a match `port/src/sim/sim.ts` aims and fires every weapon of the castle at the game's pace; the target is the Palast, in Action a weapon.
+  In a match `port/src/sim/cpu.ts` runs the castle at the game's pace: targets, orders, repair, income and shots. In Action it only shoots.
+- `port/scripts/castle-match-check.mjs` plays all 28 levels: the computer buys, builds, repairs and researches on each, and two runs give the same
+  hashes. There is no zeppelin, and no wind, night or fog in the aim yet (P8.3qc, P8.3qd).
 - Checked from castle to castle on all 28 level maps: the heading change is in the game's band for nearly all pairs, power depends on the castle
   distance ([P8.3mb](../../notes/P8.3mb-castle-cell-band.md)), the landing shift is **below the band** on most pairs (P8.3mf).
 - Power limit, start height, gravity and elevation follow the game; the port's power equals the game's within 1 unit on all 16
