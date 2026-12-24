@@ -89,17 +89,17 @@ def main(argv):
         out = args[0]
     files = sorted(glob.glob(os.path.join(out, 'entries', '*.6do.bin')))
     if selfcheck:
-        assert len(files) == 132, 'expected 132 .6do payloads, got %d' % len(files)
+        assert len(files) == 133, 'expected 133 .6do payloads, got %d' % len(files)
     res = check(files)
     for k in sorted(res):
         print('%-22s %d' % (k, res[k]))
     if selfcheck:
-        assert res['files'] == 132, res
-        assert res['not_chunk_format'] == 3, res
-        assert res['header_first'] == 129, res
-        assert res['last_is_0x8000000a'] == 129, res
-        assert res['has_0x80000002'] == 129 and res['pos_after_header'] == 129, res
-        assert res['guard_passes'] == 129 and res['guard_drops'] == 0, res
+        assert res['files'] == 133, res
+        assert res['not_chunk_format'] == 0, res
+        assert res['header_first'] == 133, res
+        assert res['last_is_0x8000000a'] == 133, res
+        assert res['has_0x80000002'] == 133 and res['pos_after_header'] == 133, res
+        assert res['guard_passes'] == 133 and res['guard_drops'] == 0, res
         print('selfcheck ok')
     return 0
 

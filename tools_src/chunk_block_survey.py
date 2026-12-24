@@ -91,11 +91,11 @@ def selfcheck(out_dir):
     items = oml.load(out_dir)
     s = survey(items)
     print({k: v for k, v in s.items()})
-    assert s['files'] == 131, s['files']
-    assert s['pos_present'] == 131 and s['pos_mult12'] == 131          # every .6do has 0x80000002, sizes multiple of 12
+    assert s['files'] == 133, s['files']
+    assert s['pos_present'] == 133 and s['pos_mult12'] == 133          # every .6do has 0x80000002, sizes multiple of 12
     assert s['pos_vertices'] == sum(k // 12 * v for k, v in s['pos_sizes'].items())
     assert s['idx_nonempty'] == 7, s['idx_nonempty']                    # 0x80000003 is non-empty in 7 files only
-    assert s['pos_sizes'].get(1536) == 102 and s['pos_sizes'].get(3072) == 19, s['pos_sizes']
+    assert s['pos_sizes'].get(1536) == 104 and s['pos_sizes'].get(3072) == 19, s['pos_sizes']
     # Failed hypothesis (recorded): no 12-byte stride or nearby layout gives unit-length normals in blitz.6do.
     assert s['unit_best'][0] < 0.05, s['unit_best']
     print('selfcheck ok')
