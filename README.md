@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**468 / 527 tasks done (88%)** `███████████████████████████░░░`
+**470 / 527 tasks done (89%)** `███████████████████████████░░░`
 
 **Game functions with an explained role: 881 of 1391 (63.3%)** `███████████████████░░░░░░░░░░░`
 
@@ -17,7 +17,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 | P1 Static inventory | `███████████████████░` | 77/82 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `███████████████████░` | 61/63 |
 | P3 Program structure | `███████████████████░` | 28/29 |
-| P4 Game logic | `██████████████████░░` | 120/135 |
+| P4 Game logic | `██████████████████░░` | 122/135 |
 | P5 UI & content | `████████████████████` | 27/27 |
 | P6 Networking & side programs | `████████████████░░░░` | 18/22 |
 | P7 Dynamic verification | `████████████████████` | 11/11 |
@@ -325,7 +325,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P4.16` Units and workers: the top-bar 30 (30) counter and what it counts
 - 🟥 `P4.16a` Top-bar population counter: name DAT_02378c8a weights and the 30 (30) row label
 - ✅ `P4.16b` Find the run-time fill of the population weight table DAT_02378c8a
-- ⬜ `P4.16c` Population weights DAT_02378c8a: capture values with one object per type
+- ✅ `P4.16c` Population weights DAT_02378c8a: capture values with one object per type
 - ✅ `P4.17` Magic: spell ids 0x6e..0x7d (9 normal, 4 queen, not 18), cost, effect code and targets
 - ✅ `P4.17a` Spell effects open: Regen 0x70, queen spells 0x7a and 0x7d, sound links
 - ✅ `P4.17b` Find readers: spell 0x70 Regen state and sound 0x32, spell 0x7a shield state
@@ -348,7 +348,7 @@ Counting any cited line with 3 or more words: 1365 of 1391 (98.1%). Measured 202
 - ✅ `P4.20a` Decode AI build step FUN_0041c6a0 and the candidate order in FUN_0041aaa0
 - ✅ `P4.20b` Name the build-step window score and the AI counters 0x14..0x16 (FUN_0041c6a0, FUN_0041aaa0)
 - ✅ `P4.20c` Check build placement threshold (-2) and grid penalty at runtime
-- ⬜ `P4.20d` Runtime check of the CPU alarm level 0x237f49a and the doubled blast damage to the palace (local capture)
+- ✅ `P4.20d` Runtime check of the CPU alarm level 0x237f49a and the doubled blast damage to the palace (local capture)
 - ✅ `P4.21` Spielerverwaltung: create, select and delete player profiles and which record fields they set
 - ✅ `P4.21b` Spielerverwaltung: find the Spieler.dat save path and the delete-confirm trigger (screen 0x20)
 - ✅ `P4.21c` Spielerverwaltung: find the button code and screen that select table group 9 (state 0x20 delete trigger)

@@ -63,7 +63,8 @@ All rules here are ported (`port/src/cpuPlanner.ts`) and equal the original func
   in `tools_src/golden/ai_stats.json` ([P7.3b](../../notes/P7.3b-terrain-seeds-ai-stats.md)).
 
 ## Unverified or open
-- The planner's period is ported from the disassembly only.
+- The planner's period is ported from the disassembly only. The alarm level and the doubled blast damage were seen in play
+  ([P4.20d](../../notes/P4.20d-alarm-level-runtime.md)).
 - The time gate (side byte times 60 against tick >> 4) has no unit confirmed at runtime.
 - The source of the steep shots in the statistics. The large landing shift of the game comes from target cell changes between salvos
   ([P8.3mf](../../notes/P8.3mf-cpu-target-changes.md)); with the same target it is 240 to 370 units at levels 5 and 10.
