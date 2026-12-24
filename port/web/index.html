@@ -211,7 +211,7 @@ free play here.</p>
 <p>3D picture: click or tap one of your weapons, then a target, then Fire. The white line shows the way of the shot. Click or tap
 one of your buildings to repair it or tear it down; damaged ones have a yellow or red ground. To buy, choose a piece and press
 Choose place: green ground is free. With the mouse a click builds; on a touch screen tap the place, then Build here.
-Drag to turn the view, use the right button or two fingers to move it, the wheel or two fingers to zoom. A click on the small
+Drag to turn the view, Shift and drag or two fingers to move it, the wheel or two fingers to zoom. A right click goes back. A click on the small
 map goes there.</p>
 <p>A zeppelin has to be researched first. It takes no place: it hovers over your palace. Choose it, load a bomb with Fire, then click where it should fly or
 turn it with &larr; &rarr;; &uarr; or Fly starts it and &darr; or Stop halts it. Fire drops the bomb, and the zeppelin comes home
@@ -222,10 +222,16 @@ research, the left edge your weapons, and the two maps choose a building of your
 button switches back to the plain panel.</p>
 <p>Magic: with a Magierturm your magician can learn new spells and cast those it knows. The game draws which spell it learns.
 Research: a Universalgenie makes weapons and walls better, one research at a time. Cancelling gives half the price back.</p>
-<p>Keys: <span data-keyname="left">&larr;</span> <span data-keyname="right">&rarr;</span> heading,
-<span data-keyname="up">&uarr;</span> <span data-keyname="down">&darr;</span> elevation,
-<code data-keyname="weaker">[</code> <code data-keyname="stronger">]</code> power, <span data-keyname="fire">Space</span> or Enter fires.
-The Options button below changes them, the volumes and the picture detail.
+<p>Keys, as in the original: <span data-keyname="left">&larr;</span> <span data-keyname="right">&rarr;</span> direction,
+<span data-keyname="up">&uarr;</span> <span data-keyname="down">&darr;</span> powder (angle of the two mortars), Ctrl or Shift for
+larger steps, <span data-keyname="fire">Space</span> fires. In the castle view of the battle screen the arrows turn the view.
+<span data-keyname="castleView">F1</span> my castle, <span data-keyname="weaponView">F2</span> weapons,
+<span data-keyname="buildMenu">F3</span>/<span data-keyname="weaponMenu">F4</span> build,
+<span data-keyname="impact">End</span> (held) shows the last hit, <span data-keyname="autoRepair">F5</span> automatic repair, <span data-keyname="research">F6</span> research, <span data-keyname="magic">F7</span> magic,
+<span data-keyname="support">F9</span> send gold, <span data-keyname="options">F10</span> options,
+1 to 8 a weapon, <span data-keyname="repair">R</span> repairs, <span data-keyname="pause">P</span> pauses. The number pad
+doubles these, its + and &minus; set the tax. The Options button below changes keys, volumes and picture detail. A browser
+keeps Ctrl with page keys and digits for its own tabs: use Shift there.
 Without the 3D picture, move the mouse over the map to aim and click to fire, or drag a finger on the map to aim, hold the
 buttons to adjust, then tap Fire.</p>
 <div id="touch">
@@ -252,8 +258,9 @@ buttons to adjust, then tap Fire.</p>
   import { PALACE_TYPE } from '../src/match.js';
   import { isBall, weaponCentre } from '../src/sim/state.js';
   import { TICK_SECONDS } from '../src/sounds.js';
-  import { AIM_STEPS, HoldRepeat, clickFires, stepAim } from '../src/touch.js';
-  import { actionFor, keyName, settings } from '../src/settings.js';
+  import { HoldRepeat, clickFires, stepAim } from '../src/touch.js';
+  import { keyName, settings } from '../src/settings.js';
+  import { goBack, handleKey, handleKeyUp } from '../src/ui/originalKeys.js';
   import { mountOptionsButton } from '../src/ui/optionsPanel.js';
   import {
     CPU, HUMAN, MATCH_START, aimAt, buy, castleOf, cellsOf, currentAim, fireWeapon, freshEvents, isOver, newGame, pieceName, preview,
@@ -285,7 +292,7 @@ buttons to adjust, then tap Fire.</p>
   import { loadProfiles } from '../src/campaign/profiles.js';
   import { MIN_SCALE, hudScale } from '../src/ui/hudLayout.js';
   import { themeOf } from '../src/render/levelScene.js';
-  import { giveGold } from '../src/play.js';
+  import { giveGold, setTax } from '../src/play.js';
 
   const status = document.getElementById('status');
   const readout = document.getElementById('readout');
@@ -667,6 +674,7 @@ buttons to adjust, then tap Fire.</p>
   }
 
   function startMatch() {
+    paused = false;
     if (!ready()) return;
     const number = levelNumber(levelSelect.value);
     const anchors = castleDoc && number !== undefined ? anchorsForLevel(castleDoc, number) : undefined;
@@ -732,7 +740,7 @@ buttons to adjust, then tap Fire.</p>
     const due = Math.floor((performance.now() - clock) / step);
     clock += due * step;
     // The match waits while the options are over it.
-    if (due > 0 && !tutorial.paused && !options.open) run(due);
+    if (due > 0 && !tutorial.paused && !options.open && !(paused && running())) run(due);
   }, 30);
 
   function fireMatch() {
@@ -900,6 +908,7 @@ buttons to adjust, then tap Fire.</p>
   mountGestures($('battle'), {
     views: () => stage?.views,
     tap: tapBattle,
+    back: () => goBack(keyPage),
     hover(at) {
       if (stage?.controls?.placing) stage.controls.point(at && stage.pickAt(...at)?.at);
     },
@@ -954,11 +963,6 @@ buttons to adjust, then tap Fire.</p>
     askTear(false);
   });
 
-  const CAMERA_MOVES = {
-    turnLeft: (c) => c.turn(-0.1, 0), turnRight: (c) => c.turn(0.1, 0), forward: (c) => c.pan(0, 0.05), back: (c) => c.pan(0, -0.05),
-    moveLeft: (c) => c.pan(-0.05, 0), moveRight: (c) => c.pan(0.05, 0), zoomIn: (c) => c.zoom(0.9), zoomOut: (c) => c.zoom(1.1),
-  };
-
   let live = true; // the headless check draws its own frames
   function frame() {
     if (live && three()) stage.draw(Math.min(1, (performance.now() - clock) / (TICK_SECONDS * 1000)));
@@ -993,24 +997,94 @@ buttons to adjust, then tap Fire.</p>
     if (event.detail > 0 && event.target.closest('button')) (three() ? $('battle') : canvas).focus({ preventScroll: true });
   });
 
-  window.addEventListener('keydown', (event) => {
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
-    const action = actionFor(settings.current.keys, event.key); // the keys of the options (P8.5i)
-    if (three()) {
-      const move = CAMERA_MOVES[action], mover = stage.views ?? stage.camera;
-      if (event.key === 'Escape') stopPlacing();
-      else if (action === 'turnPiece') stage.controls?.turnPlacing();
-      else if (move && mover && !event.target.closest('select, input')) move(mover);
-    }
-    if (action === 'fire') {
-      if (event.target.closest('.panel button, select, input')) return; // the keyboard works the panel
-      event.preventDefault();
-      fire();
-      return;
-    }
-    if (!AIM_STEPS[action]) return;
+  // ---- the original's keys and right mouse button (P8.5m) ----
+
+  let paused = false;
+  const running = () => game !== null && !isOver(game);
+  const chosenWeapon = () => game?.match.sim.castles[HUMAN].weapons[slot()];
+  /** The battle screen, when it is shown. */
+  const shownHud = () => (hud && !hud.root.hidden ? hud : undefined);
+  const keyPage = {
+    playing: running,
+    camera: () => (three() ? stage?.views ?? stage?.camera : undefined),
+    placing: () => stage?.controls?.placing !== undefined,
+    stopPlacing,
+    turnPiece: () => stage?.controls?.turnPlacing(),
+    screen: () => shownHud()?.screen,
+    panel: (id) => shownHud()?.press(id) ?? false,
+    close() {
+      if (shownHud()?.closeWindow()) return true;
+      if (!$('autoRepair').hidden) {
+        $('autoRepairBtn').click();
+        return true;
+      }
+      if (!$('magic').hidden || !$('research').hidden) {
+        menus.close();
+        return true;
+      }
+      if (!stage?.controls?.selection() || shownHud()?.screen === 'weapon') return false;
+      stage.controls.deselect();
+      draw();
+      return true;
+    },
+    list: () => game?.match.sim.castles[HUMAN].weaponOrder.filter((at) => game.match.sim.castles[HUMAN].weapons[at]) ?? [],
+    slot,
+    choose(at) {
+      weaponSelect.value = String(at);
+      chooseWeapon();
+      if (shownHud()) shownHud().show('weapon');
+      else {
+        stage?.views?.weapon(at);
+        draw();
+      }
+      tutorial.did('weapon');
+    },
+    aim: () => aim,
+    setAim,
+    weapon() {
+      if (zeppelin()) return undefined;
+      return { type: chosenWeapon()?.type ?? 0, mode: game?.match.sim.castles[HUMAN].start.type ?? 0 };
+    },
+    steer,
+    fire,
+    undoAim() {
+      const now = running() && currentAim(game, slot());
+      if (now) setAim(now);
+    },
+    showImpact: (on) => stage?.showHit(slot(), on),
+    repair() {
+      if (stage?.controls?.selection()?.repair !== undefined) answer(stage.controls.repair(), 'Repair ordered.');
+    },
+    tax(by) {
+      const tax = Math.min(80, Math.max(0, castleOf(game, HUMAN).tax + by));
+      answer(setTax(game, tax), `Tax ${tax}%.`);
+    },
+    click(id) {
+      if (!$(id).hidden) $(id).click();
+    },
+    reveal(id) {
+      const part = $(id);
+      if (part.closest('[hidden]') || part.disabled) return;
+      part.scrollIntoView({ block: 'nearest' });
+      part.focus({ preventScroll: true });
+    },
+    lookAtCastle: () => stage?.lookAtCastle(HUMAN),
+    pause(on) {
+      if (on !== undefined) {
+        paused = on;
+        status.textContent = on ? `Paused. ${keyName(settings.current.keys.pause)} or Escape goes on.` : 'The match goes on.';
+      }
+      return paused;
+    },
+  };
+  window.addEventListener('keydown', (event) => handleKey(event, keyPage));
+  window.addEventListener('keyup', (event) => handleKeyUp(event, keyPage));
+  // Right click outside the 3D picture (the battle screen, the flat map) goes back too.
+  $('view').addEventListener('contextmenu', (event) => event.preventDefault());
+  $('stage').addEventListener('contextmenu', (event) => {
+    if (!running() || event.target === $('battle')) return;
     event.preventDefault();
-    adjust(action);
+    goBack(keyPage);
   });
 
   folderInput.addEventListener('change', async () => {
