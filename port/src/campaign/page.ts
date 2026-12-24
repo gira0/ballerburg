@@ -28,6 +28,7 @@ export interface LevelPage {
 
 export function choiceName(c: Choice): string {
   if (c.kind === 'mission') return `${CAMPAIGNS[c.mission.chapter - 1]}, mission ${c.mission.level}`;
+  if (c.kind === 'tutorial') return `Tutorial ${c.tutorial}`;
   return `${FREE_CHAPTER_LEVELS[c.mode].name} against ${c.enemies} (level ${c.cpuLevel})`;
 }
 
@@ -117,7 +118,9 @@ export function mountLevel(panel: HTMLElement, search: string, store: KeyValue, 
         return i < 0 ? `side ${slot + 1}` : sideName(game, i);
       };
       const { win, lose } = rec && sim.inputs.rules.action ? ACTION_GOALS : rec ? describeGoals(rec, side) : { win: [], lose: [] };
-      goals.replaceChildren(
+      // A tutorial has steps in place of goals (tutorialPage.ts).
+      if (choice?.kind === 'tutorial') goals.replaceChildren();
+      else goals.replaceChildren(
         ...list(sim.inputs.rules.goals && sim.inputs.rules.goals.records.length > 1 ? `To win stage ${sim.stage + 1}` : 'To win',
           rec && win.length === 0 ? ['Be the only side with a palace.'] : win),
         ...list('You lose if', lose),

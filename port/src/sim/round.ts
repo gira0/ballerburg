@@ -2,7 +2,7 @@
 // 0x4174b0 ends the round or goes on to the level's next stage. A match without a level record ends when one side is left.
 
 import { judgeAction } from '../campaign/freePlay.js';
-import { FREE_CHAPTER, judge, type Verdict } from '../campaign/goals.js';
+import { FREE_CHAPTER, TUTORIAL_CHAPTER, judge, type Verdict } from '../campaign/goals.js';
 import { FIRST_BUILDING, BUILDING_BITS } from '../campaign/levelRecord.js';
 import { TICK_SHIFT } from '../turns.js';
 import { applyLevel, levelNow } from './economy.js';
@@ -95,6 +95,8 @@ export function checkRound(sim: Sim): void {
   if (sim.over) return;
   for (const [i, castle] of sim.castles.entries()) if (stands(sim, castle)) stampTime(sim, i);
   if (sim.inputs.rules.goals) {
+    // Nobody wins or loses a tutorial: its steps lead to the end (0x415006 skips the check).
+    if (sim.inputs.rules.goals.chapter === TUTORIAL_CHAPTER) return;
     const { outcome } = judgeLevel(sim);
     if (outcome === 'won') teamWins(sim, sim.castles[humanOf(sim)]!.team);
     else if (outcome === 'lost') humanLoses(sim);
