@@ -37,6 +37,12 @@ const server = http.createServer((req, res) => {
   await page.setInputFiles('#videos', videos);
   const intro = await playing();
   assert.deepEqual(intro, { width: 640, height: 360, seconds: 171 });
+  // The volumes of the options do not act on a film (P8.5ib).
+  assert.equal(await page.evaluate(async () => {
+    const { settings } = await import('../src/settings.js');
+    settings.update({ effects: 0, music: 0, speech: 0 });
+    return document.querySelector('#videoBox video').volume;
+  }), 1);
   await page.keyboard.press('Escape');
   await gone();
   await page.reload(); // the kept files are handed back; the intro must not come again
