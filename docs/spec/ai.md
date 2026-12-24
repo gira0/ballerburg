@@ -9,6 +9,8 @@
 - The planner picks an order of the steps weapon (0x41a300), wall (0x41c6a0), economy building (0x41aff0) and research (0x418e80).
 - Every 16 ticks a computer castle with at least three Bauernhäuser aims all loaded weapons anew, each with a new random error, and
   fires those that already point there (0x41553d, [P8.3p](../../notes/P8.3p-real-time-match-core.md)).
+- It neither fires nor uses magic in the level's minutes of peace (record byte +0x104), until anybody fires or a spell starts. Every side,
+  people included, also has a time before its first shot (+0x100, in 10 s; [P8.3pi](../../notes/P8.3pi-level-wind-spells-truce.md)).
 - Target choice: the castle rates one cell of its opponent per tick (0 to 250) and keeps the best twelve. When it plans, it gives every weapon one
   of them, by weapon type and by how many weapons shoot there already. The port equals the original on 940 emulated decisions, the
   income split included ([P8.3qa](../../notes/P8.3qa-cpu-in-match.md)).

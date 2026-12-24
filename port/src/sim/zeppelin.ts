@@ -20,6 +20,7 @@ import type { Refusal } from './orders.js';
 import { TYPE_PALACE, TYPE_POWDER_MILL, count, isComputer, type Sim, type SimCastle, type SimWeapon } from './state.js';
 import { FIRST_WEAPON, SHOT_COST, of } from './tables.js';
 import { countShot } from './tally.js';
+import { attackDelayed } from './truce.js';
 
 export const TYPE_ZEPPELIN = 0x34;
 /** The bomb's hit type 0x17 as a weapon id, like the balls of a rocket (balls.ts). */
@@ -147,13 +148,16 @@ export function bombCost(castle: SimCastle): number {
 }
 
 /** What keeps a zeppelin from taking a bomb on board now, or from dropping it. */
-export function flightRefusal(castle: SimCastle, f: Flight): Refusal | undefined {
+export function flightRefusal(sim: Sim, owner: number, f: Flight): Refusal | undefined {
+  const castle = sim.castles[owner]!;
   const computer = isComputer(castle);
   if (f.busy && computer) return 'flying';
   if (!f.loaded && !f.returning) {
     if (bombCost(castle) > castle.wealth.gold) return 'gold';
+    if (attackDelayed(sim, owner)) return 'too early';
     return f.busy || f.moving ? 'flying' : undefined;
   }
+  if (attackDelayed(sim, owner)) return 'too early';
   if (!computer) return undefined;
   const dx = f.pos[0] - f.goal[0], dz = f.pos[2] - f.goal[1];
   return isqrt((dx * dx + dz * dz) >>> 0) > DROP_DISTANCE ? 'flying' : undefined;

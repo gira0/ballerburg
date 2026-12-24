@@ -2,7 +2,8 @@
 
 What the game draws in a battle, and how the port draws it (`port/src/render/`, page `port/web/view3d.html`).
 Evidence, addresses and commands: [P8.4f](../../notes/P8.4f-battle-view-3d.md) (terrain, sky, models) and
-[P8.4fb](../../notes/P8.4fb-scenery-shadows-damage-motion.md) (trees, shadows, windows, damage, motion).
+[P8.4fb](../../notes/P8.4fb-scenery-shadows-damage-motion.md) (trees, shadows, windows, damage, motion) and
+[P8.4fg](../../notes/P8.4fg-shots-impacts-particles.md) (shots, impacts, smoke, craters, stars).
 
 ## Verified
 - Units: 20 per terrain cell (world units / 51.2), x right, y **down**, z forward. Clockwise triangles are visible.
@@ -35,6 +36,13 @@ Evidence, addresses and commands: [P8.4f](../../notes/P8.4f-battle-view-3d.md) (
 - Motion: flags and windmill turn with the wind, sails at 0.5 + 0.8 x strength radians per second, the clouds at 0.006,
   0.004 and 0.002. Weapons turn with the aim. Throwing arms swing in 3 ticks, wait, and are wound back in the last 49 of
   the reload; guns flash for 3 ticks. Only ballistas show the elevation.
+- Brightness: the top byte of the texture flags is the blend mode. Ground and trees (4) are doubled; smoke and craters (alpha)
+  and fire, explosions and stars (3, light is added) are not.
+- Shots fly as models with a trail by type. An impact plays recorded particles (`Particles\NNNN\NNNN.pda`), chosen by shot type
+  and surface (ground, castle, water, lava); large ones add a flash.
+- Craters lie on the ground triangles for 960 ticks and fade over 255 more.
+- Smoke rises from buildings below half durability, damaged weapons, muzzles and fire pots; dust from building sites.
+- Night sky: 1023 stars that fade with the hour, and the moon.
 
 ## Port
 - `GameFiles` finds the three inputs in the folders the user picks. `loadLevel`, `levelCastles` and `loadCastles` give
@@ -43,6 +51,8 @@ Evidence, addresses and commands: [P8.4f](../../notes/P8.4f-battle-view-3d.md) (
 - State of a castle entry (`CastleItem`): `durability`, `unbuilt`, `destroyed`, `aim`, `elevation`, `sinceShot`, `flight`.
   `castleGroup` turns it into models, 1 to 4 ms for a whole level, so it can run for every picture.
 - `advance` (`motion.ts`) moves flags, sails and clouds on; `burnTrees` (`scenery.ts`) gives the trees after a hit.
+- `MatchEffects` turns match events and ticks into particles, flashes and craters; `EffectLayer` draws them. It has random
+  numbers of its own and never changes the match.
 - Checks: `port/scripts/render-texture-check.mjs` (texture ids) and `port/scripts/view3d-check.cjs` (28 levels drawn).
 
 ## Open
@@ -51,4 +61,5 @@ Evidence, addresses and commands: [P8.4f](../../notes/P8.4f-battle-view-3d.md) (
   backdrop, and that the picture is not mirrored left to right.
 - Also unverified there: that trees tilt with the camera, the turning sense of aim and wind, the pace of the flags (the
   game counts drawn frames), and the blending of lit windows. The shadow's darkness by viewing angle is not ported.
-- Not drawn yet: smoke, dust, fire pots, craters and stars (P8.4fl). In a match, shots and impacts are plain marks (P8.4fg), and flags, clouds, trees and ruins do not change (P8.4fm).
+- In a match, flags, clouds, trees, ruins and the hour do not change yet, so no stars there (P8.4fm). Clouds of spells over a
+  castle are not drawn (P8.4fn).

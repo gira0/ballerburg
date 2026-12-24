@@ -114,7 +114,9 @@ const viewOf = (sim: Sim): TargetWorld => ({
     return cell && cellCentre(cell);
   },
 });
-const rulesOf = (sim: Sim, castle: SimCastle): CastleRules & TargetRules => ({ ...castle.rules, action: sim.inputs.rules.action });
+const rulesOf = (sim: Sim, castle: SimCastle): CastleRules & TargetRules => ({
+  ...castle.rules, action: sim.inputs.rules.action, spellMinutes: sim.truce,
+});
 
 // ---- gold ----
 

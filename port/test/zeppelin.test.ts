@@ -12,7 +12,7 @@ import { aimAtFlight } from '../src/sim/cpu.js';
 import { applyImpact, strikeBuildings } from '../src/sim/impacts.js';
 import { giveOrder } from '../src/sim/orders.js';
 import { createSim, tickSim } from '../src/sim/sim.js';
-import { addCell, addWeapon, addZeppelin, cellCentre, isBall, type CastleSetup, type Sim, type SimWeapon } from '../src/sim/state.js';
+import { addCell, addWeapon, addZeppelin, cellCentre, isBall, type CastleSetup, type Sim, type SimCastle, type SimWeapon } from '../src/sim/state.js';
 import { NO_GOAL, flightHeight, tickFlight } from '../src/sim/zeppelin.js';
 
 // The original code run in an emulator (tools_src/zeppelin_vectors.py) against the port.
@@ -177,4 +177,29 @@ test('a computer aims its ballistas at a zeppelin as in the original', { skip },
       assert.deepEqual([w.power, w.wantHeading, w.wantElevation], [power, step, elevation], aim.join());
     }
   }
+});
+
+test("a zeppelin waits for its side's delay but not for the computers' peace, which its bomb ends", () => {
+  const plain: ShotTables = { speed: () => 60, drag: () => ({ num: 0, den: 1 }), muzzle: () => 130, elevation: () => 418 };
+  const sim = scene(plain, { terrain: 1, cells: castles.map(() => layout.map(() => [0, 200])) });
+  const [me, cpu] = sim.castles as [SimCastle, SimCastle];
+  addZeppelin(me, sim.inputs.terrain);
+  addZeppelin(cpu, sim.inputs.terrain);
+  Object.assign(cpu, { level: 5, kind: 1 });
+  me.wealth.gold = cpu.wealth.gold = 5000;
+  sim.magic.delay[0] = sim.magic.delay[1] = 2;
+  sim.truce = 5;
+  const load = (owner: number): unknown => giveOrder(sim, owner, { k: 'fire', slot: SLOT });
+  assert.deepEqual([load(0), load(1)], ['too early', 'too early']);
+  sim.clock = 32;
+  assert.deepEqual([load(0), load(1)], [undefined, undefined]);
+  for (let i = 0; i < 3; i++) tickSim(sim);
+  assert.deepEqual([me, cpu].map((c) => c.weapons[SLOT]!.flight!.loaded), [true, true]);
+  assert.equal(sim.truce, 5, 'loading is no attack');
+  sim.magic.delay[0] = 100;
+  assert.equal(load(0), 'too early', 'nor may the bomb fall before the time');
+  sim.magic.delay[0] = 0;
+  assert.equal(load(0), undefined);
+  for (let i = 0; i < 3; i++) tickSim(sim);
+  assert.equal(sim.truce, 0);
 });

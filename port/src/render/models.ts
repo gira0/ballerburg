@@ -1,6 +1,6 @@
 // Reader for the game's 3D models (P8.4f). Two formats, both in Main.cpr under Objects\:
 //   .7do  record files: notes/P2.4m-mesh-body-layout.md
-//   .6do  chunk files:  notes/P8.2d-chunk-faces.md (backdrops, clouds, shadows)
+//   .6do  chunk files:  notes/P8.2d-chunk-faces.md (backdrops, clouds, shadows, flashes)
 // Coordinates stay as stored: x right, y down, z forward, 20 units per terrain cell. Triangles are clockwise seen from
 // their visible side. No game bytes are embedded: callers pass the user's own files.
 
@@ -19,7 +19,7 @@ export class ModelFormatError extends Error {}
 
 const NO_TEXTURE = 0xffffffff;
 const RECORD_END = 0xffffffff, CHUNK_END = 0x81111111;
-const TAG_HEAD = 0x80000001, TAG_POS = 0x80000002, TAG_NORMAL = 0x80000003, TAG_LIST = 0x80000005, TAG_TEXTURE = 0x80000009;
+const TAG_HEAD = 0x80000001, TAG_POS = 0x80000002, TAG_NORMAL = 0x80000003, TAG_LIST = 0x80000005, TAG_TREE = 0x80000006, TAG_TEXTURE = 0x80000009;
 /** Vertices per batch of a chunk model. */
 const BATCH = 128;
 
@@ -106,15 +106,28 @@ function parseRecords(b: Uint8Array): MeshPart[] {
   }
 }
 
-/** Chunk format with a face list. The three models with a BSP tree (tag 0x80000006) are effects and not read here. */
+/** Place of a record in a list of faces. A face has its corner numbers at `at + 8`, then its texture corners. */
+interface FaceRecord { readonly type: number; readonly at: number; readonly end: number; readonly last: boolean }
+
+/** Records `u8 size, record`; the one whose next pointer (+4) is 0 is the last. */
+function faceRecord(list: DataView, p: number): FaceRecord {
+  const size = p < list.byteLength ? list.getUint8(p) : 0, at = p + 1;
+  if (size < 8 || at + size > list.byteLength) throw new ModelFormatError(`bad face record at ${p}`);
+  return { type: list.getUint8(at), at, end: at + size, last: list.getUint32(at + 4, true) === 0 };
+}
+
+const RECORD_FACE = 4, RECORD_BATCH = 0x78;
+/** Bytes of a tree node before its faces, and where it holds its face list. */
+const NODE = 0x2c, NODE_FACES = 0x28;
+
+/** Chunk format: the faces stand in a list, or in a tree that sorts them by depth (the port draws the tree as a list). */
 function parseChunks(chunks: ReadonlyMap<number, Uint8Array>): MeshPart[] {
   const view = (tag: number): DataView => {
     const c = chunks.get(tag);
     if (!c) throw new ModelFormatError(`chunk 0x${tag.toString(16)} missing`);
     return new DataView(c.buffer, c.byteOffset, c.byteLength);
   };
-  const pos = view(TAG_POS), textures = view(TAG_TEXTURE), list = view(TAG_LIST);
-  if (list.byteLength === 0) throw new ModelFormatError('no face list');
+  const pos = view(TAG_POS), textures = view(TAG_TEXTURE);
   const normal = (chunks.get(TAG_NORMAL)?.length ?? 0) > 0 ? view(TAG_NORMAL) : null;
   // Groups of four vertices, 48 bytes: x of all four, then y, then z.
   const vec = (d: DataView, i: number): number[] => {
@@ -122,35 +135,54 @@ function parseChunks(chunks: ReadonlyMap<number, Uint8Array>): MeshPart[] {
     return [d.getFloat32(at, true), d.getFloat32(at + 16, true), d.getFloat32(at + 32, true)];
   };
   const out = new PartBuilder();
+  /** `index` reads a corner's vertex number; `indexBytes` is what the numbers and the colours of n corners take. */
+  const face = (d: DataView, { at, end }: FaceRecord, indexBytes: (n: number) => number, index: (i: number) => number): void => {
+    const flags = d.getUint8(at + 1), slot = d.getUint8(at + 2), n = d.getUint8(at + 3) & 7;
+    const textured = (flags & 2) !== 0;
+    const texture = textured ? textureId(4 * slot < textures.byteLength ? textures.getUint32(4 * slot, true) : undefined) : null;
+    const uvAt = at + 8 + ((indexBytes(n) + 3) & ~3);
+    if (uvAt + (textured ? 8 * n : 0) !== end) throw new ModelFormatError('face record size');
+    const corner = (i: number): void => {
+      const k = index(i);
+      const t = textured ? [d.getFloat32(uvAt + 8 * i, true), d.getFloat32(uvAt + 8 * i + 4, true)] : [0, 0];
+      out.corner(texture, vec(pos, k), normal ? vec(normal, k) : [0, 0, 0], t);
+    };
+    // Strip order; every second triangle is swapped to keep the winding.
+    for (let i = 0; i + 2 < n; i++) for (const k of i % 2 === 0 ? [i, i + 1, i + 2] : [i, i + 2, i + 1]) corner(k);
+  };
+
+  if ((chunks.get(TAG_TREE)?.length ?? 0) > 0) {
+    const tree = view(TAG_TREE);
+    /** Reads a node with its children and returns where it ends. */
+    const node = (start: number): number => {
+      if (start + NODE > tree.byteLength) throw new ModelFormatError('tree node past the end');
+      let p = start + NODE;
+      for (let more = tree.getUint32(start + NODE_FACES, true) !== 0; more;) {
+        const r = faceRecord(tree, p);
+        if (r.type !== RECORD_FACE) throw new ModelFormatError(`face record type ${r.type}`);
+        face(tree, r, (n) => 5 * n, (i) => tree.getUint32(r.at + 8 + 4 * i, true));
+        p = r.end;
+        more = !r.last;
+      }
+      for (const child of [start, start + 4]) if (tree.getUint32(child, true) !== 0) p = node(p);
+      return p;
+    };
+    if (node(0) !== tree.byteLength) throw new ModelFormatError('bytes after the tree');
+    return out.build();
+  }
+
+  const list = view(TAG_LIST);
+  if (list.byteLength === 0) throw new ModelFormatError('no face list');
   let batch = -1;
   for (let p = 0; ;) {
-    const size = list.getUint8(p), r = p + 1;
-    if (size < 8 || r + size > list.byteLength) throw new ModelFormatError(`bad face record at ${p}`);
-    p = r + size;
-    const type = list.getUint8(r);
-    if (type === 0x78) {
-      batch++;
-    } else if (type === 4 && batch >= 0) {
-      const flags = list.getUint8(r + 1), n = list.getUint8(r + 3) & 7;
-      const slot = list.getUint8(r + 2);
-      const textured = (flags & 2) !== 0;
-      const texture = textured ? textureId(4 * slot < textures.byteLength ? textures.getUint32(4 * slot, true) : undefined) : null;
-      const uvAt = r + 8 + ((2 * n + 3) & ~3);
-      if (uvAt + (textured ? 8 * n : 0) !== p) throw new ModelFormatError('face record size');
-      const corner = (i: number): void => {
-        const k = BATCH * batch + list.getUint8(r + 8 + 2 * i);
-        const t = textured ? [list.getFloat32(uvAt + 8 * i, true), list.getFloat32(uvAt + 8 * i + 4, true)] : [0, 0];
-        out.corner(texture, vec(pos, k), normal ? vec(normal, k) : [0, 0, 0], t);
-      };
-      // Strip order; every second triangle is swapped to keep the winding.
-      for (let i = 0; i + 2 < n; i++) for (const k of i % 2 === 0 ? [i, i + 1, i + 2] : [i, i + 2, i + 1]) corner(k);
-    } else {
-      throw new ModelFormatError(`face record type ${type}`);
-    }
-    if (list.getUint32(r + 4, true) === 0) {
-      if (p !== list.byteLength) throw new ModelFormatError('bytes after the face list');
-      return out.build();
-    }
+    const r = faceRecord(list, p);
+    if (r.type === RECORD_BATCH) batch++;
+    else if (r.type === RECORD_FACE && batch >= 0) face(list, r, (n) => 2 * n, (i) => BATCH * batch + list.getUint8(r.at + 8 + 2 * i));
+    else throw new ModelFormatError(`face record type ${r.type}`);
+    p = r.end;
+    if (!r.last) continue;
+    if (p !== list.byteLength) throw new ModelFormatError('bytes after the face list');
+    return out.build();
   }
 }
 

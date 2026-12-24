@@ -22,6 +22,7 @@ import {
 } from './state.js';
 import { BALL_DELAY, ELEVATION_RANGE, RELOAD, SHOT_COST, SHOT_GOLD_SHARE, WEAPON_COST, isWeapon, of } from './tables.js';
 import { countShot } from './tally.js';
+import { endTruce, tooEarlyToFire } from './truce.js';
 import { TYPE_ZEPPELIN, flightRefusal, orderFlight } from './zeppelin.js';
 
 export type Order =
@@ -229,11 +230,12 @@ export function fireRefusal(sim: Sim, owner: number, slot: number): Refusal | un
   const castle = sim.castles[owner]!;
   const w = castle.weapons[slot];
   if (w === undefined) return 'missing';
-  if (w.flight) return flightRefusal(castle, w.flight);
+  if (w.flight) return flightRefusal(sim, owner, w.flight);
   if (w.state !== WEAPON_STATE.ready || w.countdown !== 0) return 'reloading';
   if (w.power === 0) return 'power';
   if (blockedByRain(sim.magic.weather, w.type)) return 'rain';
   if (!isAimed(w)) return 'turning';
+  if (tooEarlyToFire(sim, owner)) return 'too early';
   const { gold } = castle.wealth;
   const limit = isComputer(castle) ? Math.trunc((gold * SHOT_GOLD_SHARE[castle.kind]!) / 100) : gold;
   return shotCost(sim, castle, w.type) > limit ? 'gold' : undefined;
@@ -284,6 +286,7 @@ function fire(sim: Sim, owner: number, slot: number): Refusal | undefined {
     wealth.gold -= cost;
   }
   countShot(sim, owner, w.type, wealth.usesPots ? 4 * (cost >> 2) : cost);
+  endTruce(sim);
   w.state = WEAPON_STATE.firing;
   w.countdown = 0;
   launchOrder(sim, owner, slot, { from: muzzle(castle, w), ...barrel(castle, w), power: w.power });
