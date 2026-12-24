@@ -1,0 +1,211 @@
+// The 3D view's readers and geometry (P8.4f). Synthetic data first, then the user's own files when they are there.
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { OrbitCamera } from '../src/render/camera.js';
+import { castleScene, parseLevelRecord, parsePlateau } from '../src/render/castleModels.js';
+import { DAY, lightAt, readRenderTables, type LightKey, type Rgb } from '../src/render/exeTables.js';
+import { GameFiles } from '../src/render/gameFiles.js';
+import { levelCastles, loadCastles, loadLevel, ModelCache, textureUses, themeOf } from '../src/render/levelScene.js';
+import { ModelFormatError, parseModel } from '../src/render/models.js';
+import { SKY_BYTES, skyColours, skyMesh } from '../src/render/sky.js';
+import { buildTerrain, GRID, LIGHT_EDGE, terrainColours } from '../src/render/terrainMesh.js';
+import { parseTexFile, TexFormatError } from '../src/render/texFile.js';
+
+/** Little-endian bytes: numbers are u32, arrays are floats, strings and byte arrays go in as they are. */
+function bytes(...items: (number | number[] | Uint8Array)[]): Uint8Array {
+  return Uint8Array.from(items.flatMap((item) => {
+    if (item instanceof Uint8Array) return [...item];
+    if (Array.isArray(item)) return [...new Uint8Array(Float32Array.from(item).buffer)];
+    return [...new Uint8Array(Uint32Array.of(item).buffer)];
+  }));
+}
+const u16 = (...n: number[]): Uint8Array => new Uint8Array(Uint16Array.from(n).buffer);
+
+/** 24-bit BMP, 2 x 2; `rows` from the bottom up, B G R, padded to 4 bytes. */
+function bmp(rows: number[][]): Uint8Array {
+  const pixels = Uint8Array.from(rows.flatMap((r) => [...r, 0, 0]));
+  return bytes(Uint8Array.of(0x42, 0x4d), 54 + pixels.length, 0, 54, 40, 2, 2, u16(1, 24), 0, pixels.length, 0, 0, 0, 0, pixels);
+}
+
+test('a texture file gives its pictures by id, top row first', () => {
+  const picture = bmp([[1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12]]);
+  const file = bytes(0x01000001, 1, picture.length, 0, 0, 1005, picture);
+  const image = parseTexFile(file).get(1005)!;
+  assert.deepEqual([image.width, image.height, image.alpha], [2, 2, false]);
+  assert.deepEqual([...image.rgba], [9, 8, 7, 255, 12, 11, 10, 255, 3, 2, 1, 255, 6, 5, 4, 255]);
+  assert.throws(() => parseTexFile(file.subarray(0, file.length - 1)), TexFormatError);
+  assert.throws(() => parseTexFile(bytes(file, 0)), TexFormatError);
+});
+
+const record = (id: number, body: Uint8Array): Uint8Array => bytes(id, body.length, body, new Uint8Array((4 - (body.length % 4)) % 4));
+/** One triangle at height y with the given texture slot. */
+const block = (y: number, slot: number, shiny = false): Uint8Array => bytes(
+  record(2, bytes([0, y, 0, 1, y, 0, 0, y, 1])), record(4, bytes([0, -1, 0, 0, -1, 0, 0, -1, 0])),
+  shiny ? record(22, bytes([0, -0.5, 0, 0, -0.5, 0, 0, -0.5, 0])) : record(3, bytes([0, 0, 1, 0, 0, 1])),
+  record(6, Uint8Array.of(0, 1, 2)), record(7, Uint8Array.of(slot, 1)), record(10, new Uint8Array()));
+
+test('a model keeps every block, not only its first', () => {
+  const end = bytes(0xffffffff, 0);
+  const model = bytes(3, record(8, bytes(0, 1504, 1503)), block(-1, 1), block(-2, 1), block(-3, 2, true), end);
+  const parts = parseModel(model);
+  assert.deepEqual(parts.map((p) => [p.texture, p.shiny, p.positions.length / 9]), [[1504, false, 2], [1503, true, 1]]);
+  assert.deepEqual([parts[0]!.positions[1], parts[0]!.positions[10]], [-1, -2]);
+  assert.throws(() => parseModel(bytes(2, model.subarray(4))), ModelFormatError);
+  assert.throws(() => parseModel(model.subarray(0, model.length - 8)), ModelFormatError);
+});
+
+/** A 128 x 128 grid of one texture, flat, with one raised corner. */
+function flatGrid(): Parameters<typeof buildTerrain>[0] {
+  const heights = new Int16Array(GRID * GRID);
+  heights[GRID + 1] = 512;
+  const textureIds = new Uint8Array(GRID * GRID).fill(3);
+  textureIds[0] = 1;
+  return { count: GRID * GRID, heights, textureIds, orientations: new Uint8Array(GRID * GRID) };
+}
+const STRAIGHT = [[0, 0, 1, 0, 0, 1, 1, 1]];
+
+test('the terrain draws 127 x 127 cells, sorted by texture, clockwise from above', () => {
+  const mesh = buildTerrain(flatGrid(), STRAIGHT);
+  assert.deepEqual(mesh.runs, [{ texture: 1001, first: 0, count: 6 }, { texture: 1003, first: 6, count: 6 * (127 * 127 - 1) }]);
+  assert.equal(new Set(mesh.indices).size, 4 * 127 * 127);
+  assert.deepEqual([...mesh.positions.subarray(0, 3)], [-1280, -0, -1280]);
+  assert.deepEqual([...mesh.positions.subarray(9, 12)], [-1260, -10, -1260]);
+  assert.deepEqual([...mesh.uvs.subarray(0, 8)], STRAIGHT[0]);
+  for (let i = 0; i < mesh.indices.length; i += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => 3 * mesh.indices[i + k]!) as [number, number, number];
+    const p = mesh.positions;
+    // x right and z away: seen from above (y is down), clockwise is a negative turn.
+    const turn = (p[b]! - p[a]!) * (p[c + 2]! - p[a + 2]!) - (p[b + 2]! - p[a + 2]!) * (p[c]! - p[a]!);
+    if (turn >= 0) assert.fail(`triangle ${i / 3} turns the other way`);
+  }
+});
+
+test('light tiles count from the bottom left of the picture, and so do their rows', () => {
+  const light = new Uint8Array(LIGHT_EDGE * LIGHT_EDGE * 4);
+  const hour = 0x21; // second column, third row of tiles from below
+  light.set([10, 20, 30], 4 * ((LIGHT_EDGE - 1 - 2 * GRID - 5) * LIGHT_EDGE + GRID + 7));
+  const colours = terrainColours(light, new Uint8Array(GRID * GRID).fill(200), hour);
+  assert.deepEqual([...colours.subarray(4 * (5 * GRID + 7), 4 * (5 * GRID + 7) + 4)], [10, 20, 30, 200]);
+});
+
+test('the sky runs from the zenith colour down to the horizon colour', () => {
+  const sky = Uint8Array.from({ length: SKY_BYTES }, (_, i) => Math.floor(i / 3) % 8);
+  const { positions } = skyMesh();
+  const colours = skyColours(sky, 9);
+  assert.equal(colours.length, positions.length);
+  assert.equal(colours[0], 7); // lowest point
+  assert.equal(colours.at(-1), 0); // top
+  assert.equal(positions.at(-2), 650 - 6000);
+});
+
+const grey = (v: number): Rgb => [v, v, v];
+test('the light stands still at its keys and moves between them', () => {
+  const key = (duration: number, v: number): LightKey =>
+    ({ duration, ambient: grey(v), sun: grey(v), cloudTop: grey(v), cloudBottom: grey(v), cloudAmbient: grey(v) });
+  const keys = [key(DAY / 2, 0), key(DAY / 2, 1)];
+  assert.equal(lightAt(keys, 0).sun[0], 0);
+  assert.equal(lightAt(keys, 0x40).sun[0], 0.5);
+  assert.equal(lightAt(keys, 0x80).sun[0], 1);
+  assert.equal(lightAt(keys, 0x100).sun[0], 0);
+});
+
+test('plateau words give type, cell and turn', () => {
+  const word = (type: number, x: number, y: number, turn: number): number => (type << 16) | (x << 10) | (y << 4) | turn;
+  assert.deepEqual(parsePlateau(bytes(word(13, 31, 23, 2), 0xfffffffe, word(0x2e, 1, 2, 0), 0xffffffff, 5)),
+    [{ type: 13, x: 31, y: 23, turn: 2 }, { type: 0x2e, x: 1, y: 2, turn: 0 }]);
+  assert.throws(() => parsePlateau(bytes(word(13, 1, 1, 0))), RangeError);
+  const level = new Uint8Array(0xb0);
+  level[0] = 4;
+  level.set([7, 255, 0, 255], 0xac);
+  assert.deepEqual(parseLevelRecord(level), { level: 4, plateaus: [7, null, 0, null] });
+});
+
+test('a weapon on a wall stands on its top, and turns with the castle', () => {
+  const sizes = new Array<number>(0x36).fill(1);
+  const tables = { sizes, wallHeights: new Array<number>(15).fill(512) };
+  const items = [{ type: 0, x: 4, y: 2, turn: 0 }, { type: 0x2e, x: 4, y: 2, turn: 0 }, { type: 0x2e, x: 6, y: 2, turn: 0 }, { type: 14, x: 0, y: 0, turn: 0 }];
+  const scene = castleScene({ player: 0, start: { col: 1, row: 0, type: 1 }, items }, -30, tables);
+  const guns = scene.models.filter((m) => m.model.endsWith('kanone_gestell.7do'));
+  assert.deepEqual(guns.map((g) => g.at[7]), [-40, -30]);
+  assert.ok(Math.abs(guns[0]!.at[2]! - 1) < 1e-9, 'a quarter turn about the upright axis');
+  assert.deepEqual([...scene.unknown], [[14, 1]]);
+});
+
+test('the camera puts its point in the middle, up is up, and it stays above the ground', () => {
+  const camera = new OrbitCamera((x) => (x < -100 ? -500 : 0));
+  camera.lookAt(50, 80, 300);
+  camera.turn(1, 0);
+  const project = (x: number, y: number, z: number): [number, number, number] => {
+    const m = camera.matrix(1);
+    const at = (r: number): number => m[r]! * x + m[4 + r]! * y + m[8 + r]! * z + m[12 + r]!;
+    return [at(0) / at(3), at(1) / at(3), at(2) / at(3)];
+  };
+  const middle = project(50, 0, 80);
+  assert.ok(Math.hypot(middle[0], middle[1]) < 1e-5 && middle[2] > -1 && middle[2] < 1);
+  assert.ok(project(50, -10, 80)[1] > 0, 'y is down in the world and up on the screen');
+  const { right } = camera.axes();
+  assert.ok(project(50 + right[0], 0, 80 + right[2])[0] > 0);
+  camera.lookAt(-90, 0, 200);
+  camera.turn(Math.PI / 2 - 1, -1); // looks along +x, the eye behind the step
+  assert.ok(camera.eye()[1] <= -506 + 1e-9);
+});
+
+test('files are found by their archive names, and what is missing is named', async () => {
+  const file = (path: string, content: Uint8Array | string): { path: string; read: () => Promise<Uint8Array> } =>
+    ({ path, read: () => Promise.resolve(typeof content === 'string' ? new TextEncoder().encode(content) : content) });
+  const files = new GameFiles();
+  assert.equal(files.missing().length, 3);
+  const manifest = { records: [{ name: 'Level\\Level00.pln', status: 'entry', file: 'entries/a.bin' },
+    { name: 'Data\\Plateaus\\plateau.9', status: 'placeholder', file: 'raw/b.bin' }] };
+  await files.add([file('cpr/manifest.json', JSON.stringify(manifest)), file('cpr/entries/a.bin', Uint8Array.of(7)),
+    file('cpr/raw/b.bin', Uint8Array.of(8)), file('other/manifest.json', 'no json')]);
+  assert.deepEqual([...await files.record('LEVEL\\level00.PLN')], [7]);
+  assert.equal(files.has('Data\\Plateaus\\plateau.9'), false);
+  await files.add([file('Graphics/LEVEL00.TEX', Uint8Array.of(1)), file('Ballerburg.exe', Uint8Array.of(2))]);
+  assert.deepEqual(files.missing(), []);
+  await assert.rejects(files.texture('Level01.tex'), /Level01\.tex/);
+});
+
+test('every seventh level is an alien one', () => {
+  assert.deepEqual([0, 5, 6, 7, 13, 14, 21, 27].map(themeOf),
+    ['Grass', 'Grass', 'Alien', 'Wueste', 'Alien', 'Schnee', 'Vulkan', 'Alien']);
+  assert.throws(() => themeOf(28), RangeError);
+});
+
+const root = fileURLToPath(new URL('../../../', import.meta.url));
+const cpr = ['extracted_out/port/cpr', 'extracted_out/cpr/Main'].map((d) => root + d).find((d) => existsSync(`${d}/manifest.json`));
+const graphics = `${root}extracted/installer/app/Graphics`, exe = `${root}extracted/exe/Ballerburg.exe`;
+const skip = cpr && existsSync(graphics) && existsSync(exe) ? false : 'no local media: run ./setup.sh, then npm run assets in port/';
+
+test('local media: every texture of terrain and castles is there on all 28 levels', { skip }, async () => {
+  const from = (folder: string, name: string): { path: string; read: () => Promise<Uint8Array> } =>
+    ({ path: name, read: () => Promise.resolve(new Uint8Array(readFileSync(`${folder}/${name}`))) });
+  const files = new GameFiles();
+  await files.add(['manifest.json', ...['entries', 'raw'].flatMap((d) => readdirSync(`${cpr}/${d}`).map((f) => `${d}/${f}`))]
+    .map((n) => from(cpr!, n)));
+  await files.add(readdirSync(graphics).map((n) => from(graphics, n)));
+  await files.add([from(`${root}extracted/exe`, 'Ballerburg.exe')]);
+  const models = new ModelCache(files);
+  let terrain = 0;
+  for (let level = 0; level < 28; level++) {
+    const scene = await loadLevel(files, models, level);
+    const group = await loadCastles(models, scene, await levelCastles(files, scene.tables, level));
+    assert.ok(group.placed.length > 100 && group.unknown.size === 0, `level ${level}`);
+    assert.deepEqual(textureUses(scene, group).filter((u) => !u.found), [], `level ${level}`);
+    terrain += scene.terrain.runs.length;
+  }
+  assert.equal(terrain, 1724);
+});
+
+test('local media: the light of the three fixed times falls on the keys the game sets', { skip: existsSync(exe) ? false : skip }, () => {
+  const { lightKeys } = readRenderTables(new Uint8Array(readFileSync(exe)));
+  // FUN_0044d500: modes 1, 2, 3 use tile, key and ticks left (0xf0, 7, 0x200), (0x40, 1, 0x800), (0xc0, 5, 0x300).
+  for (const [hour, key, left] of [[0xf0, 7, 0x200], [0x40, 1, 0x800], [0xc0, 5, 0x300]] as const) {
+    const a = lightKeys[key]!, b = lightKeys[(key + 1) % 8]!;
+    const share = left / a.duration;
+    const got = lightAt(lightKeys, hour);
+    for (let c = 0; c < 3; c++) assert.ok(Math.abs(got.sun[c]! - (b.sun[c]! + (a.sun[c]! - b.sun[c]!) * share)) < 1e-9);
+  }
+});
