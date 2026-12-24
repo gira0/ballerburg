@@ -25,6 +25,7 @@ import { BALL_DELAY, ELEVATION_RANGE, RELOAD, SHOT_COST, SHOT_GOLD_SHARE, WEAPON
 import { countShot } from './tally.js';
 import { endTruce, tooEarlyToFire } from './truce.js';
 import { TYPE_ZEPPELIN, flightRefusal, orderFlight } from './zeppelin.js';
+import { tooLateToBuild, tooLateToRepair } from './workTimes.js';
 
 export type Order =
   /** A building or weapon with its grid corner at (b, c). */
@@ -55,6 +56,7 @@ export type Order =
 
 /** Why an order was refused. */
 export type Refusal =
+  | 'too late'
   | 'over' | 'lost' | 'malformed' | 'mode' | 'unknown type' | 'limit' | 'no place' | 'gold' | 'missing' | 'busy'
   | 'intact' | 'reloading' | 'turning' | 'power' | 'known' | 'not ready' | 'rain' | 'flying' | 'no bomb' | MagicRefusal;
 
@@ -146,6 +148,7 @@ function build(sim: Sim, owner: number, o: Extract<Order, { k: 'build' }>): Refu
     && castle.liveBuildings + pending(sim, owner, countsAsBuilding) >= sim.inputs.rules.buildingLimit - 2) {
     return 'limit';
   }
+  if (tooLateToBuild(sim, castle)) return 'too late';
   if (type !== TYPE_ZEPPELIN && !fits(castle, type, b, c)) return 'no place';
   if (spendable(castle) < cost) return 'gold';
   charge(castle, cost, potFor(type));
@@ -181,6 +184,7 @@ function repair(sim: Sim, owner: number, index: number): Refusal | undefined {
   if (cell === undefined) return 'missing';
   if (sim.inputs.rules.action) return 'mode';
   if (cell.durability >= fullDurability(cell.type) && (cell.flags & CELL_BUILDING) === 0) return 'intact';
+  if (tooLateToRepair(sim, castle)) return 'too late';
   const offer = repairOffer(castle, index);
   if (offer === undefined || cell.demolished) return 'busy';
   if (offer.units <= 0) return 'gold';
