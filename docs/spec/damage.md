@@ -43,12 +43,15 @@
   [P4.4h](../../notes/P4.4h-index-t-source.md)).
 - The radial height writer 0x4063c0 never ran in 12 traced matches
   ([P4.4f](../../notes/P4.4f-height-writer-runtime.md)).
+- A destroyed Götterstatue (type 0x1c) punishes the attacker, not its owner: five lightning strikes of 10 durability on
+  random buildings in the castle of the player whose shot was processed last (0x2378c70). For a direct hit that is always
+  the shooter. If an explosion or a fire finishes the Statue, a later shot by somebody else changes who pays. Nothing
+  happens at the end of the round ([P4.19b](../../notes/P4.19b-statue-punishes-attacker.md), original code emulated, and
+  the manual says the same).
 
 ## Unverified or open
 - Terrain deformation: no runtime writer of the height grid is known on `main`.
   **Pending** (PR 218, branch `rea/P4.4`): the grid did not change in one Action-mode capture.
-- Removing a cell of type 0x1c (Götterstatue) has a special branch
-  ([P4.5d](../../notes/P4.5d-palace-damage-routine.md)); its effect in play is not verified (task P4.19).
 - Palace structure points 200 and fire damage classes come from the manual only
   ([P0.4](../../notes/P0.4-manual-readme.md)).
 - No golden vectors for damage (task P7.5).
