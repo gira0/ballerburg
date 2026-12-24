@@ -6,6 +6,7 @@
 //   research       0x418e80  the next research of the list
 //   repairCastle   0x419af0  repair of the cell with the highest score
 //   upkeep         0x418130  tax rate and alarm level
+//   incomeGates    0x418fc0  what the income split asks about the castle
 // port/test/cpuPlanner.test.ts replays decisions of the original functions (tools_src/cpu_planner_vectors.py).
 // The planner only decides. Carrying out an order (action queue, payment, building time) is the caller's part.
 import { FULL_DURABILITY } from './damage.js';
@@ -20,6 +21,7 @@ import {
   RESEARCH_LIST_END, SPELL_CHARGE, SPELL_CHARGE_NONE, SPELL_COST, WALL_POPULATION, WEAPON_CLASS, WEAPON_THREAT, CELL_TOP,
   type Personality,
 } from './cpuPlannerTables.js';
+import type { IncomeGates } from './income.js';
 import { economySite, wallSite, type Site } from './cpuPlannerSites.js';
 
 export type CpuOrder =
@@ -453,6 +455,37 @@ export function upkeep(w: CpuWorld, p: number): void {
 /** Blast damage to a cell: twice as much for the palace of a CPU castle at alarm level 2 (0x404385). */
 export function blastDamage(me: CpuCastle, type: number, damage: number): number {
   return me.level !== 0 && me.alarm === 2 && type === T.PALACE ? damage * 2 : damage;
+}
+
+// ---- income (0x418fc0) ----
+
+/** At most this many research entries count for the income. */
+const RESEARCH_LOOKED_AT = 4;
+
+/** What the income split of income.ts asks about the castle. */
+export function incomeGates(me: CpuCastle, rules: CpuRules): IncomeGates {
+  const { castle } = me;
+  let looked = 0, known = 0;
+  for (const id of RESEARCH_LISTS[me.researchKind]!) {
+    if (id === RESEARCH_LIST_END || looked === RESEARCH_LOOKED_AT) break;
+    if (!bit(rules.research, id - FIRST_RESEARCH)) continue;
+    looked += 1;
+    if (bit(me.researched, id - FIRST_RESEARCH)) known += 1;
+  }
+  return {
+    erfinder: countType(castle, T.INVENTOR, true),
+    letterMaskSatisfied: (rules.research & me.researched) === rules.research,
+    schatzkammer: countType(castle, T.TREASURY, true),
+    buildOrderDone: chooseWeapon(me, rules) === LIST_END,
+    bauernhaus: countType(castle, T.FARM, true),
+    featureBit: bit(rules.buildings, T.FARM),
+    shortValue: me.population,
+    steinmetz: countType(castle, T.MASON, true),
+    // After the last building the stage is 0xff, which the game reads as the byte before the list: never the end.
+    stageDone: personalityOf(me).economy[me.economyStage] === LIST_END,
+    counterThreshold: me.weaponCap <= castle.liveWeapons + me.orderedWeapons,
+    letterCount: known,
+  };
 }
 
 // ---- timing (0x415449, 0x4156c0) ----

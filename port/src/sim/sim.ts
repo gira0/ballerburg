@@ -2,44 +2,42 @@
 // handlers, then the frame pass 0x414010 (reload and turning, income, round check, computer castles), then the clock.
 // The page calls tickSim about 15.3 times a second. Same seed and same orders give the same state (hash.ts).
 //
-// Not the game's yet: there is no growth of the people, and a computer castle only fires: it aims at the palace and
-// neither builds, repairs nor researches.
+// What a computer castle does is in cpu.ts, research in research.ts, spells in magic.ts. Not the game's yet: there is no
+// growth of the people.
 
 import { worldToCell } from '../aim.js';
 import { FLAG_HIT, FLAG_HIT_BIT, FLAG_OUT_OF_WORLD, collide, type ShotRecord } from '../collision.js';
 import { Lcg } from '../computerOpponent.js';
 import { buildTicks, orderConstruction, stepConstruction } from '../construction.js';
-import { aimError, aimShot, drawError, impactCorrection, rangeEntry, rememberShot } from '../cpuAim.js';
+import { impactCorrection, rangeEntry, rememberShot } from '../cpuAim.js';
+import { forgetTarget, ownerOf } from '../cpuTargets.js';
 import { areaDamageForType, fullDurability } from '../damage.js';
-import { applyIncome, NO_GATES } from '../income.js';
 import {
   COUNTER_GROUP, GRID_COLS, footprint, removeCell, removeWeapon, type RemovalEvent,
 } from '../removal.js';
 import { PEOPLE_PER_FARM, SAFE_GOLD } from '../removalLosses.js';
-import { CALM, cdiv, type Vec3 } from '../shotPhysics.js';
-import { fogAim } from '../spells.js';
+import { cdiv, type Vec3 } from '../shotPhysics.js';
 import { TICK_SHIFT } from '../turns.js';
 import { reshapeWalls } from '../walls.js';
+import { rangeOf, setDirections, shareIncome, targetPoint, tickComputer } from './cpu.js';
 import { hitType, launchBalls, moveBall, movePredicted, shedBalls, straightBall } from './balls.js';
 import { FIRE_KIND, startFire, tickFires } from './fires.js';
 import { applyImpact, strikeBuildings, struckCell, type ImpactResult } from './impacts.js';
 import { magicSeconds, newMagic, runSpellRecord, shieldHit, type SpellRecord } from './magic.js';
-import { KEY_PROTECTED, giveOrder, repairPace } from './orders.js';
+import { KEY_PROTECTED, repairPace } from './orders.js';
 import { STATE, pump } from './queue.js';
+import { endResearch, tickResearch, upgradePieces } from './research.js';
 import {
   CELL_REPAIRING, LAST_BLOCK, TYPE_FARM, TYPE_PALACE, TYPE_POWDER_MILL, TYPE_SUPERWEAPON, TYPE_TREASURY, WEAPON_STATE, addCell, addWeapon,
   barrel, cellCentre, count, enqueue, isComputer, muzzle, newSim, squareAt, weaponCentre,
   type BallRecord, type CastleSetup, type ImpactRecord, type LaunchRecord, type OrderRecord, type Sim, type SimAction,
   type SimCastle, type SimInputs, type SimWeapon,
 } from './state.js';
-import { PLAN_PERIOD, RELOAD, isWeapon, of } from './tables.js';
+import { RELOAD, isWeapon, of } from './tables.js';
 import { windAt } from './wind.js';
 
 /** Income, people and the round check run every 32 ticks (0x414eae). */
 const SLOW_MASK = 31;
-/** A computer castle fires every 16 ticks, once it has three farms (0x415449). */
-const FIRE_MASK = 15;
-const CPU_FARMS = 3;
 /** Hit types of the explosions of a crater and a powder mill (0x405f43, 0x405e98). */
 const HIT_CRATER = 0x14, HIT_POWDER_MILL = 0x16;
 /** Most gold a castle can hold (0x415167). */
@@ -47,6 +45,7 @@ const MAX_GOLD = 100000;
 
 export function createSim(setups: readonly CastleSetup[], inputs: SimInputs, seed: number): Sim {
   const sim = newSim(setups, inputs, seed, (type) => rangeEntry(inputs.shots, type, inputs.gravity));
+  setDirections(sim.castles);
   return Object.assign(sim, { magic: newMagic(sim, setups) });
 }
 
@@ -63,7 +62,10 @@ function reportRemoval(sim: Sim, events: readonly RemovalEvent[]): void {
       const castle = castleOf(sim, what.owner);
       castle.weaponOrder = castle.weaponOrder.filter((slot) => castle.weapons[slot] !== undefined);
     }
-    if (what.kind === 'gold' && what.reshare) shareIncome(castleOf(sim, what.owner));
+    if (what.kind === 'cell') {
+      forgetTarget(sim.castles.map((c) => c.cpu.targets), what.owner, what.cell, castleOf(sim, what.owner).cellOrder[0] ?? 0xff);
+    }
+    if (what.kind === 'gold' && what.reshare) shareIncome(sim, what.owner);
     if (what.kind === 'effect') queueExplosion(sim, what);
     sim.events.push({ kind: 'removal', what });
   }
@@ -88,6 +90,9 @@ function startOrder(sim: Sim, a: OrderRecord): void {
     case STATE.repair:
       a.count = 1;
       break;
+    case STATE.upgrade:
+      upgradePieces(sim, a);
+      break;
     case STATE.remove:
       sim.attacker = a.owner;
       if (isWeapon(a.type)) {
@@ -100,6 +105,7 @@ function startOrder(sim: Sim, a: OrderRecord): void {
 }
 
 function tickOrder(sim: Sim, a: OrderRecord): void {
+  if (a.state === STATE.research) tickResearch(sim, a);
   const cell = castleOf(sim, a.owner).cells[a.index];
   if (cell === undefined) return;
   if (a.state === STATE.build) {
@@ -116,7 +122,9 @@ function tickOrder(sim: Sim, a: OrderRecord): void {
 function endOrder(sim: Sim, a: OrderRecord): void {
   const castle = castleOf(sim, a.owner);
   const cell = castle.cells[a.index];
-  if (a.state === STATE.repair && cell !== undefined) {
+  if (a.state === STATE.research) {
+    endResearch(sim, a);
+  } else if (a.state === STATE.repair && cell !== undefined) {
     cell.flags &= ~CELL_REPAIRING;
     sim.events.push({ kind: 'repaired', side: a.owner, cell: a.index });
   } else if (a.state === STATE.weapon && a.index !== 0xff) {
@@ -175,9 +183,9 @@ function startBall(sim: Sim, a: BallRecord): void {
     w.state = WEAPON_STATE.reloading;
     w.countdown = reloadTicks(sim, castle, w.type);
     const target = targetPoint(sim, w);
-    if (w.target !== undefined && target !== undefined) {
+    if (target !== undefined) {
       rememberShot(w.track, { power: w.power, step: w.heading }, target, windAt(sim, sim.clock));
-      w.lastOwner = w.target.owner;
+      w.lastTarget = w.target;
     }
   }
   a.key |= KEY_PROTECTED;
@@ -280,7 +288,7 @@ function tickBall(sim: Sim, a: BallRecord): void {
 function endBall(sim: Sim, a: BallRecord): void {
   const castle = castleOf(sim, a.owner);
   const w = castle.weapons[a.index];
-  if (w === undefined || w.track.target === undefined || w.lastOwner === undefined) return;
+  if (w === undefined || w.track.target === undefined) return;
   // The game does not use the ball itself: it flies the shot again without the random turns.
   const { terrain, shots, gravity } = sim.inputs;
   const ball = straightBall(shots, { type: w.type, from: muzzle(castle, w), ...barrel(castle, w), power: w.power });
@@ -294,80 +302,7 @@ function endBall(sim: Sim, a: BallRecord): void {
   const left = (flag & FLAG_OUT_OF_WORLD) !== 0;
   const middle = (i: 0 | 1 | 2): number => cdiv(rec.prev[i] + rec.cur[i], 2);
   const point: Vec3 = left ? rec.prev : [middle(0), middle(1), middle(2)];
-  Object.assign(w.track, impactCorrection(weaponCentre(castle, w), w.track.target, castleOf(sim, w.lastOwner).ground, { point, left }));
-}
-
-// ---- computer castles ----
-
-function rangeOf(sim: Sim, type: number) {
-  let entry = sim.ranges.get(type);
-  if (entry === undefined) sim.ranges.set(type, (entry = rangeEntry(sim.inputs.shots, type, sim.inputs.gravity)));
-  return entry;
-}
-
-function targetPoint(sim: Sim, w: SimWeapon): [number, number] | undefined {
-  const cell = w.target && castleOf(sim, w.target.owner).cells[w.target.cell];
-  return cell && cellCentre(cell);
-}
-
-/**
- * Placeholder for the game's choice of targets (P4.7, P4.20): the palace of the first enemy, in Action the cell under
- * its first weapon.
- */
-function chooseTarget(sim: Sim, owner: number): SimWeapon['target'] {
-  const enemy = sim.castles.findIndex((c, i) => i !== owner && !c.lost);
-  if (enemy < 0) return undefined;
-  const castle = castleOf(sim, enemy);
-  const palace = castle.cells.findIndex((c) => c?.type === TYPE_PALACE);
-  const first = castle.weapons[castle.weaponOrder[0] ?? -1];
-  const cell = (sim.inputs.rules.action || palace < 0) && first
-    ? castle.cellGrid[first.b * GRID_COLS + first.c]! : palace;
-  return castle.cells[cell] === undefined ? undefined : { owner: enemy, cell };
-}
-
-function aimComputer(sim: Sim, owner: number, w: SimWeapon): void {
-  const castle = castleOf(sim, owner);
-  w.target = chooseTarget(sim, owner);
-  const target = targetPoint(sim, w);
-  if (w.target === undefined || target === undefined) return;
-  const sight = fogAim(sim.magic.weather, castle.level);
-  const shot = aimShot(w.track, {
-    from: weaponCentre(castle, w),
-    target,
-    rise: castleOf(sim, w.target.owner).ground - castle.ground,
-    range: rangeOf(sim, w.type),
-    // Fog makes a computer castle aim a level worse, without a look at the wind (0x422960).
-    error: drawError(aimError(sight.level), () => sim.rng.next()),
-    wind: sight.seesWind ? windAt(sim, sim.clock) : CALM,
-    mode: castle.start.type,
-    sameCastle: w.lastOwner === w.target.owner,
-  });
-  w.power = shot.power;
-  w.wantHeading = shot.step;
-}
-
-/**
- * Every 16 ticks all loaded weapons aim anew and try to fire (0x41553d..0x415629). The aim has a new random error each
- * time, and a weapon fires only when it already points there: a weak computer castle therefore also fires less often.
- */
-function fireComputer(sim: Sim, owner: number): void {
-  const castle = castleOf(sim, owner);
-  if (count(castle, TYPE_FARM, true) < CPU_FARMS) return;
-  for (const slot of [...castle.weaponOrder]) {
-    const w = castle.weapons[slot]!;
-    if (w.state !== WEAPON_STATE.ready) continue;
-    aimComputer(sim, owner, w);
-    if (w.target !== undefined) giveOrder(sim, owner, { k: 'fire', slot });
-  }
-}
-
-/** Splits the gold a computer castle has not assigned into its pots (0x418fc0). */
-function shareIncome(castle: SimCastle): void {
-  const { wealth } = castle;
-  const next = applyIncome({ base: wealth.unassigned, cash: wealth.gold, pots: wealth.pots }, castle.kind, NO_GATES);
-  wealth.unassigned = next.base;
-  wealth.gold = next.cash;
-  wealth.pots = [...next.pots];
+  Object.assign(w.track, impactCorrection(weaponCentre(castle, w), w.track.target, castleOf(sim, ownerOf(w.lastTarget)).ground, { point, left }));
 }
 
 // ---- frame pass 0x414010 ----
@@ -400,7 +335,8 @@ function payIncome(sim: Sim, castle: SimCastle): void {
 }
 
 /** Without a finished Schatzkammer a castle keeps 2000 gold (0x4150ac, 0x415203); 100000 is the most. */
-function clampGold(castle: SimCastle): void {
+function clampGold(sim: Sim, owner: number): void {
+  const castle = castleOf(sim, owner);
   const { wealth } = castle;
   const safe = count(castle, TYPE_TREASURY) === 0;
   if (!wealth.usesPots) {
@@ -413,7 +349,7 @@ function clampGold(castle: SimCastle): void {
   wealth.unassigned = kept;
   wealth.gold = 0;
   wealth.pots = [0, 0, 0, 0];
-  if (kept > 0) shareIncome(castle);
+  if (kept > 0) shareIncome(sim, owner);
 }
 
 function lose(sim: Sim, castle: SimCastle, side: number): void {
@@ -471,10 +407,8 @@ export function tickSim(sim: Sim): void {
   for (const [owner, castle] of sim.castles.entries()) {
     const { wealth } = castle;
     if (slow === 1) wealth.people = Math.max(0, Math.min(wealth.people, wealth.peopleRoom));
-    if (!sim.inputs.rules.action) clampGold(castle);
-    if (!isComputer(castle) || castle.lost || sim.over) continue;
-    if ((sim.clock & FIRE_MASK) === 0) fireComputer(sim, owner);
-    if (sim.clock % (PLAN_PERIOD[castle.level]! << TICK_SHIFT) === 2 * owner) shareIncome(castle);
+    if (!sim.inputs.rules.action) clampGold(sim, owner);
+    if (isComputer(castle) && !castle.lost && !sim.over) tickComputer(sim, owner);
   }
   sim.clock += 1;
 }

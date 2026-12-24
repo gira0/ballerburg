@@ -7,6 +7,7 @@ import { fullDurability } from '../src/damage.js';
 import type { ShotTables } from '../src/shotPhysics.js';
 import { orderInMatch, newMatch } from '../src/match.js';
 import { removeCell } from '../src/removal.js';
+import { freePlayRules } from '../src/sim/cpuState.js';
 import { hashSim } from '../src/sim/hash.js';
 import { shieldHit } from '../src/sim/magic.js';
 import { giveOrder } from '../src/sim/orders.js';
@@ -160,7 +161,9 @@ test('orders are refused without tower, spell, rest, gold, enemy or time', () =>
 });
 
 test('a computer castle pays a spell from its pots', () => {
-  const sim = match([{}, { level: 5, kind: 1, income: 0, weaponCap: 0, pieces: PIECES.filter(([t]) => t !== TYPE_FARM) }]);
+  // It may build, buy and research nothing, so only the spell costs gold.
+  const rules = { ...freePlayRules(1).rules, buildings: 0, weapons: 0, research: 0, maxBuildings: 0 };
+  const sim = match([{}, { level: 5, kind: 1, income: 0, weaponCap: 0, rules, pieces: PIECES.filter(([t]) => t !== TYPE_FARM) }]);
   run(sim, 20);
   const { wealth } = sim.castles[1]!;
   const [gold, pot] = [wealth.gold, wealth.pots[1] + wealth.pots[3]];
