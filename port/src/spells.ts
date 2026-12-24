@@ -8,6 +8,7 @@ import {
   clearRuin, removeCell, removeWeapon, statuePick,
   type Castle, type CastleWorld, type RemovalEvent,
 } from './removal.js';
+import { SPELL_CHARGE_NONE } from './cpuPlannerTables.js';
 import { fullDurability, isBelowHalfDurability } from './damage.js';
 import { s16, SINE } from './shotPhysics.js';
 
@@ -269,7 +270,8 @@ export function castSpell(w: SpellWorld, caster: number, id: SpellId, target: nu
 /** One second of the magician (FUN_004182f0): rest goes on, research needs a finished tower. */
 export function magicianSecond(w: SpellWorld, p: number): void {
   const m = playerOf(w, p).magician;
-  const rest = byId.get(m.spell)?.recovery ?? 0;
+  // Without a spell the game reads byte 0 of its table: after a finished or cancelled research a rest lasts 50 s at most.
+  const rest = byId.get(m.spell)?.recovery ?? SPELL_CHARGE_NONE;
   m.rest = m.rest < rest ? m.rest + 1 : READY;
   if (m.research > 0 && finished(castleOf(w, p), MAGIC_TOWER) > 0) {
     m.research -= 1;

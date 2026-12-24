@@ -56,20 +56,26 @@ export function straightBall(tables: ShotTables, l: Launch): Ball {
   return newBall(tables, l, l.heading, l.elevation);
 }
 
-/** All balls of a shot with the ticks each waits after the launch. Draws four numbers per ball. */
-export function launchBalls(tables: ShotTables, l: Launch, research: number, rng: Lcg): { wait: number; ball: Ball }[] {
-  const base = of(SPREAD, l.type);
+/**
+ * All balls of a shot with the ticks each waits after the launch. Draws four numbers per ball. `weapon` is the type of the
+ * weapon by now: a research that ends between order and launch makes it another one. The balls are still those of `l.type`,
+ * but number, spread, wait and flight go by the new type.
+ */
+export function launchBalls(
+  tables: ShotTables, l: Launch, research: number, rng: Lcg, weapon = l.type,
+): { wait: number; ball: Ball }[] {
+  const base = of(SPREAD, weapon);
   const spread = (research & RESEARCH_ACCURACY) !== 0 ? base >> 1 : base;
   // Elevations of 22 and 38 steps scatter more than the others (0x407e0c, 0x407e24).
   const lift = l.elevation === 0xf2 ? 5 : l.elevation === 0x1a2 ? 15 : 4;
-  const count = of(BALLS, l.type);
+  const count = of(BALLS, weapon);
   return Array.from({ length: count }, (_, i) => {
     const draw = (): number => rng.below(spread + 1);
     const heading = (draw() + draw() + l.heading - spread) & 0xfff;
     const up = (draw() - spread) * lift + draw();
     const elevation = (cdiv(up, 4) + l.elevation) & 0xfff;
-    const wait = of(BALL_DELAY, l.type) + 1 + (l.type === TYPE_ORGAN ? (count - 1 - i) * 9 : 0);
-    return { wait, ball: newBall(tables, l, heading, elevation) };
+    const wait = of(BALL_DELAY, weapon) + 1 + (weapon === TYPE_ORGAN ? (count - 1 - i) * 9 : 0);
+    return { wait, ball: { ...newBall(tables, { ...l, type: weapon }, heading, elevation), type: l.type } };
   });
 }
 

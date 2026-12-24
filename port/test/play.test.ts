@@ -81,10 +81,10 @@ test('the same seed and orders give the same match; the computer castle fires to
 
 test('a scripted player fires at the CPU palace until a castle falls', () => {
   const g = newGame(flat(), shots);
-  // Shots cost gold, and this player neither builds nor taxes; the computer castle grows meanwhile.
-  castleOf(g, HUMAN).wealth.gold = 90_000;
   const aims = weaponsOf(g).map((w) => aimAt(g, w.slot, g.anchors.cpu));
   while (!isOver(g) && status(g).tick < 100_000) {
+    // Shots cost gold, and this player neither builds nor taxes. A poor player only wins with luck.
+    castleOf(g, HUMAN).wealth.gold = 90_000;
     for (const w of weaponsOf(g)) if (w.refusal === undefined) fireWeapon(g, w.slot, aims[w.slot]!);
     tickGame(g, 16);
   }

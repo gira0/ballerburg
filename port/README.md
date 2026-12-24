@@ -21,12 +21,15 @@ What exists:
   plays one to a palace removal headless, given your own `extracted_out/port/cpr` and `Ballerburg.exe`.
 - `src/render/matchScene.ts`, `src/ui/`: the same match in 3D, once you also choose the installed game's `Graphics` folder
   (`notes/P8.4fa-3d-match.md`). `scripts/match3d-check.cjs` plays one headless with mouse and touch.
+  `scripts/menus-check.cjs` does the same for the magic and research menus (`notes/P8.3rd-magic-and-research-menus.md`).
 - `src/castleLayout.ts`: the game's own castles in that match, from `castle_layouts.json`, which `npm run assets` writes
   (`notes/P8.5ef-real-castle-layouts.md`). Without the file the match uses placeholder castles.
 - `src/sounds.ts`, `src/soundPlayer.ts`: effects and music of the match, from your own cpr folder, `Ballerburg.exe` and the disc's
   `Sound` folder (`notes/P8.4b-match-sounds.md`). `node scripts/sound-check.cjs` checks them headless.
 - `src/speech.ts`, `src/speechMatch.ts`, `src/speechPlayer.ts`: the cannonball carriers' comments on hits and losses, their hints,
   comparisons and idle chatter, from the same folder and EXE (`notes/P8.4c-match-speech.md`, `notes/P8.4d-match-speech-periodic.md`).
+  `src/speechCampaign.ts` has the lines of the missions, the Genie and the Magier, `src/researchSpending.ts` what the comparisons of
+  research look at (`notes/P8.4da-campaign-and-comparison-lines.md`); `node scripts/mission-speech-check.mjs` plays all missions for them.
   `node scripts/speech-check.cjs` checks them headless.
 - `scripts/level-picker-check.cjs`: chooses every level in the page headless and compares the files read, the picture, one
   shot and the castle cells with your own folder (`notes/P8.7ad-level-picker-headless.md`). Same arguments as `play-smoke.cjs`.
@@ -35,6 +38,8 @@ What exists:
 - `web/menu.html`, `src/campaign/`: players, the 32 missions and the free play. Start opens the battle page with the chosen level;
   a won mission opens the next one (`notes/P8.5fa-play-missions-and-modes.md`). `scripts/level-start-check.cjs` starts every
   mission and mode from the menu headless. Same arguments as `play-smoke.cjs`.
+- `src/fileShelf.ts`: the menu and the battle page keep the chosen game files in the browser's own storage, so they are chosen
+  once (`notes/P8.5fd-keep-picked-files.md`). `scripts/keep-files-check.cjs` checks it headless.
 - `src/assetIndex.ts`, `src/assetsCli.ts`: run our Python extractors and write `assets.json`, an index
   of the decoded images by archive name. Level file names are shifted by one step (`notes/P2.4e-pln-tre-size-mismatch.md`).
 - `server/`, `src/net/` and `web/lan.html`: a network match of 2 to 4 players in lockstep over a relay that also serves
