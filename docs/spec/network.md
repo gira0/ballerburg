@@ -16,21 +16,33 @@ speak the original's protocol. Code: `port/server/`, `port/src/net/` ([P8.6a](..
 
 | Step | Rule |
 |---|---|
-| Join | `join {room, seats}`: the first player sets 2 to 4 seats. The match starts when all are taken; `start` carries the seed. Nobody can join a running match. |
+| Join | `join {room, seats, level, data}`: the first player sets 2 to 4 seats, the level and the data fingerprint. A player with another level or fingerprint is refused. The match starts when all seats are taken; `start` carries the seed. Nobody can join a running match. |
+| Lobby | `list` answers with the rooms (name, level, seats, taken, running). `lobby {taken, seats}` tells a waiting room who is there. |
 | Order | `order {o}`: opaque to the relay, which stamps the sender's seat. It goes into the next turn. |
 | Turn | `turn {n, drops, orders}` every 520 ms. Clients apply drops, then orders, at tick `n * 8` and run 8 ticks. |
 | Ack | `ack {n, hash}`: `hash` of the match state every 32 ticks. Different hashes stop the room (`desync`). |
 | Lag | With 8 turns unacknowledged by any player the room waits. No progress for 20 s drops that player. |
 | Drop | Close, leave, silence or a bad message frees the seat; the drop travels in the next turn packet. |
 
-A match core plugs in through `LockstepSim` (`src/net/client.ts`): `applyOrder`, `dropSeat`, `tick`, `hash`. It has
-to be deterministic and to ignore invalid orders, since the relay does not check them. A small stand-in
-(`src/net/testSim.ts`) is used until the real-time match core exists.
+## The match behind it
+`LanSim` (`port/src/net/lanSim.ts`) runs the real-time match core through `LockstepSim` (`src/net/client.ts`:
+`applyOrder`, `dropSeat`, `tick`, `hash`) ([P8.6aa](../../notes/P8.6aa-networked-match.md)).
 
-Run it: `cd port && npm run build && node dist/server/main.js` (`HOST`, `PORT`; this machine only by default).
+| Topic | Rule (the port's choice unless a note says otherwise) |
+|---|---|
+| Castles | Seat 0 gets the record's human slot of the level, the other seats the remaining castles in player order. A level with fewer castles than seats cannot be chosen. |
+| Start values | As a solo match of the port: 1500 gold, income factor 15, 8 weapons; no computer players, no time limit, no turns. |
+| Drop | A player who leaves has lost. What they ordered still happens. |
+| Aim and fire | The client sends `aim`, and `fire` once its own copy shows that aim reached, so a shot leaves one turn packet later than solo. |
+| Fingerprint | Level id, terrain heights and flags, the shot values read from the EXE, and the castles. It catches mistakes, not cheating; the code version is covered by the protocol version and the hash check. |
+
+Run it: `cd port && npm run build && node dist/server/main.js`, then open the printed address in each browser
+(`HOST`, `PORT`, `TURN_MS`; this machine only by default). The relay also serves the page (`web/lan.html`).
 
 ## Open
-- The real match core is not connected, and the page has no lobby (P8.6aa, P8.6ab).
+- Only run on one machine; not yet over a real network between two computers (P8.6ad).
+- No choice of mode, time limit or start values, and no computer players (P8.6ae).
+- The page shows the 2D map only, without sound (P8.6af).
 - A dropped player cannot come back; there is no state snapshot (P8.6ac).
 - No authentication, TLS or Internet hosting. A modified client can stop a room by reporting a wrong hash, and sees
   the whole match state, as every lockstep client does.
