@@ -1,5 +1,6 @@
 // Which speech clip the cannonball carriers say in the browser match, and whether they say it at all
-// (P8.4c, P8.4d; notes/P8.4c-match-speech.md, notes/P8.4d-match-speech-periodic.md). Pure functions and one small state class: no DOM, no audio, no game bytes.
+// (P8.4c, P8.4d; notes/P8.4c-match-speech.md, notes/P8.4d-match-speech-periodic.md). The lines of the missions, the Genie and
+// the Magier are in speechCampaign.ts. Pure functions and one small state class: no DOM, no audio, no game bytes.
 // The comment level and length of each clip are read from the user's own EXE, the clips from their Sound folder.
 
 import { fullDurability } from './damage.js';
@@ -9,9 +10,14 @@ export interface SpeechEvent {
   id: number;
   name: string;
   variants: number;
+  /** Folder of the speaker below Sound/Speech. */
+  folder: string;
+  /** A line cuts off a running one of lower priority: 1 the carriers, 2 Genie and Magier, 3 the campaign. */
+  priority: number;
 }
 
-const line = (id: number, name: string, variants: number): SpeechEvent => ({ id, name, variants });
+export const line = (id: number, name: string, variants: number, folder = 'kugelschlepper', priority = 1): SpeechEvent =>
+  ({ id, name, variants, folder, priority });
 
 /** Hint lines, looked at once a second (FUN_0042a6a0; notes/P5.6d-speech-triggers-loops.md section 1). */
 export const HINTS = {
@@ -88,7 +94,11 @@ const B210 = line(229, 'B210', 2);
 const B209 = line(225, 'B209', 4);
 const B211 = line(231, 'B211', 2);
 
-/** Weapon lost, by cost id (FUN_0042c220). The page puts no weapons into the castles yet. */
+/** Asked before the line of a lost weapon while the owner's weapon counter is 0. */
+const ENEMY_DISARMED = line(417, 'D501', 4);
+const OWN_DISARMED = line(198, 'B101', 4);
+
+/** Weapon lost, by cost id (FUN_0042c220). */
 const ENEMY_WEAPONS: Readonly<Record<number, SpeechEvent>> = {
   0x22: D309, 0x23: D308, 0x24: D309, 0x25: D308, 0x26: line(347, 'D302', 3), 0x2b: D307, 0x2c: D307,
   0x2d: line(353, 'D304', 4), 0x2e: D310, 0x2f: D310, 0x30: D306, 0x31: line(344, 'D301', 3),
@@ -100,10 +110,10 @@ const OWN_WEAPONS: Readonly<Record<number, SpeechEvent>> = {
   0x31: line(205, 'B201', 2), 0x32: line(209, 'B203', 2), 0x33: B211, 0x34: line(213, 'B205', 2),
 };
 
-/** Every event this module can ask for (for the check against the disc). */
+/** Every event of this module (for the check against the disc). */
 export function speechEvents(): SpeechEvent[] {
   const all = [
-    ENEMY_DAMAGED, ENEMY_ONE_SHOT, ...Object.values(ENEMY_WEAPONS), ...Object.values(OWN_WEAPONS),
+    ENEMY_DAMAGED, ENEMY_ONE_SHOT, ENEMY_DISARMED, OWN_DISARMED, ...Object.values(ENEMY_WEAPONS), ...Object.values(OWN_WEAPONS),
     ...Object.values(HINTS), ...Object.values(CHATTER),
     ...Object.values(COMPARISONS).flatMap((c) => [c.behind, c.ahead]),
   ];
@@ -125,6 +135,14 @@ export function lossLine(own: boolean, type: number, left: number): SpeechEvent 
   return left === 0 && loss.last ? loss.last : loss.line;
 }
 
+/**
+ * The line for an empty weapon counter (0x237f495) when a weapon falls. A weapon still counts itself then, so this is for
+ * the gold transporter (type 0x35), which never counts (0x413fc1): it is shot down and its owner has no weapon. The other way
+ * is a counter that is too low (removal.ts cancelActions).
+ */
+export const disarmedLine = (own: boolean, weaponsLeft: number): SpeechEvent | undefined =>
+  (weaponsLeft > 0 ? undefined : own ? OWN_DISARMED : ENEMY_DISARMED);
+
 /** The request for a hit of the player on an enemy building, made before any line about a lost one. */
 export function hitSpeech(type: number, damage: number, removed: boolean): SpeechEvent | undefined {
   if (!removed) return type > 0x10 ? ENEMY_DAMAGED : undefined;
@@ -134,6 +152,8 @@ export function hitSpeech(type: number, damage: number, removed: boolean): Speec
 
 /** Highest comment level of the options slider (0x2399e07, 0..5), which is also the game's default. */
 export const MAX_COMMENT_LEVEL = 5;
+/** Action never goes above this level (0x42c104). */
+export const ACTION_COMMENT_LEVEL = 4;
 
 const IMAGE_BASE = 0x400000;
 const EVENT_COUNT = 499;
@@ -167,13 +187,15 @@ function quietBucket(ticks: number): number {
   return t >= 8 ? 3 : t >= 4 ? 2 : t > 0 ? 1 : 0;
 }
 
+const OTHER_RULE: ReadonlySet<number> = new Set([3, 6, 9, 13, 17, 20, 24, 132, 141, 149, 157]);
+
 /**
  * Chance in percent that a request passes (FUN_0042bc60, notes/P5.7d-comment-chance-rule.md). `count` is how often
- * the id was already accepted. Only the id ranges of speechEvents() are here.
+ * the id was already accepted. Only the ids of speechEvents() and campaignEvents() are here.
  */
 export function speechChance(id: number, count: number, bucket: number): number {
-  // Hints: once, and no quiet time is needed.
-  if (id >= 165 && id <= 180) return count === 0 ? 100 : 0;
+  // Hints: once, and no quiet time is needed. A few lines that the port does not have follow other rules.
+  if (id < 181 && !OTHER_RULE.has(id)) return count === 0 ? 100 : 0;
   if (bucket === 0) return 0;
   if (id === 181 || id === 182) return 0;
   if (id >= 198 && id <= 204) return bucket >= 2 ? Math.max(0, 100 - 20 * count) : 0;
@@ -193,17 +215,18 @@ const CHATTER_PER_RESET = 10;
 
 /** Path of a clip under the disc's Sound folder, in lower case (format string 0x529c78). */
 export const clipFile = (event: SpeechEvent, variant: number): string =>
-  `speech/kugelschlepper/${event.name}${variant + 1}.mp3`.toLowerCase();
+  `speech/${event.folder}/${event.name}${variant + 1}.mp3`.toLowerCase();
 
 /**
  * The game's speech state of one match: when the last line began and ends, and how often each was said.
- * The lines here all have priority 1, so a line never cuts off another one.
+ * Only a line of higher priority cuts off a running one.
  */
 export class SpeechGate {
   private readonly counts = new Uint8Array(EVENT_COUNT);
   private last = 0;
   private end = 0;
-  private talking = false;
+  /** Priority of the running line, 0 for silence (0x239790f). */
+  private talking = 0;
   private chatter = 0;
 
   /** `random` returns 0..32767, like the game's generator (FUN_00411ef0). */
@@ -215,9 +238,9 @@ export class SpeechGate {
     if (this.random() % 100 >= chance) return null;
     // The game looks once every 16 ticks whether the clip is over (0x414cc5, 0x42a76c).
     const looked = Math.floor(now / 16) * 16;
-    if (looked > this.end && looked > this.last) this.talking = false;
-    if (this.talking) return null;
-    this.talking = true;
+    if (looked > this.end && looked > this.last) this.talking = 0;
+    if (this.talking >= event.priority) return null;
+    this.talking = event.priority;
     this.last = now;
     this.counts[event.id]! += 1;
     if (isChatter(event.id) && ++this.chatter > CHATTER_PER_RESET) {

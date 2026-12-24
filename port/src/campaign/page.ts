@@ -6,7 +6,6 @@ import type { CollisionTables } from '../collision.js';
 import { HUMAN, giveGold, isOver, newLevelGame, setTax, sideName, status, type Game, type OrderResult } from '../play.js';
 import type { ShotTables } from '../shotPhysics.js';
 import { TAX_STEP, levelNow } from '../sim/economy.js';
-import type { WindSetting } from '../sim/wind.js';
 import { TICK_SHIFT } from '../turns.js';
 import { FREE_CHAPTER_LEVELS } from './freePlay.js';
 import { describeGoals } from './goals.js';
@@ -22,7 +21,7 @@ export interface LevelPage {
    */
   load(files: ReadonlyMap<string, File>, base: string, castles: CastleDoc | null): Promise<string | undefined>;
   /** Starts the chosen level, or undefined when there is none or another landscape is shown. */
-  start(terrain: CollisionTables, shots: ShotTables, seed: number, shown: string, wind?: WindSetting): Game | undefined;
+  start(terrain: CollisionTables, shots: ShotTables, seed: number, shown: string): Game | undefined;
   /** Shows the state of the match and records a win. */
   follow(game: Game | null): void;
 }
@@ -155,11 +154,11 @@ export function mountLevel(panel: HTMLElement, search: string, store: KeyValue, 
       next = undefined;
       return levelId(plan.map);
     },
-    start(terrain, shots, seed, id, wind) {
+    start(terrain, shots, seed, id) {
       if (plan === undefined || id !== levelId(plan.map)) return undefined;
       plan = next ?? plan;
       void draw(plan.map).then((p) => { next = p; });
-      return newLevelGame(terrain, shots, seed, plan, wind);
+      return newLevelGame(terrain, shots, seed, plan);
     },
     follow,
   };
