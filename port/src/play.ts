@@ -463,9 +463,10 @@ export function describeEvent(
   }
 }
 
-function report(g: Game, e: SimEvent): void {
+/** Tells the page's listeners (sounds, speech, 3D picture) about one event of the match. Changes nothing in the sim. */
+export function announce(g: Game, e: SimEvent): void {
   if (e.kind === 'launch') {
-    g.fired[e.side]! += 1;
+    g.fired[e.side] = (g.fired[e.side] ?? 0) + 1;
     const flight = g.onShot && preview(g, e.side, e.slot);
     if (flight) g.onShot!({ weapon: e.type, flight, stage: 'launch', id: e.shot, side: e.side, report: null });
   } else if (e.kind === 'landed') {
@@ -481,6 +482,7 @@ function report(g: Game, e: SimEvent): void {
       ...(hit && { struck: { cell: cells.at(-1)!, type: hit.type } }),
     });
   }
+  g.onEvent?.(e);
 }
 
 /** Runs the match for some ticks. The page calls it as time passes (sounds.ts TICK_SECONDS). */
@@ -492,8 +494,7 @@ export function tickGame(g: Game, ticks = 1): void {
     for (const e of sim.events.splice(0)) {
       const line = describeEvent(e, (side) => sideName(g, side));
       if (line !== undefined) g.lines.push(line);
-      report(g, e);
-      g.onEvent?.(e);
+      announce(g, e);
     }
     g.onTick?.();
   }
