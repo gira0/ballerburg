@@ -17,6 +17,7 @@ import { buildingCost } from '../economy.js';
 import { applyIncome } from '../income.js';
 import { CALM, isqrt } from '../shotPhysics.js';
 import { fogAim } from '../spells.js';
+import { castPlanned, magicRules, magicianView } from './cpuMagic.js';
 import { castleBox, type CastleRules } from './cpuState.js';
 import { POT, countsAsBuilding, countsAsWeapon, giveOrder, orderRepair, pending } from './orders.js';
 import {
@@ -40,17 +41,13 @@ class CastleView implements TargetCastle {
   readonly rotation: number;
   readonly origin: readonly [number, number];
   readonly box: CpuCastle['box'];
-  // The magician of a computer castle is P8.3rb. The rules allow no spells yet, so nothing reads or writes these.
-  spells = 0;
-  spell = 0;
-  learnTime = 0;
-  charge = 0;
-  readonly spellsRunning = 0;
+  private readonly magician: ReturnType<typeof magicianView>;
 
   constructor(private readonly sim: Sim, private readonly owner: number) {
     const castle = sim.castles[owner]!;
     const { col, row, type }: CastleStart = castle.start;
     this.castle = castle;
+    this.magician = magicianView(sim, owner);
     this.level = castle.level;
     this.personality = castle.kind;
     this.researchKind = castle.rules.bigWeapon;
@@ -69,6 +66,14 @@ class CastleView implements TargetCastle {
   get population(): number { return this.castle.wealth.people; }
   get taxRate(): number { return this.castle.tax; }
   set taxRate(percent: number) { this.castle.tax = percent; }
+  get spells(): number { return this.magician.spells; }
+  get spell(): number { return this.magician.spell; }
+  set spell(id: number) { this.magician.spell = id; }
+  get learnTime(): number { return this.magician.learnTime; }
+  set learnTime(seconds: number) { this.magician.learnTime = seconds; }
+  get charge(): number { return this.magician.charge; }
+  set charge(seconds: number) { this.magician.charge = seconds; }
+  get spellsRunning(): number { return this.magician.spellsRunning; }
   get alarm(): number { return this.castle.cpu.alarm; }
   set alarm(level: number) { this.castle.cpu.alarm = level; }
   get researched(): number { return this.castle.research; }
@@ -103,14 +108,14 @@ function potsOf({ wealth: { pots } }: SimCastle): CpuCastle['pots'] {
 const viewOf = (sim: Sim): TargetWorld => ({
   castles: sim.castles.map((_, owner) => new CastleView(sim, owner)),
   tick: sim.clock,
-  // Night is not part of the match yet (P8.3qc), and the computer does not see the fires.
+  // Night is not part of the match yet (P8.3qc).
   night: false,
-  fires: [],
+  fires: sim.fires.map(({ x, z }) => [x, z]),
   weaponsDecide: sim.inputs.rules.action,
   rand: () => sim.rng.next(),
 });
-const rulesOf = (sim: Sim, castle: SimCastle): CastleRules & TargetRules => ({
-  ...castle.rules, action: sim.inputs.rules.action, spellMinutes: sim.truce,
+const rulesOf = (sim: Sim, castle: SimCastle, owner: number): CastleRules & TargetRules => ({
+  ...castle.rules, ...magicRules(sim, owner), action: sim.inputs.rules.action,
 });
 
 // ---- gold ----
@@ -155,8 +160,7 @@ function carryOut(sim: Sim, owner: number, order: CpuOrder | undefined): void {
       giveOrder(sim, owner, { k: 'research', id: order.id });
       break;
     case 'spell':
-      // Refused until the match knows this order (P8.3rb).
-      giveOrder(sim, owner, { k: 'cast', spell: order.id, target: order.target });
+      castPlanned(sim, owner, order);
       break;
     case 'repair':
       // The planner has taken the gold already.
@@ -227,7 +231,7 @@ export function tickComputer(sim: Sim, owner: number): void {
   const castle = sim.castles[owner]!;
   const { action } = sim.inputs.rules;
   const w = viewOf(sim);
-  const rules = rulesOf(sim, castle);
+  const rules = rulesOf(sim, castle, owner);
   const due = dueSteps(sim.clock, castle.side, castle.level);
   walkTargets(w, owner, rules);
   if (due.plan) {

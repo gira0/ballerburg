@@ -93,7 +93,7 @@ function rulesOf(sim: Sim, rec: LevelRecord, { side }: SimCastle): CastleRules {
     buildings: rec.buildAllowed[side]!,
     weapons: rec.weaponsAllowed[side]!,
     research: rec.researchAllowed[side]!,
-    // The spells of a computer castle are P8.3rf; what a person may cast is in sim.magic.
+    // What a castle may cast is in sim.magic, for a computer castle too (cpuMagic.ts).
     spells: 0,
     bigWeapon: rec.queen[side]!,
     nightWork: rec.nightWork,
