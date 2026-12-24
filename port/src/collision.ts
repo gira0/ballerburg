@@ -53,8 +53,8 @@ export interface WalkSegment {
 
 /** Callbacks for what the game does after each step (FUN_00402970; FUN_00402b40 and FUN_00403820 are in sim/impacts.ts). */
 export interface WalkHooks {
-  /** Mode 0 only: nearest-target scan. Returning -1 aborts the walk with -1. */
-  scan?: () => number;
+  /** Mode 0 only: the test for shields (0x402970), before onStep. Returning -1 aborts the walk with -1. */
+  scan?: (step?: WalkSegment) => number;
   /**
    * Called with the current flag at each step end, unless mode is 1 (the hit-handler calls). It may set the flag and the
    * hit point of the record, which ends the walk. The step is missing at an end below the surface (terminal B): the game
@@ -261,7 +261,7 @@ function terminal(
 /** End of a step: mode 0 scans first (-1 aborts), mode 1 returns at once, other modes run the hooks. Returns the flag. */
 function endStep(rec: ShotRecord, mode: number, hooks: WalkHooks, step?: WalkSegment): number {
   if (mode === 0) {
-    if (hooks.scan && hooks.scan() === -1) return -1;
+    if (hooks.scan && hooks.scan(step) === -1) return -1;
   } else if (mode === 1) {
     return rec.flag;
   }

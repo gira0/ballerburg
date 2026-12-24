@@ -11,7 +11,9 @@ import { CASTLE_CELL, type CastleStart } from '../castles.js';
 import { CELL, FLAG_HIT, s16, type ShotRecord, type WalkSegment } from '../collision.js';
 import { directDamage } from '../damage.js';
 import { GRID_COLS, GRID_EMPTY, GRID_ROWS, damageCell, type RemovalEvent } from '../removal.js';
+import { buildingCost } from '../economy.js';
 import { cdiv, type Vec3 } from '../shotPhysics.js';
+import { sandGold } from '../spells.js';
 import { BUILDING_TYPES, type Plane } from './faces.js';
 import { LAST_BLOCK, TILE_RESERVED, cellCentre, type CellRef, type LandedHit, type Sim, type SimCastle, type SimCell } from './state.js';
 
@@ -179,12 +181,25 @@ function damageBuilding(
 export const damagePlaced = (sim: Sim, placed: Placed, damage: number, removals: RemovalEvent[]): LandedHit =>
   damageBuilding(sim, placed, damage, placed.building.shape.type, removals);
 
-/** Damage of a hit with flag `flag` (see collision.ts and FLAG_BUILDING) at `at`. `removals` gets what falls. */
-export function applyImpact(sim: Sim, flag: number, at: Vec3, hitType: number, removals: RemovalEvent[]): ImpactResult {
+/** Gold for damage to a castle under Magischer Sand, paid before the damage is applied (0x4038f6, 0x4043ba). */
+function sandShare(sim: Sim, shooter: number | undefined, victim: number, type: number, damage: number): void {
+  if (shooter === undefined) return;
+  const { players } = sim.magic;
+  sim.castles[shooter]!.wealth.gold += sandGold(players[shooter]!, players[victim]!, buildingCost(type) ?? 0, type, damage);
+}
+
+/**
+ * Damage of a hit with flag `flag` (see collision.ts and FLAG_BUILDING) at `at`. `removals` gets what falls, `shooter` the
+ * gold of the Magischer Sand.
+ */
+export function applyImpact(
+  sim: Sim, flag: number, at: Vec3, hitType: number, removals: RemovalEvent[], shooter?: number,
+): ImpactResult {
   const result: ImpactResult = { blast: [] };
   const struck = struckCell(flag);
   if (struck) {
     const { type } = sim.castles[struck.owner]!.cells[struck.cell]!;
+    sandShare(sim, shooter, struck.owner, type, directDamage(hitType));
     result.hit = damageBuilding(sim, struck, directDamage(hitType), type, removals);
   }
   const radius = BLAST_RADIUS[hitType]!;
@@ -201,8 +216,10 @@ export function applyImpact(sim: Sim, flag: number, at: Vec3, hitType: number, r
     if (distance >= radius || behindWall(castle, at, [placed.x, placed.z])) continue;
     done.add(cellId(placed));
     const full = BLAST_DAMAGE[hitType]!;
-    const damage = full - cdiv(full * distance, radius);
-    result.blast.push(damagePlaced(sim, placed, (castle.research & RESEARCH_BLAST) !== 0 ? damage >> 1 : damage, removals));
+    let damage = full - cdiv(full * distance, radius);
+    if ((castle.research & RESEARCH_BLAST) !== 0) damage >>= 1;
+    sandShare(sim, shooter, placed.owner, building.shape.type, damage);
+    result.blast.push(damagePlaced(sim, placed, damage, removals));
   }
   return result;
 }

@@ -103,7 +103,8 @@ export function newMatch(cfg: MatchConfig): Match {
     level,
     mode,
     sim: createSim(setups, {
-      terrain, shots, gravity, rules: { action: !economy, buildingLimit: BUILDING_LIMIT }, ...(cfg.wind && { wind: cfg.wind }),
+      terrain, shots, gravity, ...(cfg.wind && { wind: cfg.wind }),
+      rules: { action: !economy, buildingLimit: BUILDING_LIMIT, stagedSpells: chapter >= 5 && chapter !== 6 },
     }, cfg.seed),
     turn: { turn: 0, current: 0, alive: Array.from({ length: SLOTS }, (_, k) => k < castles.length) },
   };
