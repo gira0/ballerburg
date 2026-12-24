@@ -24,6 +24,7 @@ import type { Fire } from './fires.js';
 import { raiseSquares } from './impacts.js';
 import type { Magic, SpellRecord } from './magic.js';
 import { insert, STATE, type QueueRecord } from './queue.js';
+import { TYPE_ZEPPELIN, newFlight, type Flight } from './zeppelin.js';
 import {
   BLOCK_TOP, ELEVATION_RANGE, MUZZLE, TYPE_ROCKET, TYPE_ROCKET_SPLIT, isWeapon, of,
 } from './tables.js';
@@ -78,6 +79,8 @@ export interface SimWeapon extends CastleWeapon {
   /** What a computer castle aims at with it, and what its last shot aimed at (cpuTargets.ts). */
   target: TargetRef;
   lastTarget: TargetRef;
+  /** Only for a zeppelin: it stands on no tile (zeppelin.ts). */
+  flight?: Flight;
 }
 
 export interface SimCastle extends Castle {
@@ -122,7 +125,7 @@ export interface SimCastle extends Castle {
 }
 
 export interface OrderRecord extends QueueRecord {
-  /** Grid corner and quarter turns of a build or weapon order. */
+  /** Grid corner and quarter turns of a build or weapon order. For a zeppelin's way: heading, and whether it flies. */
   b: number;
   c: number;
   turn: number;
@@ -270,7 +273,8 @@ export function cellAtWorld(castle: SimCastle, x: number, z: number): number | u
 }
 
 /** Centre (x, z) of a weapon (0x41efb0 without a heading). */
-export function weaponCentre(castle: SimCastle, w: CastleWeapon): [number, number] {
+export function weaponCentre(castle: SimCastle, w: CastleWeapon & Pick<SimWeapon, 'flight'>): [number, number] {
+  if (w.flight) return [w.flight.pos[0], w.flight.pos[2]];
   const half = footprint(w.type) / 2;
   return castleGridToWorld(castle.start, w.b + half, w.c + half);
 }
@@ -364,6 +368,19 @@ function firstElevation(type: number): number {
 /** Power a new weapon starts with (0x4088c0): its range power, except for these. */
 const FIRST_POWER: Readonly<Record<number, number>> = { 0x22: 38, 0x23: 40, 0x2b: 127, 0x2c: 127, 0x2e: 48 };
 
+/** Adds a zeppelin over the palace. The tile it was ordered for does not matter. */
+export function addZeppelin(castle: SimCastle, terrain: CollisionTables): number {
+  const slot = firstFree(castle.weapons, MAX_WEAPONS);
+  castle.weapons[slot] = {
+    type: TYPE_ZEPPELIN, b: 0, c: 0, state: WEAPON_STATE.ready, countdown: 0, heading: 0, wantHeading: 0, elevation: 0,
+    wantElevation: 0, power: 0, demolished: false, track: newTrack(), target: NO_TARGET, lastTarget: NO_TARGET,
+    flight: newFlight(castle, terrain),
+  };
+  castle.weaponOrder.unshift(slot);
+  castle.liveWeapons += 1;
+  return slot;
+}
+
 export function addWeapon(castle: SimCastle, type: number, b: number, c: number, rangePower: () => number): number {
   const slot = firstFree(castle.weapons, MAX_WEAPONS);
   const elevation = firstElevation(type);
@@ -412,6 +429,10 @@ function newCastle(setup: CastleSetup, owner: number, inputs: SimInputs, rangePo
   for (const cell of castle.cells) if (cell && cell.type < 0x0c) reshapeWalls(castle, cell.b, cell.c, false);
   for (const [type, b, c] of setup.pieces) {
     if (!isWeapon(type)) continue;
+    if (type === TYPE_ZEPPELIN) {
+      addZeppelin(castle, inputs.terrain);
+      continue;
+    }
     const platform = platformFor(type);
     // The lists name the weapon only; the game's placement adds its platform.
     if (platform !== undefined) addCell(castle, platform, b, c, 0);
