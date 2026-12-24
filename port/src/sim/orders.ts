@@ -53,8 +53,9 @@ export type Order =
 
 /** Why an order was refused. */
 export type Refusal =
+  | 'too late'
   | 'over' | 'lost' | 'malformed' | 'mode' | 'unknown type' | 'limit' | 'no place' | 'gold' | 'missing' | 'busy'
-  | 'intact' | 'reloading' | 'turning' | 'power' | 'known' | 'not ready' | 'rain' | 'too late' | MagicRefusal;
+  | 'intact' | 'reloading' | 'turning' | 'power' | 'known' | 'not ready' | 'rain' | MagicRefusal;
 
 /** Queue records with this bit in the key survive the removal of their cell (0x4077d0). */
 export const KEY_PROTECTED = 0x40;

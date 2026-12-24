@@ -222,5 +222,6 @@ test('a person cannot build or repair after the time of the level', { skip }, as
   assert.deepEqual(late(), [true, true, false, false]);
   assert.equal(giveOrder(sim, HUMAN, { k: 'build', type: 0x12, b: 0, c: 0 }), 'too late');
   const wall = me.cells.findIndex((c) => c !== undefined && c.durability > 0);
+  me.cells[wall]!.durability -= 1;
   assert.equal(giveOrder(sim, HUMAN, { k: 'repair', cell: wall }), 'too late');
 });
