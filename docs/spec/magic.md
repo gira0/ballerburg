@@ -13,7 +13,8 @@ nothing is checked against a run of the game.
   one of Schutzzauber, Metallschild, Nebel and Sturm and the second one of the four attacks.
 - A cast needs a Magierturm, a learned spell and a rested magician. The rest times are bytes at 0x53515a + id, in
   seconds. A research without a finished tower is lost.
-- No spell can be cast before the level's magic delay is over.
+- No spell can be cast before the level's delay for that side is over (record byte +0x100, in 10 s). The level also names the allowed
+  spells; Regen is always one of them ([P8.3pi](../../notes/P8.3pi-level-wind-spells-truce.md)).
 - The order debits a human's Girokonto at once; a computer player pays from its budget pots when the spell starts.
 - The spell starts 0x40 ticks after the cast and lasts `16 * byte 0x53517e[id]` ticks (16 ticks = 1 s).
 - Three handlers run it: start 0x40aed0, tick 0x40bb10 (every tick after the start, the end tick included) and
@@ -50,5 +51,4 @@ team that does not serve the caster's queen.
 
 ## Open
 - The visible parts (clouds, shield bubble, fog, screen shake) are not ported.
-- The allowed spells and magic delay of each campaign level; the port uses those of a free match.
 - Where a new crater goes in the cell list; the port puts it at the head.
