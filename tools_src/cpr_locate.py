@@ -200,20 +200,25 @@ def manifest(ents, gaps, stats, size):
             'stats': stats}
 
 
-def name_pages(data):
-    """Directory pages: 4096-byte pages whose first u32 is 0x1000 (capacity), second u32 is the
-    used size (<= 0x1000), and whose records start at +0x18 with the kind word 2 (NOTES P2.3b)."""
-    out = []
-    for m in re.finditer(rb'\x00\x10\x00\x00', data):
-        p = m.start()
-        if p < 0x1000 or p + 0x1000 > len(data):
-            continue
-        if struct.unpack_from('<I', data, p + 0x18)[0] != 2:
-            continue
-        if struct.unpack_from('<I', data, p + 4)[0] > 0x1000:
-            continue
-        out.append({'kind': 'names', 'off': p, 'end': p + 0x1000, 'declared': 0x1000})
+def directory_units(data):
+    """Offsets of all directory units, walked as Archiver.dll does (P8.4ae): the first unit is the
+    header table at 0x20, the next one is at unit + capacity (+0x00) + extent (+0x0C). The walk ends
+    at the end of the file or at a unit with record count 0 (+0x08)."""
+    out, p = [], 0x20
+    while p + 16 <= len(data):
+        cap, used, count, extent = struct.unpack_from('<4I', data, p)
+        if count == 0 or cap < 16 or used > cap or p + cap + extent > len(data):
+            break
+        out.append(p)
+        p += cap + extent
     return out
+
+
+def name_pages(data):
+    """Directory pages: every unit after the header table, 4096 bytes each (P2.2l). The earlier
+    search for a page whose first record has kind 2 missed the three pages that start with kind 1."""
+    return [{'kind': 'names', 'off': p, 'end': p + 0x1000, 'declared': 0x1000}
+            for p in directory_units(data)[1:]]
 
 
 def residual(data, ents, pages):
@@ -258,6 +263,9 @@ def selfcheck(path):
     assert all(ents[i]['end'] <= ents[i + 1]['off'] for i in range(len(ents) - 1)), 'overlap'
     assert m['covered_total'] / len(data) > 0.998
     pages = name_pages(data)
+    assert len(pages) == 25, len(pages)                 # P2.2l: with the three pages that start with kind 1
+    cap, _used, _count, extent = struct.unpack_from('<4I', data, pages[-1]['off'])
+    assert pages[-1]['off'] + cap + extent == len(data)  # the unit chain ends at the end of the file
     res = residual(data, ents, pages)
     rb = sum(b - a for a, b in res)
     print(f'name pages: {len(pages)}; residual after pages, header and sinelist: {len(res)} gaps, {rb} bytes')
