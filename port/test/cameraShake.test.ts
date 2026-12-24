@@ -85,10 +85,10 @@ const exe = `${root}extracted/exe/Ballerburg.exe`;
 test('shocks per shot type from the EXE', { skip: !existsSync(exe) && 'no game media' }, () => {
   const bytes = readFileSync(exe);
   const shocks = readShotShocks(bytes);
-  for (let type = 0; type < 0x14; type++) {
+  for (let type = 0; type <= 0x18; type++) {
     assert.equal(shocks.flight(type), Math.floor(13 / (1 + bytes[0x135210 + type]!)));
     assert.equal(shocks.impact(type), type === 0x12 ? 0 : bytes[0x135290 + type]);
     assert.equal(shocks.impact(type, true), 0);
   }
-  assert.throws(() => shocks.impact(0x14), RangeError);
+  assert.throws(() => shocks.impact(0x19), RangeError);
 });

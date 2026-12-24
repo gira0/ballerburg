@@ -254,3 +254,31 @@ test('an order sets from which damage on and down to how much gold the Steinmetz
     assert.equal(giveOrder(match(), 0, { k: 'autoRepair', threshold, keep }), 'malformed');
   }
 });
+
+// The repair window's priorities (P8.3t; repairWindow.ts).
+const withMason = () => match({ setup: { pieces: [...PIECES, [20, 8, 4]] } });
+const order = (palace: number) => ({ k: 'priorities', palace, walls: 1, farms: 1, others: 1, weapons: 1 });
+
+test('the priorities are an order: they change the hash, and row 0 stops the palace\'s repair', () => {
+  const after = (palace: number): number => {
+    const sim = withMason();
+    const cell = cellOf(sim, TYPE_PALACE);
+    cell.durability -= 40;
+    const before = hashSim(sim);
+    assert.equal(giveOrder(sim, 0, order(palace)), undefined);
+    assert.notEqual(hashSim(sim), before);
+    run(sim, 400);
+    return cell.durability;
+  };
+  assert.equal(after(3), fullDurability(TYPE_PALACE));
+  assert.equal(after(0), fullDurability(TYPE_PALACE) - 40);
+});
+
+test('an order with a value the window cannot set is refused', () => {
+  const sim = withMason();
+  const before = hashSim(sim);
+  for (const bad of [order(4), order(-1), order(1.5), { k: 'priorities', palace: 1 }]) {
+    assert.equal(giveOrder(sim, 0, bad), 'malformed');
+  }
+  assert.equal(hashSim(sim), before);
+});

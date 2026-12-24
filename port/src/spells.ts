@@ -255,6 +255,11 @@ export function castRefusal(w: SpellWorld, caster: number, id: number, target: n
 export function castSpell(w: SpellWorld, caster: number, id: SpellId, target: number, roll: SpellRoll): ActiveSpell {
   const why = castRefusal(w, caster, id, target);
   if (why !== undefined) throw new Error(`cannot cast ${spellInfo(id).name}: ${why}`);
+  return orderSpell(w, caster, id, target, roll);
+}
+
+/** The cast order itself (0x4071c0). Like the game's it checks nothing: a menu or the computer's planner did. */
+export function orderSpell(w: SpellWorld, caster: number, id: SpellId, target: number, roll: SpellRoll): ActiveSpell {
   const spell = spellInfo(id);
   const p = playerOf(w, caster);
   p.magician.spell = id;
@@ -693,9 +698,4 @@ export function shieldStop(
 export function sandGold(shooter: SpellPlayer, victim: SpellPlayer, cost: number, type: number, damage: number): number {
   if (victim.sand === 0 || shooter.queen !== Queen.DESERT) return 0;
   return Math.trunc(Math.trunc((cost * damage) / fullDurability(type)) / 4);
-}
-
-/** Nebel on the computer opponent (FUN_00422960): one aim level worse, and it no longer allows for the wind. */
-export function fogAim(weather: Weather, level: number): { level: number; seesWind: boolean } {
-  return { level: weather.fogCount > 0 ? level - 1 : level, seesWind: !weather.fog };
 }

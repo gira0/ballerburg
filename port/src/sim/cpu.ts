@@ -13,8 +13,7 @@ import {
   type Rival, type TargetCastle, type TargetMemory, type TargetRules, type TargetWorld,
 } from '../cpuTargets.js';
 import { applyIncome } from '../income.js';
-import { CALM } from '../shotPhysics.js';
-import { fogAim } from '../spells.js';
+import { castPlanned, magicRules, magicianView } from './cpuMagic.js';
 import { castleBox, type CastleRules } from './cpuState.js';
 import { POT, countsAsBuilding, countsAsWeapon, giveOrder, orderRepair, pending } from './orders.js';
 import {
@@ -22,7 +21,7 @@ import {
 } from './state.js';
 import { strengthSeen } from './strength.js';
 import { ELEVATION_RANGE, of } from './tables.js';
-import { windAt } from './wind.js';
+import { windSeen } from './wind.js';
 import { flightTarget, type Flight } from './zeppelin.js';
 
 /** A computer castle fires every 16 ticks, once it has three farms (0x415449). */
@@ -40,17 +39,13 @@ class CastleView implements TargetCastle {
   readonly rotation: number;
   readonly origin: readonly [number, number];
   readonly box: CpuCastle['box'];
-  // The magician of a computer castle is P8.3rb. The rules allow no spells yet, so nothing reads or writes these.
-  spells = 0;
-  spell = 0;
-  learnTime = 0;
-  charge = 0;
-  readonly spellsRunning = 0;
+  private readonly magician: ReturnType<typeof magicianView>;
 
   constructor(private readonly sim: Sim, private readonly owner: number) {
     const castle = sim.castles[owner]!;
     const { col, row, type }: CastleStart = castle.start;
     this.castle = castle;
+    this.magician = magicianView(sim, owner);
     this.level = castle.level;
     this.personality = castle.kind;
     this.researchKind = castle.rules.bigWeapon;
@@ -69,6 +64,14 @@ class CastleView implements TargetCastle {
   get population(): number { return this.castle.wealth.people; }
   get taxRate(): number { return this.castle.tax; }
   set taxRate(percent: number) { this.castle.tax = percent; }
+  get spells(): number { return this.magician.spells; }
+  get spell(): number { return this.magician.spell; }
+  set spell(id: number) { this.magician.spell = id; }
+  get learnTime(): number { return this.magician.learnTime; }
+  set learnTime(seconds: number) { this.magician.learnTime = seconds; }
+  get charge(): number { return this.magician.charge; }
+  set charge(seconds: number) { this.magician.charge = seconds; }
+  get spellsRunning(): number { return this.magician.spellsRunning; }
   get alarm(): number { return this.castle.cpu.alarm; }
   set alarm(level: number) { this.castle.cpu.alarm = level; }
   get researched(): number { return this.castle.research; }
@@ -103,9 +106,9 @@ function potsOf({ wealth: { pots } }: SimCastle): CpuCastle['pots'] {
 const viewOf = (sim: Sim): TargetWorld => ({
   castles: sim.castles.map((_, owner) => new CastleView(sim, owner)),
   tick: sim.clock,
-  // Night is not part of the match yet (P8.3qc), and the computer does not see the fires.
-  night: false,
-  fires: [],
+  night: sim.day.night,
+  // Its magician lets it rain when the castle burns (P8.3rf).
+  fires: sim.fires.map(({ x, z }) => [x, z]),
   weaponsDecide: sim.inputs.rules.action,
   rand: () => sim.rng.next(),
   centre: (owner, index) => {
@@ -113,8 +116,8 @@ const viewOf = (sim: Sim): TargetWorld => ({
     return cell && cellCentre(cell);
   },
 });
-const rulesOf = (sim: Sim, castle: SimCastle): CastleRules & TargetRules => ({
-  ...castle.rules, action: sim.inputs.rules.action, spellMinutes: sim.truce,
+const rulesOf = (sim: Sim, castle: SimCastle, owner: number): CastleRules & TargetRules => ({
+  ...castle.rules, ...magicRules(sim, owner), action: sim.inputs.rules.action,
 });
 
 // ---- gold ----
@@ -147,8 +150,7 @@ function carryOut(sim: Sim, owner: number, order: CpuOrder | undefined): void {
       giveOrder(sim, owner, { k: 'research', id: order.id });
       break;
     case 'spell':
-      // Refused until the match knows this order (P8.3rb).
-      giveOrder(sim, owner, { k: 'cast', spell: order.id, target: order.target });
+      castPlanned(sim, owner, order);
       break;
     case 'repair':
       // The planner has taken the gold already.
@@ -172,9 +174,9 @@ export function targetPoint(sim: Sim, w: SimWeapon): [number, number] | undefine
   return cell && cellCentre(cell);
 }
 
-/** Fog makes a computer castle aim worse, and it does not look at the wind then (0x422960). */
+/** Night and fog each make a computer castle aim worse (0x422960). */
 function aimErrorOf(sim: Sim, castle: SimCastle): ErrorDraw {
-  return drawError(aimError(castle.level, sim.magic.weather.fogCount > 0 ? 1 : 0), () => sim.rng.next());
+  return drawError(aimError(castle.level, Number(sim.day.night) + Number(sim.magic.weather.fogCount > 0)), () => sim.rng.next());
 }
 
 function aimComputer(sim: Sim, castle: SimCastle, w: SimWeapon, target: readonly [number, number]): void {
@@ -184,14 +186,16 @@ function aimComputer(sim: Sim, castle: SimCastle, w: SimWeapon, target: readonly
     // Another building has the number of the old target now, so the weapon may get a new one.
     w.lastTarget |= NO_TARGET;
   }
-  const sight = fogAim(sim.magic.weather, castle.level);
+  const { fog } = sim.magic.weather;
   const shot = aimShot(w.track, {
     from: weaponCentre(castle, w),
     target,
     rise: sim.castles[owner]!.ground - castle.ground,
     range: rangeOf(sim, w.type),
+    // Night and fog each make the aim worse, and in fog the wind does not count (0x422a75, 0x422d04).
     error: aimErrorOf(sim, castle),
-    wind: sight.seesWind ? windAt(sim, sim.clock) : CALM,
+    wind: windSeen(sim),
+    fog,
     mode: castle.start.type,
     sameCastle: ownerOf(w.lastTarget) === owner,
   });
@@ -205,12 +209,11 @@ const flightAt = (sim: Sim, ref: number): Flight | undefined =>
 
 /** Exported for the test against the original. */
 export function aimAtFlight(sim: Sim, castle: SimCastle, w: SimWeapon, flight: Flight): void {
-  const sight = fogAim(sim.magic.weather, castle.level);
   const error = aimErrorOf(sim, castle);
   const [x, z] = weaponCentre(castle, w);
   const shot = aimBallista({
     from: [x, muzzle(castle, w)[1], z], target: flightTarget(sim.inputs.terrain, flight), drift: rangeOf(sim, w.type).drift, limits: of(ELEVATION_RANGE, w.type), error,
-    wind: sight.seesWind ? windAt(sim, sim.clock) : CALM, mode: castle.start.type,
+    wind: windSeen(sim), mode: castle.start.type,
   });
   w.power = shot.power;
   w.wantHeading = shot.step;
@@ -254,7 +257,7 @@ export function tickComputer(sim: Sim, owner: number): void {
   const castle = sim.castles[owner]!;
   const { action } = sim.inputs.rules;
   const w = viewOf(sim);
-  const rules = rulesOf(sim, castle);
+  const rules = rulesOf(sim, castle, owner);
   const due = dueSteps(sim.clock, castle.side, castle.level);
   walkTargets(w, owner, rules);
   if (due.plan) {
