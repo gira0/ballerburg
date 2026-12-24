@@ -29,6 +29,9 @@
   when the record returns in the host's turn packet. Record layouts for upgrade, demolish, steer, fire, cancel research and
   send gold are in [P1.10j](../../notes/P1.10j-open-functions.md), packets and the 8-tick turn in
   [P6.5](../../notes/P6.5-lan-messages.md).
+- "Aufgeben" (event 0xc4) is only in the LAN Escape panel. Outside Action it removes the player's own palace, in Action all
+  own weapons. That player loses and the other one wins at the next round check, on both peers at the same tick
+  ([P4.13c](../../notes/P4.13c-aufgeben-lan-both-peers.md), three matches).
 
 ## Unverified or open
 - Freies Spiel modes (static reading, [P4.13](../../notes/P4.13-mode-start-sets.md), start castles and rules per mode there):
@@ -36,9 +39,6 @@
   Frei are won when no other team has a palace left. Frei is mode 2 or 3 (preset Taktik or Strategie), not a mode of its own.
 - The 10 / 15 / 45 / 60 minutes per mode are a par time for score points, not a time limit
   ([P4.13](../../notes/P4.13-mode-start-sets.md)). The loss limit in the four mode records is 240.
-- Options menu, "Aufgeben" (event 0xc4), by static reading: outside Action it removes the player's own palace, in Action all
-  own weapons, and that player loses. Solo play marks no winner; in LAN play the last team left wins
-  ([P4.13b](../../notes/P4.13b-destroy-tag4-handler.md)).
 - Finishing a Superwaffe (building type 0x11) also ends the round by static reading: the builder's team gets the win
   flag, all other sides 0xff (finish handler 0x408620, [P5.8b](../../notes/P5.8b-start-flag-chapter-end-writers.md)).
 - A time limit and goal counts are further ways to lose by static reading
