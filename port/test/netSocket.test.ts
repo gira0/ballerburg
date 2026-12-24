@@ -24,7 +24,7 @@ function delayed(deliver: (data: string) => void): (data: string) => void {
 }
 
 test('4 clients over WebSocket, one dropping out, agree for 10,000 ticks', { timeout: 120_000 }, async () => {
-  const server = await startRelay({ turnMs: 1, pollMs: 1 });
+  const server = await startRelay({ turnMs: 1, pollMs: 1, holdMs: 50 });
   const TICKS = 10_000;
   try {
     const players = await Promise.all(
