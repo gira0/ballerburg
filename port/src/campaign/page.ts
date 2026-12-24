@@ -49,7 +49,9 @@ export function keepWin(store: KeyValue, choice: Choice, units: number): string 
   return choice.mission.level < LEVELS ? `Mission ${choice.mission.level + 1} is open now.` : 'The campaign is won.';
 }
 
-export function mountLevel(panel: HTMLElement, search: string, store: KeyValue, log: (line: string) => void): LevelPage {
+export function mountLevel(
+  panel: HTMLElement, search: string, store: KeyValue, log: (line: string) => void, won?: (choice: Choice) => void,
+): LevelPage {
   const choice = parseChoice(search);
   let source: LevelSource | undefined;
   let plan: LevelPlan | undefined;
@@ -133,6 +135,7 @@ export function mountLevel(panel: HTMLElement, search: string, store: KeyValue, 
     if (rec && choice && isOver(game) && saved !== game) {
       saved = game;
       outcome.textContent = sim.castles[HUMAN]!.lost ? '' : keepWin(store, choice, tick >> TICK_SHIFT);
+      if (!sim.castles[HUMAN]!.lost) won?.(choice);
     }
   }
 

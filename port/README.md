@@ -7,7 +7,7 @@ No game data is committed; assets come from your own copy of the game.
 cd port
 npm ci
 npm test          # needs no game files: replays tools_src/golden/shots.json
-npm run assets    # needs extracted/ (./setup.sh) and Python with Pillow; writes ../extracted_out/port/
+npm run assets    # needs extracted/ (./setup.sh), Python with Pillow and, for the videos, ffmpeg; writes ../extracted_out/port/
 ```
 
 What exists:
@@ -38,6 +38,9 @@ What exists:
 - `web/menu.html`, `src/campaign/`: players, the 32 missions and the free play. Start opens the battle page with the chosen level;
   a won mission opens the next one (`notes/P8.5fa-play-missions-and-modes.md`). `scripts/level-start-check.cjs` starts every
   mission and mode from the menu headless. Same arguments as `play-smoke.cjs`.
+- `src/videos.ts`, `src/videoPlayer.ts`: the intro, the weapon clips at the start of a mission and the film at the end of a
+  campaign, from `extracted_out/port/videos`, which `npm run assets` writes with ffmpeg (`notes/P8.4g-videos.md`).
+  `node scripts/video-check.cjs ../extracted_out/port/videos` checks them headless.
 - `src/fileShelf.ts`: the menu and the battle page keep the chosen game files in the browser's own storage, so they are chosen
   once (`notes/P8.5fd-keep-picked-files.md`). `scripts/keep-files-check.cjs` checks it headless.
 - `src/assetIndex.ts`, `src/assetsCli.ts`: run our Python extractors and write `assets.json`, an index

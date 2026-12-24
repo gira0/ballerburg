@@ -3,7 +3,7 @@
 // address only) and hands them to the same inputs on the next page. Nothing is uploaded.
 
 /** What a page can ask for. Both pages use the same names, so a pick on one of them serves the other. */
-export type Slot = 'exe' | 'folder' | 'graphics' | 'sound';
+export type Slot = 'exe' | 'folder' | 'graphics' | 'sound' | 'videos';
 
 const SLOTS: Record<Slot, { name: string; wanted: RegExp }> = {
   // In the order they are handed back. `wanted` keeps the rest of a wrongly chosen folder out of the storage.
@@ -11,6 +11,7 @@ const SLOTS: Record<Slot, { name: string; wanted: RegExp }> = {
   folder: { name: 'the cpr folder', wanted: /(^|\/)((manifest|castles|castle_layouts)\.json|(entries|raw)\/[^/]+)$/ },
   graphics: { name: 'the Graphics folder', wanted: /\.tex$/i },
   sound: { name: 'the Sound folder', wanted: /\.mp3$/i },
+  videos: { name: 'the videos folder', wanted: /\.webm$/i },
 };
 
 export interface KeptPick {
