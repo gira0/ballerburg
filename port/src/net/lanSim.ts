@@ -78,7 +78,7 @@ export function lanDigest(data: LanData): string {
   mix(data.castles.length);
   for (const { start, pieces } of data.castles) {
     list([start.col, start.row, start.type]);
-    for (const piece of pieces) list(piece);
+    for (const [type, x, y, turn = 0] of pieces) list([type, x, y, turn]);
   }
   return a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0');
 }

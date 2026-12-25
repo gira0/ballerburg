@@ -33,8 +33,14 @@
   a step says at most four hints, the last one opens the help card, and the card's button after step 0x0a leads to the next tutorial. No
   round check and no comments. Static reading, playable in the port ([P8.5g](../../notes/P8.5g-tutorials.md)).
 
+- The state on tick 0 of all 32 missions, the 3 tutorials, 48 free matches of the four modes and 20 sets of own rules was made by the
+  original start code in an emulator, and the port's equals it: cells, weapons, counters, gold, people, permissions, masks and wind
+  ([P8.3x](../../notes/P8.3x-level-start-state.md)). Not covered: the trees (0x436330) and the time of day.
+- Free matches never use plateau 0. Each castle draws one of five lists of its mode, 200 + 10 * mode + 0..4, on every map, so also on
+  levels 6, 7, 11, 13, 20 and 27, which no campaign record uses ([P8.3x](../../notes/P8.3x-level-start-state.md)).
+
 - Freies Spiel with own rules ("Frei"): the options page fills the record of Taktik or Strategie (0x49d9f0), with the same rights for all
-  sides, and money and team per player. Static reading, playable in the port ([P8.5fb](../../notes/P8.5fb-own-rules-page.md)).
+  sides, and money and team per player. Emulated and playable in the port ([P8.5fb](../../notes/P8.5fb-own-rules-page.md)).
 - The minutes +0xfd and +0xfe of a record end building and repairs for the person as well as for computer castles
   ([P8.5fb](../../notes/P8.5fb-own-rules-page.md)). Static reading.
 

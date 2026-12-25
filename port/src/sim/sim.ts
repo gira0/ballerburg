@@ -29,7 +29,7 @@ import { applyImpact, strikeBuildings, struckAir, struckCell, type ImpactResult 
 import { magicSeconds, newMagic, runSpellRecord, shieldHit, type SpellRecord } from './magic.js';
 import { KEY_PROTECTED, price, repairPace, settle } from './orders.js';
 import { STATE, pump } from './queue.js';
-import { endResearch, stopResearch, tickResearch, upgradePieces } from './research.js';
+import { endResearch, stopResearch, tickResearch, upgradePieces, upgradeStart } from './research.js';
 import { checkRound, palaceFell, superweaponFinished } from './round.js';
 import {
   CELL_REPAIRING, LAST_BLOCK, TYPE_FARM, TYPE_PALACE, TYPE_POWDER_MILL, TYPE_SUPERWEAPON, TYPE_TREASURY, WEAPON_STATE, addCell, addWeapon,
@@ -61,7 +61,10 @@ export function createSim(setups: readonly CastleSetup[], inputs: SimInputs, see
   const match: Sim = Object.assign(sim, { magic: newMagic(sim, setups) });
   applyLevel(match);
   match.day = firstDay(match);
-  for (const castle of match.castles) castle.autoRepair = startAutoRepair(inputs.rules.action);
+  for (const [owner, castle] of match.castles.entries()) {
+    castle.autoRepair = startAutoRepair(inputs.rules.action, isComputer(castle));
+    upgradeStart(match, owner);
+  }
   return match;
 }
 
