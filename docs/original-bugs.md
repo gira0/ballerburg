@@ -7,6 +7,53 @@ The original is documented as it is. These bugs are marked, not fixed.
 - **proven**: the original code was run (emulator or game) and showed it.
 - **seen**: it follows from the machine code as read; it has not been run.
 
+## In short
+
+| What goes wrong | Effect in the game | Status | Address |
+|---|---|---|---|
+| A file opened from an archive is not closed again. | none, the game never runs this code. | seen | 0x401070 |
+| Asking whether a file exists loses the read position. | none, nothing in the game calls it. | seen | 0x4010f0 |
+| A last line without a line break is not ended properly. | none, nothing in the game calls it. | seen | 0x4012d0 |
+| Objects meant for the first row are put in the last row. | they end up in a row that the placing scan does not cover. | seen | 0x4013f0 |
+| One random draw reads outside its table. | a ground object is placed just off the map. | seen | 0x4013f0 |
+| The two map directions use different zero points. | ground objects sit one cell off in one direction. | seen | 0x4013f0 |
+| A list of 2,476 entries has no full check. | if it ever fills up, the lists get mixed up; not known whether that can happen. | seen | 0x4018b0 |
+| A shot just above the centre of a shield divides by zero. | the game crashes; needs a shot that starts inside the shield. | seen | 0x402970 |
+| A large object is entered in only one neighbouring cell per direction. | a hit right at its edge can be missed. | seen | 0x402f30 |
+| The wrong place is read to name the weapon hit by a blast. | only the spoken announcement is wrong. | seen | 0x403820 |
+| A 16-bit counter wraps around after very many blasts. | some objects could then be skipped by damage. | seen | 0x403820 |
+| The wall check does not stop at the map edge. | it may read data that is not map cells. | seen | 0x4048f0 |
+| The wrong place is read to name the weapon hit by fire damage. | only the spoken announcement is wrong. | seen | 0x405670 |
+| The area-damage counter wraps around after 65,536 blasts. | some buildings are no longer hurt by area damage. | seen | 0x405670 |
+| A building destroyed while being built is counted off twice. | the player may build one building more than the limit. | proven | 0x405c20 |
+| Destroying a building also cancels a weapon order with the same number. | an unrelated weapon under construction is lost. | proven | 0x405c20 |
+| A weapon destroyed while being built keeps its order. | the order stays queued for the empty slot. | proven | 0x406220 |
+| A height table is looked up with the wrong number. | an effect on a weapon can appear at the wrong height. | seen | 0x406560 |
+| No check for a full list of 1,024 actions. | if it fills up, memory outside the list is overwritten. | seen | 0x407660 |
+| Searching an empty action list reads before the list. | not known, it depends on what lies there. | seen | 0x407900 |
+| A second search does the same on an empty list. | not known, it depends on what lies there. | seen | 0x407950 |
+| A gold gift is queued before it is cut to what the sender owns. | more gold may arrive than was paid. | seen | 0x40a040 |
+| One pointer too many is adjusted at start-up. | none seen, nothing is found that uses it. | seen | 0x40d060 |
+| Aiming left one step stops short at the wrap-around point. | you cannot step past it to the left. | seen | 0x40e970 |
+| The zeppelin's key repeat timer is not reset. | the first repeat can come too early. | seen | 0x40e970 |
+| An unusual screen width writes a meaningless height to the settings. | needs a hand-edited settings file. | seen | 0x411860 |
+| An unusual texture detail value writes garbage to the settings. | needs a hand-edited settings file. | seen | 0x411860 |
+| A very long word in the settings file is not limited. | a damaged or hand-edited file can crash the game. | seen | 0x411af0 |
+| A fire-spreading flag is not reset between fires. | fires can spread more often than meant. | seen | 0x412e50 |
+| Removing an enemy building can clear your own selection. | your selected building is deselected. | seen | 0x413200 |
+| The computer's spell research loop may have no way out. | the game would hang; not known whether a level allows it. | seen | 0x415880 |
+| The computer's repair skips everything after one building type. | it stops repairing the buildings later in its list. | seen | 0x419af0 |
+| The repair priority is too small a number and wraps around. | a badly damaged important building may be repaired late. | seen | 0x419af0 |
+| A price is read past the weapon list for some buildings. | not known whether it can happen. | seen | 0x419af0 |
+| The computer checks the wrong square for neighbouring weapons. | it never avoids placing weapons side by side. | seen | 0x41a300 |
+| The computer throws away a square found on its last try. | it sometimes does not buy although there is room. | seen | 0x41a300 |
+| The computer does the same when placing from its plan. | it sometimes skips a building. | seen | 0x41aff0 |
+| The computer's large tower has its unlock test reversed. | it builds it only when the level does not allow it. | seen | 0x41c6a0 |
+| A queued square is read as a building that does not exist. | a wall piece may connect wrongly. | seen | 0x41eef0 |
+| With no weapons, a computer loop counts down forever. | the game would hang. | seen | 0x41fde0 |
+
+## Details
+
 | Address | Function | Status | Bug | Explanation |
 |---|---|---|---|---|
 | 0x401070 | `CprFile__destructor` | seen | The destructor does not close a file opened inside a container, so its handle leaks unless the caller ran 0x4011f0 first. No effect in the game, which never runs this class. | [P1.18b](../notes/P1.18b-explain-400000-41ffff.md) |
