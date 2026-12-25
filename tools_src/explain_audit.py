@@ -29,7 +29,7 @@ FILES = 'P1.18*-explain-*.md'
 FACT_KEYS = ('Size', 'Stack cleanup', 'Reads', 'Writes', 'Address of', 'Imports', 'Indirect calls', 'Calls',
              'Called by')
 PROSE_KEYS = ('Level', 'Purpose', 'Convention', 'Parameters', 'Returns', 'Effects', 'How it works', 'Forwards to',
-              'Evidence', 'Unknown', 'Bug')
+              'Evidence', 'Unknown', 'Bug', 'In short')
 L2_KEYS = ('Purpose', 'Convention', 'Parameters', 'Returns', 'Effects', 'Evidence')
 CONVENTIONS = ('cdecl', 'stdcall', 'thiscall', 'fastcall', 'custom')
 HEDGE = re.compile(r'\b(unknown|unclear|presumably|likely|probably|possibly|perhaps|maybe|seems?|appears?|'
@@ -37,6 +37,8 @@ HEDGE = re.compile(r'\b(unknown|unclear|presumably|likely|probably|possibly|perh
 HEAD = re.compile(r'^### (0x4[0-9a-f]{5}) +([A-Za-z_][A-Za-z0-9_:]*)\s*$')
 ITEM = re.compile(r'^- ([A-Z][A-Za-z ]+?): *(.*)$')
 BUG = re.compile(r'^(proven|seen)\. +(\S.*)$')
+SHORT = re.compile(r'^(\S.*?) Effect: +(\S.*)$')
+SHORT_MAX = 180  # characters: an "In short:" line is for a reader who skims
 EVIDENCE_PATH = re.compile(r'`((?:tools_src|port)/[^`]+)`')
 
 
@@ -63,7 +65,7 @@ def parse(text, fname):
             key = m.group(1)
             if key not in FACT_KEYS + PROSE_KEYS:
                 errors.append('%s: unknown line "%s:"' % (where, key))
-            if key != 'Bug' and key in cur['items']:
+            if key not in ('Bug', 'In short') and key in cur['items']:
                 errors.append('%s: "%s:" given twice' % (where, key))
             cur['items'].setdefault(key, []).append(m.group(2).strip())
         elif line.startswith('  ') and line.strip() and key:
@@ -110,6 +112,13 @@ def rule_errors(blocks, root=ROOT):
         for bug in b['items'].get('Bug', []):
             if not BUG.match(bug):
                 errors.append('%s a "Bug:" line starts with "proven." or "seen." and then describes the bug' % at)
+        shorts = b['items'].get('In short', [])
+        if len(shorts) != len(b['items'].get('Bug', [])):
+            errors.append('%s every "Bug:" line needs its own "In short:" line, in the same order' % at)
+        for s in shorts:
+            if not SHORT.match(s) or len(s) > SHORT_MAX:
+                errors.append('%s "In short:" is "<what goes wrong>. Effect: <effect in the game>", at most %d '
+                              'characters' % (at, SHORT_MAX))
         if lv == 1:
             if not one(b, 'Unknown'):
                 errors.append('%s L1 needs an "Unknown:" line that says what is missing' % at)
@@ -174,9 +183,15 @@ def counts_at(ref, root=ROOT):
 
 def bugs_text(blocks):
     rows = []
+    short_rows = []
     for b in sorted(blocks, key=lambda b: b['addr']):
-        for bug in b['items'].get('Bug', []):
+        for n, bug in enumerate(b['items'].get('Bug', [])):
             m = BUG.match(bug)
+            shorts = b['items'].get('In short', [])
+            s = SHORT.match(shorts[n]) if n < len(shorts) else None
+            if m and s:
+                short_rows.append('| %s | %s | %s | 0x%x |' % (
+                    s.group(1).replace('|', '\\|'), s.group(2).replace('|', '\\|'), m.group(1), b['addr']))
             if m:
                 rows.append('| 0x%x | `%s` | %s | %s | [%s](../%s) |' % (
                     b['addr'], b['name'], m.group(1), m.group(2).replace('|', '\\|'),
@@ -189,7 +204,9 @@ def bugs_text(blocks):
             '- **seen**: it follows from the machine code as read; it has not been run.\n\n')
     if not rows:
         return head + 'None recorded yet.\n'
-    return head + '| Address | Function | Status | Bug | Explanation |\n|---|---|---|---|---|\n' + '\n'.join(rows) + '\n'
+    short = ('## In short\n\n| What goes wrong | Effect in the game | Status | Address |\n|---|---|---|---|\n'
+             + '\n'.join(short_rows) + '\n\n')
+    return head + short + '## Details\n\n| Address | Function | Status | Bug | Explanation |\n|---|---|---|---|---|\n' + '\n'.join(rows) + '\n'
 
 
 # --- facts from the exe ---------------------------------------------------------------------------------
@@ -373,7 +390,7 @@ def check():
 def selfcheck():
     sample = ('# t\n\n### 0x401000 add_two\n- Level: L2\n- Purpose: Adds two numbers\n  and returns the sum.\n'
               '- Convention: cdecl\n- Parameters: a, b\n- Returns: a+b\n- Effects: none\n- Evidence: read\n'
-              '- Bug: seen. Overflows.\n\n### 0x401030 FUN_00401030\n- Level: L2\n- Purpose: Probably adds.\n')
+              '- Bug: seen. Overflows.\n- In short: Big numbers wrap. Effect: wrong sum.\n\n### 0x401030 FUN_00401030\n- Level: L2\n- Purpose: Probably adds.\n')
     blocks, errors = parse(sample, 'notes/x.md')
     assert not errors and len(blocks) == 2, errors
     assert one(blocks[0], 'Purpose') == 'Adds two numbers and returns the sum.'
@@ -381,6 +398,9 @@ def selfcheck():
     assert not [e for e in errs if '0x401000' in e], errs
     assert any('Probably' in e for e in errs) and any('descriptive name' in e for e in errs), errs
     assert any('needs "Effects:"' in e for e in errs), errs
+    assert '| Big numbers wrap. | wrong sum. | seen | 0x401000 |' in bugs_text(blocks)
+    none = [dict(blocks[0], items={k: v for k, v in blocks[0]['items'].items() if k != 'In short'})]
+    assert any('own "In short:"' in e for e in rule_errors(none))
     assert counts(blocks) == {'L1': 0, 'L2': 2, 'L3': 0}
     assert '| 0x401000 | `add_two` | seen | Overflows. |' in bugs_text(blocks)
     bad = [dict(blocks[0], items=dict(blocks[0]['items'], Level=['L3']))]

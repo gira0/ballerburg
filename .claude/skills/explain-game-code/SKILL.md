@@ -35,6 +35,7 @@ Then, sorted by address, one block per function (`##` headings may group blocks 
 - Evidence: read; emulated `tools_src/<tool>.py`
 - Unknown: (only if something is open)
 - Bug: seen. <what goes wrong, with which input, and what the player would notice>
+- In short: <what goes wrong, in plain words>. Effect: <what the player notices>.
 - Size: ...            (this line and the ones below are generated, see "Facts")
 ```
 
@@ -81,7 +82,14 @@ with a `Bug:` line in the function's block, one per bug:
 Only report behaviour the code really has. State the trigger and the effect. If only the intent is in doubt
 (it may be deliberate), say what the code does and why it looks wrong. Typical ones: off-by-one bounds, reads
 outside a table, uninitialised values, wrong signedness, a copy-paste field, unchecked null, leaks that matter.
-`--bugs-write` collects all of them into `docs/original-bugs.md`; never edit that file by hand.
+Every `Bug:` line has its own `In short:` line, in the same order, for a reader who does not know the code:
+`- In short: Destroying a building also cancels a weapon order. Effect: the weapon being built is lost.`
+- Plain words: no addresses, variable names, types or byte sizes. At most 180 characters.
+- `Effect:` is what happens in the game. Claim no more than the `Bug:` line supports: write `none, the game
+  never runs this code` or `not known whether it can happen` when that is the state.
+
+`--bugs-write` collects all of them into `docs/original-bugs.md` (the short list first, the details after it);
+never edit that file by hand.
 
 ## Facts
 `Size`, `Stack cleanup`, `Reads`, `Writes`, `Address of`, `Imports`, `Indirect calls`, `Calls`, `Called by` are
@@ -104,7 +112,7 @@ Blank blocks for a range (they start at L1 and hold the facts; append them to yo
 - Claim the task first (AGENTS.md "Claiming tasks"). One address range per task, one PR per task.
 - Work in small batches: read, write, run `--check`, commit, push. Do not write blocks from memory later.
 - Before the PR, **review your own batch against the assembly a second time**: for a random tenth (at least 10
-  blocks) and for every `Bug:` line, re-read the code and try to prove the text wrong. Say in the PR how many you
+  blocks) and for every `Bug:` and `In short:` line, re-read the code and try to prove the text wrong. Say in the PR how many you
   re-checked and how many you had to correct.
 - A range is done when every game function in it has a block, `--counts` is stated in the PR, and each L1 names
   what would settle it.
