@@ -65,16 +65,15 @@ function retire(castle: SimCastle): void {
 export function palaceFell(sim: Sim, owner: number): void {
   const { action, goals } = sim.inputs.rules;
   const castle = sim.castles[owner]!;
-  // In HotSeat the round check alone decides: this rule asks for chapter 7 or 8 (0x41864d).
-  if (goals === undefined || goals.chapter === TURN_CHAPTER || sim.over) return;
-  if (!action) {
+  // At once only in Action of chapters 7 and 8 (0x41864d). Elsewhere, HotSeat too, only a computer is beaten here.
+  if (!action || goals?.chapter === TURN_CHAPTER) {
     if (castle.level > 0) {
       retire(castle);
-      lose(sim, owner);
+      if (!sim.over) lose(sim, owner);
     }
     return;
   }
-  if (!action || goals === undefined || sim.over) return;
+  if (goals === undefined || sim.over) return;
   if (sim.attacker === owner) {
     // The game does not offer to tear down a palace; an order that does is a surrender here.
     lose(sim, owner);
