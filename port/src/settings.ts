@@ -21,7 +21,7 @@ export const ACTIONS = {
   down: { label: 'Less powder (mortars: lower), tilt view', key: 'ArrowDown' },
   weaker: { label: 'Less power', key: '[' },
   stronger: { label: 'More power', key: ']' },
-  reset: { label: 'Undo the aim; zoom in', key: 'Home' },
+  reset: { label: "Last shot's aim; zoom in", key: 'Home' },
   impact: { label: 'Show the last hit; zoom out', key: 'End' },
   castleView: { label: 'My castle', key: 'F1' },
   weaponView: { label: 'Weapon view, previous weapon', key: 'F2' },
