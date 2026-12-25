@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**546 / 588 tasks done (92%)** `████████████████████████████░░`
+**549 / 591 tasks done (92%)** `████████████████████████████░░`
 
 **Game functions with an explained role: 1034 of 1034 (100.0%)** `██████████████████████████████`
 
@@ -21,7 +21,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 | P5 UI & content | `████████████████████` | 27/27 |
 | P6 Networking & side programs | `████████████████░░░░` | 18/22 |
 | P7 Dynamic verification | `██████████████████░░` | 12/13 |
-| P8 Port | `█████████████████░░░` | 181/207 |
+| P8 Port | `██████████████████░░` | 184/210 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -585,12 +585,14 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P8.4ga` Movie list of the Extras menu in the port (clips already converted by P8.4g)
 - ✅ `P8.4h` Show the port's menus in the original look: main menu, campaign, free play and profiles
 - ✅ `P8.4ha` Original menus in the port: HotSeat, medals, records, best times, credits, own rules, option values and the question before leaving
-- ⬜ `P8.4hb` Original menus in the port: the HotSeat entry, once PR 587 (P8.5h) is merged
+- ✅ `P8.4hb` Original menus in the port: the HotSeat entry, once PR 587 (P8.5h) is merged
+- ⬜ `P8.4hba` Trace the original's HotSeat row (multiplayer page, entry 0x17) and compare its next screen with the port's
 - ✅ `P8.4i` 3D match: the original's camera for castle, weapon, zeppelin, opponent, placing and impact views, checked against the emulated camera code
 - ⬜ `P8.4ia` Compare the camera views with the running game; ghost view, impact view timer
 - ✅ `P8.4j` Talking heads in the compass while an advisor speaks
 - ✅ `P8.4n` Compare drawing of castle buildings, weapons, attached parts, ruins and building stages with the emulated original
-- ⬜ `P8.4na` Draw the lightning bolt of Blitz, Gewitter and a falling statue (0x4496a0)
+- ✅ `P8.4na` Draw the lightning bolt of Blitz, Gewitter and a falling statue (0x4496a0)
+- ⬜ `P8.4nb` Place the lightning bolts in the match: spell and statue events, drawn in the 3D view
 - ⬜ `P8.5` Single-player playable end to end; accept only with golden vectors green plus a headless smoke test that plays a full match
 - ✅ `P8.5a` Port: draw one level in the browser from the user's own converted .hmm data
 - ✅ `P8.5b` Port page: mouse or key input on the drawn level, no game art (follow-up to P8.5a)
@@ -627,7 +629,8 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - 🟥 `P8.5jb` Port: scripted player wins mission 4_8 without extra gold (three computer castles that cast spells)
 - ✅ `P8.5m` Port: the original's keys and right mouse button
 - ✅ `P8.5ma` Port: rest of the original's input (placing ends without Shift, last-shot aim, weapon list order)
-- ⬜ `P8.5mb` Port: the person's limit of Bauernhäuser (level record +0xfb) and of one Superwaffe (0x485aa6, 0x484636)
+- ✅ `P8.5mb` Port: the person's limit of Bauernhäuser (level record +0xfb) and of one Superwaffe (0x485aa6, 0x484636)
+- ⬜ `P8.5mba` Port: a Superwaffe refused at the order level, not only in the list (0x484636, 0x485b2e branch)
 - ✅ `P8.5n` Fix the random failure of the mission start check: Start during a level load
 - ✅ `P8.5o` Prove the tutorial steps and hints against the original in the emulator
 - ⬜ `P8.6` Multiplayer (WebSocket/WebRTC) if protocol understood
