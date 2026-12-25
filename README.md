@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**551 / 593 tasks done (92%)** `████████████████████████████░░`
+**552 / 594 tasks done (92%)** `████████████████████████████░░`
 
 **Game functions with an explained role: 1034 of 1034 (100.0%)** `██████████████████████████████`
 
@@ -15,7 +15,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
 | P1 Static inventory | `███████████████████░` | 81/84 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `███████████████████░` | 63/65 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `███████████████████░` | 64/66 |
 | P3 Program structure | `███████████████████░` | 28/29 |
 | P4 Game logic | `███████████████████░` | 131/136 |
 | P5 UI & content | `████████████████████` | 27/27 |
@@ -188,7 +188,8 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P2.12b` Vto.dll: .sks video container and what SKDN_RenderVideoFrame writes
 - ✅ `P2.12c` sgl texture lock layout and Vto decode target for .sks frames (SKDN_RenderVideoFrame)
 - ✅ `P2.13` Every byte of the level record: meaning, reader, port use
-- ⬜ `P2.13a` Port: pass the record's shared-loss word +0xc4 into the match (Lv2_7_1), rain and fog start counters too
+- ✅ `P2.13a` Port: pass the record's shared-loss word +0xc4 into the match (Lv2_7_1), rain and fog start counters too
+- ⬜ `P2.13b` Match scene: Lv2_7_1 attacker loses people when a Bauernhaus of player 3 falls
 
 </details>
 
