@@ -94,7 +94,9 @@
 ## People and tax (read from the code, [P8.5fa](../../notes/P8.5fa-play-missions-and-modes.md))
 - People change on tick 1 of every 32 by an even share of `40 - tax` people per 64 rounds: four times as many with a finished
   Windmühle, twice as many leave when the tax is above 40 (0x4180a0, 0x414d03). A finished Bauernhaus has room for 10.
-- A finished Bauernhaus brings 5 people (record byte +0xf9, 0x4087d4).
+- A finished Bauernhaus brings 5 people (record byte +0xf9, 0x4087d4). Those of the start castle do too, on top of the record's start
+  people (+0x4c) and without a limit: mission 1.1 starts with 80 people and room for 60. Tutorials and own rules leave the start people
+  out. Emulated ([P8.3x](../../notes/P8.3x-level-start-state.md)).
 - Tax starts at 30, moves in steps of 5 and is at most 80. A computer castle takes 30, or 40 when its farms are full (0x418130).
 - Start gold, people, income factor, research and permissions come from the level record (0x4a0510). The weapon limit comes from its
   research bits: 8, 6, 4, 3 or 2 weapons.

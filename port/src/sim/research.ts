@@ -97,6 +97,14 @@ export function endResearch(sim: Sim, a: OrderRecord): void {
   sim.events.push({ kind: 'researched', side: a.owner, id });
 }
 
+/** A castle that knows the Doppelkatapult from the start gets its Katapulte replaced on tick 1 (0x4a13f2, 0x4074b0). */
+export function upgradeStart(sim: Sim, owner: number): void {
+  const id = 0x64;
+  if ((sim.castles[owner]!.research & bitOf(id)) === 0) return;
+  const start = sim.clock + 1;
+  enqueue(sim, { state: STATE.upgrade, owner, key: owner | KEY_RESEARCH, index: GRID_EMPTY, type: id, start, end: start, b: 0, c: 0, turn: 0, count: 0 });
+}
+
 /**
  * Turns the old versions into the new ones (0x409610). A wall or tower gains the difference in durability and enters the
  * map of buildings again, so shots meet its new faces and height; a weapon has to load from the start.
