@@ -75,8 +75,11 @@ test('people grow in a match until the farms are full, and leave when the tax is
   for (const tax of [-5, 85, 33, 1.5]) assert.equal(giveOrder(s, 0, { k: 'tax', tax }), 'malformed');
 });
 
-test('a new farm brings the people of the level record', () => {
-  const s = sim(level([record((v) => v.setUint8(0xf9, 7))]));
+test('a new farm brings the people of the level record, up to the most farms of the level', () => {
+  // +0xfb is the most Bauernhaeuser; the order is refused once the farms and the one under construction reach it (0x485aa6).
+  const full = sim(level([record((v) => { v.setUint8(0xfb, 0); })]));
+  assert.equal(giveOrder(full, 0, { k: 'build', type: TYPE_FARM, b: 4, c: 14 }), 'limit');
+  const s = sim(level([record((v) => { v.setUint8(0xf9, 7); v.setUint8(0xfb, 5); })]));
   assert.equal(giveOrder(s, 0, { k: 'build', type: TYPE_FARM, b: 4, c: 14 }), undefined);
   while (!seen(s).includes('built')) run(s, 1);
   assert.equal(s.castles[0]!.wealth.people, 17);
