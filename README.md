@@ -221,7 +221,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P3.15b` Name the callers and fields of menu list block 0x4861f0-0x486be0 (0x21e7150 float, kinds 0x34-0x37, slot grid 0x2380104)
 - ✅ `P3.15c` Find the writer of the opponent list opp_list 0x2380a1e (3 bytes per player, read by the screen 10 opponent arrows)
 - ✅ `P3.16` Tutorial: the three tutorial screens, what each step teaches and which level files they load
-- ⬜ `P3.16a` Tutorial: confirm step prompts and ladder conditions with a runtime trace (local)
+- 🟥 `P3.16a` Tutorial: confirm step prompts and ladder conditions with a runtime trace (local)
 - ✅ `P3.17` Menu and screen inventory: every screen id, its handler and its buttons (only some traced)
 - ✅ `P3.17a` Confirm builders and button stores for screen ids without a unique builder
 
