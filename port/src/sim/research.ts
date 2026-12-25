@@ -52,6 +52,10 @@ export function researchRefusal(castle: SimCastle, id: number): Refusal | undefi
   return castle.researching === 0 ? undefined : 'busy';
 }
 
+/** The research that runs or begins on the next tick, or 0. The castle itself knows it from the start tick on (0x409b71). */
+export const researchOf = (sim: Sim, owner: number): number => sim.castles[owner]!.researching
+  || ((sim.actions.find((a) => a.owner === owner && a.state === STATE.research) as OrderRecord | undefined)?.type ?? 0);
+
 /** Half the price, which a cancelled research gives back. */
 export const refundOf = (id: number): number => RESEARCH_COST[id - FIRST_RESEARCH]! >> 1;
 
@@ -95,6 +99,14 @@ export function endResearch(sim: Sim, a: OrderRecord): void {
     enqueue(sim, { ...a, state: STATE.upgrade, start, end: start });
   }
   sim.events.push({ kind: 'researched', side: a.owner, id });
+}
+
+/** A castle that knows the Doppelkatapult from the start gets its Katapulte replaced on tick 1 (0x4a13f2, 0x4074b0). */
+export function upgradeStart(sim: Sim, owner: number): void {
+  const id = 0x64;
+  if ((sim.castles[owner]!.research & bitOf(id)) === 0) return;
+  const start = sim.clock + 1;
+  enqueue(sim, { state: STATE.upgrade, owner, key: owner | KEY_RESEARCH, index: GRID_EMPTY, type: id, start, end: start, b: 0, c: 0, turn: 0, count: 0 });
 }
 
 /**

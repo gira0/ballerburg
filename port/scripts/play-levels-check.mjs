@@ -42,17 +42,21 @@ const source = { files, read: async (path) => read(cpr + path), castles: parseCa
 
 /** The way to play (scriptedPlayer.ts Style) in missions that the usual way loses, found by trying out many. */
 const WAYS = {
-  '2_1': { opening: 1, hold: 0, thrift: [1.5, 2], farm: 16, weapon: 20, mason: 8, goal: 1, palace: 0.1, reserve: 150, magic: 'blitz' },
-  '2_4': { opening: 1, hold: 0, thrift: [3, 0.2], farm: 16, weapon: 8, goal: 8, reserve: 150, magic: 'blitz' },
+  'mode0': { opening: 4, farms: 7, hold: 0, thrift: [0.3, 0.5], farm: 30, weapon: 8, mason: 8, goal: 1, hurry: 0, swap: 0, palace: 0.1, keep: 5, reserve: 150, magic: 'blitz', research: false, zeppelins: 2, siege: false },
+  '2_1': { opening: 2, farms: 5, hold: 2, thrift: [0.3, 0.2], farm: 4, weapon: 20, mason: 8, goal: 8, hurry: 0, swap: 0, palace: 0.1, keep: 99, reserve: 0, magic: 'shields', research: false, zeppelins: 2, siege: true },
+  '2_4': { opening: 2, farms: 5, hold: 0, thrift: [3, 2], farm: 4, weapon: 8, mason: 3, goal: 8, hurry: 0, swap: 1.3, palace: 0.5, keep: 5, reserve: 0, magic: 'shields', research: true, zeppelins: 2, siege: true },
+  '2_5': { opening: 0, farms: 9, hold: 0, thrift: [3, 2], farm: 8, weapon: 3, mason: 8, goal: 1, hurry: 0, swap: 0, palace: 0.25, keep: 99, reserve: 150, magic: 'none', research: false, zeppelins: 1, siege: true },
   '2_6': { opening: 0, hold: 0, thrift: [6, 0.5], farm: 2, weapon: 0, mason: 1, goal: 1, palace: 0.25, reserve: 700, magic: 'none' },
-  '3_2': { opening: 4, thrift: [3, 2], farm: 8, weapon: 8, mason: 1, palace: 0.25, keep: 99, reserve: 700, magic: 'attack', research: false },
-  '3_3': { opening: 2, hold: 2, thrift: [6, 1], farm: 8, weapon: 0, goal: 8, hurry: 2, swap: 1.3, keep: 20, reserve: 400, magic: 'attack', zeppelins: 1 },
-  '3_5': { opening: 1, farms: 6, hold: 2, thrift: [6, 2], farm: 16, weapon: 20, goal: 1, palace: 0.1 },
-  '3_7': { opening: 2, farms: 9, hold: 2, thrift: [6, 1], farm: 30, weapon: 20, goal: 1, hurry: 2, swap: 1.3, palace: 0.1, keep: 20, magic: 'attack', zeppelins: 1 },
+  '3_2': { opening: 3, thrift: [6, 2], farm: 8, weapon: 8, mason: 1, palace: 0.25, keep: 99, reserve: 700, magic: 'attack', research: false, farms: 7, swap: 1.3 },
+  '3_3': { opening: 3, farms: 6, hold: 0, thrift: [3, 0.5], farm: 4, weapon: 0, mason: 8, goal: 3, hurry: 2, swap: 0, palace: 0.5, keep: 5, reserve: 700, magic: 'none', research: false, zeppelins: 0, siege: false },
+  '3_5': { opening: 4, farms: 7, hold: 0, thrift: [6, 0.5], farm: 8, weapon: 0, goal: 8, palace: 0.25, mason: 8, hurry: 0, swap: 0, keep: 99, reserve: 400, magic: 'shields', research: false, zeppelins: 0, siege: false },
+  '3_6': { palace: 0.25, zeppelins: 2 },
+  '3_7': { opening: 6, farms: 7, hold: 3, thrift: [1.5, 0.2], farm: 16, weapon: 3, goal: 1, hurry: 2, swap: 0, palace: 0.5, keep: 20, magic: 'attack', zeppelins: 1, mason: 3, reserve: 0, research: true, siege: true },
   '3_8': { opening: 4, farms: 9, hold: 2, thrift: [3, 0.5], weapon: 20, reserve: 150, magic: 'none' },
-  '4_3': { opening: 6, farms: 7, hold: 0, thrift: [3, 2], farm: 2, weapon: 0, mason: 1, goal: 1, palace: 0.1, keep: 20, reserve: 400, research: false, siege: true },
+  '4_3': { opening: 6, farms: 7, hold: 0, thrift: [3, 2], farm: 2, weapon: 20, mason: 1, goal: 1, palace: 0.1, keep: 99, reserve: 400, research: false, siege: true, magic: 'none' },
+  '4_4': { mason: 1 },
   '4_5': { opening: 2, thrift: [0.3, 2], mason: 8, goal: 8, reserve: 150, magic: 'blitz', research: false },
-  '4_6': { opening: 0, farms: 9, hold: 0, thrift: [6, 2], farm: 30, weapon: 20, mason: 8, palace: 0.1, reserve: 700, magic: 'attack', zeppelins: 2, siege: true },
+  '4_6': { opening: 0, farms: 9, hold: 0, thrift: [6, 2], farm: 30, weapon: 20, mason: 8, palace: 0.1, reserve: 150, magic: 'shields', zeppelins: 0, siege: true, goal: 3, swap: 0, keep: 20, research: true },
   '4_7': { opening: 6, farms: 6, hold: 2, thrift: [0.3, 0.2], weapon: 0, mason: 1, goal: 20, palace: 0.1, keep: 99, reserve: 400, magic: 'blitz', research: false, siege: true },
   '4_2': { farms: 6, hold: 2, thrift: [3, 0.5], farm: 16, weapon: 20, mason: 8, goal: 1, hurry: 2, palace: 0.25, reserve: 150, magic: 'blitz', zeppelins: 2, siege: true },
   // Won only with `--gift 600`; it holds out for 41 minutes against computers without spells, for 6 with them.
@@ -60,7 +64,12 @@ const WAYS = {
 };
 /** Missions that this player does not win, and why. */
 const OPEN = {
-  '4_8': 'the player is too weak',
+  // Won before the start states were those of the original (P8.3x); no new plan found yet (P8.3xa).
+  '4_2': 'no plan found against the true start castles',
+  // Won until the computers built past the farm limit as in the original (P8.3sa).
+  '4_6': 'no plan found against the computers of the original',
+  '4_7': 'no plan found against the true start castles',
+  '4_8': 'not settled, see notes/P8.5jb-mission-4-8.md',
 };
 
 const matches = [

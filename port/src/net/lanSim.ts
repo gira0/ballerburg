@@ -15,6 +15,7 @@ import { giveOrder } from '../sim/orders.js';
 import { hashSim } from '../sim/hash.js';
 import { BUILDING_TYPES } from '../sim/faces.js';
 import type { SimEvent } from '../sim/state.js';
+import { castleSides } from './choice.js';
 import type { LockstepSim } from './client.js';
 import { DEFAULT_SETUP, type LanSetup } from './setup.js';
 import { loadMatch, saveMatch } from './snapshot.js';
@@ -78,7 +79,7 @@ export function lanDigest(data: LanData): string {
   mix(data.castles.length);
   for (const { start, pieces } of data.castles) {
     list([start.col, start.row, start.type]);
-    for (const piece of pieces) list(piece);
+    for (const [type, x, y, turn = 0] of pieces) list([type, x, y, turn]);
   }
   return a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0');
 }
@@ -89,10 +90,16 @@ export class LanSim implements LockstepSim {
   readonly game: Game;
   /** What happened since the reader last emptied it; bounded, and not part of the state. */
   readonly events: SimEvent[] = [];
+  /** Hears of every order before it is carried out. */
+  onOrder?: (seat: number) => void;
 
-  /** `state` is what save() gave on another machine with the same data, seed, seats and settings. */
+  /**
+   * `state` is what save() gave on another machine with the same data, seed, seats, settings and choices; `choices` is
+   * what each seat chose in the lobby (choice.ts).
+   */
   constructor(
     readonly data: LanData, seed: number, readonly seats: number, state?: string, readonly setup: LanSetup = DEFAULT_SETUP,
+    choices: readonly (string | undefined)[] = [],
   ) {
     const total = seats + setup.computers;
     if (data.castles.length < total) throw new RangeError(`${data.level} has no ${total} castles`);
@@ -100,6 +107,9 @@ export class LanSim implements LockstepSim {
     const random = new Lcg(seed);
     const gravity = matchGravity(random.next());
     const castles = data.castles.slice(0, total);
+    const sides = castleSides(choices, seats, setup.computers);
+    const foes = (side: number): number =>
+      sides.reduce((mask, { team }, other) => (team === sides[side]!.team ? mask : mask | (1 << other)), 0);
     this.game = {
       terrain,
       shots,
@@ -107,14 +117,20 @@ export class LanSim implements LockstepSim {
       anchors: { human: palaceCell(castles[0]!), cpu: palaceCell(castles[1] ?? castles[0]!) },
       match: newMatch({
         chapter: PLAY_CHAPTER, level: PLAY_LEVEL, terrain, shots, gravity, seed, mode: setup.mode,
-        castles: castles.map((c, side) => ({
-          ...c, ...MATCH_START, gold: setup.gold, limitMinutes: setup.minutes,
-          // A computer castle needs the rules and research of its side, and a character drawn from the seed.
-          ...(side < seats
-            ? { level: 0, kind: 0 }
-            : { ...freePlayRules(side, true), level: setup.cpuLevel, kind: random.next() % 3 }),
-        })),
+        castles: castles.map((c, side) => {
+          const { realm, team } = sides[side]!;
+          const person = side < seats;
+          // A computer castle starts with the research of a Schnellspiel, and has a character drawn from the seed.
+          const { rules, research } = freePlayRules(realm, !person);
+          return {
+            ...c, ...MATCH_START, gold: setup.gold, limitMinutes: setup.minutes, queen: realm, team, research,
+            rules: { ...rules, attack: foes(side), enemies: foes(side) },
+            ...(person ? { level: 0, kind: 0 } : { level: setup.cpuLevel, kind: random.next() % 3 }),
+          };
+        }),
       }),
+      me: 0,
+      handover: false,
       waiting: new Set(),
       fired: [0, 0],
       lines: [],
@@ -128,6 +144,7 @@ export class LanSim implements LockstepSim {
 
   /** The relay stamps the seat; the core ignores orders its rules do not allow. */
   applyOrder(seat: number, order: unknown): void {
+    this.onOrder?.(seat);
     giveOrder(this.sim, seat, order);
   }
 
@@ -174,6 +191,6 @@ export class LanSim implements LockstepSim {
       return text && `An explosion ${text}.`;
     }
     if (e.kind === 'lost') return `${who(e.side)} ${e.side === seat ? 'are' : 'is'} out.`;
-    return e.kind === 'built' && e.side !== seat ? undefined : describeEvent(e);
+    return describeEvent(e, who, seat);
   }
 }

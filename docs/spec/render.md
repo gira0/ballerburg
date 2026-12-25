@@ -3,8 +3,10 @@
 What the game draws in a battle, and how the port draws it (`port/src/render/`, page `port/web/view3d.html`).
 Evidence, addresses and commands: [P8.4f](../../notes/P8.4f-battle-view-3d.md) (terrain, sky, models) and
 [P8.4fb](../../notes/P8.4fb-scenery-shadows-damage-motion.md) (trees, shadows, windows, damage, motion),
-[P8.4fg](../../notes/P8.4fg-shots-impacts-particles.md) (shots, impacts, smoke, craters, stars) and
-[P8.4fm](../../notes/P8.4fm-night-flags-shake.md) (the hour, wind and burnt trees of a match).
+[P8.4fg](../../notes/P8.4fg-shots-impacts-particles.md) (shots, impacts, smoke, craters, stars),
+[P8.4fm](../../notes/P8.4fm-night-flags-shake.md) (the hour, wind and burnt trees of a match),
+[P8.4n](../../notes/P8.4n-castle-models.md) (castle models against the emulated original) and
+[P1.17](../../notes/P1.17-renderer-dll.md) (renderer DLL: every function the game calls, order and state of one picture).
 
 ## Verified
 - Units: 20 per terrain cell (world units / 51.2), x right, y **down**, z forward. Clockwise triangles are visible.
@@ -33,7 +35,11 @@ Evidence, addresses and commands: [P8.4f](../../notes/P8.4f-battle-view-3d.md) (
 - Lit windows: `Objects\LightObjects` (alien levels: `LightObjectsAlien`) with `Images\Special\Beleuchtung.bmp`, from
   clock 0x12c0 to 0x1d40, on undamaged buildings only.
 - Damage: a building has three damaged models (the palace four), in equal steps of the durability; then a ruin with a
-  ground picture of its own. While it is built it rises out of the ground, without a shadow.
+  ground picture of its own. While it is built it rises out of the ground in 256 steps, without shadow, lit windows and
+  ground picture; flag, mill head and sails are there but stand still, only the gem turns. An unfinished weapon has no
+  ground picture and only its body casts a shadow.
+- Castle models: for every building and weapon type the port places the same files at the same place and turn as the
+  emulated original (`port/test/castleModels.test.ts`; within 0.001 units and 0.0002 per matrix entry).
 - Motion: flags and windmill turn with the wind, sails at 0.5 + 0.8 x strength radians per second, the clouds at 0.006,
   0.004 and 0.002. Weapons turn with the aim. Throwing arms swing in 3 ticks, wait, and are wound back in the last 49 of
   the reload; guns flash for 3 ticks. Only ballistas show the elevation.
@@ -54,6 +60,31 @@ Evidence, addresses and commands: [P8.4f](../../notes/P8.4f-battle-view-3d.md) (
 - Camera: each screen has a view of its own (castle, placing, weapon, impact, zeppelin, magic tower), with a glide of one second
   between them. Half the picture is .5 wide and .375 high at distance 1. Places, limits and speeds:
   [P8.4i](../../notes/P8.4i-camera.md). Emulated, and equal in the port.
+- The picture is not mirrored: x is right, y down, z forward, both picture scales are positive and the viewer's turn has
+  determinant 1 (emulated, [P1.17](../../notes/P1.17-renderer-dll.md)). Near is 1; far is 10000 for sky, clouds and backdrop, 3500 for the rest.
+
+## Order of a battle picture (P1.17, read in the code)
+1. Sky dome; stars and moon; cloud layers 03, 02, 01; backdrop. No depth test, none written. The backdrop covers the clouds.
+2. Glare, then the terrain (first to write depth).
+3. Of the nearest castle only: ground pictures, craters, then shadows. An invisible flat shape sets the depth, each hull then
+   passes only where it is nearer than what is there, so a spot is darkened once.
+4. All castles and weapons, shots in flight, rings.
+5. Lit windows and impact models, then **trees and particles together**, sorted from far to near in steps of 0.04. None of these writes depth.
+6. Half transparent castle parts, shield bubbles, halo, rain, snow, and the 2D screen.
+
+## Fog (P1.17; the table is emulated, the rest read in the code)
+- Without a spell there is none: it would start at 20000, behind the far edge. Five spells make it, with strength n = 0..255.
+- Share of fog at depth z = (z - start) / (end - start) with start = s, end = s + (e - s) x 255 / n. Several spells: the smallest start and end,
+  colours mixed by strength. The colour gets darker at night, down to (20, 28, 30) / 256.
+
+  | Spell | s | e | Colour |
+  |---|---|---|---|
+  | Regen, Sturm | -300 | 1600 | 159, 166, 182 |
+  | Eishauch | -500 | 2000 | 166, 166, 166 |
+  | Nebel | -1200 | 450 | 159, 166, 182 |
+  | Magischer Sand | -1400 | 1400 | 216, 198, 132 |
+
+- Added light (blend mode 3), lit windows and shadows get black fog instead.
 
 ## Port
 - `GameFiles` finds the three inputs in the folders the user picks. `loadLevel`, `levelCastles` and `loadCastles` give
@@ -64,15 +95,20 @@ Evidence, addresses and commands: [P8.4f](../../notes/P8.4f-battle-view-3d.md) (
 - `advance` (`motion.ts`) moves flags, sails and clouds on; `burnTrees` (`scenery.ts`) gives the trees after a hit.
 - `MatchEffects` turns match events and ticks into particles, flashes and craters; `EffectLayer` draws them. It has random
   numbers of its own and never changes the match.
-- `MatchNature` turns the match into hour, wind, clouds and burnt trees; `DayClock` (`dayTime.ts`) counts the day.
+- `MatchNature` turns the match into hour, wind, clouds and burnt trees. The day is counted by the match
+  (`sim/daytime.ts`).
 - `gameCamera.ts` holds the game's camera views, `ui/gameViews.ts` chooses among them and the port's free view (`OrbitCamera`).
 - Checks: `port/scripts/camera-view-check.cjs` (views on the match page), `port/scripts/render-texture-check.mjs` (texture ids) and `port/scripts/view3d-check.cjs` (28 levels drawn),
   `port/scripts/match-day-check.cjs` (a day and a night mission in the match).
 
 ## Open
+- Not drawn: the lightning bolt of Blitz, Gewitter and a falling statue. Its geometry, angles and opacity are in `port/src/render/bolts.ts` (P8.4na); placing it in the match is P8.4nb.
+- Known differences: rubble takes its quarter turn from the cell (random in the original), and the shadow of a badly
+  damaged windmill does not keep the last wind direction.
 - The camera views were not compared with the running game (P8.4ia).
 - Only exception of the texture check: id 0 on some faces of the zeppelin's gondola. It is drawn untextured.
-- Unverified against the running game (P8.4ff): the mirror direction of shiny parts, the drawing order of clouds and
-  backdrop, and that the picture is not mirrored left to right.
+- The port differs from the order and fog above (P8.4q): it draws cloud layer 01 first, has no fog, draws trees before other see-through
+  things instead of sorted with the particles, and gives every castle ground pictures and shadows.
+- Unverified against the running game (P8.4ff): the mirror direction of shiny parts.
 - Also unverified there: that trees tilt with the camera, the turning sense of aim and wind, the pace of the flags (the
   game counts drawn frames), and the blending of lit windows. The shadow's darkness by viewing angle is not ported.

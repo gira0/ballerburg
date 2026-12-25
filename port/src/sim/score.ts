@@ -94,7 +94,7 @@ export function scoresOf(sim: Sim): CastleScore[] {
     const v = values[i]!;
     const best = (Object.keys(v) as ScoreField[]).filter((field) => isBest(v, field));
     const levels = (own: boolean): number[] =>
-      castles.filter((c) => (c.team === castle.team) === own).map((c) => c.level || PERSON_LEVEL);
+      castles.filter((c) => (c.team === castle.team) === own).map((c) => c.firstLevel || PERSON_LEVEL);
     const friends = levels(true), enemies = levels(false);
     const { time, samples } = tally.castles[i]!;
     const timeBonus = won[i] && time < par ? Math.trunc(((par - time) * 50) / par) : 0;
@@ -108,7 +108,7 @@ export function scoresOf(sim: Sim): CastleScore[] {
   scores.sort((a, b) => b.points - a.points);
   const chapter = rules.goals?.chapter;
   if (chapter !== undefined && (chapter < 5 || chapter === FREE_CHAPTER)) {
-    const person = scores.findIndex((s) => castles[s.castle]!.level === 0);
+    const person = scores.findIndex((s) => castles[s.castle]!.firstLevel === 0);
     if (person > 0) scores.unshift(...scores.splice(person, 1));
   }
   return scores;

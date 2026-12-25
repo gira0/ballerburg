@@ -33,6 +33,9 @@ export function turnDue(turn: number, tick: number): boolean {
   return (tick >> TICK_SHIFT) === (turn + 1) * TURN_UNITS;
 }
 
+/** Tick in which the turn with this number ends, counted from 0. The next player is on turn in the tick after it. */
+export const turnEnd = (turn: number): number => (turn + 1) * TURN_TICKS;
+
 /**
  * Next player on turn. The loop in P4.5k visits slots 0..3, skips dead slots and the current index,
  * and the last matching slot wins. Reading used here: the candidates are compared with the index

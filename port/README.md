@@ -48,6 +48,9 @@ What exists:
 - `web/menu.html`, `src/campaign/`: players, the 32 missions and the free play. Start opens the battle page with the chosen level;
   a won mission opens the next one (`notes/P8.5fa-play-missions-and-modes.md`). `scripts/level-start-check.cjs` starts every
   mission and mode from the menu headless. Same arguments as `play-smoke.cjs`.
+- `src/campaign/hotSeat.ts`, `src/ui/turnBox.ts`: HotSeat, two people taking turns on one device, from the menu
+  (`notes/P8.5h-hotseat-page.md`). `node scripts/hotseat-check.cjs <cpr folder> <Graphics folder> <Ballerburg.exe> <Sound folder>`
+  plays a match headless to its end.
 - `test/scriptedPlayer.ts`, `scripts/play-levels-check.mjs`: a scripted player that plays the missions and the free-play modes
   to their end, each twice with equal states (`notes/P8.5j-scripted-player.md`). `--part 0/4` splits the work.
 - `src/campaign/tutorial.ts`, `src/campaign/tutorialPage.ts`: the three tutorials, from the menu, with the tasks, help cards and hints of
@@ -64,6 +67,7 @@ What exists:
   https; `notes/P8.7c-offline-package.md`, `scripts/offline-check.cjs`). `npm run package` writes `dist/ballerburg-port.zip`
   with the page, the relay and start commands and no game data; `scripts/package-check.mjs ../extracted` proves that.
 - `server/`, `src/net/` and `web/lan.html`: a network match of 2 to 4 players in lockstep over a relay that also serves
-  the page (`docs/spec/network.md`), with chat; running matches are kept over a relay restart. `node dist/server/main.js`
+  the page (`docs/spec/network.md`), with chat; realm and team chosen in the lobby, and every order by
+  mouse or touch; running matches are kept over a relay restart. `node dist/server/main.js`
   after `npm run build`. `scripts/lan-match-check.mjs`
   checks all levels, `scripts/lan-smoke.cjs <cpr folder> <Ballerburg.exe>` plays a match in two browser tabs.

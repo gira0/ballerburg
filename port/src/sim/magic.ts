@@ -4,7 +4,7 @@
 
 import type { Lcg } from '../computerOpponent.js';
 import { FLAG_HIT } from '../collision.js';
-import { GRID_EMPTY, footprint, type RemovalEvent } from '../removal.js';
+import { GRID_EMPTY, type RemovalEvent } from '../removal.js';
 import { cdiv, type Vec3 } from '../shotPhysics.js';
 import {
   MAGIC_TOWER, RESEARCH_SECONDS, SPELLS, castRefusal, drawResearch, endSpell, magicianSecond, newMagician,
@@ -12,15 +12,15 @@ import {
   type ActiveSpell, type CastRefusal, type SpellEvent, type SpellId, type SpellPlayer, type SpellRoll, type SpellWorld, type Weather,
 } from '../spells.js';
 import { putOutFires } from './fires.js';
-import { castleBox, enterMap } from './impacts.js';
+import { castleBox } from './impacts.js';
 import { STATE, type QueueRecord } from './queue.js';
-import { count, enqueue, isComputer, squareAt, type CastleSetup, type ImpactRecord, type Sim, type SimCastle } from './state.js';
+import { count, enqueue, isComputer, type CastleSetup, type ImpactRecord, type OrderRecord, type Sim, type SimCastle } from './state.js';
 import { TYPE_ROCKET_BALL } from './tables.js';
 import { endTruce } from './truce.js';
 
 export interface Magic {
-  /** One per castle. Gold, people and income rate are copied from the castle before the rules of spells.ts run. */
-  readonly players: SpellPlayer[];
+  /** One per castle. */
+  readonly players: MagicPlayer[];
   /** Spells the level allows each player (0x239995c). */
   readonly allowed: number[];
   /** Seconds before which a player can neither fire (truce.ts) nor cast (byte 0x2399980 times 10). */
@@ -36,24 +36,24 @@ export type MagicRefusal =
 
 /** Queue records of magic are orders (bit 3) that the removal of a cell does not cancel (bit 0x40). */
 const KEY = 0x48;
+/** Key bit of a building order. */
+const KEY_ORDER = 8;
 const TYPE_CRATER = 0x10;
 /** A magician's second is 16 ticks (0x414bbd). */
 const SECOND_MASK = 15;
 type Report = (events: readonly RemovalEvent[]) => void;
 
+/** What spells.ts reads and changes in the castle itself: a spell can fell a building that takes gold or people along. */
+type CastleField = 'team' | 'inPlay' | 'cash' | 'account' | 'pots' | 'people' | 'incomeRate';
+/** The magic of one player, part of the match state. */
+export type MagicPlayer = Omit<SpellPlayer, CastleField>;
+
 export function newMagic(sim: Pick<Sim, 'castles'>, setups: readonly CastleSetup[]): Magic {
-  const players = setups.map((s, i): SpellPlayer => ({
-    team: s.team ?? i,
+  const players = setups.map((s, i): MagicPlayer => ({
     queen: s.queen ?? s.rules?.bigWeapon ?? 0,
-    inPlay: true,
     cpu: s.level > 0,
-    cash: 0,
-    account: 0,
-    pots: [0, 0, 0, 0],
     magicSpent: 0,
-    people: 0,
     losses: 0,
-    incomeRate: s.income,
     baseIncomeRate: s.income,
     shield: 0,
     sand: 0,
@@ -73,34 +73,35 @@ export function newMagic(sim: Pick<Sim, 'castles'>, setups: readonly CastleSetup
 
 // ---- the match state as spells.ts sees it ----
 
-/** What spells.ts reads from the castle of a player. */
-function castleSide(castle: SimCastle): Pick<SpellPlayer, 'inPlay' | 'team' | 'cash' | 'account' | 'pots' | 'people' | 'incomeRate'> {
-  const { wealth } = castle;
-  return {
-    inPlay: !castle.lost, team: castle.team, cash: wealth.gold, account: wealth.account, pots: [...wealth.pots], people: wealth.people,
-    incomeRate: castle.income,
-  };
+/** The castle's own values under the names of spells.ts. */
+const castleSide = (castle: SimCastle): Pick<SpellPlayer, CastleField> => ({
+  get team() { return castle.team; },
+  get inPlay() { return !castle.lost; },
+  get cash() { return castle.wealth.gold; },
+  set cash(gold) { castle.wealth.gold = gold; },
+  get account() { return castle.wealth.account; },
+  set account(gold) { castle.wealth.account = gold; },
+  get pots() { return castle.wealth.pots; },
+  get people() { return castle.wealth.people; },
+  set people(count) { castle.wealth.people = count; },
+  get incomeRate() { return castle.income; },
+  set incomeRate(rate) { castle.income = rate; },
+});
+
+/** A player whose fields are read from and written to his magic and his castle, never copied. */
+function spellPlayer(player: MagicPlayer, castle: SimCastle): SpellPlayer {
+  const side = castleSide(castle);
+  const home = (key: PropertyKey): object => (key in side ? side : player);
+  return new Proxy(player as SpellPlayer, {
+    get: (_, key) => Reflect.get(home(key), key) as unknown,
+    set: (_, key, value) => Reflect.set(home(key), key, value),
+  });
 }
 
-function load(sim: Sim): SpellWorld {
-  for (const [i, p] of sim.magic.players.entries()) Object.assign(p, castleSide(sim.castles[i]!));
-  return { world: sim, players: sim.magic.players, weather: sim.magic.weather };
-}
+export const spellPlayers = (sim: Sim): SpellPlayer[] =>
+  sim.magic.players.map((p, i) => spellPlayer(p, sim.castles[i]!));
 
-function store(sim: Sim): void {
-  for (const [i, p] of sim.magic.players.entries()) {
-    const castle = sim.castles[i]!;
-    const { wealth } = castle;
-    wealth.gold = p.cash;
-    wealth.account = p.account;
-    // In place: the views of a computer castle (cpu.ts) keep this array.
-    for (const [k, gold] of p.pots.entries()) wealth.pots[k as 0 | 1 | 2 | 3] = gold;
-    wealth.people = p.people;
-    castle.income = p.incomeRate;
-    p.cash = 0;
-    p.account = 0;
-  }
-}
+const spellWorld = (sim: Sim): SpellWorld => ({ world: sim, players: spellPlayers(sim), weather: sim.magic.weather });
 
 // ---- orders ----
 
@@ -158,8 +159,7 @@ const targetOf = (spell: number, owner: number, target: number): number =>
 export function spellRefusal(sim: Sim, owner: number, spell: number, target: number): MagicRefusal | undefined {
   if (!isSpell(spell)) return 'unknown type';
   if (tooEarly(sim, owner)) return 'too early';
-  const players = sim.magic.players.map((p, i) => ({ ...p, ...castleSide(sim.castles[i]!) }));
-  const why = castRefusal({ world: sim, players, weather: sim.magic.weather }, owner, spell, targetOf(spell, owner, target));
+  const why = castRefusal(spellWorld(sim), owner, spell, targetOf(spell, owner, target));
   return why === undefined ? undefined : REFUSALS[why];
 }
 
@@ -175,8 +175,7 @@ export function cast(sim: Sim, owner: number, spell: number, target: number): Ma
 
 /** The order without any check: the magician rests, and the spell record joins the queue. */
 export function queueSpell(sim: Sim, owner: number, spell: SpellId, target: number, roll: SpellRoll): void {
-  const active = orderSpell(load(sim), owner, spell, target, roll);
-  store(sim);
+  const active = orderSpell(spellWorld(sim), owner, spell, target, roll);
   // The order waits for the next tick like every other, and the spell starts 0x40 ticks after that (0x407b49).
   active.start += 1;
   active.end += 1;
@@ -193,14 +192,13 @@ export function queueSpell(sim: Sim, owner: number, spell: SpellId, target: numb
 /** The magician's rest and research, once a second (0x4182f0). */
 export function magicSeconds(sim: Sim): void {
   if ((sim.clock & SECOND_MASK) !== 0) return;
-  const world = load(sim);
+  const world = spellWorld(sim);
   for (const [i, p] of sim.magic.players.entries()) {
     const known = p.magician.known;
     magicianSecond(world, i);
     const learnt = p.magician.known & ~known;
     if (learnt !== 0) sim.events.push({ kind: 'magic', side: i, spell: 0x6e + 31 - Math.clz32(learnt), what: 'learnt' });
   }
-  store(sim);
 }
 
 function apply(sim: Sim, events: readonly SpellEvent[], report: Report): void {
@@ -216,12 +214,13 @@ function apply(sim: Sim, events: readonly SpellEvent[], report: Report): void {
         break;
       }
       case 'crater': {
-        const castle = sim.castles[e.owner]!;
-        const cell = castle.cells[e.cell]!;
-        Object.assign(cell, squareAt(castle.start, footprint(TYPE_CRATER), e.b, e.c), {
-          shape: { type: TYPE_CRATER, turn: (castle.start.type + (cell.flags >> 12)) & 3 },
-        });
-        enterMap(castle, e.cell);
+        // A building order without build time (0x406730): the crater is there on the next tick.
+        const start = sim.clock + 1;
+        const record: OrderRecord = {
+          state: STATE.build, owner: e.owner, key: e.owner | KEY_ORDER, index: GRID_EMPTY, type: TYPE_CRATER,
+          start, end: start, b: e.b, c: e.c, turn: e.turn, count: 0,
+        };
+        enqueue(sim, record);
         break;
       }
       case 'extinguish':
@@ -238,11 +237,10 @@ function apply(sim: Sim, events: readonly SpellEvent[], report: Report): void {
 export function runSpellRecord(sim: Sim, record: SpellRecord, phase: 'start' | 'tick' | 'end', report: Report): void {
   const { spell } = record;
   if (phase === 'start') endTruce(sim);
-  const world = load(sim);
+  const world = spellWorld(sim);
   const events = phase === 'start' ? startSpell(world, spell)
     : phase === 'tick' ? tickSpell(world, spell)
       : endSpell(world, spell, sim.castles[spell.target]!.weaponOrder);
-  store(sim);
   apply(sim, events, report);
   if (phase !== 'tick') sim.events.push({ kind: 'magic', side: spell.caster, spell: spell.id, what: phase });
 }

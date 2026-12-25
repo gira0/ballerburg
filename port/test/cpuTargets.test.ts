@@ -114,7 +114,7 @@ function replay(v: Vector): Vector['want'] {
       weapons[slot] = { type, target, lastTarget };
     }
     const targets = i === p ? memory(v.list, v.cursor) : memory([], 0xff);
-    return { ...buildCpu(v, i), targets, weapons, weaponOrder: list.map(([slot]) => slot) };
+    return { ...buildCpu(v, i), targets, weapons, weaponOrder: list.map(([slot]) => slot), oldWeapons: Array.from({ length: 13 }, () => ({ type: 0, next: 0xff })) };
   });
   const w: TargetWorld = { castles, tick: v.tick, night: false, fires: [], weaponsDecide: false, rand: () => 0 };
   const cpuRules = named(golden.fields.rules, v.rules);
