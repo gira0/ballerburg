@@ -68,10 +68,19 @@ The original is documented as it is. These bugs are marked, not fixed.
 | Some record values are saved with too few digits. | a value above 65,535 would be saved wrong. | seen | 0x4290b0 |
 | The debug screen prints the account line four times. | only the debug display is affected. | seen | 0x43e8c0 |
 | Particles of some shot kinds get a random transparency. | they could look wrong; not known whether such shots occur. | seen | 0x43f220 |
+| A finished building without its building-site model is handled with a wrong pointer. | the game would crash; not known whether it can happen. | seen | 0x449a90 |
+| Burnt trees and plants can change into another kind. | the look after an impact does not always match the plant that stood there. | seen | 0x44d3a0 |
+| The player name code swallows punctuation attached to it. | a comma or bracket next to the name is not shown. | seen | 0x458ae0 |
+| The last word before a forced line break has no shadow. | that word looks slightly different. | seen | 0x458ae0 |
+| Picking a talking-head clip uses the game's random numbers. | speech changes later random results; not checked whether this matters between network players. | seen | 0x4659c0 |
 | Rebuilding the name list without closing it would free memory wrongly. | none known; the game closes it first. | seen | 0x471260 |
 | Loading a colour file would overwrite the shared empty text. | none on this media, which has no such file. | seen | 0x473160 |
 | The tenth chat or message line pushes out the first one too early. | a gap or an old line shows up. | seen | 0x47d430 |
 | The start screen picture is never freed. | a little memory stays in use while the program runs. | seen | 0x47db70 |
+| Typing a new name with all places full would replace the built in Player profile. | none known; the menu refuses it first. | seen | 0x497cf0 |
+| A new profile with all ten places full would replace the built in Player profile. | none known; the menu refuses it first. | seen | 0x498540 |
+| Controls do not remember the one before them. | none known; only the first control is ever removed. | seen | 0x499b40 |
+| A broken renderer library is not unloaded again. | none worth noticing; the game cannot run without it anyway. | seen | 0x4a18b0 |
 
 ## Details
 
@@ -134,7 +143,16 @@ The original is documented as it is. These bugs are marked, not fixed.
 | 0x4290b0 | `records_and_medals_update` | seen | The records for 0x23809f0, 0x2380a04, 0x23809f8 and 0x2380a00 are compared as 32-bit values but stored as 16 bits, so a value above 65535 would be stored cut off. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
 | 0x43e8c0 | `frame_draw_interface` | seen | The debug overlay writes the account line ("Girokonto") four times, at heights 300 to 360, each time with the local player's account. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
 | 0x43f220 | `shot_model_update` | seen | For shot kinds 5 to 8, 18 to 22 and above 24 the two alpha bytes of the particles (+0x1f and +0x6f) are taken from stack bytes that nothing has written. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
+| 0x449a90 | `building_models_update` | seen | In state 0, when 0x221efd0 holds no object, the slot number is kept in the register used as that object pointer; if 0x221d8c8[type] is set, its position fields are then read from address cell + 0xc0. Whether such a record can exist is not established. | [P1.18d](../notes/P1.18d-explain-440000-46ffff.md) |
+| 0x44d3a0 | `flora_damage_area` | seen | The new value is built with OR where the layout stage * 3 + kind would need an addition. Stage 1 turns every kind into 3; stage 2 gives 6, 7 and 6 for kinds 0, 1 and 2. Only the intent is in doubt. | [P1.18d](../notes/P1.18d-explain-440000-46ffff.md) |
+| 0x458ae0 | `text_draw_wrapped` | seen | `@V` copies the name to the start of the word buffer and then handles the letter V as an ordinary letter at position 16, so characters of the same word before `@V` are overwritten and characters after it are hidden behind the name's end mark. | [P1.18d](../notes/P1.18d-explain-440000-46ffff.md) |
+| 0x458ae0 | `text_draw_wrapped` | seen | A word that is drawn because `@n` follows it directly gets no shadow. | [P1.18d](../notes/P1.18d-explain-440000-46ffff.md) |
+| 0x4659c0 | `talking_head_start` | seen | The video clip is chosen with the generator that the game logic uses (0x411ef0), so starting a line moves the random sequence of the game. It is also started again each time the video ends (0x465ae0), so the number of draws depends on how long frames and lines take. | [P1.18d](../notes/P1.18d-explain-440000-46ffff.md) |
 | 0x471260 | `name_list_dialog_build` | seen | If a list box record still exists, its string array is freed with the address of the first string, which is 4 bytes past the allocated block, and the strings are not destroyed (0x471a70 does both correctly). Both callers found close the old box first, so no way to reach this is known. | [P1.18e](../notes/P1.18e-explain-470000-47ffff.md) |
 | 0x473160 | `shading_table_load` | seen | The numbers are read into the buffer of an empty string object, which is the one static empty string (0x537380) that all empty strings of the string class share. Each read writes text past it and leaves it not empty. | [P1.18e](../notes/P1.18e-explain-470000-47ffff.md) |
 | 0x47d430 | `message_line_add` | seen | The list has room for ten lines, but the shift already runs when nine are used. The oldest line is then lost although there was room, and the unused tenth record (empty, or an old line left over) is moved into the ninth place. | [P1.18e](../notes/P1.18e-explain-470000-47ffff.md) |
 | 0x47db70 | `start_picture_free` | seen | The condition is the wrong way round, so the loaded start picture is not released. | [P1.18e](../notes/P1.18e-explain-470000-47ffff.md) |
+| 0x497cf0 | `profile_new_screen_update` | seen | The slot search is the same as in 0x498540: with all ten slots taken it ends at 10, the slot of the default "Player" profile, and overwrites it. The menu only opens this screen when a slot is free, so no path to it is known. | [P1.18g](../notes/P1.18g-explain-490000-49ffff.md) |
+| 0x498540 | `profile_create_finish` | seen | With all ten slots taken the search ends at 10, which is the reserved slot of the default "Player" profile (0x49e120), and the new profile overwrites it. The menu action that opens this screen (in 0x481a00) counts the free slots and only opens it when one is free, so no path to it is known. | [P1.18g](../notes/P1.18g-explain-490000-49ffff.md) |
+| 0x499b40 | `control_list_push` | seen | The back link of the old head is never set to the new record, so every record has back link 0. | [P1.18g](../notes/P1.18g-explain-490000-49ffff.md) |
+| 0x4a18b0 | `renderer_dll_load` | seen | When binding the renderer functions fails, 0x4a1990 is called to unload, but it only frees a library whose handle is already in 0x222b574, which is still 0; the just loaded library stays loaded. | [P1.18h](../notes/P1.18h-explain-4a0000-4a7fff.md) |
