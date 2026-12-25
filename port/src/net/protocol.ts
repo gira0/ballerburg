@@ -4,7 +4,7 @@
 // port the sequencer is a relay server, not one of the players. The bytes are the port's own, not the EXE's.
 // Used by the server (port/server/) and by clients; no Node or DOM APIs here.
 
-export const PROTOCOL_VERSION = 6;
+export const PROTOCOL_VERSION = 7;
 /** Ticks covered by one turn packet (DAT_0052F078 = 8, P6.5 section 4). */
 export const NET_TURN_TICKS = 8;
 /** Clients report a state hash every this many ticks (the original sends castle status every 0x20 ticks). */
@@ -58,9 +58,14 @@ export interface RoomInfo {
 /** Longest room name, level id and data fingerprint. */
 export const MAX_NAME = 32;
 
+/** `choice` is a player's realm and team (net/choice.ts), opaque to the relay. The match starts when everybody is ready. */
+export interface LobbyChoice { choice: string; ready: boolean }
+
 export type ClientMsg =
   /** `level`, `data` (a fingerprint of the player's files) and `setup` (net/setup.ts) must equal the room's. */
-  | { t: 'join'; v: number; room: string; seats: number; level?: string; data?: string; setup?: string }
+  | { t: 'join'; v: number; room: string; seats: number; level?: string; data?: string; setup?: string } & Partial<LobbyChoice>
+  /** While the room waits: what this player wants in the match, and whether it may start. */
+  | { t: 'choose' } & LobbyChoice
   /**
    * Take a seat of a running match back. `token` is the one from `start`. `done` is the last turn this player has
    * simulated; without it (the page was reloaded) the match state comes from another player.
@@ -82,18 +87,18 @@ export type ClientMsg =
 
 export type ServerMsg =
   | { t: 'joined'; seat: number; seats: number }
-  /** Sent to a waiting room when somebody comes or goes. */
-  | { t: 'lobby'; taken: number; seats: number }
+  /** Sent to a waiting room when somebody comes, goes or chooses. `players` has one entry per seat, null for a free one. */
+  | { t: 'lobby'; taken: number; seats: number; players: (Partial<LobbyChoice> | null)[] }
   | { t: 'rooms'; rooms: RoomInfo[] }
   | { t: 'refused'; why: string }
-  /** `token` is this player's secret for `rejoin`. */
-  | { t: 'start'; seat: number; seats: number; seed: number; token: string }
+  /** `token` is this player's secret for `rejoin`. `choices` has one entry per seat, null when the player chose nothing. */
+  | { t: 'start'; seat: number; seats: number; seed: number; token: string; choices: (string | null)[] }
   /**
    * The answer to `rejoin`. Without `turns`, this player's own match is good up to turn `n` and turn n + 1 follows as
    * usual. With `turns`, the player makes the match anew, from `state` (after turn `n`) or without it from the start
    * (`n` is -1), and runs those turns at once.
    */
-  | { t: 'resume'; seat: number; seats: number; seed: number; n: number; state?: string; turns?: TurnMsg[] }
+  | { t: 'resume'; seat: number; seats: number; seed: number; choices: (string | null)[]; n: number; state?: string; turns?: TurnMsg[] }
   | { t: 'chat'; seat: number; text: string }
   /** Send a `snapshot` at the end of the next turn with a hash. */
   | { t: 'save' }

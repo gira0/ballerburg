@@ -20,10 +20,40 @@
   #result { color: #ffd21f; font-weight: 600; min-height: 1.2em; }
   #log { font-family: ui-monospace, monospace; font-size: 0.9rem; max-height: 12rem; overflow-y: auto; }
   input[type=text] { width: 10rem; }
+  [hidden] { display: none !important; }
+  h2 { font-size: 1.1rem; margin: 0; }
+  #stage { position: relative; }
   #battle, #views { display: none; }
-  body.three #battle { display: block; width: 100%; height: 70dvh; min-height: 16rem; touch-action: none; user-select: none; }
-  body.three #views { display: flex; gap: 0.3rem; margin: 0.3rem 0; }
-  body.three #view { width: 16rem; }
+  body.three #stage { height: 70dvh; min-height: 16rem; }
+  body.three #battle { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
+  body.three #views { display: flex; flex-wrap: wrap; gap: 0.3rem; position: absolute; top: 0.5rem; left: 0.5rem; right: 11rem; }
+  body.three #views button { background: #22252bd9; color: inherit; border: 1px solid #555; border-radius: 4px; min-height: 2.25rem; }
+  body.three #view { position: absolute; top: 0.5rem; right: 0.5rem; width: clamp(5.5rem, 18vmin, 10rem); opacity: 0.85; }
+  #controls { display: none; }
+  body.match #controls { display: block; }
+  #aimPad { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+  #aimPad button { min-width: 2.75rem; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #plan { display: block; width: 100%; max-width: 32rem; background: #30343c; border: 1px solid #444; touch-action: manipulation; }
+  #roster { margin: 0.3rem 0; }
+  #readout { min-height: 2.4em; }
+  .menu .head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+  .menu > div { margin: 0.3rem 0; }
+  .menu .rows { display: flex; flex-direction: column; gap: 0.3rem; }
+  .menu .rows button { text-align: left; }
+  .menu .rows button:disabled { opacity: 1; color: #a9adb5; background: #30343c; border: 1px solid #4a4e57; }
+  /* On a touch screen the picture stays in sight while the controls below it scroll. */
+  body.touch #stage { position: sticky; top: 0; z-index: 1; background: #1b1d22; }
+  body.touch.three #stage { height: 45dvh; }
+  body.touch:not(.three) #view { width: min(100%, 45dvh); }
+  body.touch button, body.touch select, body.touch input[type=text] { min-height: 44px; min-width: 44px; font-size: 1rem; }
+  /* The game's battle screen (P8.4fh) on large screens with a mouse. */
+  body.hud #stage { height: 100dvh; overflow: hidden; }
+  body.hud #view, body.hud #controls > .panel:not(.menu), body.hud #weaponLook, body.hud #hitLook { display: none; }
+  body.hud #views { right: auto; max-width: 18rem; }
+  body.hud .menu { position: fixed; z-index: 2; margin: 0; right: 15rem; bottom: 16rem; width: 20rem; max-height: calc(100dvh - 18rem); overflow-y: auto; }
+  body.hud #chat { position: fixed; z-index: 2; left: 0.5rem; top: 5.5rem; width: 16rem; margin: 0; background: #22252bb3; }
+  body.hud #status { position: fixed; z-index: 2; left: 50%; top: 3rem; transform: translateX(-50%); margin: 0; pointer-events: none;
+    text-shadow: 0 0 4px #000, 0 0 2px #000; }
 </style>
 </head>
 <body>
@@ -35,6 +65,8 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   <div>2. Your <code>Ballerburg.exe</code>: <input type="file" id="exe" accept=".exe"></div>
   <div>For the 3D picture, optional: the <code>Graphics</code> folder of the installed game:
     <input type="file" id="graphics" webkitdirectory></div>
+  <div>For the advisors who talk in the compass of the battle screen, optional: the <code>Videos</code> folder of the installed game:
+    <input type="file" id="heads" webkitdirectory></div>
   <div id="graphicsNote"></div>
   <div>Relay: <input type="text" id="relay"></div>
   <div>3. New room <input type="text" id="room" value="castle" maxlength="32"> on level <select id="level" disabled></select>
@@ -48,17 +80,57 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   <div>or join a waiting room: <button id="refresh">List rooms</button> <span id="rooms"></span></div>
   <div id="backRow" hidden>You were in a running match: <button id="back" disabled>Back into the match</button></div>
 </div>
-<div id="status">Choose the cpr folder and Ballerburg.exe.</div>
+<div class="panel" id="lobby" hidden></div>
+<div id="status" role="status">Choose the cpr folder and Ballerburg.exe.</div>
 <div id="hud"></div>
-<canvas id="battle" tabindex="0" aria-label="3D view of the match. Drag to turn, right drag to move, wheel to zoom. Click your weapon, then a target."></canvas>
-<div id="views"><button id="lookMine">My castle</button> <button id="lookEnemy">Next enemy</button></div>
-<canvas id="view" width="512" height="512" tabindex="0"></canvas>
+<div id="stage">
+  <canvas id="battle" tabindex="0" aria-label="3D view of the match. Drag to turn, right drag to move, wheel to zoom. Click your weapon, then a target."></canvas>
+  <canvas id="view" width="512" height="512" tabindex="0"></canvas>
+  <div id="views">
+    <button id="lookMine">My castle</button>
+    <button id="lookEnemy">Next castle</button>
+    <button id="weaponLook">Weapon</button>
+    <button id="hitLook" title="Hold to see where the last shot of this weapon came down">Last hit</button>
+    <button id="mapLook">Map</button>
+    <button id="hudBtn" hidden>Game screen</button>
+  </div>
+</div>
+<div id="controls">
 <div class="panel">
-  <div>Weapon: <select id="weapon" disabled></select> <button id="fire" disabled><span id="fireText">Fire</span> (<span data-keyname="fire">Space</span>)</button></div>
-  <div>Heading and power: click the map to turn, <code data-keyname="weaker">[</code> <code data-keyname="stronger">]</code> power,
-    <span data-keyname="left">&larr;</span> <span data-keyname="right">&rarr;</span> <span data-keyname="up">&uarr;</span> <span data-keyname="down">&darr;</span> fine tune.
-    A zeppelin flies where you click, up starts it, down stops it, Fire loads and drops its bomb. <span id="readout"></span></div>
-  <div>Buy: <select id="buy"></select> <button id="buyBtn" disabled>Buy</button> <button id="repair" disabled>Repair the most damaged</button></div>
+  <div>Weapon: <select id="weapon" disabled></select> <button id="fire" disabled><span id="fireText">Fire</span> (<span data-keyname="fire">Space</span>)</button>
+    <button id="flyBtn" hidden>Fly</button></div>
+  <div id="aimPad">
+    <button data-step="left" aria-label="Turn left">&#9664;&#xFE0E;</button>
+    <button data-step="right" aria-label="Turn right">&#9654;&#xFE0E;</button>
+    <button data-step="up" aria-label="Aim higher">&#9650;&#xFE0E;</button>
+    <button data-step="down" aria-label="Aim lower">&#9660;&#xFE0E;</button>
+    <button data-step="weaker" aria-label="Less power">P&minus;</button>
+    <button data-step="stronger" aria-label="More power">P+</button>
+  </div>
+  <div id="readout"></div>
+</div>
+<div class="panel">
+  <h2>Castle</h2>
+  <div>Press a building to repair it or tear it down. Green is sound, red is about to fall; a dark square is a weapon.</div>
+  <canvas id="plan" aria-label="Plan of your castle"></canvas>
+  <div id="buyRow">Buy: <select id="buy"></select> <button id="placeBtn" disabled>Choose place</button>
+    <button id="buyBtn" disabled title="Buys it on the free place nearest to your palace">Buy</button></div>
+  <div id="placeRow" hidden><span id="placeText"></span> <button id="turnBtn">Turn</button>
+    <button id="confirmBtn">Build here</button> <button id="cancelBtn">Done</button></div>
+  <div id="chosenRow" hidden><span id="chosenText"></span> <button id="repairBtn">Repair</button> <button id="tearBtn">Tear down</button></div>
+  <div><button id="repairWorst" disabled>Repair the most damaged</button> <button id="autoRepairBtn" aria-controls="autoRepair" aria-expanded="false" hidden>Auto repair</button></div>
+  <div id="taxRow">Tax: <button id="taxDown" aria-label="Lower the tax">&minus;</button> <span id="taxText"></span> <button id="taxUp" aria-label="Raise the tax">+</button></div>
+  <div id="giveRow" hidden>Send 1000 gold to: <select id="giveTo"></select> <button id="giveBtn">Send</button></div>
+  <div><button id="magicBtn" aria-controls="magic" hidden>Magic</button> <button id="researchBtn" aria-controls="research" hidden>Research</button></div>
+</div>
+<div class="panel menu" id="magic" hidden></div>
+<div class="panel menu" id="research" hidden></div>
+<div class="panel menu" id="autoRepair" hidden></div>
+<div class="panel">
+  <div>Click the map or the 3D picture to aim. Keys as in the original: arrows aim (Ctrl or Shift for larger steps), <span data-keyname="fire">Space</span> fires, 1 to 8 choose a weapon, <span data-keyname="research">F6</span> research,
+    <span data-keyname="magic">F7</span> magic, <span data-keyname="autoRepair">F5</span> automatic repair, Enter chats.</div>
+  <div>A zeppelin flies where you click, up starts it, down stops it, Fire loads and drops its bomb.</div>
+</div>
 </div>
 <div id="result"></div>
 <div class="panel" id="chat" hidden></div>
@@ -71,26 +143,28 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   import { mountSounds } from '../src/soundPlayer.js';
   import { GameFiles } from '../src/render/gameFiles.js';
   import { BattleStage } from '../src/ui/battleStage.js';
-  import { mountGestures } from '../src/ui/viewGestures.js';
   import { readShotTables } from '../src/shotPhysics.js';
   import { CELL, loadCollisionTables } from '../src/collision.js';
-  import { cellToWorld, clampAim, headingToward } from '../src/aim.js';
-  import { flightAction, flightText } from '../src/flightControls.js';
+  import { cellToWorld, headingToward } from '../src/aim.js';
   import { findLevels, relativeKey } from '../src/assetFolder.js';
   import { levelNumber, VIEW_CENTRE } from '../src/castles.js';
   import { parseLayoutDoc } from '../src/castleLayout.js';
   import { PALACE_TYPE } from '../src/match.js';
-  import { fullDurability } from '../src/damage.js';
   import { isBall } from '../src/sim/state.js';
   import { TICK_SECONDS } from '../src/sounds.js';
   import { keyName, settings } from '../src/settings.js';
-  import { actionOf, aimKey, cycleSlot, isAimKey, weaponNumber } from '../src/originalKeys.js';
   import { mountOptionsButton } from '../src/ui/optionsPanel.js';
-  import { aimAt, buildChoices, currentAim, preview, weaponsOf } from '../src/play.js';
+  import { aimAt, preview, status as matchStatusOf, weaponsOf } from '../src/play.js';
   import { mountScore } from '../src/campaign/scorePanel.js';
   import { keepRecords } from '../src/campaign/records.js';
   import { SHAPE_TRANSPORTER, airTargets } from '../src/sim/airTargets.js';
+  import { themeOf } from '../src/render/levelScene.js';
   import { mountChat } from '../src/ui/lanChat.js';
+  import { mountHeads } from '../src/ui/headView.js';
+  import { HudArt } from '../src/ui/hudArt.js';
+  import { mountLanMatch } from '../src/ui/lanMatch.js';
+  import { mountLobby } from '../src/ui/lanLobby.js';
+  import { paintMagic } from '../src/ui/magicMenu.js';
   import { NetClient } from '../src/net/client.js';
   import { LanLink } from '../src/net/lanLink.js';
   import { LanPlayer } from '../src/net/lanPlayer.js';
@@ -107,7 +181,6 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
 
   let files = null, folderBase = '', levels = [], layoutDoc = null, tables = null;
   let link = null, client = null, player = null, picture = null;
-  let aim = { heading: 2048, elevation: 418, power: 40 };
   let clock = 0, shownStatus = '';
   const sounds = mountSounds($('sound'), $('folder'), $('exe'));
   mountOptionsButton($('sound')); // P8.5i
@@ -115,16 +188,16 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     for (const e of document.querySelectorAll('[data-keyname]')) e.textContent = keyName(s.keys[e.dataset.keyname]);
   });
   const gameFiles = new GameFiles(); // the 3D picture's files, from all three inputs
+  const heads = mountHeads($('heads'), $('exe'), gameFiles); // P8.4j
+  sounds.speech.onLine = (record) => heads.line(record);
   let stage = null, stageLevel = null, stageStarted = false;
   let listening = false; // sounds and speech follow this match
-  let enemy = 0;
 
   $('relay').value = location.protocol.startsWith('http') ? `ws://${location.host}` : 'ws://127.0.0.1:8787';
   for (let l = 1; l <= 10; l++) $('cpuLevel').add(new Option(l, l, l === DEFAULT_SETUP.cpuLevel, l === DEFAULT_SETUP.cpuLevel));
   const chosenSetup = () => Object.fromEntries(['mode', 'minutes', 'gold', 'computers', 'cpuLevel'].map((k) => [k, Number($(k).value)]));
   const settingsText = (s) => `${$('mode').options[s.mode].text}, ${s.gold} gold`
     + (s.minutes ? `, ${s.minutes} minutes` : '') + (s.computers ? `, ${s.computers} computer (level ${s.cpuLevel})` : '');
-  for (const b of buildChoices()) $('buy').add(new Option(`${b.name}, ${b.cost} gold`, b.type));
 
   const say = (text) => { $('status').textContent = text; };
   const chat = mountChat($('chat'), (text) => link?.online === true && client !== null && client.seat >= 0 && client.chat(text));
@@ -137,6 +210,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   /** Loads the 3D picture of the match's level, when its files are all there. The map stays without them. */
   async function loadThree(level) {
     document.body.classList.remove('three');
+    ui.setArt(null);
     stageLevel = null;
     stageStarted = false;
     stage?.leave();
@@ -144,6 +218,10 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     try {
       stage ??= new BattleStage($('battle'), gameFiles);
       if (!await stage.load(levelNumber(level))) return;
+      ui.setArt(await HudArt.load(gameFiles, themeOf(levelNumber(level))).catch((err) => {
+        console.info(`No battle screen: ${err.message}`);
+        return null;
+      }));
       stageLevel = level;
       document.body.classList.add('three');
       startThree();
@@ -157,7 +235,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   function startThree() {
     if (stageStarted || stageLevel === null || stageLevel !== client?.sim?.data.level) return;
     stageStarted = true;
-    stage.start(client.sim.game, client.seat);
+    stage.start(client.sim.game);
     draw();
   }
 
@@ -272,6 +350,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     picture = new OffscreenCanvas(VIEW_SIZE, VIEW_SIZE);
     picture.getContext('2d').putImageData(new ImageData(levelToRgba(parseHmm(gridBytes)), VIEW_SIZE, VIEW_SIZE), 0, 0);
     $('log').innerHTML = '';
+    document.body.classList.remove('match');
     chat.clear();
     $('result').textContent = '';
     listening = false;
@@ -279,15 +358,15 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     void loadThree(level);
     say('Connecting ...');
     const relay = $('relay').value;
-    client = new NetClient({ send: (d) => link.send(d) }, (seed, n, state) => new LanSim(data, seed, n, state, setup));
+    client = new NetClient({ send: (d) => link.send(d) }, (seed, n, state, choices) => new LanSim(data, seed, n, state, setup, choices));
     player = new LanPlayer(client);
     link = new LanLink(relay, {
       open: (again) => {
         if (again || ticket) {
           // Orders on their way were lost with the connection.
-          player.waiting.clear();
+          player.forget();
           client.rejoin(again ? client.ticket : ticket);
-        } else client.join(room, seats, level, lanDigest(data), encodeSetup(setup));
+        } else client.join(room, seats, level, lanDigest(data), encodeSetup(setup), { ready: false });
       },
       message: receive,
       wanted: () => client.ticket !== undefined && !client.sim?.sim.over && !client.desync,
@@ -296,6 +375,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
         if (!client.sim?.sim.over && !client.refused && !client.desync) say('Connection to the relay lost.');
         client = null;
         player = null;
+        lobby.show(undefined);
         chat.enable(false);
         stageStarted = false;
         stage?.leave();
@@ -304,6 +384,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
       },
     });
     link.relay = relay;
+    link.computers = setup.computers;
   }
 
   /** What the status line says about the match itself. */
@@ -339,20 +420,32 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
       sounds.matchStarted(client.sim.game, levelNumber(client.sim.data.level), client.seat);
       listening = true;
       stageStarted = false; // after a rejoin the match is a new object
+      player.update(); // the match becomes this player's
+      ui.begin(client.sim.game);
+      document.body.classList.add('match');
       startThree();
-      if (!before) aim = currentAim(client.sim.game, weaponsOf(client.sim.game, client.seat)[0]?.slot, client.seat) ?? aim;
     }
+    lobby.show(client.sim || client.seat < 0 ? undefined : { seat: client.seat, players: client.lobby, computers: link.computers });
     for (const line of client.chats.splice(0)) {
-      chat.add(line.seat === client.seat ? 'You' : `Player ${line.seat + 1} (${NAMES[line.seat]})`, COLOURS[line.seat][0], line.text);
+      const who = line.seat === client.seat ? 'You' : `Player ${line.seat + 1} (${NAMES[line.seat]})`;
+      chat.add(who, COLOURS[line.seat][0], line.text);
+      ui.heard(`${who}: ${line.text}`);
     }
     chat.enable(client.seat >= 0 && !client.rejoining);
     if (client.rejected) say(`Not sent: ${client.rejected}.`);
+    if (client.rejected === 'turn full') player.forget(); // which order it was is not known
     client.rejected = undefined;
     // Only when it changes, so that the answer to a button stays readable.
     const text = matchStatus();
     if (text !== shownStatus && text !== '') say(shownStatus = text);
     // A hidden tab's timers are slow, messages are not: catch up here.
     if (client.backlog > 2) run(() => client.backlog > 2);
+  }
+
+  function logLine(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    $('log').prepend(div);
   }
 
   /** Steps the match while `more` says so and turn packets are there. */
@@ -369,9 +462,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     for (const e of lan.events.splice(0)) {
       const line = lan.describe(e, client.seat);
       if (line === undefined) continue;
-      const div = document.createElement('div');
-      div.textContent = line;
-      $('log').prepend(div);
+      logLine(line);
     }
     while ($('log').childElementCount > 60) $('log').lastElementChild.remove();
     if (lan.sim.over && listening) {
@@ -390,7 +481,6 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     run(() => due-- > 0);
   }, 30);
 
-  const slot = () => Number($('weapon').value);
   const mine = () => client?.sim?.sim.castles[client.seat];
   const score = mountScore($('score'));
   let keptSim = null; // P8.5fh
@@ -401,8 +491,18 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   };
   const playing = () => mine() !== undefined && link.online && !client.rejoining && !client.sim.sim.over && !mine().lost;
 
-  /** The chosen weapon when it is a zeppelin: it takes a course in place of an aim. */
-  const zeppelin = () => mine()?.weapons[slot()]?.flight;
+  const lobby = mountLobby($('lobby'), COLOURS.map(([c]) => c), NAMES, (choice, ready) => client?.choose(choice, ready));
+  const ui = mountLanMatch({ // P8.6ai
+    game: () => client?.sim?.game ?? null,
+    player: () => player,
+    playing,
+    stage: () => (stageStarted ? stage : undefined),
+    say,
+    log: logLine,
+    errorSound: () => sounds.error(),
+    redraw: () => draw(),
+    head: (compass, disc) => heads.attach(compass, disc),
+  });
 
   function draw() {
     if (!picture) return;
@@ -410,15 +510,10 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     const lan = client?.sim;
     if (!lan) return;
     const { game } = lan;
-    const list = weaponsOf(game, client.seat);
-    const key = list.map((w) => `${w.slot}:${w.type}`).join();
-    if ($('weapon').dataset.key !== key) {
-      const before = $('weapon').value;
-      $('weapon').dataset.key = key;
-      $('weapon').replaceChildren(...list.map((w) => new Option(w.name, w.slot)));
-      if (list.some((w) => String(w.slot) === before)) $('weapon').value = before;
-    }
-    const weapon = list.find((w) => w.slot === slot());
+    ui.refresh();
+    const { aim } = ui, slot = ui.slot();
+    const list = weaponsOf(game);
+    const weapon = list.find((w) => w.slot === slot);
     if (weapon && playing()) {
       ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
       const path = preview(game, client.seat, weapon.slot, aim);
@@ -449,134 +544,40 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     for (const { at, owner, shape } of airTargets(lan.sim)) {
       if (shape === SHAPE_TRANSPORTER) square(at[0] - 512, at[2] - 512, 1024, COLOURS[owner][1]);
     }
+    paintMagic(ctx, game);
     for (const a of lan.sim.actions) if (isBall(a) && a.start < lan.sim.clock) square(a.ball.pos[0] - 256, a.ball.pos[2] - 256, 512, '#fff');
 
     const seconds = Math.floor(lan.sim.clock * TICK_SECONDS);
     $('hud').textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}. Gold ${mine().wealth.gold + mine().wealth.account}. `
       + lan.sim.castles.map((c, i) => `${i === client.seat ? 'You' : lan.name(i)} (${NAMES[i]}): `
         + `${c.lost ? 'out' : `palace ${c.cells.find((k) => k?.type === PALACE_TYPE)?.durability ?? 0}`}`).join(', ');
-    const flying = zeppelin();
-    if (flying) aim = currentAim(game, slot(), client.seat);
-    $('fireText').textContent = flying ? flightAction(flying) : 'Fire';
-    $('readout').textContent = flying ? `zeppelin ${flightText(mine(), flying)}` : `heading ${(aim.heading * 360 / 4096).toFixed(0)}°, power ${aim.power}`
-      + (weapon ? `, weapon ${player.waiting.has(weapon.slot) ? 'turning' : weapon.refusal ?? 'ready'}` : '');
-    $('weapon').disabled = !playing() || list.length === 0;
-    $('fire').disabled = !playing() || !weapon || player.waiting.has(weapon.slot) || !['turning', undefined].includes(weapon.refusal);
-    $('buyBtn').disabled = !playing() || lan.setup.mode === 0;
-    $('repair').disabled = !playing() || lan.setup.mode === 0;
     score.follow(lan.sim, (castle) => (castle === client.seat ? 'You' : `Player ${castle + 1}`));
     if (lan.sim.over && client.seat >= 0) keepOnce(lan.sim);
     if (lan.sim.over) {
       if (saved()) client.over();
       localStorage.removeItem(SAVED);
-      $('result').textContent = (!mine().lost ? 'Your castle is standing: you win.'
-        : lan.sim.castles.every((c) => c.lost) ? 'No castle is left: a draw.' : 'Your castle fell: you lose.')
-        + ' Reload the page to play again.';
+      $('result').textContent = `${matchStatusOf(game).result} Reload the page to play again.`;
     }
   }
 
-  const complain = (why) => {
-    if (!why) return;
-    sounds.error();
-    say(`Cannot do that: ${why}.`);
-  };
-  const fire = () => { if (playing()) complain(player.fire(slot(), aim)); };
-  function setAim(next) {
-    aim = clampAim(next);
-    draw();
-  }
-  const steer = (to) => { if (playing()) complain(player.steer(slot(), to)); };
-
-  $('fire').addEventListener('click', fire);
-  $('buyBtn').addEventListener('click', () => { if (playing()) complain(player.buy(Number($('buy').value))); });
-  $('repair').addEventListener('click', () => {
-    if (!playing()) return;
-    let worst = -1, missing = 0;
-    mine().cells.forEach((c, i) => {
-      if (c && !c.construction && fullDurability(c.type) - c.durability > missing) [worst, missing] = [i, fullDurability(c.type) - c.durability];
-    });
-    if (worst < 0) complain('nothing is damaged');
-    else player.repair(worst);
-  });
-  $('weapon').addEventListener('change', () => {
-    if (client?.sim) setAim(currentAim(client.sim.game, slot(), client.seat) ?? aim);
-  });
   canvas.addEventListener('click', (e) => {
-    const list = client?.sim ? weaponsOf(client.sim.game, client.seat) : [];
-    const from = list.find((w) => w.slot === slot())?.cell;
+    if (!playing()) return;
+    const from = weaponsOf(client.sim.game).find((w) => w.slot === ui.slot())?.cell;
     if (!from) return;
     const rect = canvas.getBoundingClientRect();
     const to = [(e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height].map((v) => Math.floor(v * VIEW_SIZE));
-    if (zeppelin()) {
-      steer(cellToWorld(...to));
-      return;
-    }
+    if (ui.fly(cellToWorld(...to))) return;
     const heading = headingToward(from, to);
-    if (heading !== undefined) setAim({ ...aim, heading });
+    if (heading !== undefined) ui.setAim({ ...ui.aim, heading });
   });
-  // The original's keys (P8.5m): aim, fire, choose a weapon, and Enter for the chat.
-  window.addEventListener('keydown', (e) => {
-    if (e.target instanceof HTMLInputElement) return;
-    if (e.metaKey || e.altKey) return;
-    const said = document.querySelector('#chat input');
-    if (e.key === 'Enter' && e.target.closest?.('button, select')) return; // the keyboard works the panel
-    if (e.key === 'Enter' && said && !said.disabled) {
-      e.preventDefault();
-      said.focus();
-      return;
-    }
-    const action = actionOf(settings.current.keys, e);
-    if (action === undefined || (e.ctrlKey && !isAimKey(action))) return;
-    if (action === 'fire') {
-      e.preventDefault();
-      fire();
-    } else if (isAimKey(action)) {
-      e.preventDefault();
-      const mine = client?.sim?.sim.castles[client.seat];
-      const weapon = mine?.weapons[slot()];
-      if (zeppelin()) steer(action);
-      else if (weapon) setAim(aimKey(aim, action, weapon.type, mine.start.type, e.ctrlKey || (e.shiftKey && e.key.length > 1)));
-    } else if (client?.sim) {
-      const mine = client.sim.sim.castles[client.seat];
-      const list = mine.weaponOrder.filter((at) => mine.weapons[at]);
-      const number = weaponNumber(action);
-      const step = action === 'nextWeapon' ? 1 : action === 'prevWeapon' || action === 'weaponView' ? -1 : 0;
-      if (number === undefined && step === 0) return;
-      e.preventDefault();
-      const at = number === undefined ? cycleSlot(list, slot(), step) : list[number];
-      if (at === undefined) return;
-      $('weapon').value = String(at);
-      setAim(currentAim(client.sim.game, at, client.seat) ?? aim);
-    }
-  });
-
-  // ---- the 3D picture: choose a weapon or a target. Buying and repairing stay with the buttons. ----
-
-  mountGestures($('battle'), {
-    views: () => stage?.views,
-    hover() {},
-    tap(x, y) {
-      const { controls } = stage;
-      const hit = controls && stage.pickAt(x, y);
-      if (!hit || !playing()) return;
-      const tap = controls.tap(hit, slot());
-      if (tap.kind === 'weapon') {
-        $('weapon').value = String(tap.slot);
-        setAim(currentAim(client.sim.game, tap.slot, client.seat) ?? aim);
-      } else if (tap.kind === 'target') {
-        setAim(tap.aim);
-      } else if (tap.kind === 'course') {
-        steer(hit.at);
-      }
-      draw();
-    },
-  });
-  $('lookMine').addEventListener('click', () => { if (stageStarted) stage.lookAtCastle(client.seat); });
-  $('lookEnemy').addEventListener('click', () => {
-    if (!stageStarted) return;
-    const others = client.sim.sim.castles.map((c, i) => i).filter((i) => i !== client.seat);
-    stage.lookAtCastle(others[enemy++ % others.length]);
-  });
+  // Touch screens get larger buttons, and the picture stays in sight above them.
+  const useTouch = () => {
+    if (document.body.classList.contains('touch')) return;
+    document.body.classList.add('touch');
+    draw();
+  };
+  if (window.matchMedia('(pointer: coarse)').matches) useTouch();
+  window.addEventListener('pointerdown', (event) => { if (event.pointerType === 'touch') useTouch(); });
 
   let live = true; // the headless check draws its own frames
   function frame() {
@@ -592,6 +593,8 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
       live = false;
       if (stage) stage.still = true;
     },
+    game: () => client?.sim?.game ?? null,
+    ui,
     state: () => (client?.sim
       ? { seat: client.seat, tick: client.ticks, over: client.sim.sim.over, hash: client.sim.hash(),
         lost: client.sim.sim.castles.map((c) => c.lost), desync: client.desync !== undefined }
@@ -604,8 +607,8 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
       const palace = other?.cells.find((c) => c?.type === PALACE_TYPE);
       if (!palace) return;
       const target = [palace.x + palace.size / 2, palace.z + palace.size / 2].map((v) => Math.floor(v / CELL) + VIEW_CENTRE);
-      for (const w of weaponsOf(game, client.seat)) {
-        if (w.refusal === undefined && !player.waiting.has(w.slot)) player.fire(w.slot, aimAt(game, w.slot, target, client.seat));
+      for (const w of weaponsOf(game)) {
+        if (w.refusal === undefined) player.fire(w.slot, aimAt(game, w.slot, target, client.seat));
       }
     },
   };

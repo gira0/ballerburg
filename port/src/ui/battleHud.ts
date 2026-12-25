@@ -5,7 +5,7 @@
 import type { Aim } from '../aim.js';
 import { castleGridToWorld } from '../castles.js';
 import { fullDurability } from '../damage.js';
-import { buy, castleOf, currentAim, dismissWeapon, giveGold, repairCell, setTax, sideName, status, weaponsOf, isOver,
+import { buy, castleOf, changeTax, currentAim, dismissWeapon, giveGold, repairCell, sideName, status, weaponsOf, isOver,
   type Game, type OrderResult } from '../play.js';
 import { GRID_COLS, GRID_ROWS, footprint } from '../removal.js';
 import { flightText } from '../flightControls.js';
@@ -24,6 +24,7 @@ import { LAST_WIND_COLOUR, LETTERS_AT, WIND_COLOUR, castleMarker, letterSpot, wi
 import { BAR_WIDTH, READY_COLOUR, RELOADING_COLOUR, RESEARCH_COLOUR, TEXT_POOR, TRACK_COLOUR, conditionBar, progressBar, shownCountdown,
   type Bar } from './hudGauges.js';
 import * as L from './hudLayout.js';
+import { addHudStyle } from './hudStyle.js';
 import { condition, cssColour, facedCastle, gridLines, gridToMap, hiddenCells, mapToGrid, mapTurn, otherSquares, ownSquares,
   weaponCondition, weaponSpot, type Square } from './hudMaps.js';
 import { counters, digits, ownMapCell, stepWeapon } from './hudModel.js';
@@ -67,7 +68,8 @@ export interface HudHost {
   log: MessageLog;
   /** What a person's castle is called. */
   person(side: number): string;
-  restart(): void;
+  /** Absent when nobody can start the match again alone (network). */
+  restart?(): void;
   usePanel(): void;
   /** Puts the talking head into the compass (P8.4j). */
   head?(compass: HTMLElement, disc: string): void;
@@ -109,6 +111,7 @@ export class BattleHud {
   private readonly paint: (() => void)[] = [];
 
   constructor(parent: HTMLElement, private readonly art: HudArt, private readonly host: HudHost) {
+    addHudStyle();
     this.root = box(parent, 'gamehud');
     this.root.id = 'gameHud';
     this.build();
@@ -780,7 +783,7 @@ export class BattleHud {
           }
         } else {
           heading(this.art.word(160, 'Optionen'));
-          order('restart', 'Neu starten', () => { this.window = undefined; this.host.restart(); });
+          if (this.host.restart) order('restart', 'Neu starten', () => { this.window = undefined; this.host.restart!(); });
           order('panel', 'Einfache Ansicht', () => { this.window = undefined; this.host.usePanel(); });
         }
       }
@@ -848,8 +851,8 @@ export class BattleHud {
 
   private tax(by: number): void {
     const game = this.host.game()!;
-    const tax = Math.min(80, Math.max(0, castleOf(game, this.me).tax + by));
-    this.host.answer(setTax(game, tax), `Tax ${tax}%.`);
+    const { result, tax } = changeTax(game, by);
+    this.host.answer(result, `Tax ${tax}%.`);
   }
 
   /** A zeppelin needs no place, it hovers over the palace. */
