@@ -5,23 +5,24 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**557 / 597 tasks done (93%)** `████████████████████████████░░`
+**Decompilation (P0 to P7): 371 / 384 tasks done (96%)** `█████████████████████████████░`
 
-**Game functions with an explained role: 1034 of 1034 (100.0%)** `██████████████████████████████`
+**Game functions properly explained: 135 of 1034 (13.1%), 0 of them checked by running them** `████░░░░░░░░░░░░░░░░░░░░░░░░░░`
 
-Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 2026-12-24 at a1662dad.
+Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 2026-12-24 at a1662dad.
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
-| P1 Static inventory | `███████████████████░` | 81/84 |
+| P1 Static inventory | `███████████████████░` | 82/85 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `███████████████████░` | 64/66 |
 | P3 Program structure | `███████████████████░` | 28/29 |
-| P4 Game logic | `███████████████████░` | 132/136 |
+| P4 Game logic | `████████████████████` | 133/136 |
 | P5 UI & content | `████████████████████` | 27/27 |
 | P6 Networking & side programs | `█████████████████░░░` | 19/22 |
 | P7 Dynamic verification | `███████████████████░` | 13/14 |
-| P8 Port | `██████████████████░░` | 188/214 |
+
+**Port (P8): 188 / 214 tasks done (87%)** `██████████████████████████░░░░`
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -119,6 +120,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P1.15ea` Find the class behind objects A (0x5611a8) and B (0x561118) and the callers of 0x4b770d
 - ✅ `P1.16` New coverage count on main and explain the largest open game groups
 - ✅ `P1.17` Renderer DLL: what each export that the game calls does
+- ✅ `P1.18b` Explain the game functions 0x400000-0x41ffff properly (skill explain-game-code)
 
 </details>
 
@@ -325,7 +327,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P4.14` Research effects: what each Universalgenie research (weapon, Mauerausbau, Zielgenauigkeit, Splitterschutz, Feuerschutz) changes
 - ✅ `P4.14a` Research follow-ups: Mauerausbau wall upgrade table, weapon-count counters, aim function name
 - ✅ `P4.14b` Trace Mauerausbau existing-wall handling and WEAPON_REMOVED start value at runtime
-- ⬜ `P4.14c` Runtime: WEAPON_REMOVED (0x237f495) after a placement and a removal in a real match
+- ✅ `P4.14c` Runtime: WEAPON_REMOVED (0x237f495) after a placement and a removal in a real match
 - ✅ `P4.15` Weapon types 0x30 and 0x33 (outside the P7.2 model) and per-weapon special behaviour (split, anti-zeppelin Ballista, Superwaffe)
 - 🟥 `P4.15a` Runtime: impact effects, Zeppelin damage write, weapon ids 39-42/53 [local]
 - ✅ `P4.16` Units and workers: the top-bar 30 (30) counter and what it counts
