@@ -156,7 +156,8 @@ function build(sim: Sim, owner: number, o: Extract<Order, { k: 'build' }>): Refu
     return 'limit';
   }
   // The Bauernhaus limit of the level (+0xfb): the list locks it, and the original refuses the order too (0x485aa6, state 3).
-  if (type === TYPE_FARM && count(castle, TYPE_FARM, true) >= castle.rules.maxFarms) return 'limit';
+  // A computer's orders do not pass there: its planner counts finished farms only and may go past the limit (0x41aff0).
+  if (type === TYPE_FARM && !isComputer(castle) && count(castle, TYPE_FARM, true) >= castle.rules.maxFarms) return 'limit';
   if (tooLateToBuild(sim, castle)) return 'too late';
   if (type !== TYPE_ZEPPELIN && !fits(castle, type, b, c)) return 'no place';
   if (spendable(castle) < cost) return 'gold';
