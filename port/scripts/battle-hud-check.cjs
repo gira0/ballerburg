@@ -215,7 +215,30 @@ async function main() {
   assert(await page.isEnabled(hud('hitView')), 'no hit view after a shot');
   await page.click(hud('hitView'));
   await snap('hit');
+  // Zurücksetzen takes the aim of the last shot, not where the weapon points by then (P8.5ma).
+  const shotAim = () => page.evaluate(async () => {
+    const { lastShotAim } = await import('../src/play.js');
+    return JSON.stringify(lastShotAim(window.ballerburgPlay.game(), Number(document.getElementById('weapon').value), 'button'));
+  });
+  const pointing = () => page.evaluate(() => JSON.stringify(window.ballerburgPlay.aim()));
+  const shot = await shotAim();
+  await page.evaluate(() => window.ballerburgPlay.setAim({ ...window.ballerburgPlay.aim(), power: window.ballerburgPlay.aim().power - 20 }));
   await page.click(hud('reset'));
+  assert(JSON.parse(await pointing()).power === JSON.parse(shot).power, 'reset did not take the last shot');
+  assert(JSON.parse(await pointing()).heading === JSON.parse(shot).heading, 'reset did not take the last shot');
+
+  // The panel's rows follow the game's weapon list, newest first.
+  const picked = await page.evaluate(() => document.getElementById('weapon').value);
+  await page.click('.gamehud .left button:not([hidden])');
+  const [first, order] = await page.evaluate(() => [Number(document.getElementById('weapon').value),
+    window.ballerburgPlay.game().match.sim.castles[0].weaponOrder]);
+  assert(first === order[0], 'the first row is not the newest weapon');
+  await page.evaluate((value) => {
+    const select = document.getElementById('weapon');
+    select.value = value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }, picked);
+  await run(1);
 
   // Shots of a weapon that reloads: the game's own words, and the log that opens from the info line.
   await page.evaluate(() => window.ballerburgPlay.fire(document.getElementById('weapon').value));
@@ -261,6 +284,33 @@ async function main() {
     assert((await me()).cells < cells, 'not torn down');
   }
 
+  // Placing ends with the piece, unless Shift is held.
+  for (const shiftKey of [true, false]) {
+    await panel('buildings');
+    await page.click('.gamehud .left button:has-text("Bauernhaus")');
+    const bought = await page.evaluate(async (shiftKey) => {
+      const { castleGridToWorld } = await import('../src/castles.js');
+      const { controls } = window.ballerburgPlay.stage();
+      const { start } = window.ballerburgPlay.game().match.sim.castles[0];
+      window.ballerburgPlay.game().match.sim.castles[0].wealth.gold = 5000;
+      for (let b = 0; b < 32; b++) {
+        for (let c = 0; c < 24; c++) {
+          controls.point(castleGridToWorld(start, b + 1, c + 1));
+          if (controls.placing.at && controls.marks().at(-1).colour[1] === 1) {
+            document.getElementById('confirmBtn').disabled = false;
+            document.getElementById('confirmBtn').dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey }));
+            return controls.placing !== undefined;
+          }
+        }
+      }
+      return 'no free place';
+    }, shiftKey);
+    assert(bought === shiftKey, `placing with Shift ${shiftKey}: ${bought}`);
+    await run(1);
+    assert(await page.isVisible(hud('turn')) === shiftKey, 'turn button after buying');
+    if (shiftKey) await page.click(hud('back'));
+  }
+
   // The countdown of a Superwaffe: badge and number.
   assert(await page.isHidden(hud('countdown')), 'a countdown without a Superwaffe');
   await page.evaluate(() => {
@@ -274,7 +324,7 @@ async function main() {
 
   // The support page: off without a Schatzkammer, else the other castles in their colours, with a window beside the entry.
   const entries = () => page.$$eval('.gamehud .left button:not([hidden])', (all) => all.map((b) => ({
-    text: [...b.querySelectorAll('.line:not(.over)')].map((c) => c.textContent).join(''), on: !b.disabled,
+    text: [...b.querySelectorAll('.line:not(.over)')].map((c) => c.textContent).join(''), on: b.getAttribute('aria-disabled') !== 'true',
   })));
   const treasury = (n, gold) => page.evaluate(([count, value]) => {
     const castle = window.ballerburgPlay.game().match.sim.castles[0];
@@ -291,10 +341,16 @@ async function main() {
   await treasury(1, 5000);
   listed = await entries();
   assert(listed.every((e) => e.on), 'support page stays off');
-  assert(await page.isHidden(hud('supportWindow')), 'a window without the mouse');
+  await page.mouse.move(640, 300);
+  assert(await page.isHidden(hud('buildWindow')), 'a window without the mouse');
   await page.hover(hud('entry0'));
-  assert(await page.$eval(`${hud('supportWindow')} > canvas`, (c) => c.width === 552 && c.height === 366), 'no support window');
-  assert(await page.isVisible(hud('supportWindow')), 'the support window stays away');
+  assert(await page.isVisible(hud('buildWindow')), 'the support window stays away');
+  assert(/1000/.test(await page.textContent(hud('buildWindow'))), 'no price in the support window');
+  await page.waitForFunction(() => {
+    window.ballerburgPlay.stage().draw(1);
+    const canvas = document.querySelector('[data-hud="buildModel"]');
+    return canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some((v, i) => i % 4 === 3 && v > 200);
+  }, null, { timeout: 15000 });
   assert(await page.isVisible(`${hud('entry0')} canvas.fixed:has-text("an ")`), 'the name goes away under the mouse');
   await snap('support');
   await page.click(hud('entry0'));
