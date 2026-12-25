@@ -3,7 +3,7 @@
 // and shots are paid with the order, but buildings, weapons, research and spells when they start (settle).
 // Orders can come from another machine (docs/spec/network.md), so nothing here trusts their fields.
 
-import { buildTicks } from '../construction.js';
+import { buildTicks, type Construction } from '../construction.js';
 import { fullDurability } from '../damage.js';
 import { buildingCost } from '../economy.js';
 import { HEADING_STEPS } from '../cpuAim.js';
@@ -222,10 +222,12 @@ function research(sim: Sim, owner: number, id: number): Refusal | undefined {
   return undefined;
 }
 
-function tearDown(sim: Sim, owner: number, piece: { type: number; demolished?: boolean } | undefined, index: number): Refusal | undefined {
+function tearDown(sim: Sim, owner: number, piece: { type: number; demolished?: boolean; construction?: Construction } | undefined, index: number): Refusal | undefined {
   if (piece === undefined) return 'missing';
   if (piece.demolished) return 'busy';
   piece.demolished = true;
+  // The mark is the byte that counts to the next durability point of an unfinished building (0x407143, cell byte +5).
+  if (piece.construction) piece.construction.countdown = 1;
   order(sim, owner, STATE.remove, { type: piece.type, index, key: owner | KEY_ORDER | KEY_PROTECTED });
   return undefined;
 }

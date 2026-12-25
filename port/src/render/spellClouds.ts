@@ -3,8 +3,8 @@
 // adds one particle per tick for each that runs (0x465210). Render units, y down; no DOM.
 import { CASTLE_CELL, castleGridToWorld } from '../castles.js';
 import { STATUE_TIMER } from '../removal.js';
-import { Queen, SPELL, hostile, spellInfo } from '../spells.js';
-import type { SpellRecord } from '../sim/magic.js';
+import { Queen, SPELL, hostile, spellInfo, type SpellWorld } from '../spells.js';
+import { spellPlayers, type SpellRecord } from '../sim/magic.js';
 import { STATE } from '../sim/queue.js';
 import type { Sim, SimCastle, SimEvent } from '../sim/state.js';
 import type { NewParticle } from './particles.js';
@@ -42,7 +42,9 @@ export function cloudParticle(cloud: Cloud, { start, ground }: Pick<SimCastle, '
 }
 
 /** What a spell raises when it starts (0x40aed0): the cloud, its timer, and the castles. */
-export function cloudsOf(players: Sim['magic']['players'], { type, spell: { caster, target } }: SpellRecord): { cloud: Cloud; ticks: number; castles: readonly number[] } | undefined {
+export function cloudsOf(
+  players: SpellWorld['players'], { type, spell: { caster, target } }: SpellRecord,
+): { cloud: Cloud; ticks: number; castles: readonly number[] } | undefined {
   switch (type) {
     case SPELL.LIGHTNING:
     case SPELL.THUNDERSTORM:
@@ -75,12 +77,12 @@ export class SpellClouds {
 
   /** The particles of one tick. Call after the tick and its events. */
   tick(rand: Rand): NewParticle[] {
-    const { actions, castles, clock, magic } = this.sim;
+    const { actions, castles, clock } = this.sim;
     for (const a of actions) {
       const record = a as SpellRecord;
       if (a.state !== STATE.spell || record.start >= clock || this.seen.has(record)) continue;
       this.seen.add(record);
-      const raised = cloudsOf(magic.players, record);
+      const raised = cloudsOf(spellPlayers(this.sim), record);
       // A view that joins a running match finds spells that started earlier.
       for (const i of raised?.castles ?? []) this.timers[i]![raised!.cloud] = Math.max(0, raised!.ticks - (clock - 1 - record.start));
     }

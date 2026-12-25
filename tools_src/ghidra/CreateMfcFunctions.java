@@ -9,6 +9,7 @@
 //   seed <va> <status> <entry-or-empty>   status: existing | created | disasm-created | failed
 //   fn <entry> <name> <thunk 0|1>
 //   call <caller-entry> <callee-entry>
+import ghidra.program.model.address.AddressRange;
 import ghidra.app.script.GhidraScript;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressIterator;
@@ -76,8 +77,14 @@ public class CreateMfcFunctions extends GhidraScript {
             for (Function f : fm.getFunctions(true)) {
                 String entry = f.getEntryPoint().toString();
                 // 5th column: body size in bytes (P1.13: function size for the progress visual)
+                // 6th column: body ranges "first-last,..." in hex, both ends included (P7.8)
+                StringBuilder ranges = new StringBuilder();
+                for (AddressRange r : f.getBody()) {
+                    ranges.append(ranges.length() == 0 ? "" : ",").append(r.getMinAddress())
+                            .append('-').append(r.getMaxAddress());
+                }
                 out.println("fn\t" + entry + "\t" + f.getName() + "\t" + (f.isThunk() ? 1 : 0) + "\t"
-                        + f.getBody().getNumAddresses());
+                        + f.getBody().getNumAddresses() + "\t" + ranges);
                 Set<String> callees = new TreeSet<>();
                 AddressIterator it = f.getBody().getAddresses(true);
                 while (it.hasNext()) {
