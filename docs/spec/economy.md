@@ -64,8 +64,10 @@
   [P8.3qa](../../notes/P8.3qa-cpu-in-match.md), which corrects [P4.14a](../../notes/P4.14a-wall-aim-counters.md)).
 - Cancelling a research gives half its price back one tick later (0x409f60). Some rows of the research menu need another research
   first ([P8.3rd](../../notes/P8.3rd-magic-and-research-menus.md)).
-- Weapon cap: placement is refused when cap (0x237f497) <= WEAPON_ADDED (0x237f496) + WEAPON_REMOVED
-  (0x237f495); both counters are per player, stride 0x160c ([P4.14a](../../notes/P4.14a-wall-aim-counters.md)).
+- Weapon cap: placement is refused when cap (0x237f497) <= orders not yet on the grid (0x237f496) + weapons on the
+  grid (0x237f495); both are per player, stride 0x160c. 0x237f495 goes up when a weapon enters the grid and down when
+  one is lost ([P4.14c](../../notes/P4.14c-weapon-counters-live.md), which corrects
+  [P4.14a](../../notes/P4.14a-wall-aim-counters.md)).
 - Placing a weapon (ids 0x22 to 0x35) does not change the people counter (0x237f4a8). The code subtracts a per-type
   weight, but no code fills that table (0x2378cac to 0x2378cbf), so every weight is 0
   ([P4.16b](../../notes/P4.16b-weight-table-never-filled.md); static proof, seen at runtime in [P4.16c](../../notes/P4.16c-population-weights-runtime.md)).
@@ -111,7 +113,6 @@
   incomes of the person's castle from the same orders ([P8.3pj](../../notes/P8.3pj-port-follows-captures.md)).
 
 ## Unverified or open
-- Start value and meaning of WEAPON_REMOVED (0x237f495) at turn start: runtime only (P7).
 - Gold cap 2000 without a Schatzkammer: found only for the start gold on the Freies Spiel options page. 0x46cf40 clamps it when the
   start building Schatzkammer (+0x14d) is switched off ([P4.13](../../notes/P4.13-mode-start-sets.md)). The in-match cap is at 0x4150ac (above).
 - Start gold, build, weapon and magic permissions per Freies Spiel mode come from the records Lv8_1 to Lv8_4 (static reading,
