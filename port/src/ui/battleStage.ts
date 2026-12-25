@@ -21,6 +21,7 @@ import { MatchNature } from '../render/matchNature.js';
 import { MatchShake } from '../render/matchShake.js';
 import { STILL, advance } from '../render/motion.js';
 import { MatchEffects } from '../render/matchEffects.js';
+import { PreviewPainter } from '../render/previewPainter.js';
 import { groundAt } from '../render/terrainMesh.js';
 import { GameViews } from './gameViews.js';
 import { MatchControls } from './matchControls.js';
@@ -75,6 +76,8 @@ export class BattleStage {
   private readonly hits = new Map<SimWeapon, Vec3>();
   /** The part of a tick the last picture showed. */
   private part = 1;
+  /** The turning model of the build window (P8.4fq). */
+  readonly preview: PreviewPainter;
   private readonly view: BattleView;
   private readonly marks: MarkLayer;
   private readonly layer: EffectLayer;
@@ -96,6 +99,7 @@ export class BattleStage {
     this.marks = new MarkLayer(canvas);
     this.layer = effectsFor(this.view, canvas);
     this.models = new ModelCache(files);
+    this.preview = new PreviewPainter(this.view, canvas, this.models);
   }
 
   get ready(): boolean { return this.level !== undefined; }
@@ -269,6 +273,7 @@ export class BattleStage {
     if (group) this.view.setCastles(group);
     this.view.setMoving(running ? [...running.effects.ballModels(part), ...running.painter.swaying(running.nature.motion)] : [],
       this.level?.moving ?? new Map());
+    if (this.level) this.preview.paint(seconds, this.level.scene.tables, this.level.models);
     this.view.draw();
     if (!running || !this.level) return;
     this.drawEffects(running, this.level.effects);

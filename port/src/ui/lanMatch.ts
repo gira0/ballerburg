@@ -6,7 +6,7 @@ import { fullDurability } from '../damage.js';
 import { flightAction, flightText } from '../flightControls.js';
 import type { LanPlayer } from '../net/lanPlayer.js';
 import {
-  buy, castleOf, changeTax, currentAim, fireWeapon, freshEvents, giveGold, isOver, pieceName, reasonText, repairCell, sideName, weaponAim,
+  buy, castleOf, changeTax, currentAim, fireWeapon, freshEvents, giveGold, isOver, lastShotAim, pieceName, reasonText, repairCell, sideName, weaponAim,
   weaponsOf, type FiredShot, type Game, type OrderResult,
 } from '../play.js';
 import type { PickedPlace } from '../render/matchScene.js';
@@ -163,9 +163,13 @@ export function mountLanMatch(page: LanMatchPage): LanMatch {
 
   // ---- building ----
 
-  function buildHere(): void {
+  /** Placing then ends unless `keep`: Shift on the keyboard, always for a finger, which goes on until Done. */
+  function buildHere(keep: boolean): void {
     const { placing } = controls() ?? {};
-    if (placing) answer(controls()!.confirm(), `Ordered: ${pieceName(placing.type)}.`);
+    if (!placing) return;
+    const done = controls()!.confirm(keep);
+    if (done.ok && !controls()!.placing) shownHud()?.press('castleView');
+    answer(done, `Ordered: ${pieceName(placing.type)}.`);
   }
 
   function stopPlacing(): void {
@@ -202,7 +206,7 @@ export function mountLanMatch(page: LanMatchPage): LanMatch {
   }
 
   /** A press on the 3D picture or the plan. */
-  function tapPlace(place: PickedPlace, pointer: string): void {
+  function tapPlace(place: PickedPlace, pointer: string, shift: boolean): void {
     const now = controls();
     if (!now || !running()) return;
     const tap = now.tap(place, slot());
@@ -216,19 +220,19 @@ export function mountLanMatch(page: LanMatchPage): LanMatch {
     } else if (tap.kind === 'course') {
       steer(place.at as [number, number]);
     } else if (tap.kind === 'place' && clickFires(pointer)) {
-      buildHere(); // a finger hides the place, so a tap only chooses it
+      buildHere(shift); // a finger hides the place, so a tap only chooses it
     }
     page.redraw();
   }
 
   mountPlan(plan, {
     game: page.game,
-    tap(place, pointer) {
+    tap(place, pointer, shift) {
       // A press beside the buildings aims at nothing here; it only ends the choice.
       if (place.cell === undefined && !controls()?.placing) {
         controls()?.deselect();
         page.redraw();
-      } else tapPlace(place, pointer);
+      } else tapPlace(place, pointer, shift);
     },
     hover(place) {
       const now = controls();
@@ -240,15 +244,18 @@ export function mountLanMatch(page: LanMatchPage): LanMatch {
 
   // ---- menus ----
 
+  function lookFromTower(rival: number | undefined): void {
+    if (rival === undefined) page.stage()?.views?.back();
+    else page.stage()?.views?.tower(rival);
+  }
   const menus = mountMenus({ magic: byId('magic'), research: byId('research'), magicButton: byId('magicBtn'), researchButton: byId('researchBtn') }, {
     game: page.game, answer,
-    aimMagic: (rival) => (rival === undefined ? page.stage()?.views?.back() : page.stage()?.views?.tower(rival)),
+    aimMagic: lookFromTower,
   });
   const repairForm = mountRepairForm(byId('autoRepairBtn'), byId('autoRepair'), { game: page.game, side: () => page.game()!.me, answer });
 
   // ---- the game's battle screen ----
 
-  const menuOpener = (id: string): (() => void) | undefined => (byId(id).hidden ? undefined : () => byId(id).click());
   const person = (side: number): string => sideName(page.game()!, side);
   const views = () => page.stage()?.views;
   const hudHost: HudHost = {
@@ -271,8 +278,11 @@ export function mountLanMatch(page: LanMatchPage): LanMatch {
       if (now) now.wide = !now.wide;
       page.redraw();
     },
-    magic: () => menuOpener('magicBtn'),
-    research: () => menuOpener('researchBtn'),
+    preview(wish) {
+      const picture = page.stage();
+      if (picture) picture.preview.wish = wish;
+    },
+    lookFromTower,
     goal: () => '',
     log: messages,
     person,
@@ -292,6 +302,8 @@ export function mountLanMatch(page: LanMatchPage): LanMatch {
     document.body.classList.toggle('hud', wanted);
     if (!wanted) {
       if (hud) hud.root.hidden = true;
+      const picture = page.stage();
+      if (picture) picture.preview.wish = undefined;
       return;
     }
     if (followed !== game) {
@@ -374,7 +386,7 @@ export function mountLanMatch(page: LanMatchPage): LanMatch {
     page.redraw();
   });
   byId('turnBtn').addEventListener('click', () => controls()?.turnPlacing());
-  byId('confirmBtn').addEventListener('click', buildHere);
+  byId('confirmBtn').addEventListener('click', (event) => buildHere(event.shiftKey || (event as PointerEvent).pointerType === 'touch'));
   byId('cancelBtn').addEventListener('click', stopPlacing);
   byId('repairBtn').addEventListener('click', () => { if (running()) answer(controls()!.repair(), 'Repair ordered.'); });
   byId('tearBtn').addEventListener('click', () => {
@@ -425,9 +437,9 @@ export function mountLanMatch(page: LanMatchPage): LanMatch {
 
   mountGestures(battle, {
     views,
-    tap(x, y, pointer) {
+    tap(x, y, pointer, shift) {
       const hit = page.stage()?.pickAt(x, y);
-      if (hit) tapPlace(hit, pointer);
+      if (hit) tapPlace(hit, pointer, shift);
     },
     back: () => goBack(keys),
     hover(at) {
@@ -507,8 +519,8 @@ export function mountLanMatch(page: LanMatchPage): LanMatch {
     steer(step) { if (isAimKey(step)) steer(step as AimStep); },
     fire,
     undoAim() {
-      const now = running() && currentAim(page.game()!, slot());
-      if (now) setAim(now);
+      const last = running() && lastShotAim(page.game()!, slot(), 'key');
+      if (last) setAim(last);
     },
     showImpact: (on) => page.stage()?.showHit(slot(), on),
     repair() { if (controls()?.selection()?.repair !== undefined) answer(controls()!.repair(), 'Repair ordered.'); },

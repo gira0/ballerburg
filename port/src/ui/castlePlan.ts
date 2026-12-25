@@ -53,7 +53,7 @@ export function drawPlan(to: CanvasRenderingContext2D, game: Game, controls: Mat
 /** Calls `tap` and `hover` with what the pointer is on, and names it in the canvas's tooltip. */
 export function mountPlan(canvas: HTMLCanvasElement, on: {
   game(): Game | null;
-  tap(place: PickedPlace, pointer: string): void;
+  tap(place: PickedPlace, pointer: string, shift: boolean): void;
   hover(place: PickedPlace | undefined): void;
 }): void {
   [canvas.width, canvas.height] = PLAN_SIZE;
@@ -66,7 +66,7 @@ export function mountPlan(canvas: HTMLCanvasElement, on: {
   canvas.addEventListener('pointerdown', (e) => { pointer = e.pointerType; });
   canvas.addEventListener('click', (e) => {
     const place = under(e);
-    if (place) on.tap(place, pointer);
+    if (place) on.tap(place, pointer, e.shiftKey);
   });
   canvas.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse') return;
