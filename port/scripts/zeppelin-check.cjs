@@ -170,7 +170,12 @@ async function battleScreen(browser) {
     await page.click(hud(id));
   };
   const entry = '.gamehud .left button:not([hidden]):has-text("Zeppelin")';
-  await page.evaluate(() => document.getElementById('stage').scrollIntoView());
+  await page.evaluate(async () => {
+    document.getElementById('stage').scrollIntoView();
+    // The game's list sells it only to a castle with a Waffenschmiede and a Munitionsfabrik (P8.4fq).
+    const { COUNTER_GROUP } = await import('../src/removal.js');
+    for (const type of [0x15, 0x16]) window.ballerburgPlay.game().match.sim.castles[0].finished[COUNTER_GROUP[type]] += 1;
+  });
   await run(page, 1);
   await panel('weapons');
   await page.mouse.move(400, 300);
