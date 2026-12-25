@@ -87,6 +87,15 @@ def area_done(ps, source=None):
     rows = [source[p["id"]] for p in ps if p["id"] in source]
     return sum(r["done"] for r in rows), sum(r["total"] for r in rows)
 
+def explained_change(now_count):
+    """", +n" against the baseline, from the explanation files at the fork point."""
+    if not base_ref:
+        return ""
+    import explain_audit
+    ref = BASE_REF or git("merge-base", "HEAD", "origin/main").strip() or "main"
+    was = explain_audit.counts_at(ref)
+    return f', {now_count - was["L2"] - was["L3"]:+d} on this branch'
+
 def svg_progress():
     W, lab, bw, rh = 1160, 250, 480, 30
     cov = tracker_tasks.load_coverage()
@@ -126,10 +135,11 @@ def svg_progress():
     if cov:
         first, second = tracker_tasks.coverage_lines(cov)
         y = 55 + len(rows) * rh + gap + 10
-        w = bw * cov["explained_strict"] / cov["game_functions"] if cov["game_functions"] else 0
-        s.append(f'<text x="20" y="{y+14}" fill="#1d2939" font-weight="600">Functions explained</text>')
+        explained, _ = tracker_tasks.explained_line(cov)
+        w = bw * explained / cov["game_functions"] if cov["game_functions"] else 0
+        s.append(f'<text x="20" y="{y+14}" fill="#1d2939" font-weight="600">Properly explained</text>')
         s.append(f'<rect x="{lab}" y="{y}" width="{bw}" height="18" fill="{COL["todo"]}"/><rect x="{lab}" y="{y}" width="{w:.1f}" height="18" fill="{COL["done"]}"/>')
-        s.append(f'<text x="{lab+bw+12}" y="{y+14}" fill="#667085">{cov["explained_strict"]}/{cov["game_functions"]} strict rule</text>')
+        s.append(f'<text x="{lab+bw+12}" y="{y+14}" fill="#667085">{explained}/{cov["game_functions"]} functions{explained_change(explained)}</text>')
         s.append(f'<text x="20" y="{y+40}" font-size="13" fill="#667085">{html.escape(second)}</text>')
     ly = H - 14; x = 20
     if base_data:
