@@ -490,7 +490,7 @@ export class BattleView {
       gl.drawElements(gl.TRIANGLES, run.count, gl.UNSIGNED_INT, 4 * run.first);
     }
 
-    const seeThrough = (d: ModelDraw): boolean => d.texture !== null && (level.textures.get(d.texture)?.alpha ?? false);
+    const seeThrough = (d: ModelDraw): boolean => this.seeThrough(level, d);
     this.use(this.modelProgram, view);
     // Flat things on the ground: pictures under buildings, then shadows.
     gl.depthMask(false);
@@ -519,6 +519,43 @@ export class BattleView {
     gl.depthMask(true);
     gl.disable(gl.BLEND);
     gl.bindVertexArray(null);
+  }
+
+  /**
+   * Draws only these models, seen by a viewer at the origin, into the lower left corner of the canvas (P8.4fq): in the light
+   * of the hour on black, or as a black shape on white. Returns the pixels, lowest row first; the next draw() paints over
+   * them. Undefined without a level, or when the canvas is too small.
+   */
+  drawAlone(placed: readonly PlacedModel[], models: CastleModels, view: Float32Array, width: number, height: number, look: 'model' | 'shape'): Uint8Array | undefined {
+    const { gl, level } = this;
+    if (!level || this.canvas.width < width || this.canvas.height < height) return undefined;
+    const paper = look === 'shape' ? 1 : 0;
+    gl.viewport(0, 0, width, height);
+    gl.clearColor(paper, paper, paper, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.clearColor(0, 0, 0, 0);
+    this.use(this.modelProgram, view);
+    gl.uniform3f(gl.getUniformLocation(this.modelProgram, 'viewRight'), 1, 0, 0);
+    gl.uniform3f(gl.getUniformLocation(this.modelProgram, 'viewDown'), 0, 1, 0);
+    const { ambient, sun } = lightAt(level.scene.tables.lightKeys, this.hour);
+    if (look === 'shape') this.setLight(BLACK, BLACK, SUN_FROM, BLACK);
+    else this.setLight(ambient, sun, SUN_FROM, BLACK);
+    gl.enable(gl.BLEND);
+    const shown = this.place(placed, models, 'alone ');
+    for (const soft of [false, true]) {
+      for (const { model, count } of shown) {
+        for (const d of model.draws) if (this.seeThrough(level, d) === soft) this.drawModel(level, d, count);
+      }
+    }
+    gl.disable(gl.BLEND);
+    gl.bindVertexArray(null);
+    const pixels = new Uint8Array(4 * width * height);
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    return pixels;
+  }
+
+  private seeThrough(level: LevelDraw, d: ModelDraw): boolean {
+    return d.texture !== null && (level.textures.get(d.texture)?.alpha ?? false);
   }
 
   private colourBuffer(own: Owned, empty: Uint8Array, size: number): WebGLBuffer {

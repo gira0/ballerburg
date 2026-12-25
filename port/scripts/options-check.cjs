@@ -144,9 +144,9 @@ const server = http.createServer((req, res) => {
   await page.keyboard.press('Escape');
   assert.equal(await screen(), 0, 'Escape goes back');
   await page.keyboard.press('F10');
-  assert(await page.isVisible('.gamehud .window'), 'F10 opens the options of the battle screen');
+  assert.equal(await screen(), 1, 'F10 opens the options of the battle screen');
   await page.keyboard.press('Escape');
-  assert(!(await page.isVisible('.gamehud .window')), 'Escape closes them');
+  assert.equal(await screen(), 0, 'Escape closes them');
   const logged = () => page.evaluate(() => document.querySelector('.gamehud').innerHTML);
   const shut = await logged();
   await page.keyboard.press('i');

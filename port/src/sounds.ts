@@ -43,7 +43,7 @@ export const SOUND_KEYS: readonly string[] = [
 
 /** Indices the page plays by itself (notes/P5.6c-sound-index-writers.md sections 1 and 2). */
 export const SOUND = {
-  bomb: 0x26, error: 0x35, collapse: 0x3d, hover: 0x42, click: 0x44, popupOpen: 0x4a, popupChoose: 0x4b, start: 0x4f,
+  bomb: 0x26, clock: 0x34, error: 0x35, message: 0x39, collapse: 0x3d, hover: 0x42, click: 0x44, popupOpen: 0x4a, popupChoose: 0x4b, start: 0x4f,
 } as const;
 
 /** The file of every sound index: index -> path under the cpr folder. Names match without case, as the game's do. */

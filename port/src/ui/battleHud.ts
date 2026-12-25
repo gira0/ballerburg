@@ -1,36 +1,46 @@
 // The game's battle screen over the 3D picture (P8.4fh, P8.4fi; notes/P8.4fh-battle-screen.md and
-// notes/P8.4fi-battle-screen-look.md): top bar, compass, the bottom panel with the two castle maps and the castle or weapon
+// notes/P8.4fi-battle-screen-look.md; pages of the left edge: notes/P8.4fp-support-options-pages.md): top bar, compass, the bottom panel with the two castle maps and the castle or weapon
 // view, the two edge panels, the info line with its log and the countdown, where the original draws them, with pictures,
 // fonts and words from the player's own files. The orders go through the page.
 import type { Aim } from '../aim.js';
 import { castleGridToWorld } from '../castles.js';
 import { fullDurability } from '../damage.js';
-import { HUMAN, buy, castleOf, currentAim, dismissWeapon, giveGold, repairCell, setTax, sideName, status, weaponsOf, isOver,
+import { HUMAN, buy, castleOf, dismissWeapon, giveGold, lastShotAim, repairCell, setTax, sideName, status, weaponList, weaponsOf,
+  isOver,
   type Game, type OrderResult } from '../play.js';
 import { GRID_COLS, GRID_ROWS, footprint } from '../removal.js';
 import { flightText } from '../flightControls.js';
 import { HoldRepeat, type AimStep } from '../touch.js';
 import { STATE } from '../sim/queue.js';
 import { reloadTicks } from '../sim/sim.js';
-import { TYPE_PALACE, TYPE_SUPERWEAPON, cellCentre, type SimAction, type SimCastle, type SimCell } from '../sim/state.js';
+import { TYPE_PALACE, TYPE_SUPERWEAPON, cellCentre, count, type SimAction, type SimCastle, type SimCell } from '../sim/state.js';
 import { repairOffer, shotCost } from '../sim/orders.js';
+import { GIFT_GOLD } from '../sim/economy.js';
 import { researchTicks } from '../sim/research.js';
 import { windAt } from '../sim/wind.js';
 import { TYPE_ZEPPELIN } from '../sim/zeppelin.js';
+import { settings } from '../settings.js';
 import { RESEARCH_SECONDS, spellInfo } from '../spells.js';
-import { buyMenu, worldToGrid, type MatchControls } from './matchControls.js';
+import { asksForTarget, buyEntries, rivalsOf, type BuyEntry, type BuyPage } from './buildMenu.js';
+import { BuildWindow, type BuildInfo } from './buildWindow.js';
+import { pressMagic } from './magicMenu.js';
+import type { MatchControls } from './matchControls.js';
 import type { HudArt } from './hudArt.js';
 import { LAST_WIND_COLOUR, LETTERS_AT, WIND_COLOUR, castleMarker, letterSpot, windArrow } from './hudCompass.js';
 import { BAR_WIDTH, READY_COLOUR, RELOADING_COLOUR, RESEARCH_COLOUR, TEXT_POOR, TRACK_COLOUR, conditionBar, progressBar, shownCountdown,
   type Bar } from './hudGauges.js';
 import * as L from './hudLayout.js';
+import { clockBeeps, cutToWidth, supportOpen, supportRows } from './hudPages.js';
 import { condition, cssColour, facedCastle, gridLines, gridToMap, hiddenCells, mapToGrid, mapTurn, otherSquares, ownSquares,
-  weaponCondition, weaponSpot, type Square } from './hudMaps.js';
+  targetMark, weaponCondition, weaponSpot, type Square, type TargetMark } from './hudMaps.js';
 import { counters, digits, ownMapCell, stepWeapon } from './hudModel.js';
 import { castleName, realmPhrase, teamColour } from './hudNames.js';
-import { TextLine, canvasOf, drawField, drawTextBox, stoneWindow, tinted, type Picture, type TextLook } from './hudText.js';
+import { TextLine, canvasOf, drawTextBox, stoneWindow, tinted, type Picture, type TextLook } from './hudText.js';
 import { LOG_LINES, fading, type MessageLog } from './messages.js';
 import { RepairWindow, repairAvailable } from './repairWindow.js';
+import { pressResearch } from './researchMenu.js';
+import { SoundWindow } from './soundWindow.js';
+import type { PreviewWish } from '../render/previewPainter.js';
 
 /** What the screen needs from the page. */
 export interface HudHost {
@@ -49,18 +59,19 @@ export interface HudHost {
   lookAtCastle(side: number): void;
   lookAt(x: number, z: number): void;
   yaw(): number;
-  /** Where the player's last shot came down, in world units. */
+  /** Where the chosen weapon's last shot came down, in world units. */
   lastImpact(): readonly [number, number] | undefined;
   /** The view from the chosen weapon. */
   lookAtWeapon(): void;
-  /** Whether the chosen weapon's last shot came down somewhere, and the look there while the button is held. */
-  hasHit(): boolean;
+  /** The look at that place while the button is held. */
   showHit(on: boolean): void;
   /** The wide view behind a zeppelin, for its bomb: whether it is on, and switching it. */
   wideView(): boolean;
   switchWide(): void;
-  magic(): (() => void) | undefined;
-  research(): (() => void) | undefined;
+  /** The turning model of the build window, undefined for none. */
+  preview(wish: PreviewWish | undefined): void;
+  /** The look from the magic tower to a rival, undefined for the way back. */
+  lookFromTower(rival: number | undefined): void;
   /** The goal of the chosen level, '' without one. */
   goal(): string;
   /** What the game told the player, for the info line. */
@@ -69,14 +80,36 @@ export interface HudHost {
   person(side: number): string;
   restart(): void;
   usePanel(): void;
+  /** Leaves the match for the menu. */
+  leave(): void;
+  /** Gives the match up (only in a network game). */
+  giveUp?(): void;
+  /** In a game in turns: whose turn runs, and its seconds left (hudPages.ts turnSeconds). */
+  turnClock?(): { side: number; seconds: number } | undefined;
+  /** The beep of the turn clock's last seconds. */
+  beep?(): void;
   /** Puts the talking head into the compass (P8.4j). */
   head?(compass: HTMLElement, disc: string): void;
 }
 
-export type Screen = 'castle' | 'weapon' | 'buildings' | 'weapons';
-type Window = 'support' | 'mission' | 'options';
+export type Screen = 'castle' | 'weapon' | 'target' | 'support' | 'options' | 'sound' | BuyPage;
+/** Pages that go back to where the player came from. */
+const PAGES: readonly Screen[] = ['support', 'options', 'sound'];
 
-const FIRST_WEAPON = 0x22, INVENTOR = 0x1a, MAGIC_TOWER = 0x1b;
+/** An entry of the left edge. */
+interface Row {
+  readonly name: string;
+  readonly on: boolean;
+  readonly chosen?: boolean;
+  /** The name's own colour, also when the entry is off. */
+  readonly colour?: string;
+  readonly bar?: Bar;
+  press(): void;
+}
+
+const INVENTOR = 0x1a, MAGIC_TOWER = 0x1b;
+const BUY_PAGES: readonly Screen[] = ['buildings', 'weapons', 'magic', 'research'] satisfies BuyPage[];
+const isBuyPage = (screen: Screen): screen is BuyPage => BUY_PAGES.includes(screen);
 
 /** Looks of the texts (colours at the calls listed in the notes). */
 const WHITE = '#ffffff', BLACK = '#000000', LIGHT = '#ffeb9b', FULL = '#f03232';
@@ -99,8 +132,19 @@ function place(el: HTMLElement, [x, y]: L.At, w?: number, h?: number): void {
 
 export class BattleHud {
   screen: Screen = 'castle';
-  private window: Window | undefined;
+  /** The view before a page of the right edge was opened. */
+  private before: Screen = 'castle';
+  private goalOpen = false;
   private repairWindow!: RepairWindow;
+  private soundWindow!: SoundWindow;
+  private buildWindow!: BuildWindow;
+  /** What the left list shows on a buy page, and the entry under the mouse. */
+  private listed: readonly BuyEntry[] = [];
+  private pointed: number | undefined;
+  /** The entries of the support page. */
+  private supports: readonly Row[] = [];
+  /** A spell that waits for its target, and the castle that is offered. */
+  private aimed: { readonly spell: string; rival: number } | undefined;
   readonly root: HTMLDivElement;
   private readonly hold = new HoldRepeat({ set: (run, ms) => window.setTimeout(run, ms), clear: (id) => window.clearTimeout(id) });
   private logOpen = false;
@@ -116,6 +160,8 @@ export class BattleHud {
 
   remove(): void {
     this.hold.stop();
+    this.soundWindow.release();
+    this.buildWindow.show(undefined);
     this.root.remove();
     this.art.release();
   }
@@ -136,27 +182,49 @@ export class BattleHud {
     return true;
   }
 
-  /** Closes the window over the screen; false when none is open. */
+  /** Closes the window or page over the screen; false when none is open. */
   closeWindow(): boolean {
-    if (this.window === undefined && !this.repairWindow.open) return false;
-    this.window = undefined;
+    if (PAGES.includes(this.screen)) {
+      this.back();
+      return true;
+    }
+    if (!this.goalOpen && !this.repairWindow.open) return false;
+    this.goalOpen = false;
     this.repairWindow.close();
     this.host.redraw();
     return true;
   }
 
   show(screen: Screen): void {
+    if (this.screen === 'target' && screen !== 'target') {
+      this.aimed = undefined;
+      this.host.lookFromTower(undefined);
+    }
     this.screen = screen;
     this.sure = false;
     this.repairWindow.close();
-    if (screen !== 'buildings' && screen !== 'weapons') this.host.controls()?.stopPlacing();
+    this.host.controls()?.stopPlacing();
     this.host.redraw();
+  }
+
+  /** Opens a page of the right edge, or closes it when it is open. */
+  private open(page: Screen): void {
+    if (this.screen === page) return this.back();
+    if (!PAGES.includes(this.screen)) this.before = this.screen === 'weapon' ? 'weapon' : 'castle';
+    this.goalOpen = false;
+    this.show(page);
+  }
+
+  private back(): void {
+    if (PAGES.includes(this.screen)) this.show(this.before);
+    else this.show(this.screen === 'target' ? 'magic' : 'castle');
   }
 
   refresh(): void {
     if (!this.host.game()) return;
     // A weapon tapped in the picture or a lost one changes what the middle piece is about.
     if (this.screen === 'weapon' && !this.weapon()) this.screen = 'castle';
+    if (this.screen === 'target') this.checkTarget();
     for (const update of this.paint) update();
   }
 
@@ -240,7 +308,10 @@ export class BattleHud {
     this.buildCompass();
     this.buildBottom();
     this.buildPanels();
-    this.buildWindows();
+    this.buildWindow = new BuildWindow(this.root, this.art, (wish) => this.host.preview(wish));
+    this.buildGoal();
+    this.soundWindow = new SoundWindow(this.root, this.art, settings);
+    this.paint.push(() => this.soundWindow.refresh(this.screen === 'sound'));
     this.repairWindow = new RepairWindow(this.root, this.art, (result, done) => this.host.answer(result, done));
     this.paint.push(() => this.repairWindow.refresh(this.host.game()!));
   }
@@ -259,15 +330,19 @@ export class BattleHud {
     this.buildBadge(top);
   }
 
-  /** The countdown of a Superwaffe. */
+  /** The countdown of a Superwaffe, else the clock of a game in turns. */
   private buildBadge(top: HTMLElement): void {
     const { at, number, digit } = L.BADGE;
     const { badge, numbers } = this.art;
     const to = this.canvas(top, 'countdown', at, badge.width, badge.height);
     let shown = '';
+    let seconds = 0;
     this.paint.push(() => {
       const game = this.host.game()!;
-      const next = shownCountdown(countdowns(game));
+      const turn = this.host.turnClock?.();
+      if (turn && clockBeeps(seconds, turn.seconds)) this.host.beep?.();
+      seconds = turn?.seconds ?? 0;
+      const next = shownCountdown(countdowns(game)) ?? (turn && { side: turn.side, count: turn.seconds });
       to.canvas.hidden = next === undefined;
       const key = next ? `${next.side} ${next.count}` : '';
       if (!next || key === shown) return;
@@ -391,17 +466,36 @@ export class BattleHud {
       const { side, castle, turn } = faced;
       const front = (((me.cpu.directions >> (4 * side)) & 0xf) - 2 * castle.start.type) & 7;
       drawMap(other, turn, otherSquares(castle, this.art.colours, { turn, hidden: hiddenCells(castle, front), weaponTable: strongColours(game) }));
-      const hit = this.host.lastImpact();
-      if (hit) {
-        const [x, y] = gridToMap(turn, ...worldToGrid(castle, ...(hit as [number, number])));
-        other.fillStyle = 'rgb(255 255 255 / 63%)';
-        other.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3);
-      }
+      const w = this.screen === 'weapon' ? this.weapon() : undefined;
+      const hit = w && !w.flight && !game.waiting.has(this.host.slot()) ? this.host.lastImpact() : undefined;
+      if (w && hit) this.drawTarget(other, targetMark(turn, castle.start, w.type, hit));
       const ally = castle.team === me.team;
       caption(0, this.art.word(ally ? L.PHRASES.ally : L.PHRASES.enemy, ally ? 'Verbündeter' : 'Gegner'), ally ? '#c8ffc8' : '#ffc8c8');
       caption(1, this.nameOf(side), cssColour(teamColour(game, side)));
       caption(2, this.word(realmPhrase(game, side)), '#ffffd4');
     });
+  }
+
+  private drawTarget(to: CanvasRenderingContext2D, mark: TargetMark): void {
+    to.fillStyle = 'rgb(255 255 255 / 63%)';
+    if (mark.kind === 'point') {
+      to.fillRect(mark.x - 1, mark.y - 1, 3, 3);
+    } else if (mark.kind === 'disc') {
+      to.save();
+      to.beginPath();
+      to.rect(0, 0, L.MAPS.size, L.MAPS.size);
+      to.clip();
+      // Eight triangles, as the original draws it.
+      to.beginPath();
+      for (let i = 0; i < 8; i++) to.lineTo(mark.x + mark.radius * Math.cos((i * Math.PI) / 4), mark.y - mark.radius * Math.sin((i * Math.PI) / 4));
+      to.fill();
+      to.restore();
+    } else {
+      const [sheet, x, y, w, h] = L.TARGET_ARROWS[mark.way]!;
+      to.globalAlpha = 0.63;
+      to.drawImage(this.art.sheets[sheet].image, x, y, w, h, mark.x - (w >> 1), mark.y - (h >> 1), w, h);
+      to.globalAlpha = 1;
+    }
   }
 
   private nameOf(side: number): string {
@@ -412,7 +506,7 @@ export class BattleHud {
     const word = (index: number, fallback: string): string => this.art.word(index, fallback);
     const tear = this.barButton(bottom, 'tearDown', L.BAR.tearDown, () => this.tearDown());
     const repair = this.barButton(bottom, 'repair', L.BAR.repair, () => this.repair());
-    const back = this.barButton(bottom, 'back', L.BAR.back, () => this.show('castle'));
+    const back = this.barButton(bottom, 'back', L.BAR.back, () => this.back());
     const turn = this.barButton(bottom, 'turn', L.BAR.repair, () => this.host.controls()?.turnPlacing());
     const reset = this.barButton(bottom, 'reset', L.BAR.reset, () => this.reset());
     const flying = (): boolean => this.weapon()?.flight !== undefined;
@@ -423,7 +517,7 @@ export class BattleHud {
     turn.label('Drehen');
     reset.label(word(L.PHRASES.reset, 'Zurücksetzen'));
     this.paint.push(() => {
-      const listing = this.screen === 'buildings' || this.screen === 'weapons';
+      const listing = isBuyPage(this.screen) || this.screen === 'target' || PAGES.includes(this.screen);
       const target = this.target();
       // The repair window has the castle view's bar with only the way back.
       const { open } = this.repairWindow;
@@ -436,7 +530,7 @@ export class BattleHud {
       tear.label(this.sure ? 'Sicher?' : word(L.PHRASES.tearDown, 'Abreißen'));
       const price = target?.repair === undefined ? '' : ` (${target.repair})`;
       repair.label(word(L.PHRASES.repair, 'Reparieren') + price);
-      view.el.disabled = !flying() && !this.host.hasHit();
+      view.el.disabled = !flying() && this.host.lastImpact() === undefined;
       view.label(!flying() ? word(L.PHRASES.hitView, 'Trefferansicht')
         : this.host.wideView() ? word(L.PHRASES.flightView, 'Flugansicht') : word(L.PHRASES.bombView, 'Zielansicht'));
     });
@@ -469,7 +563,7 @@ export class BattleHud {
     this.held(weapon, 'valueDial', L.DIALS[1]!, (event) => turn(0, 10 * side(event)));
     const cycle = (by: number): void => {
       const game = this.host.game()!;
-      const list = weaponsOf(game);
+      const list = weaponList(game, this.me);
       const at = list.findIndex((w) => w.slot === this.host.slot());
       const next = list[(at + by + list.length) % list.length];
       if (next) this.host.chooseSlot(next.slot);
@@ -477,12 +571,14 @@ export class BattleHud {
     this.button(weapon, 'previous', L.ARROWS.previous, () => cycle(-1));
     this.button(weapon, 'next', L.ARROWS.next, () => cycle(1));
     const fire = this.button(weapon, 'fire', L.FIRE, () => this.host.fire(), L.FIRE_STEP);
+    const target = this.buildTarget(bottom);
     const wheels = [...L.DIGITS.heading, ...L.DIGITS.value].map((x) => this.picture(weapon, { part: L.DIGITS.part, at: [x, L.DIGITS.y] }));
 
     this.paint.push(() => {
       const aiming = this.screen === 'weapon';
-      this.cut(centre, aiming ? L.CENTRE.weapon : L.CENTRE.castle);
-      castle.hidden = aiming;
+      this.cut(centre, aiming ? L.CENTRE.weapon : this.screen === 'target' ? L.CENTRE.magic : L.CENTRE.castle);
+      castle.hidden = this.screen === 'target' || aiming;
+      target();
       weapon.hidden = !aiming;
       const game = this.host.game()!;
       rate.set(`${castleOf(game, this.me).tax}%`);
@@ -496,6 +592,29 @@ export class BattleHud {
         wheels[i]!.style.backgroundPosition = `${-x}px ${-(y + d * L.DIGITS.step)}px`;
       });
     });
+  }
+
+  /** The opponent view: which castle a spell goes to, and the button that casts it. */
+  private buildTarget(bottom: HTMLElement): () => void {
+    const root = box(bottom);
+    const cast = this.button(root, 'cast', L.TARGET.cast, () => this.castAt(), L.FIRE_STEP);
+    const turn = (by: number) => (): void => this.nextTarget(by);
+    const arrows = [this.button(root, 'previousTarget', L.TARGET.previous, turn(-1)), this.button(root, 'nextTarget', L.TARGET.next, turn(1))];
+    const [sheet, x, y, w, h] = L.TARGET.marker;
+    const marker = this.canvas(root, 'targetColour', L.TARGET.markerAt, w, h);
+    let shown = '';
+    return () => {
+      root.hidden = this.aimed === undefined;
+      if (!this.aimed) return;
+      const game = this.host.game()!;
+      cast.disabled = isOver(game);
+      for (const arrow of arrows) arrow.disabled = rivalsOf(game.match.sim, this.me).length < 2;
+      const colour = cssColour(teamColour(game, this.aimed.rival));
+      if (colour === shown) return;
+      shown = colour;
+      marker.clearRect(0, 0, w, h);
+      marker.drawImage(tinted(this.art.sheets[sheet].image, colour, [x, y, w, h]), 0, 0);
+    };
   }
 
   private buildGauges(bottom: HTMLElement): void {
@@ -554,6 +673,12 @@ export class BattleHud {
             ...(price > me.wealth.gold && { colour: TEXT_POOR }),
           });
         }
+        return;
+      }
+      if (this.aimed) {
+        const spell = buyEntries(sim, this.me, 'magic').find((e) => e.key === this.aimed!.spell);
+        left({ bar: { width: 0, colour: READY_COLOUR }, label: spell ? this.entryName(spell) : '' });
+        right(undefined);
         return;
       }
       const picked = this.host.controls()?.selection();
@@ -635,10 +760,16 @@ export class BattleHud {
     right.tabIndex = -1;
     const actions: Record<L.PanelId, { press(): void; on(): boolean }> = {
       options: { press: () => this.open('options'), on: () => true },
-      support: { press: () => this.open('support'), on: () => true },
-      mission: { press: () => this.open('mission'), on: () => this.host.goal() !== '' },
-      magic: { press: () => this.host.magic()?.(), on: () => this.host.magic() !== undefined },
-      research: { press: () => this.host.research()?.(), on: () => this.host.research() !== undefined },
+      support: {
+        press: () => this.open('support'),
+        on: () => {
+          const game = this.host.game()!;
+          return !isOver(game) && supportOpen(castleOf(game, this.me), game.match.chapter);
+        },
+      },
+      mission: { press: () => this.toggleGoal(), on: () => this.host.goal() !== '' },
+      magic: { press: () => this.show('magic'), on: () => this.has(MAGIC_TOWER) },
+      research: { press: () => this.show('research'), on: () => this.has(INVENTOR) },
       autorepair: { press: () => this.openRepair(), on: () => repairAvailable(this.host.game()!, this.me) },
       weapons: { press: () => this.show('weapons'), on: () => true },
       buildings: { press: () => this.show('buildings'), on: () => true },
@@ -648,6 +779,7 @@ export class BattleHud {
     L.RIGHT_PANEL.forEach(({ id, phrase }, i) => {
       const y = L.RIGHT.y + i * L.RIGHT.pitch;
       const el = this.button(right, id, { part: L.RIGHT.part, at: [0, y] }, () => actions[id].press(), L.ROW_STEP);
+      slide(el, i);
       this.text([L.RIGHT.part[3] / 2 + 6, 4], el, LABEL).set(this.art.word(phrase, id));
       this.paint.push(() => { el.disabled = !actions[id].on(); });
     });
@@ -656,6 +788,17 @@ export class BattleHud {
     const entries = Array.from({ length: L.LEFT.max }, (_, i) => {
       const at: L.At = [0, L.LEFT.y - i * L.LEFT.pitch];
       const el = this.button(left, `entry${i}`, { part: L.LEFT.menu, at }, () => entry.press(i), L.ROW_STEP);
+      slide(el, i);
+      el.style.setProperty('--sheet', `url(${this.art.sheets.left.url})`);
+      const point = (on: boolean) => (): void => {
+        if (on) this.pointed = i;
+        else if (this.pointed === i) this.pointed = undefined;
+        this.describe();
+      };
+      el.addEventListener('pointerenter', point(true));
+      el.addEventListener('pointerleave', point(false));
+      el.addEventListener('focus', () => { if (el.matches(':focus-visible')) point(true)(); });
+      el.addEventListener('blur', point(false));
       const [barX, barY] = L.LEFT.bar;
       const bar = this.canvas(el, `reload${i}`, [barX, barY], L.LEFT.barSize[0] + 2 + L.LEFT.cap[3] + 6, L.LEFT.barSize[1]);
       const weapon = this.text(L.LEFT.weaponText, el, { ...LABEL, align: 'left' });
@@ -666,20 +809,23 @@ export class BattleHud {
     const entry = { press: (_: number) => undefined as void };
     this.paint.push(() => {
       const game = this.host.game()!;
-      const listing = this.screen === 'buildings' || this.screen === 'weapons';
+      const { screen } = this;
+      const listing = isBuyPage(screen) || screen === 'support' || screen === 'options';
       left.classList.toggle('open', listing);
-      let rows: { name: string; on: boolean; chosen: boolean; bar?: Bar; press(): void }[];
-      if (listing) {
-        const gold = castleOf(game, this.me).wealth.gold;
-        rows = buyMenu(game)
-          .filter((b) => (b.type >= FIRST_WEAPON) === (this.screen === 'weapons'))
-          .map((b) => ({
-            name: `${b.name}  ${b.cost}`, on: !isOver(game) && gold >= b.cost, chosen: this.host.controls()?.placing?.type === b.type,
-            press: () => this.choosePiece(b.type, b.name),
-          }));
+      let rows: readonly Row[];
+      this.listed = isBuyPage(screen) && !isOver(game) ? buyEntries(game.match.sim, this.me, screen) : [];
+      this.supports = screen === 'support' ? this.supportPage() : [];
+      if (screen === 'support') {
+        rows = this.supports;
+      } else if (screen === 'options') {
+        rows = this.optionsPage();
+      } else if (isBuyPage(screen)) {
+        rows = this.listed.map((e) => ({
+          name: this.entryName(e), on: !e.locked, chosen: this.isPlacing(e), press: () => { if (!e.locked) this.choose(screen, e); },
+        }));
       } else {
         const { sim } = game.match, me = castleOf(game, this.me);
-        rows = weaponsOf(game).map((w) => ({
+        rows = weaponList(game, this.me).map((w) => ({
           name: this.art.word(L.PIECES + w.type, w.name), on: true, chosen: this.screen === 'weapon' && w.slot === this.host.slot(),
           bar: w.reload > 0 ? progressBar(w.reload, reloadTicks(sim, me, w.type), RELOADING_COLOUR) : { width: BAR_WIDTH, colour: READY_COLOUR },
           press: () => { this.host.chooseSlot(w.slot); this.show('weapon'); },
@@ -690,18 +836,130 @@ export class BattleHud {
         const row = rows[i];
         el.hidden = !row;
         if (!row) return;
-        el.disabled = !row.on;
-        el.classList.toggle('chosen', row.chosen);
+        // A locked entry still opens its window, so it is not a disabled button.
+        el.setAttribute('aria-disabled', String(!row.on));
+        el.classList.toggle('locked', !row.on);
+        el.classList.toggle('chosen', row.chosen ?? false);
         const part = listing ? L.LEFT.menu : L.LEFT.weapon;
         for (const [name, look] of [['--up', 0], ['--over', 1], ['--down', 2], ['--off', 3]] as const) {
           el.style.setProperty(name, `${-part[1]}px ${-(part[2] + look * L.ROW_STEP)}px`);
         }
         weapon.set(listing ? '' : row.name);
-        piece.set(listing && row.on ? row.name : '');
-        poor.set(listing && !row.on ? row.name : '');
+        const plain = row.on && row.colour === undefined;
+        piece.set(listing && plain ? row.name : '');
+        poor.set(listing && !plain ? row.name : '', row.colour);
         this.reloadBar(bar, row.bar);
       });
+      this.describe();
     });
+  }
+
+  private supportPage(): Row[] {
+    const game = this.host.game()!, { castles } = game.match.sim;
+    const font = this.art.fonts.font('tiny');
+    return supportRows(castles, this.me, castleOf(game, this.me)).map(({ side, on }) => ({
+      name: cutToWidth(`${this.art.tip(L.TIPS.support).name || 'an'} ${this.nameOf(side)}`, L.NAME_WIDTH, (text) => font.length(text)),
+      on: on && !isOver(game), colour: cssColour(teamColour(game, side)),
+      press: () => {
+        if (!on || isOver(game)) return;
+        this.host.answer(giveGold(game, side), `Gold sent to ${sideName(game, side)}.`);
+        this.back();
+      },
+    }));
+  }
+
+  /** What the window says about sending gold (0x4580b0, page 0x14). */
+  private aboutSupport(on: boolean): BuildInfo {
+    return {
+      title: this.art.word(L.PHRASES.support, 'Unterstützen'), help: this.art.tip(L.TIPS.support).help, cost: GIFT_GOLD,
+      model: { kind: 'chest' }, unavailable: !on,
+    };
+  }
+
+  /** The game's entries, and above them two that only the port has. */
+  private optionsPage(): Row[] {
+    const { host, art } = this;
+    const leaving = (press: () => void) => (): void => {
+      this.back();
+      press();
+    };
+    return [
+      { name: art.tip(L.TIPS.sound).name || 'Sound options', on: true, press: () => this.show('sound') },
+      { name: art.tip(L.TIPS.leave).name || 'Leave', on: true, press: () => host.leave() },
+      ...(host.giveUp ? [{ name: art.tip(L.TIPS.giveUp).name || 'Give up', on: true, press: leaving(() => host.giveUp!()) }] : []),
+      { name: 'Neu starten', on: true, press: leaving(() => host.restart()) },
+      { name: 'Einfache Ansicht', on: true, press: leaving(() => host.usePanel()) },
+    ];
+  }
+
+  // ---- the buy pages (P8.4fq) ----
+
+  private has(type: number): boolean {
+    const { sim } = this.host.game()!.match;
+    return !sim.inputs.rules.action && count(sim.castles[this.me]!, type) > 0;
+  }
+
+  private entryName(entry: BuyEntry): string { return this.art.tip(entry.text).name || entry.name; }
+
+  private isPlacing({ key }: BuyEntry): boolean {
+    const type = this.host.controls()?.placing?.type;
+    return isBuyPage(this.screen) && this.screen !== 'magic' && this.screen !== 'research' && type !== undefined && String(type) === key;
+  }
+
+  /** The window about the entry under the mouse. */
+  private describe(): void {
+    const support = this.supports[this.pointed ?? -1];
+    if (support) return this.buildWindow.show(this.aboutSupport(support.on), this.scale);
+    const entry = this.pointed === undefined || !isBuyPage(this.screen) ? undefined : this.listed[this.pointed];
+    // Once a piece waits for its place, the castle has to be in sight.
+    if (!entry || this.isPlacing(entry)) return this.buildWindow.show(undefined);
+    const { cost, stock, piece, locked } = entry;
+    this.buildWindow.show({
+      title: this.entryName(entry), help: this.art.tip(entry.text).help, model: piece, unavailable: locked,
+      ...(cost !== undefined && { cost }), ...(stock !== undefined && { stock }),
+    }, this.scale);
+  }
+
+  private choose(page: BuyPage, entry: BuyEntry): void {
+    const game = this.host.game()!, { key } = entry;
+    if (page === 'buildings' || page === 'weapons') return this.choosePiece(Number(key), entry.name);
+    if (page === 'magic' && asksForTarget(key)) {
+      const [rival] = rivalsOf(game.match.sim, this.me);
+      if (rival === undefined) return;
+      this.aimed = { spell: key, rival };
+      this.host.lookFromTower(rival);
+      return this.show('target');
+    }
+    const { result, done } = page === 'magic' ? pressMagic(game, key, undefined) : pressResearch(game, key);
+    this.host.answer(result, done);
+  }
+
+  private castAt(): void {
+    if (!this.aimed) return;
+    const { result, done } = pressMagic(this.host.game()!, this.aimed.spell, this.aimed.rival);
+    if (result.ok) this.show('castle');
+    this.host.answer(result, done);
+  }
+
+  private nextTarget(by: number): void {
+    const list = rivalsOf(this.host.game()!.match.sim, this.me);
+    if (!this.aimed || list.length === 0) return;
+    this.aimed.rival = list[(list.indexOf(this.aimed.rival) + by + list.length) % list.length]!;
+    this.host.lookFromTower(this.aimed.rival);
+    this.host.redraw();
+  }
+
+  /** A rival that fell is not offered any more; without a tower or a rival there is nothing to cast. */
+  private checkTarget(): void {
+    const list = rivalsOf(this.host.game()!.match.sim, this.me);
+    if (!this.aimed || list.length === 0 || !this.has(MAGIC_TOWER)) {
+      this.aimed = undefined;
+      this.host.lookFromTower(undefined);
+      this.screen = 'castle';
+    } else if (!list.includes(this.aimed.rival)) {
+      this.aimed.rival = list[0]!;
+      this.host.lookFromTower(this.aimed.rival);
+    }
   }
 
   /** The bar behind a weapon's name, with a light at its end when the weapon is ready. */
@@ -719,62 +977,28 @@ export class BattleHud {
     if (bar.end === undefined) to.drawImage(this.art.sheets[sheet].image, x, y, w, h, BAR_WIDTH + 8, 5, w, h);
   }
 
-  private buildWindows(): void {
+  private buildGoal(): void {
+    const { y: top, size: [width, height] } = L.GOAL_WINDOW;
     const window_ = box(this.root, 'window');
-    let shown = '';
+    place(window_, [0, top], width, height);
+    window_.style.left = `calc(50% - ${width / 2}px)`;
+    let shown: string | undefined;
     this.paint.push(() => {
-      window_.hidden = this.window === undefined;
-      if (this.window === undefined) {
-        shown = '';
-        return;
-      }
-      const game = this.host.game()!;
-      const others = game.match.sim.castles.flatMap((c, side) => (side === this.me || c.lost ? [] : [side]));
-      const key = `${this.window} ${others.join()}`;
-      if (key === shown) return;
-      shown = key;
-      window_.replaceChildren();
-      const { y: top, size: [width, height] } = L.WINDOWS[this.window];
-      place(window_, [0, top], width, height);
-      window_.style.left = `calc(50% - ${width / 2}px)`;
-      const stone = stoneWindow(this.art.sheets.map.image, width, height);
-      window_.appendChild(stone);
-      const to = stone.getContext('2d')!;
-      const heading = (text: string): void => {
-        this.text([width / 2, L.WINDOW_TITLE], window_, { font: 'normal', colour: WHITE, align: 'centre' }).set(text);
-      };
-      let y = L.WINDOW_BUTTONS.first;
-      const order = (id: string, text: string, press: () => void, at = y): void => {
-        const button = this.barButton(window_, id, [(width - L.BAR_PART[3]) / 2, at], press);
-        button.label(text);
-        y += L.WINDOW_BUTTONS.pitch;
-      };
-      if (this.window === 'mission') {
-        const { fonts } = this.art;
-        drawTextBox(to, fonts, 'tiny', this.host.goal(), {
+      window_.hidden = !this.goalOpen;
+      if (!this.goalOpen) shown = undefined;
+      else if (shown !== this.host.goal()) {
+        shown = this.host.goal();
+        const stone = stoneWindow(this.art.sheets.map.image, width, height);
+        window_.replaceChildren(stone);
+        drawTextBox(stone.getContext('2d')!, this.art.fonts, 'tiny', shown, {
           x: 16, y: 12, width: width - 32, line: 16, gap: 5, colour: WHITE, player: this.nameOf(this.me),
         });
-        stone.textContent = this.host.goal();
-        const time = playTime(status(game).tick);
+        stone.textContent = shown;
+        const time = playTime(status(this.host.game()!).tick);
         this.text([width - 18, height - 29], window_, { font: 'tiny', colour: '#ffffc8', align: 'right' }).set(time);
-      } else {
-        const inner = [24, L.WINDOW_BUTTONS.first - 8, width - 48, height - L.WINDOW_BUTTONS.first - 52] as const;
-        to.fillStyle = 'rgb(200 200 200 / 31%)';
-        to.fillRect(...inner);
-        drawField(to, this.art.sheets.map.image, inner);
-        if (this.window === 'support') {
-          heading(this.art.word(161, 'Unterstützen'));
-          for (const side of others) {
-            order(`give${side}`, `1000 ${this.art.word(L.PHRASES.gold, 'Gold')}: ${this.nameOf(side)}`,
-              () => this.host.answer(giveGold(game, side), `Gold sent to ${sideName(game, side)}.`));
-          }
-        } else {
-          heading(this.art.word(160, 'Optionen'));
-          order('restart', 'Neu starten', () => { this.window = undefined; this.host.restart(); });
-          order('panel', 'Einfache Ansicht', () => { this.window = undefined; this.host.usePanel(); });
-        }
+        this.barButton(window_, 'close', [(width - L.BAR_PART[3]) / 2, height - 42], () => this.toggleGoal())
+          .label(this.art.word(L.PHRASES.back, 'Zurück'));
       }
-      order('close', this.art.word(L.PHRASES.back, 'Zurück'), () => { this.window = undefined; this.host.redraw(); }, height - 42);
     });
   }
 
@@ -859,26 +1083,27 @@ export class BattleHud {
   }
 
   private reset(): void {
-    const aim = currentAim(this.host.game()!, this.host.slot());
+    const aim = lastShotAim(this.host.game()!, this.host.slot(), 'button', this.me);
     if (aim) this.host.setAim(aim);
   }
 
   /** Over the castle view, like the game's screen 7. */
   private openRepair(): void {
-    this.window = undefined;
+    this.goalOpen = false;
     this.show('castle');
     this.repairWindow.show(this.host.game()!, this.me);
     this.host.redraw();
   }
 
-  private open(window_: Window): void {
+  private toggleGoal(): void {
+    if (PAGES.includes(this.screen)) this.back();
     this.repairWindow.close();
-    this.window = this.window === window_ ? undefined : window_;
+    this.goalOpen = !this.goalOpen;
     this.host.redraw();
   }
 
   private weaponView(): void {
-    const list = weaponsOf(this.host.game()!);
+    const list = weaponList(this.host.game()!, this.me);
     if (list.length === 0) return;
     if (!list.some((w) => w.slot === this.host.slot())) this.host.chooseSlot(list[0]!.slot);
     this.show('weapon');
@@ -886,7 +1111,7 @@ export class BattleHud {
   }
 
   private castleView(): void {
-    this.window = undefined;
+    this.goalOpen = false;
     this.host.controls()?.deselect();
     this.host.lookAtCastle(this.me);
     this.show('castle');
@@ -922,6 +1147,10 @@ export class BattleHud {
     else if (tap.kind === 'course') this.host.steer(at);
   }
 }
+
+const SLIDE_MS = 400, ENTRY_MS = 256;
+/** Entry `i` of an edge panel starts 16 ms after the one before; the whole slide takes 400 ms (0x45b450). */
+const slide = (el: HTMLElement, i: number): void => el.style.setProperty('--wait', `${Math.min(16 * i, SLIDE_MS - ENTRY_MS)}ms`);
 
 /** Middle of a castle's place, in world units. */
 const castleMiddle = (castle: SimCastle): [number, number] => castleGridToWorld(castle.start, GRID_ROWS / 2, GRID_COLS / 2);
