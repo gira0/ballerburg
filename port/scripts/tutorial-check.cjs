@@ -330,7 +330,7 @@ class Pupil {
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text())) errors.push(m.text()); });
     const pupil = new Pupil(page, name, three, touch);
-    await page.goto(`http://127.0.0.1:${server.address().port}/web/menu.html`);
+    await page.goto(`http://127.0.0.1:${server.address().port}/web/menu.html?plain`);
     await page.setInputFiles('#folder', path.resolve(cpr));
     await page.setInputFiles('#exe', path.resolve(exe));
     if (three) await page.setInputFiles('#graphics', path.resolve(graphics));
