@@ -242,7 +242,9 @@ export function runSpellRecord(sim: Sim, record: SpellRecord, phase: 'start' | '
     : phase === 'tick' ? tickSpell(world, spell)
       : endSpell(world, spell, sim.castles[spell.target]!.weaponOrder);
   apply(sim, events, report);
-  if (phase !== 'tick') sim.events.push({ kind: 'magic', side: spell.caster, spell: spell.id, what: phase });
+  if (phase !== 'tick') {
+    sim.events.push({ kind: 'magic', side: spell.caster, spell: spell.id, what: phase, target: spell.target });
+  }
 }
 
 // ---- what spells do to shots ----

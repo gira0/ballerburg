@@ -596,7 +596,7 @@ export class BattleHud {
       const w = this.weapon();
       if (!aiming || !w) return;
       const view = weaponsOf(game).find((v) => v.slot === this.host.slot());
-      fire.disabled = isOver(game) || game.waiting.has(this.host.slot()) || !['turning', undefined].includes(view?.refusal);
+      fire.disabled = isOver(game) || game.waiting.has(this.host.slot()) || !['turning', 'night', undefined].includes(view?.refusal);
       const { heading, value } = counters(this.host.aim(), w.type, castleOf(game, this.me).start.type);
       [...digits(heading), ...digits(value)].forEach((d, i) => {
         const [, x, y] = L.DIGITS.part;

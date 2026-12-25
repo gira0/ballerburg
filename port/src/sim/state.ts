@@ -225,11 +225,13 @@ export interface LandedHit {
 }
 
 export type SimEvent =
+  /** The Superwaffe is begun: everybody who has a pub hears of it. */
+  | { kind: 'started'; side: number; type: number }
   | { kind: 'built'; side: number; type: number }
   | { kind: 'launch'; side: number; type: number; slot: number; shot: number }
   | { kind: 'ball'; side: number; type: number; shot: number; at: Vec3 }
   | {
-    kind: 'landed'; side: number; type: number; shot: number; trail: readonly (readonly [number, number])[];
+    kind: 'landed'; side: number; type: number; slot: number; shot: number; trail: readonly (readonly [number, number])[];
     ticks: number; end: 'ground' | 'castle' | 'left' | 'shield' | 'air'; flagged: boolean; at: Vec3; hit?: LandedHit; air?: AirHit;
     blast: readonly LandedHit[];
   }
@@ -241,7 +243,7 @@ export type SimEvent =
   | { kind: 'removal'; what: RemovalEvent; by: number; fire?: true }
   | { kind: 'lost'; side: number }
   /** A spell was learnt or cast, or started or ended. */
-  | { kind: 'magic'; side: number; spell: number; what: 'learnt' | 'cast' | 'start' | 'end' }
+  | { kind: 'magic'; side: number; spell: number; what: 'learnt' | 'cast' | 'start' | 'end'; target?: number }
   /** Rain puts out the ordinary fires. */
   | { kind: 'extinguish' }
   /** The human's team reached the next stage of the level. */

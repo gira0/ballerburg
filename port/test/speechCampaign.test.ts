@@ -165,7 +165,7 @@ test('a mission line comes before the line on the same hit', () => {
   const sim = mission(1, 4);
   const speech = new MatchSpeech(0, () => 0);
   speech.event({
-    kind: 'landed', side: 0, type: 0x2e, shot: 1, trail: [], ticks: 1, end: 'castle', flagged: false, at: [0, 0, 0],
+    kind: 'landed', side: 0, slot: 0, type: 0x2e, shot: 1, trail: [], ticks: 1, end: 'castle', flagged: false, at: [0, 0, 0],
     hit: hit(1, PALACE), blast: [],
   }, sim);
   sim.clock = 0x11;

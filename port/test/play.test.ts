@@ -96,7 +96,7 @@ test('a scripted player fires at the CPU palace until a castle falls', () => {
 });
 
 test('event text covers hits, misses and the round end', () => {
-  const landed = { kind: 'landed', side: HUMAN, type: 0x26, shot: 1, trail: [], ticks: 9, flagged: false, at: [0, 0, 0], blast: [] } as const;
+  const landed = { kind: 'landed', side: HUMAN, slot: 0, type: 0x26, shot: 1, trail: [], ticks: 9, flagged: false, at: [0, 0, 0], blast: [] } as const;
   assert.equal(describeEvent({ ...landed, end: 'ground' }), 'You shot missed.');
   const hit = { target: CPU, type: 0, x: 0, z: 0, size: 256, damage: 12, removed: false };
   assert.equal(describeEvent({ ...landed, end: 'castle', hit }), "You hit CPU's castle for 12.");

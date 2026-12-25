@@ -186,17 +186,22 @@ function quietBucket(ticks: number): number {
   return t >= 8 ? 3 : t >= 4 ? 2 : t > 0 ? 1 : 0;
 }
 
-const OTHER_RULE: ReadonlySet<number> = new Set([3, 6, 9, 13, 17, 20, 24, 132, 141, 149, 157]);
+/** Ids below 181 that are not said only once: these always pass, and H101..H104 get rarer with each time. */
+const ALWAYS: ReadonlySet<number> = new Set([3, 6, 9, 13, 17, 20, 24]);
+const SHOT_LINES: ReadonlySet<number> = new Set([132, 141, 149, 157]);
 
 /**
  * Chance in percent that a request passes (FUN_0042bc60, notes/P5.7d-comment-chance-rule.md). `count` is how often
- * the id was already accepted. Only the ids of speechEvents() and campaignEvents() are here.
+ * the id was already accepted. Only the ids of speechEvents(), campaignEvents() and orderEvents() are here.
  */
 export function speechChance(id: number, count: number, bucket: number): number {
-  // Hints: once, and no quiet time is needed. A few lines that the port does not have follow other rules.
-  if (id < 181 && !OTHER_RULE.has(id)) return count === 0 ? 100 : 0;
+  // Hints: once, and no quiet time is needed.
+  if (ALWAYS.has(id)) return 100;
+  if (SHOT_LINES.has(id)) return Math.max(0, 100 - 5 * count);
+  if (id < 181) return count === 0 ? 100 : 0;
   if (bucket === 0) return 0;
   if (id === 181 || id === 182) return 0;
+  if (id >= 183 && id <= 197) return Math.trunc(100 / (count + 1));
   if (id >= 198 && id <= 204) return bucket >= 2 ? Math.max(0, 100 - 20 * count) : 0;
   if (id >= 205 && id <= 296) return bucket >= 2 ? Math.trunc(100 / (count + 1)) : 0;
   if (id >= 297 && id <= 313) return bucket === 3 && count === 0 ? 100 : 0;
@@ -204,6 +209,9 @@ export function speechChance(id: number, count: number, bucket: number): number 
   if (id >= 323 && id <= 343) return Math.max(0, 100 - 20 * count);
   if (id >= 344 && id <= 416) return Math.trunc(100 / (count + 1));
   if (id >= 417 && id <= 432) return 100;
+  if (id >= 433 && id <= 444) return Math.trunc(100 / (count + 1));
+  if (id >= 445 && id <= 467) return bucket >= 2 && count === 0 ? 100 : 0;
+  if (id >= 468 && id <= 479) return bucket >= 2 ? Math.trunc(100 / (count + 1)) : 0;
   if (id >= 480 && id <= 498) return bucket === 3 ? 100 : 0;
   throw new RangeError(`no chance rule for speech event ${id}`);
 }
