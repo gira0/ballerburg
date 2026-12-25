@@ -1,5 +1,5 @@
 // The magic and research menus as panels of the match page (P8.3rd, P8.3qg). What they show is in magicMenu.ts and researchMenu.ts.
-import { HUMAN, isOver, type Game, type OrderResult } from '../play.js';
+import { isOver, type Game, type OrderResult } from '../play.js';
 import { magicView, pressMagic } from './magicMenu.js';
 import { SPELLS } from '../spells.js';
 import { MenuRows } from './menuRows.js';
@@ -101,7 +101,7 @@ export function mountMenus(
 
   function refresh(): void {
     const game = page.game();
-    const playing = game !== null && !isOver(game) && !game.match.sim.castles[HUMAN]!.lost ? game : undefined;
+    const playing = game !== null && !isOver(game) && !game.match.sim.castles[game.me]!.lost ? game : undefined;
     let view = playing && magicView(playing, target());
     if (playing && view) {
       const before = target();

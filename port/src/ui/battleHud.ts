@@ -5,8 +5,7 @@
 import type { Aim } from '../aim.js';
 import { castleGridToWorld } from '../castles.js';
 import { fullDurability } from '../damage.js';
-import { HUMAN, buy, castleOf, dismissWeapon, giveGold, lastShotAim, repairCell, setTax, sideName, status, weaponList, weaponsOf,
-  isOver,
+import { buy, castleOf, changeTax, dismissWeapon, giveGold, isOver, lastShotAim, repairCell, sideName, status, weaponList, weaponsOf,
   type Game, type OrderResult } from '../play.js';
 import { GRID_COLS, GRID_ROWS, footprint } from '../removal.js';
 import { flightText } from '../flightControls.js';
@@ -31,6 +30,7 @@ import { BAR_WIDTH, READY_COLOUR, RELOADING_COLOUR, RESEARCH_COLOUR, TEXT_POOR, 
   type Bar } from './hudGauges.js';
 import * as L from './hudLayout.js';
 import { clockBeeps, cutToWidth, supportOpen, supportRows } from './hudPages.js';
+import { addHudStyle } from './hudStyle.js';
 import { condition, cssColour, facedCastle, gridLines, gridToMap, hiddenCells, mapToGrid, mapTurn, otherSquares, ownSquares,
   targetMark, weaponCondition, weaponSpot, type Square, type TargetMark } from './hudMaps.js';
 import { counters, digits, ownMapCell, stepWeapon } from './hudModel.js';
@@ -78,7 +78,8 @@ export interface HudHost {
   log: MessageLog;
   /** What a person's castle is called. */
   person(side: number): string;
-  restart(): void;
+  /** Absent when nobody can start the match again alone (network). */
+  restart?(): void;
   usePanel(): void;
   /** Leaves the match for the menu. */
   leave(): void;
@@ -153,6 +154,7 @@ export class BattleHud {
   private readonly paint: (() => void)[] = [];
 
   constructor(parent: HTMLElement, private readonly art: HudArt, private readonly host: HudHost) {
+    addHudStyle();
     this.root = box(parent, 'gamehud');
     this.root.id = 'gameHud';
     this.build();
@@ -205,6 +207,15 @@ export class BattleHud {
     this.repairWindow.close();
     this.host.controls()?.stopPlacing();
     this.host.redraw();
+  }
+
+  /** The other player takes over (HotSeat): nothing stays open or chosen. */
+  handOver(): void {
+    this.hold.stop();
+    this.repairWindow.close();
+    this.screen = 'castle';
+    this.goalOpen = false;
+    this.sure = false;
   }
 
   /** Opens a page of the right edge, or closes it when it is open. */
@@ -283,8 +294,8 @@ export class BattleHud {
 
   private word(index: number): string { return this.art.word(index); }
 
-  /** The castle whose screen this is. */
-  private get me(): number { return HUMAN; }
+  /** The castle whose screen this is; in HotSeat it changes with the turn. */
+  private get me(): number { return this.host.game()!.me; }
 
   /** A button of the bottom bar, with the setter of its text. */
   private barButton(parent: HTMLElement, id: string, at: L.At, press: () => void): { el: HTMLButtonElement; label: (text: string) => void } {
@@ -721,7 +732,6 @@ export class BattleHud {
     middle.style.backgroundSize = `${sheetSize.width * L.INFO.middleWidth}px ${sheetSize.height}px`;
     middle.style.backgroundPosition = `${-x * L.INFO.middleWidth}px ${-y}px`;
     this.picture(bottom, L.INFO.right);
-    const { log } = this.host;
 
     const paper = this.canvas(bottom, 'messages', L.LOG.at, ...L.LOG.size);
     paper.setTransform(1, 0, 0, 1, -L.LOG.at[0], -L.LOG.at[1]);
@@ -744,14 +754,16 @@ export class BattleHud {
     toggle.style.backgroundImage = 'none';
     toggle.setAttribute('aria-label', 'Messages');
     this.paint.push(() => {
-      const { result, tick } = status(this.host.game()!);
-      const { latest, messages } = log;
+      const { result, tick, turn } = status(this.host.game()!);
+      const { latest, messages } = this.host.log;
       paper.canvas.hidden = !this.logOpen;
       toggle.setAttribute('aria-expanded', String(this.logOpen));
       lines.forEach((line, i) => line.set(this.logOpen ? messages.at(-1 - i)?.text ?? '' : ''));
       // The original shows the result on a screen of its own.
-      info.set(result || (latest && !this.logOpen ? latest.text : ''));
-      info.opacity = result || !latest ? 1 : fading(latest, tick);
+      const shown = latest && !this.logOpen ? fading(latest, tick) : 0;
+      // HotSeat (the port's own): between two messages the line tells whose turn it is and how long it lasts.
+      info.set(result || (shown > 0 ? latest!.text : turn ? `${turn.name}: ${turn.seconds} s` : ''));
+      info.opacity = result || shown === 0 ? 1 : shown;
     });
   }
 
@@ -887,7 +899,7 @@ export class BattleHud {
       { name: art.tip(L.TIPS.sound).name || 'Sound options', on: true, press: () => this.show('sound') },
       { name: art.tip(L.TIPS.leave).name || 'Leave', on: true, press: () => host.leave() },
       ...(host.giveUp ? [{ name: art.tip(L.TIPS.giveUp).name || 'Give up', on: true, press: leaving(() => host.giveUp!()) }] : []),
-      { name: 'Neu starten', on: true, press: leaving(() => host.restart()) },
+      ...(host.restart ? [{ name: 'Neu starten', on: true, press: leaving(() => host.restart!()) }] : []),
       { name: 'Einfache Ansicht', on: true, press: leaving(() => host.usePanel()) },
     ];
   }
@@ -1062,8 +1074,8 @@ export class BattleHud {
 
   private tax(by: number): void {
     const game = this.host.game()!;
-    const tax = Math.min(80, Math.max(0, castleOf(game, this.me).tax + by));
-    this.host.answer(setTax(game, tax), `Tax ${tax}%.`);
+    const { result, tax } = changeTax(game, by);
+    this.host.answer(result, `Tax ${tax}%.`);
   }
 
   /** A zeppelin needs no place, it hovers over the palace. */

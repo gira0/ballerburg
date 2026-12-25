@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { Relay, type RelayOptions, type RoomRecord, type RoomStore } from '../server/room.js';
 import { NetClient, type LockstepSim, type SimFactory } from '../src/net/client.js';
+import type { LobbyChoice } from '../src/net/protocol.js';
 import { TestSim } from '../src/net/testSim.js';
 
 export const TICK_MS = 65;
@@ -79,7 +80,7 @@ export class World<S extends LockstepSim = TestSim> {
     };
   }
 
-  add(seats: number, makeSim: SimFactory<S> = this.factory, level?: string, data?: string, setup?: string): Player<S> {
+  add(seats: number, makeSim: SimFactory<S> = this.factory, level?: string, data?: string, setup?: string, lobby?: Partial<LobbyChoice>): Player<S> {
     let send = (_: string): void => {};
     const newClient = (): NetClient<S> => new NetClient<S>({ send: (text) => send(text) }, makeSim);
     const connect = (): void => {
@@ -122,7 +123,7 @@ export class World<S extends LockstepSim = TestSim> {
     };
     connect();
     this.players.push(player);
-    player.client.join('room', seats, level, data, setup);
+    player.client.join('room', seats, level, data, setup, lobby);
     return player;
   }
 
