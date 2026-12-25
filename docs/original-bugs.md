@@ -51,6 +51,16 @@ The original is documented as it is. These bugs are marked, not fixed.
 | The computer's large tower has its unlock test reversed. | it builds it only when the level does not allow it. | seen | 0x41c6a0 |
 | A queued square is read as a building that does not exist. | a wall piece may connect wrongly. | seen | 0x41eef0 |
 | With no weapons, a computer loop counts down forever. | the game would hang. | seen | 0x41fde0 |
+| In tutorial 1, a missing building makes a step run on. | the tutorial may skip a step. | seen | 0x421380 |
+| Turning a fire position by one quarter loses one coordinate. | fires are matched to the wrong place in some castles. | seen | 0x421d00 |
+| The same turning error in a second function. | in some castles the wrong place is used. | seen | 0x421ec0 |
+| The same turning error when looking for burning buildings. | the wrong buildings are looked at in some castles. | seen | 0x4220b0 |
+| A target list compares building numbers without the player. | one player's entry can remove or block another's. | seen | 0x4222c0 |
+| A list position is moved without checking whose list it is. | a walk over another player's buildings can jump. | seen | 0x422560 |
+| The same position can be set to a building about to be removed. | a walk can continue in the unused list. | seen | 0x422560 |
+| Some record values are saved with too few digits. | a value above 65,535 would be saved wrong. | seen | 0x4290b0 |
+| The debug screen prints the account line four times. | only the debug display is affected. | seen | 0x43e8c0 |
+| Particles of some shot kinds get a random transparency. | they could look wrong; not known whether such shots occur. | seen | 0x43f220 |
 
 ## Details
 
