@@ -225,6 +225,9 @@ function research(sim: Sim, owner: number, id: number): Refusal | undefined {
 function tearDown(sim: Sim, owner: number, piece: { type: number; demolished?: boolean; construction?: Construction } | undefined, index: number): Refusal | undefined {
   if (piece === undefined) return 'missing';
   if (piece.demolished) return 'busy';
+  // 0x4070c0 refuses an unfinished building while the byte that counts to its next durability point (cell byte +5)
+  // is not 0 (0x407121..0x407142). The menu's handler 0x45d5e0 ignores the refusal and shows nothing.
+  if (piece.construction !== undefined && piece.construction.countdown !== 0) return 'busy';
   piece.demolished = true;
   // The mark is the byte that counts to the next durability point of an unfinished building (0x407143, cell byte +5).
   if (piece.construction) piece.construction.countdown = 1;
