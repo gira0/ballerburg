@@ -14,6 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # betterleaks scans the full git history
       - name: Tracker is valid
         run: python3 tracker/tasks.py check && python3 tracker/build.py
       - name: Function explanations follow the format (facts are checked locally, they need the game)
@@ -22,10 +24,11 @@ jobs:
         run: |
           bad="$(git ls-files | grep -iE '^(ballerburg|extracted|extracted_out|tools|site|port/(node_modules|dist))/|\.(iso|cpr)$' || true)"
           [ -z "$bad" ] || { echo "forbidden paths:"; echo "$bad"; exit 1; }
-      - name: No tokens or private keys
+      - name: No tokens, private keys or other secrets (token grep + betterleaks)
         run: |
-          hits="$(git grep -IlE '(gh[p]_|github_pa[t]_|gh[o]_|sk-an[t]-|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KE[Y])' -- . ':!scripts/check-pr.sh' || true)"
-          [ -z "$hits" ] || { echo "possible secrets in:"; echo "$hits"; exit 1; }
+          python3 -m venv "$RUNNER_TEMP/betterleaks"
+          "$RUNNER_TEMP/betterleaks/bin/pip" install -q betterleaks-cli==2.0.3
+          PATH="$RUNNER_TEMP/betterleaks/bin:$PATH" scripts/secret-scan.sh
       - uses: actions/setup-node@v4
         with:
           node-version: 22
