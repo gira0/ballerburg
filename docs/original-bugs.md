@@ -7,4 +7,11 @@ The original is documented as it is. These bugs are marked, not fixed.
 - **proven**: the original code was run (emulator or game) and showed it.
 - **seen**: it follows from the machine code as read; it has not been run.
 
-None recorded yet.
+| Address | Function | Status | Bug | Explanation |
+|---|---|---|---|---|
+| 0x401070 | `CprFile__destructor` | seen | The destructor does not close a file opened inside a container, so its handle leaks unless the caller ran 0x4011f0 first. No effect in the game, which never runs this class. | [P1.18b](../notes/P1.18b-explain-400000-41ffff.md) |
+| 0x4010f0 | `CprFile__Exists` | seen | Asking whether some file exists resets the position of this reader, so IsAtEnd (0x4012b0) and ReadLine (0x4012d0) work from a wrong position if a file was open. No caller in the game. | [P1.18b](../notes/P1.18b-explain-400000-41ffff.md) |
+| 0x4012d0 | `CprFile__ReadLine` | seen | If no CR, LF or NUL is among the bytes read (a last line without a line break, or a line longer than the buffer), the buffer is returned without a terminating NUL. No caller in the game. | [P1.18b](../notes/P1.18b-explain-400000-41ffff.md) |
+| 0x4013f0 | `scatter_ground_objects` | seen | A draw that belongs to the cell in row 0 of a column is not found there: the row search looks in the column before, runs past its end and places the object in row 63, a row the scan does not cover. | [P1.18b](../notes/P1.18b-explain-400000-41ffff.md) |
+| 0x4013f0 | `scatter_ground_objects` | seen | When r is at most sums[0][0] the column becomes -1 and the row search reads the int before the table, which is heap bookkeeping. With the large value found there the row is 0, so the object is placed outside the grid, at x = -33 and y = -33 cells ([P8.3ha](P8.3ha-terrain-heap-word.md) for the value in the running game). | [P1.18b](../notes/P1.18b-explain-400000-41ffff.md) |
+| 0x4013f0 | `scatter_ground_objects` | seen | The two axes use different origins: a column c maps to x = (c - 32) * 0x400 and a row j to y = (j - 33) * 0x400, so objects sit one cell off in y against x. The intent is not established. | [P1.18b](../notes/P1.18b-explain-400000-41ffff.md) |
