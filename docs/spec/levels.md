@@ -67,7 +67,7 @@
 | +0xac..+0xaf | 4 | per side: castle layout number, 0xff = side absent | 0x40b6c2, 0x40b749, 0x40b8aa (+25) | `plateau`, `present` |
 | +0xb0..+0xb3 | 4 | per side | 0x414f1d, 0x414f50, 0x42a101 (+2) | `incomeFactor` |
 | +0xb4..+0xc3 | 16 | u32 mask per side | 0x418f3c, 0x419000, 0x42a4f5 (+19) | `researchAllowed` |
-| +0xc4..+0xc5 | 2 | word: bits 14-15 = 1, the rest a side that loses people with whoever destroys its buildings (only Lv2_7_1) | 0x418b41, 0x418b63 | `sharedLoss` (P2.13); `removal.ts` has the rule, `applyStartCounters` sets it in the match (P2.13a; emulated start equal in `level_start_vectors.py`) |
+| +0xc4..+0xc5 | 2 | word: bits 14-15 = 1, the rest a side that loses people with whoever destroys its buildings (only Lv2_7_1) | 0x418b41, 0x418b63 | `sharedLoss` (P2.13); `removal.ts` has the rule, `applyStartCounters` sets it in the match (P2.13a; emulated start equal in `level_start_vectors.py`); it is the mission rule of 2.7, see [P2.13b](../../notes/P2.13b-shared-loss-why.md) |
 | +0xc6 | 1 | scratch: written 60 at 0x411f7f before it is read, so the file byte has no effect | 0x411fc4 | not parsed |
 | +0xc7 | 1 | 2 bits per side | 0x417668, 0x42a188, 0x42a243 (+2) | `team` |
 | +0xc8..+0xcb | 4 | per side: crest and colour | 0x4378f9, 0x45171a, 0x451776 (+22) | `crest` |
