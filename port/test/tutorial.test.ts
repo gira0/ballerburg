@@ -6,10 +6,14 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parseChoice, choiceQuery } from '../src/campaign/setup.js';
 import {
-  LAST_STEP, PHRASES, PHRASE_OFFSETS, TutorialRun, WON_STEP, cardPicture, hintFile, nextStep, readHintDelays, tutorialText,
+  LAST_STEP, PHRASES, PHRASE_OFFSETS, TutorialRun, WON_STEP, cameraWay, cardPicture, hintFile, nextStep, readHintDelays,
+  sceneOf as realScene, tutorialText,
   type Deeds, type Scene, type TutorialView,
 } from '../src/campaign/tutorial.js';
 import { entryFiles } from '../src/campaign/userRecords.js';
+import type { Game } from '../src/play.js';
+import { COUNTER_GROUP, footprint } from '../src/removal.js';
+import { squareAt } from '../src/sim/state.js';
 
 /** What is there, by `side:type`. */
 interface World { buildings: Record<string, number>; weapons: Record<string, number>; research: number; spells: number; castle: number; mill: number }
@@ -18,7 +22,7 @@ interface State { world: World; view: TutorialView; deeds: Deeds }
 /** Nothing done yet. Every palace stands, as well as the enemy's windmill and catapult of the first tutorial. */
 const fresh = (): State => ({
   world: { buildings: { '1:29': 1, '2:29': 1, '3:29': 1, '2:25': 1, '0:18': 5, '0:0': 4 }, weapons: { '2:34': 1 }, research: 0, spells: 1, castle: 10, mill: 200 },
-  view: { look: 180, aim: 90, screen: 'castle', hitView: false, buying: undefined },
+  view: { camera: 180, aim: 180, screen: 'castle', hitView: false, buying: undefined },
   deeds: { helpRead: false, buildingClicked: false, mapClicked: false, castleByMap: false, weaponChosen: false, fired: 0, cast: 0 },
 });
 const sceneOf = ({ world: w }: State): Scene => ({
@@ -36,10 +40,10 @@ type Change = (s: State) => void;
 const CASES: readonly (readonly { not: readonly Change[]; done: Change }[])[] = [
   [
     { not: [], done: (s) => { s.deeds.helpRead = true; } },
-    { not: [(s) => { s.view.look = 16; }, (s) => { s.view.look = 4; }], done: (s) => { s.view.look = 15.9; } },
+    { not: [(s) => { s.view.camera = 16; }, (s) => { s.view.camera = 4; }], done: (s) => { s.view.camera = 15; } },
     { not: [(s) => { s.deeds.buildingClicked = true; }], done: (s) => { s.deeds.mapClicked = true; } },
     { not: [(s) => { s.view.hitView = true; }], done: (s) => { s.view.screen = 'weapon'; } },
-    { not: [(s) => { s.view.aim = 202; }, (s) => { s.view.aim = undefined; }], done: (s) => { s.view.aim = 199; } },
+    { not: [(s) => { s.view.aim = 324; }, (s) => { s.view.aim = undefined; }], done: (s) => { s.view.aim = 320; } },
     { not: [(s) => { s.view.hitView = true; }, (s) => { s.deeds.fired = 0x24; }], done: (s) => { s.deeds.fired = 0x2e; } },
     { not: [(s) => { s.world.weapons = {}; }], done: (s) => { s.world.buildings['2:25'] = 0; } },
     { not: [], done: (s) => { s.deeds.weaponChosen = true; } },
@@ -112,7 +116,7 @@ test('tutorial 1: a step clears what the next one waits for', () => {
   Object.assign(s.deeds, { helpRead: true, buildingClicked: true, mapClicked: true, weaponChosen: true, castleByMap: true });
   assert.equal(step(1, 0, s), 1);
   assert.equal(s.deeds.helpRead, false);
-  s.view.look = s.world.castle;
+  s.view.camera = s.world.castle;
   assert.equal(step(1, 1, s), 2);
   assert.deepEqual([s.deeds.buildingClicked, s.deeds.mapClicked], [false, false]);
   s.world.buildings['2:25'] = 0;
@@ -129,11 +133,12 @@ test('tutorial 1: without a windmill the aiming is left out', () => {
   assert.equal(step(1, 4, s), 7);
 });
 
-test('ways on both sides of north are close to each other', () => {
+test('the camera does not go round the circle, as in the game', () => {
   const s = fresh();
   s.world.castle = 358;
-  s.view.look = 2;
-  assert.equal(step(1, 1, s), 2);
+  s.view.camera = 2;
+  assert.equal(step(1, 1, s), 1);
+  assert.deepEqual([cameraWay(0), cameraWay(179.9), cameraWay(180), cameraWay(-90)], [180, 359, 0, 90]);
 });
 
 test('hints: one when a step begins, three more, and the card with the last', () => {
@@ -146,19 +151,99 @@ test('hints: one when a step begins, three more, and the card with the last', ()
     if (h.clip !== undefined || h.card) heard.push([tick, h.clip, h.card === true]);
   }
   assert.deepEqual(heard, [
-    [33, 'speech/b01a.mp3', false],
+    [32, 'speech/b01a.mp3', false],
     [11 * 16, 'speech/b01b.mp3', false], [21 * 16, 'speech/b01c.mp3', false], [31 * 16, 'speech/b01d.mp3', true],
     [50 * 16, 'speech/b02a.mp3', false],
     [62 * 16, 'speech/b02b.mp3', false], [72 * 16, 'speech/b02c.mp3', false], [82 * 16, 'speech/b02d.mp3', true],
   ]);
 });
 
-test('a won battle opens its card once and says nothing', () => {
+test('a won battle asks for its card with every check and says nothing', () => {
   const s = fresh();
   const run = new TutorialRun(1, () => 0);
   s.world.buildings['2:29'] = 0;
-  const heard = Array.from({ length: 200 }, (_, i) => run.tick(i, sceneOf(s), s.view)).filter((h) => h.card || h.clip);
-  assert.deepEqual(heard, [{ card: true }]);
+  const heard = Array.from({ length: 48 }, (_, i) => run.tick(i, sceneOf(s), s.view));
+  assert.deepEqual(heard.flatMap((h, i) => (h.card ? [i] : [])), [0, 16, 32]);
+  assert.deepEqual(heard.flatMap((h) => h.clip ?? []), ['speech/a01a.mp3']); // the main loop's first hint all the same
+});
+
+// ---- the emulated original (tools_src/tutorial_vectors.py) ----
+
+interface Side { start: [number, number, number]; finished: Record<string, number>; cells: [number, number, number][]; weapons: [number, number, number][] }
+interface Vector {
+  tutorial: number; step: number; sides: Record<string, Side>; deeds: Record<keyof Deeds | 'hitView', number>;
+  research: number; spells: number; camera: number; want: number; slot: number; view: number; buy: number;
+}
+type Said = readonly ['card'] | readonly ['clip', number];
+const golden = JSON.parse(readFileSync(new URL('../../../tools_src/golden/tutorial.json', import.meta.url), 'utf8')) as {
+  steps: [Vector, { step: number; deeds: Record<string, number>; said: Said[] }][];
+  hints: { state: Vector; delays: number[]; changes: [number, 'deeds' | 'top' | 'finished', ...(string | number)[]][]; ticks: number; heard: [number, 'card' | 'clip', number?][] }[];
+};
+/** The byte 0x2378fcc for the types that the game notes. */
+const SHOT_CODES = [0, 0x2e, 0x34, 0x24, 0x26, 0x22];
+
+/** The match of a vector, as much of it as `sceneOf` reads. */
+function gameOf(v: Vector): Game {
+  const castles = Object.entries(v.sides).map(([side, c]) => {
+    const start = { col: c.start[0], row: c.start[1], type: c.start[2] };
+    const finished: number[] = [];
+    for (const [type, n] of Object.entries(c.finished)) finished[COUNTER_GROUP[Number(type)]!] = n;
+    return {
+      side: Number(side), start, research: Number(side) === 0 ? v.research : 0,
+      finished: Array.from({ length: 18 }, (_, i) => finished[i] ?? 0),
+      cells: c.cells.map(([type, b, col]) => ({ type, ...squareAt(start, footprint(type), b, col) })),
+      weapons: c.weapons.map(([type, b, col]) => ({ type, b, c: col })),
+    };
+  });
+  return { match: { sim: { castles, magic: { players: castles.map(() => ({ magician: { known: v.spells } })) } } } } as unknown as Game;
+}
+const viewOf = (v: Vector): TutorialView => ({
+  camera: v.camera, aim: v.want, screen: v.view === 4 ? 'weapon' : v.view === 2 ? 'castle' : 'other',
+  hitView: v.deeds.hitView !== 0, buying: v.buy === 0x0c ? 'buildings' : v.buy === 0x0b ? 'weapons' : undefined,
+});
+const deedsOf = (d: Vector['deeds']): Deeds => ({
+  helpRead: d.helpRead !== 0, buildingClicked: d.buildingClicked !== 0, mapClicked: d.mapClicked !== 0,
+  castleByMap: d.castleByMap !== 0, weaponChosen: d.weaponChosen !== 0, fired: SHOT_CODES[d.fired]!, cast: d.cast,
+});
+
+test('single checks: the port takes the original\'s step from the same state', () => {
+  assert.ok(golden.steps.length > 900);
+  for (const [n, [v, want]] of golden.steps.entries()) {
+    const deeds = deedsOf(v.deeds);
+    const got = nextStep(v.tutorial, v.step, realScene(gameOf(v), v.slot), viewOf(v), deeds);
+    assert.equal(got, want.step, `check ${n}: tutorial ${v.tutorial}, step ${v.step}`);
+    // The original also clears flags that nothing of this step waits for; only those it waits for matter.
+    assert.deepEqual(deeds, deedsOf(want.deeds as Vector['deeds']), `check ${n}: deeds`);
+  }
+});
+
+test('whole runs: the port says the original\'s clips and cards at the same ticks', () => {
+  for (const [n, run] of golden.hints.entries()) {
+    const v = structuredClone(run.state);
+    const mine = new TutorialRun(v.tutorial, (t, at, repeat) => run.delays[(t - 1) * 44 + at * 4 + repeat]!);
+    mine.step = v.step;
+    Object.assign(mine.deeds, deedsOf(v.deeds));
+    const heard: [number, string][] = [];
+    for (let tick = 0; tick < run.ticks; tick++) {
+      for (const [at, kind, a, b, c] of run.changes) {
+        if (at !== tick) continue;
+        if (kind === 'deeds') {
+          if (a === 'fired') mine.deeds.fired = SHOT_CODES[b as number]!;
+          else if (a === 'cast') mine.deeds.cast = b as number;
+          else Object.assign(mine.deeds, { [a as string]: b !== 0 });
+        } else if (kind === 'top') v.buy = b as number;
+        else v.sides[a as string]!.finished[b as string] = c as number;
+      }
+      const h = mine.tick(tick, realScene(gameOf(v), v.slot), viewOf(v));
+      if (h.card) heard.push([tick, 'card']);
+      if (h.clip !== undefined) heard.push([tick, h.clip]);
+    }
+    const t = v.tutorial;
+    const want = run.heard.map(([tick, kind, clip]) =>
+      [tick, kind === 'card' ? 'card' : hintFile(t, (clip! % 44) >> 2, clip! % 4)] as [number, string]);
+    // A step's clip and the first hint can fall on one tick; the port says the later one only.
+    assert.deepEqual(heard, want.filter((h, i) => h[1] === 'card' || !want.slice(i + 1).some((o) => o[0] === h[0] && o[1] !== 'card')), `run ${n}`);
+  }
 });
 
 test('the run notes the shots and spells of the player only', () => {
