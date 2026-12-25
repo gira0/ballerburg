@@ -29,7 +29,7 @@ import { applyImpact, strikeBuildings, struckAir, struckCell, type ImpactResult 
 import { magicSeconds, newMagic, runSpellRecord, shieldHit, type SpellRecord } from './magic.js';
 import { KEY_PROTECTED, price, repairPace, settle } from './orders.js';
 import { STATE, pump } from './queue.js';
-import { endResearch, stopResearch, tickResearch, upgradePieces } from './research.js';
+import { endResearch, stopResearch, tickResearch, upgradePieces, upgradeStart } from './research.js';
 import { checkRound, palaceFell, superweaponFinished } from './round.js';
 import {
   CELL_REPAIRING, LAST_BLOCK, TYPE_FARM, TYPE_PALACE, TYPE_POWDER_MILL, TYPE_SUPERWEAPON, TYPE_TREASURY, WEAPON_STATE, addCell, addWeapon,
@@ -61,7 +61,10 @@ export function createSim(setups: readonly CastleSetup[], inputs: SimInputs, see
   const match: Sim = Object.assign(sim, { magic: newMagic(sim, setups) });
   applyLevel(match);
   match.day = firstDay(match);
-  for (const castle of match.castles) castle.autoRepair = startAutoRepair(inputs.rules.action);
+  for (const [owner, castle] of match.castles.entries()) {
+    castle.autoRepair = startAutoRepair(inputs.rules.action, isComputer(castle));
+    upgradeStart(match, owner);
+  }
   return match;
 }
 
@@ -113,6 +116,7 @@ function startOrder(sim: Sim, a: OrderRecord): void {
     case STATE.steer:
     case STATE.load: {
       const flight = castle.weapons[a.index]?.flight;
+      if (a.state === STATE.steer) sim.attacker = a.owner; // 0x40a23d
       if (flight && a.state === STATE.load) bombOnBoard(flight);
       else if (flight) steer(flight, a.b, a.c !== 0);
       break;
@@ -236,6 +240,7 @@ function startBall(sim: Sim, a: BallRecord): void {
     // The game runs this for the balls a rocket sheds as well.
     w.state = WEAPON_STATE.reloading;
     w.countdown = reloadTicks(sim, castle, w.type);
+    w.lastShot = { heading: w.heading, elevation: w.elevation, power: w.power };
     const target = targetPoint(sim, w);
     if (target !== undefined) {
       rememberShot(w.track, { power: w.power, step: w.heading }, target, windSeen(sim));
@@ -248,9 +253,9 @@ function startBall(sim: Sim, a: BallRecord): void {
 }
 
 /** Damage of a hit. What falls with it explodes on the next tick. */
-function strike(sim: Sim, flag: number, at: Vec3, { owner, ball }: BallRecord): ImpactResult {
+function strike(sim: Sim, flag: number, at: Vec3, { ball }: BallRecord): ImpactResult {
   const removals: RemovalEvent[] = [];
-  const impact = applyImpact(sim, flag, at, hitType(ball), removals, owner);
+  const impact = applyImpact(sim, flag, at, hitType(ball), removals);
   reportRemoval(sim, removals);
   return impact;
 }
@@ -285,9 +290,8 @@ function startImpact(sim: Sim, a: ImpactRecord): void {
     if (burns(sim, a.flag)) startFire(sim, a.at[0], a.at[2], kind);
     return;
   }
-  if (a.attacker !== undefined) sim.attacker = a.attacker;
   const removals: RemovalEvent[] = [];
-  const { blast } = applyImpact(sim, a.flag, a.at, a.type, removals, a.attacker);
+  const { blast } = applyImpact(sim, a.flag, a.at, a.type, removals);
   sim.events.push({ kind: 'explosion', type: a.type, at: a.at, blast, by: sim.attacker });
   reportRemoval(sim, removals);
 }

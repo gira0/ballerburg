@@ -5,7 +5,7 @@
 
 import {
   COUNTER_GROUP, GRID_COLS, GRID_EMPTY, GRID_ROWS, RUIN_BASE,
-  clearRuin, removeCell, removeWeapon, statuePick, takeIndex,
+  clearRuin, removeCell, removeWeapon, statuePick,
   type Castle, type CastleWorld, type RemovalEvent,
 } from './removal.js';
 import { SPELL_CHARGE_NONE } from './cpuPlannerTables.js';
@@ -93,6 +93,8 @@ const ICE_HITS = 12;
 export const ICE_SHOT_TYPE = 0x15;
 const RAIN_TICK = 0x40;
 const CRATER_ATTEMPTS = 18;
+/** Grid value of a tile with a waiting order. */
+const TILE_RESERVED = 0xfe;
 
 /** Where a player's castle stands (record 0x237f478..0x237f486). */
 export interface CastleOrigin {
@@ -195,7 +197,8 @@ export type SpellEvent =
   | { kind: 'extinguish' }
   /** An impact of shot type 0x15 one tick after `clock` (the area hit of P8.3l). */
   | { kind: 'impact'; owner: number; victim: number; shotType: number; x: number; y: number; z: number }
-  | { kind: 'crater'; owner: number; cell: number; b: number; c: number };
+  /** A crater is ordered at a tile, which is reserved from now on. `turn` is the caster's number. */
+  | { kind: 'crater'; owner: number; b: number; c: number; turn: number };
 
 export function newMagician(): Magician {
   return { spell: 0, rest: READY, research: 0, known: 1 << (SPELL.RAIN - 0x6e) };
@@ -307,7 +310,7 @@ export interface ResearchRules {
  * The spells that the next research can bring, as bits (id - 0x6e); 0 when there is nothing left to learn. The
  * player does not choose: the game draws one of these (0x481f35..0x4820ea for a person, 0x415ea2 for the computer).
  */
-export function researchPool(p: SpellPlayer, rules: ResearchRules): number {
+export function researchPool(p: Pick<SpellPlayer, 'magician' | 'queen' | 'cpu'>, rules: ResearchRules): number {
   const { known } = p.magician;
   if ((known & 0xf000) !== 0) return 0; // the queen's spell is always the last one
   let count = 0;
@@ -412,29 +415,20 @@ function openSprings(w: SpellWorld, spell: ActiveSpell, events: SpellEvent[]): v
         c = (c + spell.bytes[2 * k + 1]!) % GRID_COLS;
         k = (k + 1) % 12;
         if (castle.cellGrid[b * GRID_COLS + c] !== GRID_EMPTY) continue;
-        const cell = placeCrater(castle, spell.caster, b, c);
-        if (cell !== undefined) events.push({ kind: 'crater', owner: victim, cell, b, c });
+        reserveTile(castle, b, c);
+        events.push({ kind: 'crater', owner: victim, b, c, turn: spell.caster });
         placed = true;
       }
     }
   }
 }
 
-/**
- * A lava crater (type 16) with the caster's number in bits 12..13 of its flags. The game queues it as a building
- * order without build time (FUN_00406730); here it is finished at once, at the head of the cell list.
- */
-function placeCrater(castle: Castle, caster: number, b: number, c: number): number | undefined {
-  const index = takeIndex(castle.cells, castle.freedCells, 200);
-  if (index === undefined) return undefined;
+/** The tile of an ordered crater (0x406730): a ruin gives way at once, and nothing else can be built there. */
+function reserveTile(castle: Castle, b: number, c: number): void {
   const t = b * GRID_COLS + c;
   const ruin = castle.weaponGrid[t]!;
-  if (ruin >= RUIN_BASE && ruin < 0xfe) clearRuin(castle, ruin - RUIN_BASE);
-  castle.cells[index] = { type: TYPE_CRATER, b, c, flags: caster << 12, durability: fullDurability(TYPE_CRATER) };
-  castle.cellOrder.unshift(index);
-  castle.cellGrid[t] = index;
-  castle.finished[COUNTER_GROUP[TYPE_CRATER]!]! += 1;
-  return index;
+  if (ruin >= RUIN_BASE && ruin < TILE_RESERVED) clearRuin(castle, ruin - RUIN_BASE);
+  castle.cellGrid[t] = TILE_RESERVED;
 }
 
 /** Tick handler (0x40bb10), run for every clock value after `start` up to and including `end`. */
@@ -695,7 +689,9 @@ export function shieldStop(
  * Magischer Sand (0x403913 and 0x4043ea): gold that a caster's side of the desert queen gets for damage done to
  * a castle under the sand. `shooter` earns, `victim` owns the hit cell.
  */
-export function sandGold(shooter: SpellPlayer, victim: SpellPlayer, cost: number, type: number, damage: number): number {
+export function sandGold(
+  shooter: Pick<SpellPlayer, 'queen'>, victim: Pick<SpellPlayer, 'sand'>, cost: number, type: number, damage: number,
+): number {
   if (victim.sand === 0 || shooter.queen !== Queen.DESERT) return 0;
   return Math.trunc(Math.trunc((cost * damage) / fullDurability(type)) / 4);
 }

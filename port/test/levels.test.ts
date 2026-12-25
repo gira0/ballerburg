@@ -61,7 +61,7 @@ function check(plan: LevelPlan): Game {
     assert.equal(count(c, TYPE_PALACE), 1, `castle ${i} has a palace`);
     assert.equal(c.tax, START_TAX);
     assert.equal(c.wealth.gold + c.wealth.unassigned, plan.rules.action ? 0 : rec.startGold[c.side]);
-    assert.equal(c.wealth.people, Math.min(rec.startPeople[c.side]!, 10 * count(c, TYPE_FARM)));
+    assert.equal(c.wealth.people, rec.startPeople[c.side]! + rec.farmPeople * count(c, TYPE_FARM));
   });
   castles.forEach(({ side }, i) => {
     assert.equal(g.match.sim.magic.allowed[i], rec.spellsAllowed[side]! | 4);

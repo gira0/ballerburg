@@ -26,6 +26,8 @@ What exists:
   (`notes/P8.5ef-real-castle-layouts.md`). Without the file the match uses placeholder castles.
 - `src/sounds.ts`, `src/soundPlayer.ts`: effects and music of the match, from your own cpr folder, `Ballerburg.exe` and the disc's
   `Sound` folder (`notes/P8.4b-match-sounds.md`). `node scripts/sound-check.cjs` checks them headless.
+- `src/talkingHead.ts`, `src/ui/headView.ts`: the advisor's film in the compass while a line runs (`notes/P8.4j-talking-heads.md`);
+  `node scripts/talking-head-check.cjs` checks it headless.
 - `src/speech.ts`, `src/speechMatch.ts`, `src/speechPlayer.ts`: the cannonball carriers' comments on hits and losses, their hints,
   comparisons and idle chatter, from the same folder and EXE (`notes/P8.4c-match-speech.md`, `notes/P8.4d-match-speech-periodic.md`).
   `src/speechCampaign.ts` has the lines of the missions, the Genie and the Magier, `src/researchSpending.ts` what the comparisons of

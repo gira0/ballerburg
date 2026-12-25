@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { judge, type GoalState } from '../src/campaign/goals.js';
 import { parseLevelRecord } from '../src/campaign/levelRecord.js';
-import { allowance, msvcRand, plateauWords, thinPlateau, type Mode } from '../src/campaign/freePlay.js';
+import { DROPPED, allowance, msvcRand, plateauWords, thinPlateau, type Mode } from '../src/campaign/freePlay.js';
 import { MISSIONS, stageCount } from '../src/campaign/missions.js';
 import { entryFiles, freeRecordFile, missionFiles } from '../src/campaign/userRecords.js';
 
@@ -122,7 +122,7 @@ test('free-play start counts from the user\'s plateau lists', { skip }, () => {
       const words = plateauWords(bytes(files.get(`Data\\Plateaus\\plateau.${200 + 10 * mode + i}`)!));
       for (const enemies of [1, 2, 3]) {
         const weapons = (isCpu: boolean) => thinPlateau(words, mode, allowance(mode, enemies, isCpu), msvcRand(i + 1))
-          .filter((s) => s.id >= 0x22).length;
+          .filter((w) => (w >>> 16 & 0x3f) >= 0x22 && w !== DROPPED).length;
         assert.equal(weapons(false), human[mode]![enemies - 1]);
         assert.equal(weapons(true), cpu[mode]![enemies - 1]);
       }

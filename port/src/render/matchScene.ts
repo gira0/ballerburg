@@ -170,7 +170,7 @@ export class CastlePainter {
       return [{
         type: w.type, x: w.b, y: w.c, turn: 0,
         aim: ((1024 * castle.start.type - barrel(castle, w).heading) * 360) / 4096, elevation: w.elevation,
-        ...(since !== undefined && { sinceShot: since }),
+        ...(since !== undefined && { sinceShot: since }), ...(w.state === WEAPON_STATE.building && { unbuilt: 1 }),
       }];
     });
     return [...buildings, ...ruins, ...weapons];
@@ -318,7 +318,7 @@ export class Marks {
     for (let i = 0; i < DISC_CORNERS; i++) this.corners.push(...at, ...colour, ...corner(i), ...colour, ...corner(i + 1), ...colour);
   }
 
-  /** A line that faces the viewer. With `fade` its first end is clear. */
+  /** A line that faces the viewer, thinner right in front of the eye. With `fade` its first end is clear. */
   line(points: readonly Vec3[], width: number, colour: Colour, fade = false): void {
     const [r, g, b, a] = colour;
     for (let i = 1; i < points.length; i++) {
@@ -327,7 +327,7 @@ export class Marks {
       const side = [d[1] * e[2] - d[2] * e[1], d[2] * e[0] - d[0] * e[2], d[0] * e[1] - d[1] * e[0]];
       const n = Math.hypot(...side);
       if (n === 0) continue;
-      const w = Math.max(width, 0.002 * this.away(p)) / n;
+      const far = this.away(p), w = Math.max(Math.min(width, 0.005 * far), 0.002 * far) / n;
       const at = (v: Vec3, s: number): number[] => v.map((x, k) => x + s * w * side[k]!);
       const from = [r, g, b, fade ? (a * (i - 1)) / points.length : a], to = [r, g, b, fade ? (a * i) / points.length : a];
       this.corners.push(...at(p, 1), ...from, ...at(p, -1), ...from, ...at(q, 1), ...to, ...at(q, 1), ...to, ...at(p, -1), ...from, ...at(q, -1), ...to);
