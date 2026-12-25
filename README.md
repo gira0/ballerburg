@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**Decompilation (P0 to P7): 381 / 398 tasks done (95%)** `█████████████████████████████░`
+**Decompilation (P0 to P7): 382 / 398 tasks done (95%)** `█████████████████████████████░`
 
 **Game functions properly explained: 1008 of 1034 (97.5%), 4 of them checked by running them** `█████████████████████████████░`
 
@@ -17,7 +17,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 | P1 Static inventory | `██████████████████░░` | 89/99 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `████████████████████` | 65/66 |
 | P3 Program structure | `████████████████████` | 29/29 |
-| P4 Game logic | `████████████████████` | 134/136 |
+| P4 Game logic | `████████████████████` | 135/136 |
 | P5 UI & content | `████████████████████` | 27/27 |
 | P6 Networking & side programs | `█████████████████░░░` | 19/22 |
 | P7 Dynamic verification | `███████████████████░` | 13/14 |
@@ -343,7 +343,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 - ✅ `P4.14b` Trace Mauerausbau existing-wall handling and WEAPON_REMOVED start value at runtime
 - ✅ `P4.14c` Runtime: WEAPON_REMOVED (0x237f495) after a placement and a removal in a real match
 - ✅ `P4.15` Weapon types 0x30 and 0x33 (outside the P7.2 model) and per-weapon special behaviour (split, anti-zeppelin Ballista, Superwaffe)
-- 🟥 `P4.15a` Runtime: impact effects, Zeppelin damage write, weapon ids 39-42/53 [local]
+- ✅ `P4.15a` Runtime: impact effects, Zeppelin damage write, weapon ids 39-42/53 [local]
 - ✅ `P4.16` Units and workers: the top-bar 30 (30) counter and what it counts
 - ✅ `P4.16a` Top-bar population counter: name DAT_02378c8a weights and the 30 (30) row label
 - ✅ `P4.16b` Find the run-time fill of the population weight table DAT_02378c8a
