@@ -100,7 +100,7 @@ function castleState(g: Game, c: SimCastle): Record<string, unknown> {
   };
 }
 
-async function stateOf(s: Start): Promise<{ records: unknown[]; castles: Record<string, unknown>[]; wind: number[]; waiting: unknown[] }> {
+async function stateOf(s: Start): Promise<{ records: unknown[]; castles: Record<string, unknown>[]; wind: number[]; waiting: unknown[]; match: unknown }> {
   const plan = await planLevel(choiceOf(s), source!, s.seed);
   const g = newLevelGame(terrainOf(plan.map), { ...shots! }, s.seed, plan);
   const { sim } = g.match;
@@ -111,6 +111,8 @@ async function stateOf(s: Start): Promise<{ records: unknown[]; castles: Record<
     castles: [...sim.castles].sort((a, b) => a.side - b.side).map((c) => castleState(g, c)),
     waiting: (sim.actions as OrderRecord[]).map((a) => [a.state === STATE.upgrade ? 2 : a.state, a.start, sim.castles[a.owner]!.side]),
     wind: sim.inputs.wind!.flatMap(([x, z]) => [x, z]),
+    // The match's counters at tick 0 (P2.13a), as the vectors list them.
+    match: { sharedLoss: sim.sharedLossPlayer ?? -1, rain: sim.magic.weather.rain, fog: sim.magic.weather.fogCount },
   };
 }
 
@@ -121,11 +123,11 @@ if (asked !== undefined) {
 
 for (const s of golden.starts) {
   test(`${s.name} starts as in the original`, { skip }, async () => {
-    const { records, castles, wind, waiting } = await stateOf(s);
+    const { records, castles, wind, waiting, match } = await stateOf(s);
     // An upgrade that waits for tick 1: kind of the order, tick and side.
     const sides = new Set((records[0] as { plateau: number[] }).plateau.flatMap((p, side) => (p === 0xff ? [] : [side])));
     const due = (s.want['waiting'] as number[][]).map((w) => w.slice(0, 3)).filter((w) => sides.has(w[2]!));
-    const got: Record<string, unknown> = { records: digest(records), wind: digest(wind), waiting: due };
+    const got: Record<string, unknown> = { records: digest(records), wind: digest(wind), waiting: due, match: digest(match) };
     assert.deepEqual([...waiting].sort(), due.sort());
     for (const part of Object.keys(castles[0]!)) got[part] = digest(castles.map((c) => c[part]));
     // The page of own rules does not send a character, so the port draws one.
