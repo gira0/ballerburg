@@ -55,9 +55,9 @@ test('the clouds are those of the original at every facing, and change the same 
 
 /** The part of a match that the clouds read. Castle 0 casts at castle 1 and starts at tick 5. */
 function matchWith(spell: number, teams: readonly number[]) {
-  const players = teams.map((team, i) => ({ team, queen: i % 2 === 0 ? 1 : 0, inPlay: true }));
+  const players = teams.map((_, i) => ({ queen: i % 2 === 0 ? 1 : 0 }));
   const record = { state: STATE.spell, type: spell, start: 5, end: 5000, spell: { caster: 0, target: 1 } } as unknown as SpellRecord;
-  const sim = { castles, clock: 0, actions: [record], magic: { players }, statuePlayer: -1 };
+  const sim = { castles: castles.map((c, i) => ({ ...c, team: teams[i], lost: false })), clock: 0, actions: [record], magic: { players }, statuePlayer: -1 };
   return { record, sim: sim as unknown as Sim & { clock: number; statuePlayer: number } };
 }
 
