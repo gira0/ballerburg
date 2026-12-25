@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**529 / 570 tasks done (92%)** `████████████████████████████░░`
+**530 / 572 tasks done (92%)** `████████████████████████████░░`
 
 **Game functions with an explained role: 1034 of 1034 (100.0%)** `██████████████████████████████`
 
@@ -21,7 +21,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 | P5 UI & content | `████████████████████` | 27/27 |
 | P6 Networking & side programs | `████████████████░░░░` | 18/22 |
 | P7 Dynamic verification | `██████████████████░░` | 12/13 |
-| P8 Port | `██████████████████░░` | 168/192 |
+| P8 Port | `█████████████████░░░` | 169/194 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -579,6 +579,8 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P8.4i` 3D match: the original's camera for castle, weapon, zeppelin, opponent, placing and impact views, checked against the emulated camera code
 - ⬜ `P8.4ia` Compare the camera views with the running game; ghost view, impact view timer
 - ✅ `P8.4j` Talking heads in the compass while an advisor speaks
+- ✅ `P8.4n` Compare drawing of castle buildings, weapons, attached parts, ruins and building stages with the emulated original
+- ⬜ `P8.4na` Draw the lightning bolt of Blitz, Gewitter and a falling statue (0x4496a0)
 - ⬜ `P8.5` Single-player playable end to end; accept only with golden vectors green plus a headless smoke test that plays a full match
 - ✅ `P8.5a` Port: draw one level in the browser from the user's own converted .hmm data
 - ✅ `P8.5b` Port page: mouse or key input on the drawn level, no game art (follow-up to P8.5a)
