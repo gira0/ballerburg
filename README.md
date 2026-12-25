@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**528 / 569 tasks done (92%)** `████████████████████████████░░`
+**529 / 570 tasks done (92%)** `████████████████████████████░░`
 
 **Game functions with an explained role: 1034 of 1034 (100.0%)** `██████████████████████████████`
 
@@ -14,7 +14,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
-| P1 Static inventory | `███████████████████░` | 80/83 |
+| P1 Static inventory | `███████████████████░` | 81/84 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `████████████████████` | 62/63 |
 | P3 Program structure | `███████████████████░` | 28/29 |
 | P4 Game logic | `███████████████████░` | 128/135 |
@@ -118,6 +118,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P1.15e` Name the owners of objects A, B, C (0x5611a8, 0x561118, 0x22228d8) and the +0x20 slot and pool object
 - ✅ `P1.15ea` Find the class behind objects A (0x5611a8) and B (0x561118) and the callers of 0x4b770d
 - ✅ `P1.16` New coverage count on main and explain the largest open game groups
+- ✅ `P1.17` Renderer DLL: what each export that the game calls does
 
 </details>
 
