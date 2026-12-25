@@ -299,6 +299,8 @@ test('Eishauch: splash damage in the enemy castle and half its income', () => {
 test('Höllenquellen: craters open in the enemy castle and close again', () => {
   const sim = match([queenOnly(Queen.VOLCANO), {}]);
   cast(sim, 0, SPELL.HELL_SPRINGS);
+  assert.equal(craters(sim, 1).length, 0);
+  tickSim(sim); // ordered on the start tick, there on the next one
   assert.equal(craters(sim, 0).length, 0);
   assert.equal(craters(sim, 1).length, 9);
   assert.ok(craters(sim, 1).every((c) => c!.size > 0 && c!.durability === fullDurability(CRATER)));
