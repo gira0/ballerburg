@@ -208,9 +208,9 @@ const DELAY_PER_MINUTE = 6;
 
 /**
  * The record of a match by own rules. `rec` is the record of the preset with map, sides, start castles and queens filled in.
- * `slots` are the sides of the players in their order, `farms` the Bauernhäuser of each side at the start.
+ * `slots` are the sides of the players in their order.
  */
-export function ownRecord(r: OwnRules, rec: LevelRecord, slots: readonly number[], farms: readonly number[]): LevelRecord {
+export function ownRecord(r: OwnRules, rec: LevelRecord, slots: readonly number[]): LevelRecord {
   const per = <T>(empty: T, f: (player: OwnPlayer, side: number) => T): T[] =>
     Array.from({ length: SIDES }, (_, side) => {
       const player = r.players[slots.indexOf(side)];
@@ -227,14 +227,12 @@ export function ownRecord(r: OwnRules, rec: LevelRecord, slots: readonly number[
     ...night,
     team: per(0, (p) => p.team),
     cpuLevel: per(0, (p) => p.level),
-    attack: foes,
-    enemies: foes,
+    attack: per(0, (_, side) => rec.attack[side]! | foes[side]!),
+    enemies: per(0, (_, side) => rec.enemies[side]! | foes[side]!),
     keep: per(0, () => PALACE_BIT),
     // 0x477f30 cuts to the whole number.
     startGold: per(0, (p) => (r.gold * p.money) >> 1),
     incomeFactor: per(0, (p, side) => (rec.incomeFactor[side]! * p.money) >> 1),
-    // The record's own start people do not count here (0x4a0708). Each Bauernhaus of the start castle brings its people (0x4087fa).
-    startPeople: per(0, (_, side) => farms[side]! * r.farmPeople),
     farmPeople: r.farmPeople,
     buildAllowed: per(0, () => buildings),
     weaponsAllowed: per(0, () => weapons),
