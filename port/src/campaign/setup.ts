@@ -9,6 +9,7 @@ import { START_TAX } from '../sim/economy.js';
 import { TYPE_FARM, type CastleSetup, type SimRules } from '../sim/state.js';
 import { isWeapon } from '../sim/tables.js';
 import { allowance, limitBits, moneyFactor, msvcRand, plateauIndex, plateauWords, thinPlateau, type Mode, type Slot } from './freePlay.js';
+import { hotSeatPlan, hotSeatQuery, parseHotSeat, type HotSeatChoice } from './hotSeat.js';
 import { FREE_CHAPTER, TUTORIAL_CHAPTER } from './goals.js';
 import { ownAllowance, ownMode, ownQuery, ownRecord, parseOwn, type OwnRules } from './ownRules.js';
 import { FREE_CREST, NO_PLATEAU, PALACE_BIT, SIDES, parseLevelRecord, type LevelRecord } from './levelRecord.js';
@@ -20,6 +21,7 @@ export type Choice =
   | { readonly kind: 'mission'; readonly mission: Mission }
   /** Tutorial 1..3 (tutorial.ts). */
   | { readonly kind: 'tutorial'; readonly tutorial: number }
+  | HotSeatChoice
   | {
     readonly kind: 'free'; readonly mode: Mode;
     /** 1..3 computer castles, all of one team. */
@@ -30,6 +32,8 @@ export type Choice =
     readonly map?: number;
     /** The queen the player serves (Wald, Wüste, Eis, Vulkan), undefined for a random one. */
     readonly queen?: number;
+    /** The queen of the first opponent, undefined for a random one. */
+    readonly rivalQueen?: number;
     /** The rules of the tab Frei; they decide mode, enemies, level and queen as well (ownRules.ts). */
     readonly own?: OwnRules;
   };
@@ -173,7 +177,8 @@ async function planFree(choice: Extract<Choice, { kind: 'free' }>, source: Level
   const factor = own ? 1 : moneyFactor(mode, enemies);
   const per = <T>(f: (side: number) => T): T[] => Array.from({ length: SIDES }, (_, side) => f(side));
   const present = per((side) => slots.includes(side));
-  const queens = per((side) => (own ? own.players[slots.indexOf(side)]?.queen : side === human ? choice.queen : undefined) ?? rand() & 3);
+  const wanted = own ? own.players.map((p) => p.queen) : [choice.queen, choice.rivalQueen];
+  const queens = per((side) => wanted[slots.indexOf(side)] ?? rand() & 3);
   const lists = per((side) => (present[side] ? plateauIndex(mode, rand()) : NO_PLATEAU));
   const kinds = per(() => rand() % 3);
   const gravity = matchGravity(rand());
@@ -221,7 +226,8 @@ async function planFree(choice: Extract<Choice, { kind: 'free' }>, source: Level
 /** Reads the user's files of the chosen level and sets up its match. `seed` decides the draws of the free play. */
 export const planLevel = (choice: Choice, source: LevelSource, seed: number): Promise<LevelPlan> =>
   (choice.kind === 'mission' ? planMission(choice, source)
-    : choice.kind === 'tutorial' ? planTutorial(choice, source) : planFree(choice, source, seed));
+    : choice.kind === 'tutorial' ? planTutorial(choice, source)
+    : choice.kind === 'hotseat' ? hotSeatPlan(choice, (free) => planFree(free, source, seed)) : planFree(choice, source, seed));
 
 /** The choice of a match by own rules. */
 export const ownChoice = (own: OwnRules, map?: number): Choice => ({
@@ -234,6 +240,7 @@ export const ownChoice = (own: OwnRules, map?: number): Choice => ({
 export function choiceQuery(c: Choice): string {
   if (c.kind === 'mission') return `mission=${c.mission.chapter}_${c.mission.level}`;
   if (c.kind === 'tutorial') return `tutorial=${c.tutorial}`;
+  if (c.kind === 'hotseat') return hotSeatQuery(c);
   if (c.own) return new URLSearchParams({ ...ownQuery(c.own), ...(c.map !== undefined && { map: String(c.map) }) }).toString();
   const q = new URLSearchParams({ mode: String(c.mode), enemies: String(c.enemies), cpu: String(c.cpuLevel) });
   if (c.map !== undefined) q.set('map', String(c.map));
@@ -248,6 +255,7 @@ export function parseChoice(search: string): Choice | undefined {
   if (mission) return { kind: 'mission', mission: { chapter: Number(mission[1]), level: Number(mission[2]) } };
   const tutorial = /^[1-3]$/.exec(q.get('tutorial') ?? '');
   if (tutorial) return { kind: 'tutorial', tutorial: Number(tutorial[0]) };
+  if (q.has('hotseat')) return parseHotSeat(q);
   const within = (name: string, low: number, high: number): number | undefined => {
     const text = q.get(name) ?? '';
     const n = Number(text);

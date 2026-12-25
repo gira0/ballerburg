@@ -2,7 +2,7 @@
 // Draws whatever the match state holds; the player's orders go through matchControls.ts.
 import { settings } from '../settings.js';
 import type { Vec3 } from '../shotPhysics.js';
-import { HUMAN, preview, weaponSteps, type Game } from '../play.js';
+import { preview, weaponSteps, type Game } from '../play.js';
 import type { Aim } from '../aim.js';
 import { SHAPE_TRANSPORTER, airTargets } from '../sim/airTargets.js';
 import type { SimWeapon } from '../sim/state.js';
@@ -51,6 +51,8 @@ interface Running {
   readonly nature: MatchNature;
   readonly shake: MatchShake;
   readonly views: GameViews;
+  /** The views of every castle's player; `views` is the one of `side`. */
+  readonly seats: readonly GameViews[];
 }
 
 /** Pixels of a level's light picture, untouched by colour management. */
@@ -132,7 +134,7 @@ export class BattleStage {
   }
 
   /** Shows a match on the loaded level. `mine` is the castle of the person at this page. */
-  start(game: Game, mine = HUMAN): void {
+  start(game: Game, mine = game.me): void {
     if (!this.level) return;
     const { scene, plateaus, models, shocks, effects: { recorded } } = this.level;
     const { sim } = game.match;
@@ -147,16 +149,28 @@ export class BattleStage {
       hear?.(e);
       effects.event(e);
       shake.event(e);
-      if (e.kind === 'launch' && e.side === mine) this.remember(game, mine, e.slot);
+      if (e.kind === 'launch' && e.side === this.running?.side) this.remember(game, e.side, e.slot);
     };
-    const views = new GameViews(this.view.camera, (x, z) => groundAt(scene.collision, x, z), sim.castles, mine,
-      scene.tables.farthest[scene.level]!);
-    this.running = { game, side: mine, painter, effects, nature, shake, views };
+    // Each person of a HotSeat match has views of their own, which stay as they were left.
+    const seats = sim.castles.map((_, side) => new GameViews(this.view.camera, (x, z) => groundAt(scene.collision, x, z), sim.castles, side,
+      scene.tables.farthest[scene.level]!));
+    const views = seats[mine]!;
+    this.running = { game, side: mine, painter, effects, nature, shake, views, seats };
     this.hits.clear();
     this.controls = new MatchControls(game, mine);
     this.path = this.aiming = undefined;
     views.still = true; // a match starts without a glide
     views.castle(mine);
+  }
+
+  /** The match goes on in front of the other player (HotSeat). */
+  turnTo(side: number): void {
+    if (!this.running) return;
+    this.running = { ...this.running, side, views: this.running.seats[side]! };
+    this.controls = new MatchControls(this.running.game, side);
+    this.path = this.aiming = undefined;
+    this.running.views.still = true; // the box between the turns hides the way to the other castle
+    this.lookAtCastle(side);
   }
 
   leave(): void {
@@ -168,7 +182,7 @@ export class BattleStage {
   /** Runs `step` for each tick, and follows the match in between. */
   run(ticks: number, step: () => void): void {
     const { running } = this;
-    for (let i = 0; i < ticks; i++) {
+    for (let i = 0; i < ticks && !running?.game.handover; i++) {
       step();
       running?.effects.tick();
       running?.nature.tick();
@@ -265,7 +279,7 @@ export class BattleStage {
     if (this.path) marks.path(this.path);
     for (const { at, owner, shape } of airTargets(sim)) {
       if (shape !== SHAPE_TRANSPORTER) continue; // a zeppelin has its model
-      marks.disc(toUnits(at), 4, 0.01, owner === HUMAN ? OWN_FLYER : FLYER);
+      marks.disc(toUnits(at), 4, 0.01, owner === running.side ? OWN_FLYER : FLYER);
     }
     this.marks.draw(this.view.camera, marks);
   }

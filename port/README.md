@@ -48,6 +48,9 @@ What exists:
 - `web/menu.html`, `src/campaign/`: players, the 32 missions and the free play. Start opens the battle page with the chosen level;
   a won mission opens the next one (`notes/P8.5fa-play-missions-and-modes.md`). `scripts/level-start-check.cjs` starts every
   mission and mode from the menu headless. Same arguments as `play-smoke.cjs`.
+- `src/campaign/hotSeat.ts`, `src/ui/turnBox.ts`: HotSeat, two people taking turns on one device, from the menu
+  (`notes/P8.5h-hotseat-page.md`). `node scripts/hotseat-check.cjs <cpr folder> <Graphics folder> <Ballerburg.exe> <Sound folder>`
+  plays a match headless to its end.
 - `test/scriptedPlayer.ts`, `scripts/play-levels-check.mjs`: a scripted player that plays the missions and the free-play modes
   to their end, each twice with equal states (`notes/P8.5j-scripted-player.md`). `--part 0/4` splits the work.
 - `src/campaign/tutorial.ts`, `src/campaign/tutorialPage.ts`: the three tutorials, from the menu, with the tasks, help cards and hints of

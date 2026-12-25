@@ -48,6 +48,7 @@
   <div id="modes"></div>
   <p><a href="own-rules.html">Your own rules</a>: choose what is allowed and what each castle starts with.</p>
 </section>
+<section id="hotseat"></section>
 <section><h2 id="brief-title">Briefing</h2><div id="brief">Choose a mission or a mode.</div></section>
 <p>Start opens the <a href="index.html">battle page</a> with these files. It asks only for what you did not choose here.</p>
 <p><a href="options.html">Options</a>: volumes, picture detail and keys.</p>
@@ -62,6 +63,8 @@
   import { entryFiles, freeRecordFile, missionFiles } from '../src/campaign/userRecords.js';
   import { TUTORIAL_TOPICS } from '../src/campaign/tutorialPage.js';
   import { campaignMenu, freeModes } from '../src/menu/menuModel.js';
+  import { mountHotSeat } from '../src/menu/hotSeatMenu.js';
+  import { hotSeatGoals } from '../src/campaign/hotSeat.js';
   import { relativeKey } from '../src/assetFolder.js';
   import { keepFiles } from '../src/fileShelf.js';
   import { mountVideos } from '../src/videoPlayer.js';
@@ -111,6 +114,7 @@
       if (i !== profiles.active) span.append(button(`Delete ${p.name}`, () => change(() => deleteProfile(profiles, i))));
       return span;
     }));
+    hotSeat.show(profiles);
     const profile = profiles.list[profiles.active];
     if (!profile) { $('campaigns').replaceChildren(el('p', 'Add a player to see the missions.')); $('movieList').replaceChildren(); return; }
     $('movieList').replaceChildren(...listedMovies(profile.mask ?? 0).map((m) =>
@@ -182,6 +186,10 @@
     `Tutorial ${i + 1}: ${topic}`,
     [el('p', 'Follow the task above the picture. The question mark explains it.'), startButton(() => ({ kind: 'tutorial', tutorial: i + 1 }))],
   ]))));
+  const hotSeat = mountHotSeat($('hotseat'), (name, choice) => open(() => { // P8.5h
+    const { win, lose } = hotSeatGoals(choice().mode);
+    return [`HotSeat: ${name}`, [startButton(choice), ...list('To win', win), ...list('You lose if', lose)]];
+  }));
   $('modes').replaceChildren(...freeModes().map((m) => button(m.name, () => open(() => freeBrief(m.mode, m.name, m.parMinutes)))));
   for (let n = 1; n <= CPU_LEVELS; n++) $('cpu').add(new Option(n));
   for (const map of FREE_MAPS) $('map').add(new Option(`Level ${map}`, map));

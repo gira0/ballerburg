@@ -4,7 +4,7 @@ import type { Aim } from '../aim.js';
 import { CASTLE_CELL, castleGridToWorld } from '../castles.js';
 import { fullDurability } from '../damage.js';
 import {
-  HUMAN, aimAtPoint, buildChoices, castleOf, dismissWeapon, isOver, pieceName, place, repairCell, tearDownCell,
+  aimAtPoint, buildChoices, castleOf, dismissWeapon, isOver, pieceName, place, repairCell, tearDownCell,
   type Game, type OrderResult,
 } from '../play.js';
 import { GRID_COLS, GRID_ROWS, footprint } from '../removal.js';
@@ -23,7 +23,7 @@ const FIRST_LARGE_WALL = 6, LAST_WALL = 11;
 /** The buy menu, without what still needs a research. A wall's shape follows its neighbours, so each wall size is one entry. */
 export function buyMenu(game?: Game): { type: number; cost: number; name: string }[] {
   return buildChoices(game).filter(({ type }) => type > LAST_WALL || type === 0 || type === FIRST_LARGE_WALL)
-    .filter(({ type }) => game === undefined || unlocked(castleOf(game, HUMAN), type))
+    .filter(({ type }) => game === undefined || unlocked(castleOf(game, game.me), type))
     .map((choice) => ({ ...choice, name: pieceName(choice.type) }));
 }
 
@@ -74,7 +74,7 @@ export class MatchControls {
    * `side` is the castle of the person at this page. The purchase and repair calls below order for castle 0 only:
    * a network page with another seat uses tap() and marks(), and sends its own orders.
    */
-  constructor(readonly game: Game, readonly side = HUMAN) {}
+  constructor(readonly game: Game, readonly side = game.me) {}
 
   private get castle(): SimCastle { return castleOf(this.game, this.side); }
 
