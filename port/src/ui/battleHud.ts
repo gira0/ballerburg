@@ -5,7 +5,7 @@
 import type { Aim } from '../aim.js';
 import { castleGridToWorld } from '../castles.js';
 import { fullDurability } from '../damage.js';
-import { HUMAN, buy, castleOf, currentAim, dismissWeapon, giveGold, repairCell, setTax, sideName, status, weaponsOf, isOver,
+import { buy, castleOf, currentAim, dismissWeapon, giveGold, repairCell, setTax, sideName, status, weaponsOf, isOver,
   type Game, type OrderResult } from '../play.js';
 import { GRID_COLS, GRID_ROWS, footprint } from '../removal.js';
 import { flightText } from '../flightControls.js';
@@ -153,6 +153,15 @@ export class BattleHud {
     this.host.redraw();
   }
 
+  /** The other player takes over (HotSeat): nothing stays open or chosen. */
+  handOver(): void {
+    this.hold.stop();
+    this.repairWindow.close();
+    this.screen = 'castle';
+    this.window = undefined;
+    this.sure = false;
+  }
+
   refresh(): void {
     if (!this.host.game()) return;
     // A weapon tapped in the picture or a lost one changes what the middle piece is about.
@@ -215,8 +224,8 @@ export class BattleHud {
 
   private word(index: number): string { return this.art.word(index); }
 
-  /** The castle whose screen this is. */
-  private get me(): number { return HUMAN; }
+  /** The castle whose screen this is; in HotSeat it changes with the turn. */
+  private get me(): number { return this.host.game()!.me; }
 
   /** A button of the bottom bar, with the setter of its text. */
   private barButton(parent: HTMLElement, id: string, at: L.At, press: () => void): { el: HTMLButtonElement; label: (text: string) => void } {
@@ -596,7 +605,6 @@ export class BattleHud {
     middle.style.backgroundSize = `${sheetSize.width * L.INFO.middleWidth}px ${sheetSize.height}px`;
     middle.style.backgroundPosition = `${-x * L.INFO.middleWidth}px ${-y}px`;
     this.picture(bottom, L.INFO.right);
-    const { log } = this.host;
 
     const paper = this.canvas(bottom, 'messages', L.LOG.at, ...L.LOG.size);
     paper.setTransform(1, 0, 0, 1, -L.LOG.at[0], -L.LOG.at[1]);
@@ -619,14 +627,16 @@ export class BattleHud {
     toggle.style.backgroundImage = 'none';
     toggle.setAttribute('aria-label', 'Messages');
     this.paint.push(() => {
-      const { result, tick } = status(this.host.game()!);
-      const { latest, messages } = log;
+      const { result, tick, turn } = status(this.host.game()!);
+      const { latest, messages } = this.host.log;
       paper.canvas.hidden = !this.logOpen;
       toggle.setAttribute('aria-expanded', String(this.logOpen));
       lines.forEach((line, i) => line.set(this.logOpen ? messages.at(-1 - i)?.text ?? '' : ''));
       // The original shows the result on a screen of its own.
-      info.set(result || (latest && !this.logOpen ? latest.text : ''));
-      info.opacity = result || !latest ? 1 : fading(latest, tick);
+      const shown = latest && !this.logOpen ? fading(latest, tick) : 0;
+      // HotSeat (the port's own): between two messages the line tells whose turn it is and how long it lasts.
+      info.set(result || (shown > 0 ? latest!.text : turn ? `${turn.name}: ${turn.seconds} s` : ''));
+      info.opacity = result || shown === 0 ? 1 : shown;
     });
   }
 
