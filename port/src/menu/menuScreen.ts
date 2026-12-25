@@ -1,11 +1,13 @@
 // The game's menus over the whole page (P8.4h): one 800x600 canvas that fills the window, run with mouse, touch or keys.
 
 import { saveProfiles, type KeyValue, type Profiles } from '../campaign/profiles.js';
+import { loadRecords } from '../campaign/records.js';
+import { settings } from '../settings.js';
 import { CHARSET } from '../render/gameFont.js';
 import type { MenuArt } from './menuArt.js';
 import { labelOf, paintMenu } from './menuPaint.js';
 import {
-  controlAt, controlsOf, firstView, goBack, moveRow, PAGE, press, rowsOf, scrollAt, scrollBy, typeName, VISIBLE_ROWS,
+  controlAt, controlsOf, firstView, goBack, moveRow, PAGE, panelSlots, press, rowsOf, scrollAt, scrollBy, typeName, VISIBLE_ROWS,
   type Control, type Effect, type MenuView, type Page, type Step,
 } from './menuPages.js';
 
@@ -40,6 +42,8 @@ const STYLE = `
 #gameMenu canvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; outline: none; }
 #gameMenu input { position: absolute; left: 30.25%; top: 34.6%; width: 39.4%; height: 4.4%; font-size: 16px; opacity: 0; border: 0; padding: 0; }
 #gameMenu .leave { position: absolute; right: 0; bottom: 0; margin: 0; padding: .3rem .6rem; font: 13px system-ui, sans-serif; color: #eee; background: rgba(0,0,0,.55); border: 1px solid #777; }
+#gameMenu .keys { position: absolute; left: 0; bottom: 0; margin: 0; padding: .3rem .6rem; font: 13px system-ui, sans-serif; color: #eee; background: rgba(0,0,0,.55); border: 1px solid #777; }
+#gameMenu .keys[hidden] { display: none; }
 #gameMenu .note { position: absolute; left: 50%; bottom: 3rem; transform: translateX(-50%); padding: .5rem .8rem; font: 15px system-ui, sans-serif; color: #fff; background: rgba(0,0,0,.85); }
 #gameMenu .note:empty { display: none; }
 #gameMenu .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -75,8 +79,12 @@ export function mountGameMenu(art: MenuArt, host: MenuHost): GameMenu {
   note.setAttribute('role', 'status');
   const said = make('div', 'said');
   said.setAttribute('aria-live', 'polite');
+  // The keys have no page of the game's own.
+  const keys = make('button', 'keys');
+  keys.type = 'button';
+  keys.textContent = 'Keys and more options';
   stage.append(canvas, field);
-  root.append(stage, leave, note, said);
+  root.append(stage, keys, leave, note, said);
   document.head.append(style);
   document.body.append(root);
   const context = canvas.getContext('2d')!;
@@ -107,10 +115,32 @@ export function mountGameMenu(art: MenuArt, host: MenuHost): GameMenu {
     noteTimer = window.setTimeout(() => { note.textContent = ''; }, 5000);
   }
 
+  /** What the pages show and do not change themselves, read afresh. */
+  const stored = (): Partial<MenuView> => ({
+    records: loadRecords(host.store), options: settings.current,
+    screen: `${Math.round(window.innerWidth * devicePixelRatio)} x ${Math.round(window.innerHeight * devicePixelRatio)}`,
+  });
+
+  /** Runs the fading pictures of the credits. */
+  function roll(since: number): void {
+    requestAnimationFrame((now) => {
+      if (!view || view.page !== PAGE.credits || root.hidden) return;
+      view = { ...view, seconds: Math.max(0, now - since) / 1000 };
+      draw();
+      roll(since);
+    });
+  }
+
   function become(next: MenuView): void {
     const old = view;
     if (next.page !== view?.page) note.textContent = '';
     view = next;
+    keys.hidden = next.page !== PAGE.options;
+    if (old && old.options !== next.options) {
+      const { effects, music, speech, detail } = next.options;
+      settings.update({ effects, music, speech, detail });
+    }
+    if (next.page === PAGE.credits && old?.page !== PAGE.credits) roll(performance.now());
     const naming = next.page === PAGE.newPlayer;
     field.hidden = !naming;
     if (naming && old?.page !== PAGE.newPlayer) { field.value = ''; field.focus({ preventScroll: true }); }
@@ -266,15 +296,48 @@ export function mountGameMenu(art: MenuArt, host: MenuHost): GameMenu {
     return true;
   }
 
+  /** The Extras screens: left and right choose a tab, the arrows walk over the medals, Enter goes back. */
+  function extrasKey(key: string): boolean {
+    const v = view!;
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -4, ArrowDown: 4 }[key];
+    if (key === 'Enter' || key === ' ') void take(goBack(v));
+    else if (step === undefined) return false;
+    else if (v.page === PAGE.medals) {
+      const at = v.hover?.startsWith('medal') ? Number(v.hover.slice(6)) + step : 0;
+      become({ ...v, hover: `medal ${Math.max(0, Math.min(14, at))}` });
+    } else {
+      const count = controlsOf(v).filter((c) => c.key.startsWith('tab')).length;
+      if (count === 0 || Math.abs(step) !== 1) return false;
+      void take(press(v, `tab ${Math.max(0, Math.min(count - 1, v.tab + step))}`));
+    }
+    return true;
+  }
+
+  /** The values of the options page: left and right change one, Enter turns to the next. */
+  function panelKey(key: string): boolean {
+    const v = view!;
+    const slots = panelSlots(v.row);
+    if (slots === 0 || !['ArrowLeft', 'ArrowRight', 'Enter', ' '].includes(key)) return false;
+    const at = v.hover?.startsWith('set') ? Number(v.hover.split(' ')[1]) % slots : 0;
+    if (key === 'Enter' || key === ' ') become({ ...v, hover: `set ${v.hover?.startsWith('set') ? (at + 1) % slots : 0} +` });
+    else {
+      const control = `set ${at} ${key === 'ArrowLeft' ? '-' : '+'}`;
+      become({ ...press(v, control).view, hover: control });
+    }
+    return true;
+  }
+
   window.addEventListener('keydown', (e) => {
-    if (!view || root.hidden || busy || e.ctrlKey || e.metaKey || e.altKey || e.target === leave) return;
+    if (!view || root.hidden || busy || e.ctrlKey || e.metaKey || e.altKey || e.target === leave || e.target === keys) return;
     const naming = view.page === PAGE.newPlayer;
     let done = true;
     if (e.key === 'Escape') void take(goBack(view));
     else if (naming && e.key === 'Enter') void take(press(view, 'ok'));
     else if (naming && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) void take(press(view, e.key === 'ArrowUp' ? 'emblem +' : 'emblem -'));
     else if (naming) done = false;
-    else done = view.page === PAGE.freePlay ? freeKey(e.key) : listKey(e.key);
+    else if (view.page === PAGE.freePlay) done = freeKey(e.key);
+    else if (view.page >= PAGE.medals) done = extrasKey(e.key);
+    else done = (view.page === PAGE.options && panelKey(e.key)) || listKey(e.key);
     if (done) e.preventDefault();
   });
   field.addEventListener('input', () => {
@@ -283,6 +346,14 @@ export function mountGameMenu(art: MenuArt, host: MenuHost): GameMenu {
     if (field.value !== view.typed) field.value = view.typed;
   });
   leave.addEventListener('click', () => { void take({ view: view!, effect: { kind: 'leave' } }); });
+  keys.addEventListener('click', () => { void take({ view: view!, effect: { kind: 'open', href: 'options.html' } }); });
+  settings.follow(() => {
+    // Another tab changed them.
+    if (view && settings.current !== view.options && !root.hidden) {
+      const same = (['effects', 'music', 'speech', 'detail'] as const).every((k) => settings.current[k] === view!.options[k]);
+      if (!same) { view = { ...view, options: settings.current }; draw(); }
+    }
+  });
 
   return {
     get shown() { return !root.hidden; },
@@ -290,13 +361,13 @@ export function mountGameMenu(art: MenuArt, host: MenuHost): GameMenu {
     canvas,
     show(profiles, page) {
       root.hidden = false;
-      become(firstView(profiles, page));
+      become({ ...firstView(profiles, page), ...stored() });
       canvas.focus({ preventScroll: true });
     },
     hide() { root.hidden = true; },
     update(profiles) {
       if (!view) return;
-      const next = { ...firstView(profiles, profiles.list.length ? PAGE.main : PAGE.start) };
+      const next = { ...firstView(profiles, profiles.list.length ? PAGE.main : PAGE.start), ...stored() };
       view = null; // the players came from the store: nothing to save
       become(next);
     },
