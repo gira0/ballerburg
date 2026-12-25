@@ -177,7 +177,7 @@ test('the record holds the rules', { skip }, async () => {
   assert.deepEqual([me, low, high].map((s) => rec.researchAllowed[s]), [common | 0x800, common | 0x8000, common | 0x2000]);
 
   const bare = (await plan(turn(presetRules(0), 'repair', 'magic', 'research', 'build'))).rules.goals.records[0]!;
-  assert.deepEqual([bare.buildAllowed[bare.human], bare.weaponsAllowed[bare.human], bare.spellsAllowed[bare.human], bare.researchAllowed[bare.human]], [0, 0, 0, 0]);
+  assert.deepEqual([bare.buildAllowed[bare.human], bare.weaponsAllowed[bare.human], bare.spellsAllowed[bare.human], bare.researchAllowed[bare.human]], [0, 0, 4, 0]); // rain is always allowed
   assert.deepEqual([bare.wallMinutes, bare.buildMinutes, bare.repairMinutes], [0, 0, 0]);
 });
 

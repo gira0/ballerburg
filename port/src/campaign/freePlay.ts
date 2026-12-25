@@ -69,12 +69,8 @@ export function plateauWords(bytes: Uint8Array): number[] {
   throw new RangeError('plateau list has no terminator');
 }
 
-export interface Slot {
-  /** Building or weapon id after the thinning (other opcodes are walls and towers). */
-  id: number;
-  x: number;
-  y: number;
-}
+/** What the thinning leaves of a dropped entry. */
+export const DROPPED = 0xfffffffe;
 
 const op = (w: number): number => (w >>> 16) & 0x3f;
 const px = (w: number): number => (w >>> 10) & 0x1f;
@@ -82,10 +78,11 @@ const py = (w: number): number => (w >>> 4) & 0x1f;
 
 /**
  * The second pass of FUN_00480e50: keeps, replaces or drops each slot so that the allowed counts stand.
- * The last free slots are drawn with chance 100, so the counts do not depend on the draw.
+ * The last free slots are drawn with chance 100, so the counts do not depend on the draw. Returns the list as the game
+ * keeps it: replaced entries have their new id, dropped ones are DROPPED. Checked against the original (level_start_vectors.py).
  */
 export function thinPlateau(words: readonly number[], mode: Mode, allow: ReadonlyMap<number, number>,
-  rand: () => number, queen = 0): Slot[] {
+  rand: () => number, queen = 0): number[] {
   const slots = new Map<number, number>();
   for (const w of words) slots.set(op(w), (slots.get(op(w)) ?? 0) + 1);
   const left = new Map(allow);
@@ -102,36 +99,67 @@ export function thinPlateau(words: readonly number[], mode: Mode, allow: Readonl
   const mixed = mode < 2 ? [0x13, 0x16, 0x1a] : [0x13, 0x16, 0x1a, 0x18];
   const plain = mode < 2 ? [0x12, 0x14, 0x15, 0x1c, 0x2f]
     : mode === 2 ? [0x12, 0x14, 0x1b, 0x2e, 0x22] : [0x12, 0x1b, 0x14, 0x22, 0x2e];
-  const out: Slot[] = [];
   const cannons = new Set<string>();
-  for (const w of words) {
+  const thinned = (w: number): number => {
     let id = op(w);
     const x = px(w);
     const y = py(w);
     if (plain.includes(id)) {
-      if (!draw(id, get(id))) continue;
+      if (!draw(id, get(id))) return DROPPED;
       take(id);
       if (id === 0x2e) cannons.add(`${x},${y}`);
     } else if (id === 0x16) {
-      if (!draw(id, mixed.reduce((n, i) => n + get(i), 0))) continue;
+      if (!draw(id, mixed.reduce((n, i) => n + get(i), 0))) return DROPPED;
       id = mixed.find((i) => get(i) > 0)!;
       take(id);
     } else if (id === 0x24 && mode < 2) {
       const pool = get(0x24) + get(0x25);
-      if (!draw(id, pool)) continue;
+      if (!draw(id, pool)) return DROPPED;
       id = rand() % pool < get(0x24) ? 0x24 : 0x25;
       take(id);
     } else if (id === 0x26 && mode < 2) {
-      if (!draw(id, get(id))) continue;
+      if (!draw(id, get(id))) return DROPPED;
       take(id);
       id = QUEEN_WEAPON[queen & 3]!;
     } else if (id === 0x0c && mode === 3) {
       const ax = px(palace);
       const ay = py(palace);
       const corner = (x === ax - 1 || x === ax + 4) && (y === ay - 1 || y === ay + 4);
-      if (!corner && !cannons.has(`${x},${y}`)) continue;
+      if (!corner && !cannons.has(`${x},${y}`)) return DROPPED;
     }
-    out.push({ id, x, y });
+    return ((w & ~0x3f0000) | (id << 16)) >>> 0;
+  };
+  return words.map(thinned);
+}
+
+/** A building or weapon of a start castle: type, grid corner and quarter turns. */
+export type Piece = readonly [type: number, b: number, c: number, turn: number];
+
+/**
+ * The order in which the game sets the pieces of a list (0x480c62..0x480e3b): each weapon trades places with the last entry
+ * that has not been traded yet, so the weapons come after the buildings they stand on. A list may hold more weapons than the
+ * castle may have; 0x406730 refuses the rest, and buildings from two below the level's limit on.
+ */
+export function placementOrder(list: readonly number[], weaponCap: number, buildingLimit: number): Piece[] {
+  const words = [...list];
+  const isGun = (w: number): boolean => w !== DROPPED && op(w) >= 0x22 && op(w) < 0x36;
+  let guns = words.filter(isGun).length;
+  for (let i = 0, end = words.length; guns > 0 && i < words.length; i++) {
+    const w = words[i]!;
+    if (!isGun(w)) continue;
+    end--;
+    words[i] = words[end]!;
+    words[end] = w;
+    guns--;
+  }
+  const out: Piece[] = [];
+  let buildings = 0;
+  for (const w of words) {
+    if (w === DROPPED) continue;
+    const type = op(w);
+    if (type >= 0x22 && guns++ >= weaponCap) continue;
+    if (type < 0x1e && type !== 0x10 && type !== 0x11 && buildings++ >= buildingLimit - 2) continue;
+    out.push([type, px(w), py(w), w & 3]);
   }
   return out;
 }

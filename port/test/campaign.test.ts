@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { describeGoals, judge, type GoalState, type SideState } from '../src/campaign/goals.js';
 import { parseLevelRecord, RECORD_BYTES } from '../src/campaign/levelRecord.js';
-import { allowance, judgeAction, judgeActionPalace, moneyFactor, msvcRand, plateauWords, thinPlateau } from '../src/campaign/freePlay.js';
+import { DROPPED, allowance, judgeAction, judgeActionPalace, moneyFactor, msvcRand, plateauWords, thinPlateau } from '../src/campaign/freePlay.js';
 import { isUnlocked, judgeMission, MISSIONS, missionIndex, stageCount, startMission } from '../src/campaign/missions.js';
 import { addProfile, deleteProfile, loadProfiles, recordWin, saveProfiles } from '../src/campaign/profiles.js';
 import { campaignMenu } from '../src/menu/menuModel.js';
@@ -102,6 +102,6 @@ test('free play: money factor, Action win rule and start slots', () => {
   assert.deepEqual(plateauWords(bytes), words);
   for (const seed of [1, 2, 3, 99]) {
     const kept = thinPlateau(words, 3, allowance(3, 1, false), msvcRand(seed));
-    assert.equal(kept.filter((k) => k.id === 0x12).length, 3);
+    assert.equal(kept.filter((k) => k !== DROPPED && k >>> 16 === 0x12).length, 3);
   }
 });

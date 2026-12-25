@@ -108,10 +108,10 @@ export interface AutoRepair {
 export const noAutoRepair = (): AutoRepair => ({ priority: [0, 0, 0], threshold: 100, keep: 5 });
 
 /** Settings a match starts with (0x4a0510): everything alike, except for some types. */
-export function startAutoRepair(action: boolean): AutoRepair {
+export function startAutoRepair(action: boolean, computer = false): AutoRepair {
   return action
     ? { priority: [0x15555555, 0x40000000, 1], threshold: 100, keep: 0 }
-    : { priority: [0x55555555, 0x44551554, 1], threshold: 100, keep: 5 };
+    : { priority: [0x55555555, 0x44551554, 1], threshold: 100, keep: computer ? 0 : 5 };
 }
 
 /** A gold transporter: where it is and where it goes (x, z), the castle it goes to, and the damage it has taken. */
@@ -270,8 +270,8 @@ export interface Sim extends CastleWorld {
 
 export interface CastleSetup {
   readonly start: CastleStart;
-  /** Buildings and weapons as [type, b, c] on the castle's 32 x 24 grid. */
-  readonly pieces: readonly (readonly [number, number, number])[];
+  /** Buildings and weapons as [type, b, c, quarter turns] on the castle's 32 x 24 grid. */
+  readonly pieces: readonly (readonly [type: number, b: number, c: number, turn?: number])[];
   readonly level: number;
   readonly kind: number;
   readonly gold: number;
@@ -293,6 +293,8 @@ export interface CastleSetup {
   readonly magicDelay?: number;
   /** Slot in the level record; without one the castle's place in the list. */
   readonly side?: number;
+  /** Numbers its cells and weapons as the game does at the start of a level: from the last index down. Otherwise from 0 up. */
+  readonly lastIndexFirst?: boolean;
 }
 
 // ---- places ----
@@ -416,7 +418,7 @@ function firstElevation(type: number): number {
 /** The elevation that an empty field of the game's aim word stands for (the field holds elevation - 5). */
 export const NO_ELEVATION = 5;
 
-/** Power a new weapon starts with (0x4088c0): its range power, except for these. */
+/** Power a new weapon of a person starts with (0x408fbe): its range power, except for these. A computer castle's has none. */
 const FIRST_POWER: Readonly<Record<number, number>> = { 0x22: 38, 0x23: 40, 0x2b: 127, 0x2c: 127, 0x2e: 48 };
 
 /** Adds a zeppelin over the palace. The tile it was ordered for does not matter. */
@@ -438,8 +440,10 @@ export function addWeapon(castle: SimCastle, type: number, b: number, c: number,
   const elevation = firstElevation(type);
   // It looks from its place at the middle of the map (0x409133..0x409181).
   const [x, z] = weaponCentre(castle, { type, b, c });
-  const heading = cdiv(((castle.start.type + 1) * 1024 + direction(x, -z)) * 16, 91) % HEADING_STEPS;
-  const power = FIRST_POWER[type] ?? rangePower();
+  const turned = cdiv(((castle.start.type + 1) * 1024 + direction(x, -z)) * 16, 91);
+  // One full turn is taken off at most, so 720 itself can stand here.
+  const heading = turned < HEADING_STEPS ? turned : turned - HEADING_STEPS;
+  const power = isComputer(castle) ? 0 : FIRST_POWER[type] ?? rangePower();
   castle.weapons[slot] = {
     type, b, c, state: WEAPON_STATE.ready, countdown: 0, heading, wantHeading: heading, elevation, wantElevation: elevation,
     power, lastShot: { heading, elevation: NO_ELEVATION, power }, demolished: false, track: newTrack(),
@@ -451,6 +455,16 @@ export function addWeapon(castle: SimCastle, type: number, b: number, c: number,
   return slot;
 }
 
+/** What a piece becomes in a castle that knows Mauerausbau (0x40868a). */
+function strengthened(type: number, research: number): number {
+  if ((research & KNOWS_WALLS) === 0) return type;
+  return type < LARGE_WALLS ? type + LARGE_WALLS : type === TYPE_TOWER ? TYPE_LARGE_TOWER : type;
+}
+const KNOWS_WALLS = 2, LARGE_WALLS = 6, TYPE_TOWER = 0x0c, TYPE_LARGE_TOWER = 0x0d;
+
+/** The game's free lists (0x412710): the last entry is taken first, so the first cell is 199 and the first weapon 12. */
+const freeEntries = (size: number): number[] => Array.from({ length: size }, (_, i) => i);
+
 function newCastle(setup: CastleSetup, owner: number, inputs: SimInputs, rangePower: (type: number) => number): SimCastle {
   const palace = setup.pieces.find(([type]) => type === TYPE_PALACE) ?? setup.pieces[0];
   const [, pb, pc] = palace ?? [0, GRID_ROWS / 2, GRID_COLS / 2];
@@ -460,6 +474,8 @@ function newCastle(setup: CastleSetup, owner: number, inputs: SimInputs, rangePo
     cells: [],
     weapons: [],
     weaponOrder: [],
+    freedCells: setup.lastIndexFirst ? freeEntries(MAX_CELLS) : [],
+    freedWeapons: setup.lastIndexFirst ? freeEntries(MAX_WEAPONS) : [],
     start: setup.start,
     tops: {},
     mapOrder: [],
@@ -480,9 +496,9 @@ function newCastle(setup: CastleSetup, owner: number, inputs: SimInputs, rangePo
     limitMinutes: setup.limitMinutes ?? 0,
     lost: false,
   };
-  for (const [type, b, c] of setup.pieces) if (!isWeapon(type)) addCell(castle, type, b, c, 0);
+  for (const [type, b, c, turn = 0] of setup.pieces) if (!isWeapon(type)) addCell(castle, strengthened(type, castle.research), b, c, turn);
   for (const cell of castle.cells) if (cell && cell.type < 0x0c) reshapeWalls(castle, cell.b, cell.c, false);
-  for (const [type, b, c] of setup.pieces) {
+  for (const [type, b, c, turn = 0] of setup.pieces) {
     if (!isWeapon(type)) continue;
     if (type === TYPE_ZEPPELIN) {
       addZeppelin(castle, inputs.terrain);
@@ -490,7 +506,7 @@ function newCastle(setup: CastleSetup, owner: number, inputs: SimInputs, rangePo
     }
     const platform = platformFor(type);
     // The lists name the weapon only; the game's placement adds its platform.
-    if (platform !== undefined) addCell(castle, platform, b, c, 0);
+    if (platform !== undefined) addCell(castle, platform, b, c, turn);
     addWeapon(castle, type, b, c, () => rangePower(type));
   }
   const { wealth } = castle;
@@ -498,7 +514,8 @@ function newCastle(setup: CastleSetup, owner: number, inputs: SimInputs, rangePo
   if (wealth.usesPots) wealth.unassigned = setup.gold;
   else wealth.gold = setup.gold;
   wealth.peopleRoom = count(castle, TYPE_FARM) * PEOPLE_PER_FARM;
-  wealth.people = Math.min(setup.people, wealth.peopleRoom);
+  // More than there is room for: the rest leaves on tick 1 (tickPeople).
+  wealth.people = setup.people;
   return castle;
 }
 

@@ -124,7 +124,7 @@ test('a weapon fires at night only where the level lets it, as in the original',
     const { wealth, weapons } = s.castles[cpu]!;
     wealth.gold = 50_000; // a computer castle shares its gold out on tick 0
     const w = weapons[0]!;
-    Object.assign(w, { wantHeading: w.heading, wantElevation: w.elevation });
+    Object.assign(w, { wantHeading: w.heading, wantElevation: w.elevation, power: 100 }); // a new weapon of a computer has no power yet
     assert.equal(giveOrder(s, cpu, { k: 'fire', slot: 0 }), fired ? undefined : 'night', JSON.stringify([cpu, night, ban]));
   }
 });
