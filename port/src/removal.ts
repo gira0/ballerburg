@@ -61,6 +61,15 @@ export interface CastleCell {
   demolished?: boolean;
 }
 
+/** Record of a removed cell: type 0 (0x4133bd), the rest as it was. */
+export interface OldCell {
+  readonly cell: CastleCell;
+  /** The cell after it in the list, or 0xff. */
+  readonly next: number;
+  /** First cell of the list just before the removal, maybe the cell itself. */
+  readonly head: number;
+}
+
 export interface CastleWeapon {
   type: number;
   b: number;
@@ -93,6 +102,8 @@ export interface Castle {
   /** Indices of removed cells and weapons; the last one is the next to be used (lists 0x237f48d, 0x237f494). */
   readonly freedCells: number[];
   readonly freedWeapons: number[];
+  /** What removed cells left in their records, by index. A computer castle can still read it (cellRecord). */
+  readonly oldCells: (OldCell | undefined)[];
   readonly cellGrid: Uint8Array;
   readonly weaponGrid: Uint8Array;
   /** 0x237f48e: buildings finished or under construction, without types 0x10, 0x11 and above 0x1d. */
@@ -165,6 +176,7 @@ export function emptyCastle(): Castle {
     ruinFree: Array.from({ length: RUIN_SLOTS }, (_, i) => i),
     freedCells: [],
     freedWeapons: [],
+    oldCells: [],
     cellGrid: new Uint8Array(GRID_ROWS * GRID_COLS).fill(GRID_EMPTY),
     weaponGrid: new Uint8Array(GRID_ROWS * GRID_COLS).fill(GRID_EMPTY),
     liveBuildings: 0,
@@ -262,6 +274,26 @@ export function statuePick(castle: Castle, r: number): number | undefined {
   return picks[r % picks.length];
 }
 
+/** End of the list of cells or weapons. */
+const NO_INDEX = 0xff;
+const UNUSED_CELL: CastleCell = { type: 0, b: 0, c: 0, flags: 0, durability: 0 };
+
+/** The record with this index, also when no cell has it now. */
+export const cellRecord = (castle: Castle, index: number): CastleCell =>
+  castle.cells[index] ?? castle.oldCells[index]?.cell ?? UNUSED_CELL;
+
+/**
+ * Index after a record never used. The game links them upwards and hands them out from the top (0x4127fd, 0x412954);
+ * the port hands them out from 0, so the direction is turned round as well.
+ */
+export const nextUnused = (index: number): number => (index > 0 ? index - 1 : NO_INDEX);
+
+/** The cell after this one in the list, or 0xff. A removed cell still names the one that followed it. */
+export function cellAfter(castle: Castle, index: number): number {
+  if (castle.cells[index] !== undefined) return castle.cellOrder[castle.cellOrder.indexOf(index) + 1] ?? NO_INDEX;
+  return castle.oldCells[index]?.next ?? nextUnused(index);
+}
+
 function statueEffect(w: CastleWorld, events: RemovalEvent[]): void {
   const victim = w.statuePlayer;
   if (victim < 0 || victim > 3) return;
@@ -303,6 +335,9 @@ export function removeCell(
     if (slot < RUIN_BASE) removeWeapon(w, owner, slot, events);
   }
   loseWithBuilding(w, owner, cell, events);
+  castle.oldCells[index] = {
+    cell: { ...cell, type: 0 }, next: castle.cellOrder[castle.cellOrder.indexOf(index) + 1] ?? NO_INDEX, head: castle.cellOrder[0]!,
+  };
   castle.cells[index] = undefined;
   castle.freedCells.push(index);
   castle.cellOrder = castle.cellOrder.filter((i) => i !== index);

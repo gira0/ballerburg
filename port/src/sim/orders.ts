@@ -1,12 +1,13 @@
 // Orders of a player or a computer castle (P8.3p): 0x406730 build and buy, 0x406af0 repair (price 0x486db0),
-// 0x4070c0 tear down, 0x4241f0 fire. An order is checked at once and joins the action queue for the next tick. A person
-// pays repairs and shots with the order, but buildings, weapons, research and spells when they start (settle).
+// 0x4070c0 tear down, 0x4241f0 fire. An order is checked at once and joins the action queue for the next tick. Repairs
+// and shots are paid with the order, but buildings, weapons, research and spells when they start (settle).
 // Orders can come from another machine (docs/spec/network.md), so nothing here trusts their fields.
 
 import { buildTicks } from '../construction.js';
 import { fullDurability } from '../damage.js';
 import { buildingCost } from '../economy.js';
 import { HEADING_STEPS } from '../cpuAim.js';
+import { ownerOf } from '../cpuTargets.js';
 import { GRID_COLS, GRID_EMPTY, GRID_ROWS, RUIN_BASE, footprint, footprintTiles } from '../removal.js';
 import { FIRST_RESEARCH, RESEARCH_COST } from '../cpuPlannerTables.js';
 import { repairOrder } from '../repair.js';
@@ -24,6 +25,7 @@ import {
   type LaunchRecord, type OrderRecord, type Sim, type SimCastle, type SimWeapon,
 } from './state.js';
 import { BALL_DELAY, ELEVATION_RANGE, RELOAD, SHOT_COST, SHOT_GOLD_SHARE, WEAPON_COST, isWeapon, of } from './tables.js';
+import { strengthSeen } from './strength.js';
 import { countShot } from './tally.js';
 import { endTruce, tooEarlyToFire } from './truce.js';
 import { TYPE_ZEPPELIN, flightRefusal, orderFlight } from './zeppelin.js';
@@ -89,18 +91,18 @@ function pay(castle: SimCastle, gold: number, pot: number): void {
   if (castle.wealth.usesPots) castle.wealth.pots[pot as 0 | 1 | 2 | 3] -= gold;
 }
 
-/** Price of an order that starts on the next tick. A person's gold is only reserved until then (0x40694b, 0x40734f). */
-function charge(castle: SimCastle, gold: number, pot: number): void {
-  if (isComputer(castle)) pay(castle, gold, pot);
-  else castle.wealth.account -= gold;
+/** Price of an order that starts on the next tick. A person's gold is reserved until then (0x40694b, 0x40734f), a computer's not. */
+function charge(castle: SimCastle, gold: number): void {
+  if (!isComputer(castle)) castle.wealth.account -= gold;
 }
 
-/** A person pays for an order that starts now (0x408271, 0x40895a, 0x409b3f). */
-export function settle(castle: SimCastle, gold: number): void {
-  if (isComputer(castle)) return;
-  castle.wealth.gold -= gold;
-  castle.wealth.account += gold;
+/** Pays for an order that starts now (0x408271, 0x40893d, 0x409b6b). */
+function settle(castle: SimCastle, gold: number, pot: number): void {
+  pay(castle, gold, pot);
+  if (!isComputer(castle)) castle.wealth.account += gold;
 }
+export const settlePiece = (castle: SimCastle, type: number): void => settle(castle, price(type) ?? 0, potFor(type));
+export const settleResearch = (castle: SimCastle, id: number): void => settle(castle, RESEARCH_COST[id - FIRST_RESEARCH] ?? 0, POT.research);
 
 export const countsAsBuilding = (type: number): boolean => type <= TYPE_PALACE && type !== 0x10 && type !== TYPE_SUPERWEAPON;
 export const countsAsWeapon = (type: number): boolean => isWeapon(type) || type === TYPE_SUPERWEAPON;
@@ -156,7 +158,7 @@ function build(sim: Sim, owner: number, o: Extract<Order, { k: 'build' }>): Refu
   if (tooLateToBuild(sim, castle)) return 'too late';
   if (type !== TYPE_ZEPPELIN && !fits(castle, type, b, c)) return 'no place';
   if (spendable(castle) < cost) return 'gold';
-  charge(castle, cost, potFor(type));
+  charge(castle, cost);
   const platform = platformFor(type);
   const tiles = type === TYPE_ZEPPELIN ? [] : footprintTiles(type, b, c);
   if (!weapon || platform !== undefined) {
@@ -211,11 +213,12 @@ function research(sim: Sim, owner: number, id: number): Refusal | undefined {
   if (sim.inputs.rules.action) return 'mode';
   const refusal = researchRefusal(castle, id);
   if (refusal !== undefined) return refusal;
+  // The castle counts as researching from the start tick on (0x409b71).
+  if (sim.actions.some((a) => a.owner === owner && a.state === STATE.research)) return 'busy';
   if (!isComputer(castle) && !readyFor(castle, id)) return 'not ready';
   const cost = RESEARCH_COST[id - FIRST_RESEARCH]!;
   if (spendable(castle) < cost) return 'gold';
-  charge(castle, cost, POT.research);
-  castle.researching = id;
+  charge(castle, cost);
   order(sim, owner, STATE.research, { type: id, key: owner | KEY_RESEARCH }, researchTicks(id));
   return undefined;
 }
@@ -263,6 +266,8 @@ export function fireRefusal(sim: Sim, owner: number, slot: number): Refusal | un
   if (!isAimed(w)) return 'turning';
   if (peaceAtNight(sim)) return 'night';
   if (tooEarlyToFire(sim, owner)) return 'too early';
+  // A computer spares a castle that looks to have no strength left, such as one without its palace (0x424eed).
+  if (isComputer(castle) && strengthSeen(sim, ownerOf(w.target)) === 0) return 'bad target';
   const gold = spendable(castle);
   const limit = isComputer(castle) ? Math.trunc((gold * SHOT_GOLD_SHARE[castle.kind]!) / 100) : gold;
   return shotCost(sim, castle, w.type) > limit ? 'gold' : undefined;

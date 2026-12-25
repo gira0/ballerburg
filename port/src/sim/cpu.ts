@@ -17,7 +17,7 @@ import { castPlanned, magicRules, magicianView } from './cpuMagic.js';
 import { castleBox, type CastleRules } from './cpuState.js';
 import { POT, countsAsBuilding, countsAsWeapon, giveOrder, orderRepair, pending } from './orders.js';
 import {
-  TYPE_FARM, TYPE_PALACE, WEAPON_STATE, cellCentre, count, muzzle, weaponCentre, type Sim, type SimCastle, type SimWeapon,
+  TYPE_FARM, TYPE_PALACE, WEAPON_STATE, recordCentre, count, muzzle, weaponCentre, type Sim, type SimCastle, type SimWeapon,
 } from './state.js';
 import { strengthSeen } from './strength.js';
 import { ELEVATION_RANGE, of } from './tables.js';
@@ -87,6 +87,7 @@ class CastleView implements TargetCastle {
   get targets(): TargetMemory { return this.castle.cpu.targets; }
   get weapons(): readonly (SimWeapon | undefined)[] { return this.castle.weapons; }
   get weaponOrder(): readonly number[] { return this.castle.weaponOrder; }
+  get oldWeapons(): SimCastle['oldWeapons'] { return this.castle.oldWeapons; }
 }
 
 /** The four pots by name; `wealth.pots` has them in the order of the income split. */
@@ -112,8 +113,8 @@ const viewOf = (sim: Sim): TargetWorld => ({
   weaponsDecide: sim.inputs.rules.action,
   rand: () => sim.rng.next(),
   centre: (owner, index) => {
-    const cell = sim.castles[owner]?.cells[index];
-    return cell && cellCentre(cell);
+    const castle = sim.castles[owner];
+    return castle && recordCentre(castle, index);
   },
 });
 const rulesOf = (sim: Sim, castle: SimCastle, owner: number): CastleRules & TargetRules => ({
@@ -167,11 +168,11 @@ export function rangeOf(sim: Sim, type: number) {
   return entry;
 }
 
-/** World point a weapon aims at. A cell that fell since the last assignment is none; the game shoots at its old place. */
+/** World point a weapon aims at. It goes on shooting at the place of a cell that fell, until the next assignment. */
 export function targetPoint(sim: Sim, w: SimWeapon): [number, number] | undefined {
   if (!isTarget(w.target) || !isCellRef(w.target)) return undefined;
-  const cell = sim.castles[ownerOf(w.target)]?.cells[indexOf(w.target)];
-  return cell && cellCentre(cell);
+  const castle = sim.castles[ownerOf(w.target)];
+  return castle && recordCentre(castle, indexOf(w.target));
 }
 
 /** Night and fog each make a computer castle aim worse (0x422960). */
@@ -181,11 +182,16 @@ function aimErrorOf(sim: Sim, castle: SimCastle): ErrorDraw {
 
 function aimComputer(sim: Sim, castle: SimCastle, w: SimWeapon, target: readonly [number, number]): void {
   const owner = ownerOf(w.target);
-  const last = w.track.target;
-  if (w.target === w.lastTarget && last !== undefined && (last[0] !== target[0] || last[1] !== target[1])) {
-    // Another building has the number of the old target now, so the weapon may get a new one.
+  const same = w.target === w.lastTarget;
+  const sameCastle = ownerOf(w.lastTarget) === owner;
+  const error = aimErrorOf(sim, castle);
+  if (same && w.track.power !== 0 && (w.aimedAt?.[0] !== target[0] || w.aimedAt[1] !== target[1])) {
+    // The cell has fallen or its number belongs to another one now. The weapon keeps its aim and may get a new target.
     w.lastTarget |= NO_TARGET;
+    return;
   }
+  // The game keeps no place of the last shot: it looks the last target up again.
+  w.track.target = same || !sameCastle ? target : recordCentre(sim.castles[owner]!, indexOf(w.lastTarget));
   const { fog } = sim.magic.weather;
   const shot = aimShot(w.track, {
     from: weaponCentre(castle, w),
@@ -193,11 +199,11 @@ function aimComputer(sim: Sim, castle: SimCastle, w: SimWeapon, target: readonly
     rise: sim.castles[owner]!.ground - castle.ground,
     range: rangeOf(sim, w.type),
     // Night and fog each make the aim worse, and in fog the wind does not count (0x422a75, 0x422d04).
-    error: aimErrorOf(sim, castle),
+    error,
     wind: windSeen(sim),
     fog,
     mode: castle.start.type,
-    sameCastle: ownerOf(w.lastTarget) === owner,
+    sameCastle,
   });
   w.power = shot.power;
   w.wantHeading = shot.step;
