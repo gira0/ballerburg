@@ -68,8 +68,11 @@ export const BUILDING_NAMES: Readonly<Record<number, string>> = {
   27: 'Magierturm', 28: 'Götterstatue', 29: 'Palast', 0x1f: 'Plattform', 0x20: 'Plattform',
 };
 
+/** Names of the game for what nobody can buy (P4.22b): a tower that was cut, and the gold transporter. */
+const UNSOLD_NAMES: Readonly<Record<number, string>> = { 14: 'Riesiger Turm', 0x35: 'Geldballon' };
+
 export const pieceName = (type: number): string =>
-  BUILDING_NAMES[type] ?? WEAPON_NAMES[type] ?? `Type 0x${type.toString(16)}`;
+  BUILDING_NAMES[type] ?? WEAPON_NAMES[type] ?? UNSOLD_NAMES[type] ?? `Type 0x${type.toString(16)}`;
 
 /** Castle without a layout file: palace, three farms (a computer castle needs them to fire), walls and three weapons. */
 const PLACEHOLDER_PIECES: CastlePlan['pieces'] = [

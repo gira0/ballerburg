@@ -170,7 +170,7 @@ export class CastlePainter {
       return [{
         type: w.type, x: w.b, y: w.c, turn: 0,
         aim: ((1024 * castle.start.type - barrel(castle, w).heading) * 360) / 4096, elevation: w.elevation,
-        ...(since !== undefined && { sinceShot: since }),
+        ...(since !== undefined && { sinceShot: since }), ...(w.state === WEAPON_STATE.building && { unbuilt: 1 }),
       }];
     });
     return [...buildings, ...ruins, ...weapons];

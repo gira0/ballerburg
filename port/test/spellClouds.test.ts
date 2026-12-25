@@ -7,7 +7,7 @@ import { FLAG_COUNT, HEIGHT_COUNT } from '../src/collision.js';
 import { Lcg } from '../src/computerOpponent.js';
 import { Particles, type Particle } from '../src/render/particles.js';
 import { CLOUDS, SpellClouds, cloudParticle, cloudsOf, type Cloud } from '../src/render/spellClouds.js';
-import type { SpellRecord } from '../src/sim/magic.js';
+import { spellPlayers, type SpellRecord } from '../src/sim/magic.js';
 import { giveOrder } from '../src/sim/orders.js';
 import { STATE } from '../src/sim/queue.js';
 import { createSim, tickSim } from '../src/sim/sim.js';
@@ -55,16 +55,16 @@ test('the clouds are those of the original at every facing, and change the same 
 
 /** The part of a match that the clouds read. Castle 0 casts at castle 1 and starts at tick 5. */
 function matchWith(spell: number, teams: readonly number[]) {
-  const players = teams.map((team, i) => ({ team, queen: i % 2 === 0 ? 1 : 0, inPlay: true }));
+  const players = teams.map((_, i) => ({ queen: i % 2 === 0 ? 1 : 0 }));
   const record = { state: STATE.spell, type: spell, start: 5, end: 5000, spell: { caster: 0, target: 1 } } as unknown as SpellRecord;
-  const sim = { castles, clock: 0, actions: [record], magic: { players }, statuePlayer: -1 };
+  const sim = { castles: castles.map((c, i) => ({ ...c, team: teams[i], lost: false })), clock: 0, actions: [record], magic: { players }, statuePlayer: -1 };
   return { record, sim: sim as unknown as Sim & { clock: number; statuePlayer: number } };
 }
 
 test('every spell raises its cloud over the castles of the original, for as many ticks', () => {
   for (const { spell, teams, timers, drawn } of golden.starts) {
     const { record, sim } = matchWith(spell, teams), what = `spell ${spell}, teams ${teams.join('')}`;
-    const raised = cloudsOf(sim.magic.players, record);
+    const raised = cloudsOf(spellPlayers(sim), record);
     assert.deepEqual(raised && raised.castles.length > 0 ? { [raised.cloud]: castles.map((_, i) => (raised.castles.includes(i) ? raised.ticks : 0)) } : {}, timers, what);
     const clouds = new SpellClouds(sim), rand = randOf();
     let ticks = 0;

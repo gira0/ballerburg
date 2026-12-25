@@ -5,7 +5,7 @@ import { FLAG_COUNT, HEIGHT_COUNT } from '../src/collision.js';
 import { FIRST_RESEARCH, RESEARCH_COST } from '../src/cpuPlannerTables.js';
 import type { ShotTables } from '../src/shotPhysics.js';
 import { hashSim } from '../src/sim/hash.js';
-import { spellRefusal } from '../src/sim/magic.js';
+import { spellPlayers, spellRefusal } from '../src/sim/magic.js';
 import { giveOrder } from '../src/sim/orders.js';
 import { STATE } from '../src/sim/queue.js';
 import { refundOf, researchTicks, stopResearch } from '../src/sim/research.js';
@@ -83,7 +83,7 @@ test('the magician rests, learns and forgets like the original', () => {
       if (action === 'cast') [magician.spell, magician.rest] = [spell, 0];
       else if (action === 'learn') [magician.spell, magician.research] = [spell, 30];
       else if (action === 'cancel') assert.equal(giveOrder(sim, 0, { k: 'stopLearning' }), undefined);
-      magicianSecond({ world: sim, players: sim.magic.players, weather: sim.magic.weather }, 0);
+      magicianSecond({ world: sim, players: spellPlayers(sim), weather: sim.magic.weather }, 0);
       assert.deepEqual([magician.spell, magician.rest, magician.research, magician.known], after, `script ${i}, second ${second}`);
     }
   }
