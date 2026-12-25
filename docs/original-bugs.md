@@ -68,6 +68,7 @@ The original is documented as it is. These bugs are marked, not fixed.
 | Some record values are saved with too few digits. | a value above 65,535 would be saved wrong. | seen | 0x4290b0 |
 | The debug screen prints the account line four times. | only the debug display is affected. | seen | 0x43e8c0 |
 | Particles of some shot kinds get a random transparency. | they could look wrong; not known whether such shots occur. | seen | 0x43f220 |
+| Picking a talking-head clip uses the game's random numbers. | speech changes later random results; not checked whether this matters between network players. | seen | 0x4659c0 |
 
 ## Details
 
@@ -130,3 +131,4 @@ The original is documented as it is. These bugs are marked, not fixed.
 | 0x4290b0 | `records_and_medals_update` | seen | The records for 0x23809f0, 0x2380a04, 0x23809f8 and 0x2380a00 are compared as 32-bit values but stored as 16 bits, so a value above 65535 would be stored cut off. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
 | 0x43e8c0 | `frame_draw_interface` | seen | The debug overlay writes the account line ("Girokonto") four times, at heights 300 to 360, each time with the local player's account. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
 | 0x43f220 | `shot_model_update` | seen | For shot kinds 5 to 8, 18 to 22 and above 24 the two alpha bytes of the particles (+0x1f and +0x6f) are taken from stack bytes that nothing has written. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
+| 0x4659c0 | `talking_head_start` | seen | The video clip is chosen with the generator that the game logic uses (0x411ef0), so starting a line moves the random sequence of the game. It is also started again each time the video ends (0x465ae0), so the number of draws depends on how long frames and lines take. | [P1.18d](../notes/P1.18d-explain-440000-46ffff.md) |
