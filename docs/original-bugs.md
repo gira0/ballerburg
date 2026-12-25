@@ -69,6 +69,7 @@ The original is documented as it is. These bugs are marked, not fixed.
 | The debug screen prints the account line four times. | only the debug display is affected. | seen | 0x43e8c0 |
 | Particles of some shot kinds get a random transparency. | they could look wrong; not known whether such shots occur. | seen | 0x43f220 |
 | Rebuilding the name list without closing it would free memory wrongly. | none known; the game closes it first. | seen | 0x471260 |
+| Loading a colour file would overwrite the shared empty text. | none on this media, which has no such file. | seen | 0x473160 |
 | The tenth chat or message line pushes out the first one too early. | a gap or an old line shows up. | seen | 0x47d430 |
 | The start screen picture is never freed. | a little memory stays in use while the program runs. | seen | 0x47db70 |
 
@@ -134,5 +135,6 @@ The original is documented as it is. These bugs are marked, not fixed.
 | 0x43e8c0 | `frame_draw_interface` | seen | The debug overlay writes the account line ("Girokonto") four times, at heights 300 to 360, each time with the local player's account. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
 | 0x43f220 | `shot_model_update` | seen | For shot kinds 5 to 8, 18 to 22 and above 24 the two alpha bytes of the particles (+0x1f and +0x6f) are taken from stack bytes that nothing has written. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
 | 0x471260 | `name_list_dialog_build` | seen | If a list box record still exists, its string array is freed with the address of the first string, which is 4 bytes past the allocated block, and the strings are not destroyed (0x471a70 does both correctly). Both callers found close the old box first, so no way to reach this is known. | [P1.18e](../notes/P1.18e-explain-470000-47ffff.md) |
+| 0x473160 | `shading_table_load` | seen | The numbers are read into the buffer of an empty string object, which is the one static empty string (0x537380) that all empty strings of the string class share. Each read writes text past it and leaves it not empty. | [P1.18e](../notes/P1.18e-explain-470000-47ffff.md) |
 | 0x47d430 | `message_line_add` | seen | The list has room for ten lines, but the shift already runs when nine are used. The oldest line is then lost although there was room, and the unused tenth record (empty, or an old line left over) is moved into the ninth place. | [P1.18e](../notes/P1.18e-explain-470000-47ffff.md) |
 | 0x47db70 | `start_picture_free` | seen | The condition is the wrong way round, so the loaded start picture is not released. | [P1.18e](../notes/P1.18e-explain-470000-47ffff.md) |
