@@ -38,6 +38,7 @@ LEGACY = "tracker/tracker.json"
 WHERE = ("local",)
 PRIORITIES = (1, 2, 3, 4, 5)
 DEFAULT_PRIORITY = 3
+PORT_PHASES = ("P8",)  # the port is counted apart from the decompilation; every other phase is decompilation
 ID_RE = re.compile(r"^P\d+\.[0-9A-Za-z.]+$")
 
 
@@ -122,6 +123,14 @@ def validate(data, root=ROOT):
             if not str(t.get("t", "")).strip():
                 bad.append(f"{t['id']}: empty title")
     return bad
+
+
+def areas(data):
+    """[(name, [phases])]: the decompilation (every phase but the port) and the port, each counted on its own."""
+    port = [p for p in data["phases"] if p["id"] in PORT_PHASES]
+    decomp = [p for p in data["phases"] if p["id"] not in PORT_PHASES]
+    ids = lambda ps: ps[0]["id"] if len(ps) == 1 else f'{ps[0]["id"]} to {ps[-1]["id"]}'
+    return [(f"{name} ({ids(ps)})", ps) for name, ps in (("Decompilation", decomp), ("Port", port)) if ps]
 
 
 def load_coverage(root=ROOT):
