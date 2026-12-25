@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**523 / 566 tasks done (92%)** `████████████████████████████░░`
+**524 / 567 tasks done (92%)** `████████████████████████████░░`
 
 **Game functions with an explained role: 1034 of 1034 (100.0%)** `██████████████████████████████`
 
@@ -21,7 +21,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 | P5 UI & content | `████████████████████` | 27/27 |
 | P6 Networking & side programs | `████████████████░░░░` | 18/22 |
 | P7 Dynamic verification | `████████████████████` | 11/11 |
-| P8 Port | `█████████████████░░░` | 167/191 |
+| P8 Port | `██████████████████░░` | 168/192 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -566,8 +566,9 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P8.4fl` 3D view: smoke, dust and fire-pot particles (FUN_00464490, FUN_0044f2a0), craters (FUN_00430a80), stars at night (0x21d613c)
 - ✅ `P8.4fm` 3D match: flags, sails, clouds, burnt trees, ruins and night from the match state (motion.ts, burnTrees, CastleItem.destroyed)
 - ✅ `P8.4fn` 3D view: clouds of spells over a whole castle (plague, rain and grey cloud, castle fields +0x159c..+0x15a2)
-- ⬜ `P8.4fp` Battle screen rest: message sound, turn clock badge, original contents of the support and options windows, zeppelin target on the second map
+- ✅ `P8.4fp` Battle screen rest: message sound, turn clock badge, original contents of the support and options windows, zeppelin target on the second map
 - ✅ `P8.4fq` Build window: buildings, weapons, magic and research with turning 3D model, texts and hover texts
+- ⬜ `P8.4fr` Battle screen: connect the turn clock (HotSeat) and Aufgeben (network page)
 - ✅ `P8.4g` Play the intro, campaign and weapon videos in the port
 - ✅ `P8.4ga` Movie list of the Extras menu in the port (clips already converted by P8.4g)
 - ✅ `P8.4h` Show the port's menus in the original look: main menu, campaign, free play and profiles
