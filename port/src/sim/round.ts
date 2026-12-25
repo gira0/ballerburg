@@ -4,7 +4,7 @@
 import { judgeAction } from '../campaign/freePlay.js';
 import { FREE_CHAPTER, TUTORIAL_CHAPTER, judge, type Verdict } from '../campaign/goals.js';
 import { FIRST_BUILDING, BUILDING_BITS } from '../campaign/levelRecord.js';
-import { TICK_SHIFT } from '../turns.js';
+import { TICK_SHIFT, TURN_CHAPTER } from '../turns.js';
 import { applyLevel, levelNow } from './economy.js';
 import { TYPE_PALACE, count, type Sim, type SimCastle } from './state.js';
 import { stampTime, stands } from './tally.js';
@@ -54,7 +54,8 @@ export const superweaponFinished = (sim: Sim, owner: number): void => teamWins(s
 /** A palace fell to `sim.attacker` (0x4186af..0x4187bc). In Action that loses the match for the attacker. */
 export function palaceFell(sim: Sim, owner: number): void {
   const { action, goals } = sim.inputs.rules;
-  if (goals === undefined || sim.over) return;
+  // In HotSeat the round check alone decides: this rule asks for chapter 7 or 8 (0x41864d).
+  if (goals === undefined || goals.chapter === TURN_CHAPTER || sim.over) return;
   if (!action) {
     if (sim.castles[owner]!.level > 0) lose(sim, owner);
     return;
@@ -97,7 +98,7 @@ function judgeLevel(sim: Sim): Verdict {
 export function checkRound(sim: Sim, onTurn?: number): void {
   if (sim.over) return;
   for (const [i, castle] of sim.castles.entries()) if (stands(sim, castle)) stampTime(sim, i);
-  if (sim.inputs.rules.goals) {
+  if (sim.inputs.rules.goals && onTurn === undefined) {
     // Nobody wins or loses a tutorial: its steps lead to the end (0x415006 skips the check).
     if (sim.inputs.rules.goals.chapter === TUTORIAL_CHAPTER) return;
     const { outcome } = judgeLevel(sim);

@@ -8,6 +8,7 @@ import { matchGravity } from '../aim.js';
 import { START_TAX } from '../sim/economy.js';
 import { TYPE_FARM, type CastleSetup, type SimRules } from '../sim/state.js';
 import { allowance, limitBits, moneyFactor, msvcRand, placementOrder, plateauIndex, plateauWords, thinPlateau, type Mode, type Piece } from './freePlay.js';
+import { hotSeatPlan, hotSeatQuery, parseHotSeat, type HotSeatChoice } from './hotSeat.js';
 import { FREE_CHAPTER, TUTORIAL_CHAPTER } from './goals.js';
 import { ownAllowance, ownMode, ownQuery, ownRecord, parseOwn, type OwnRules } from './ownRules.js';
 import { FREE_CREST, NO_PLATEAU, PALACE_BIT, SIDES, parseLevelRecord, type LevelRecord } from './levelRecord.js';
@@ -19,6 +20,7 @@ export type Choice =
   | { readonly kind: 'mission'; readonly mission: Mission }
   /** Tutorial 1..3 (tutorial.ts). */
   | { readonly kind: 'tutorial'; readonly tutorial: number }
+  | HotSeatChoice
   | {
     readonly kind: 'free'; readonly mode: Mode;
     /** 1..3 computer castles, all of one team. */
@@ -29,6 +31,8 @@ export type Choice =
     readonly map?: number;
     /** The queen the player serves (Wald, Wüste, Eis, Vulkan), undefined for a random one. */
     readonly queen?: number;
+    /** The queen of the first opponent, undefined for a random one. */
+    readonly rivalQueen?: number;
     /** The rules of the tab Frei; they decide mode, enemies, level and queen as well (ownRules.ts). */
     readonly own?: OwnRules;
   };
@@ -194,7 +198,7 @@ async function planFree(choice: Extract<Choice, { kind: 'free' }>, source: Level
   const present = per((side) => slots.includes(side));
   const queens = per(() => 0), kinds = per(() => 0), lists = per(() => NO_PLATEAU);
   for (const [i, side] of slots.entries()) {
-    queens[side] = (own ? own.players[i]!.queen : i === 0 ? choice.queen : undefined) ?? rand() & 3;
+    queens[side] = (own ? own.players[i]!.queen : i === 0 ? choice.queen : i === 1 ? choice.rivalQueen : undefined) ?? rand() & 3;
     if (own) lists[side] = plateauIndex(mode, rand());
     else kinds[side] = i === 0 ? kindOf(base.character[side]!) : rand() % 3;
   }
@@ -254,7 +258,8 @@ async function planFree(choice: Extract<Choice, { kind: 'free' }>, source: Level
 /** Reads the user's files of the chosen level and sets up its match. `seed` decides the draws of the free play. */
 export const planLevel = (choice: Choice, source: LevelSource, seed: number): Promise<LevelPlan> =>
   (choice.kind === 'mission' ? planMission(choice, source)
-    : choice.kind === 'tutorial' ? planTutorial(choice, source) : planFree(choice, source, seed));
+    : choice.kind === 'tutorial' ? planTutorial(choice, source)
+    : choice.kind === 'hotseat' ? hotSeatPlan(choice, (free) => planFree(free, source, seed)) : planFree(choice, source, seed));
 
 /** The choice of a match by own rules. */
 export const ownChoice = (own: OwnRules, map?: number): Choice => ({
@@ -267,6 +272,7 @@ export const ownChoice = (own: OwnRules, map?: number): Choice => ({
 export function choiceQuery(c: Choice): string {
   if (c.kind === 'mission') return `mission=${c.mission.chapter}_${c.mission.level}`;
   if (c.kind === 'tutorial') return `tutorial=${c.tutorial}`;
+  if (c.kind === 'hotseat') return hotSeatQuery(c);
   if (c.own) return new URLSearchParams({ ...ownQuery(c.own), ...(c.map !== undefined && { map: String(c.map) }) }).toString();
   const q = new URLSearchParams({ mode: String(c.mode), enemies: String(c.enemies), cpu: String(c.cpuLevel) });
   if (c.map !== undefined) q.set('map', String(c.map));
@@ -281,6 +287,7 @@ export function parseChoice(search: string): Choice | undefined {
   if (mission) return { kind: 'mission', mission: { chapter: Number(mission[1]), level: Number(mission[2]) } };
   const tutorial = /^[1-3]$/.exec(q.get('tutorial') ?? '');
   if (tutorial) return { kind: 'tutorial', tutorial: Number(tutorial[0]) };
+  if (q.has('hotseat')) return parseHotSeat(q);
   const within = (name: string, low: number, high: number): number | undefined => {
     const text = q.get(name) ?? '';
     const n = Number(text);
