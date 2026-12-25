@@ -80,6 +80,7 @@ The original is documented as it is. These bugs are marked, not fixed.
 | Typing a new name with all places full would replace the built in Player profile. | none known; the menu refuses it first. | seen | 0x497cf0 |
 | A new profile with all ten places full would replace the built in Player profile. | none known; the menu refuses it first. | seen | 0x498540 |
 | Controls do not remember the one before them. | none known; only the first control is ever removed. | seen | 0x499b40 |
+| A broken renderer library is not unloaded again. | none worth noticing; the game cannot run without it anyway. | seen | 0x4a18b0 |
 
 ## Details
 
@@ -154,3 +155,4 @@ The original is documented as it is. These bugs are marked, not fixed.
 | 0x497cf0 | `profile_new_screen_update` | seen | The slot search is the same as in 0x498540: with all ten slots taken it ends at 10, the slot of the default "Player" profile, and overwrites it. The menu only opens this screen when a slot is free, so no path to it is known. | [P1.18g](../notes/P1.18g-explain-490000-49ffff.md) |
 | 0x498540 | `profile_create_finish` | seen | With all ten slots taken the search ends at 10, which is the reserved slot of the default "Player" profile (0x49e120), and the new profile overwrites it. The menu action that opens this screen (in 0x481a00) counts the free slots and only opens it when one is free, so no path to it is known. | [P1.18g](../notes/P1.18g-explain-490000-49ffff.md) |
 | 0x499b40 | `control_list_push` | seen | The back link of the old head is never set to the new record, so every record has back link 0. | [P1.18g](../notes/P1.18g-explain-490000-49ffff.md) |
+| 0x4a18b0 | `renderer_dll_load` | seen | When binding the renderer functions fails, 0x4a1990 is called to unload, but it only frees a library whose handle is already in 0x222b574, which is still 0; the just loaded library stays loaded. | [P1.18h](../notes/P1.18h-explain-4a0000-4a7fff.md) |
