@@ -7,7 +7,7 @@ import { FLAG_COUNT, HEIGHT_COUNT } from '../src/collision.js';
 import { Lcg } from '../src/computerOpponent.js';
 import { Particles, type Particle } from '../src/render/particles.js';
 import { CLOUDS, SpellClouds, cloudParticle, cloudsOf, type Cloud } from '../src/render/spellClouds.js';
-import type { SpellRecord } from '../src/sim/magic.js';
+import { spellPlayers, type SpellRecord } from '../src/sim/magic.js';
 import { giveOrder } from '../src/sim/orders.js';
 import { STATE } from '../src/sim/queue.js';
 import { createSim, tickSim } from '../src/sim/sim.js';
@@ -64,7 +64,7 @@ function matchWith(spell: number, teams: readonly number[]) {
 test('every spell raises its cloud over the castles of the original, for as many ticks', () => {
   for (const { spell, teams, timers, drawn } of golden.starts) {
     const { record, sim } = matchWith(spell, teams), what = `spell ${spell}, teams ${teams.join('')}`;
-    const raised = cloudsOf(sim.magic.players, record);
+    const raised = cloudsOf(spellPlayers(sim), record);
     assert.deepEqual(raised && raised.castles.length > 0 ? { [raised.cloud]: castles.map((_, i) => (raised.castles.includes(i) ? raised.ticks : 0)) } : {}, timers, what);
     const clouds = new SpellClouds(sim), rand = randOf();
     let ticks = 0;
