@@ -55,7 +55,8 @@ The original is documented as it is. These bugs are marked, not fixed.
 | The computer adds up the enemy's weapons with its own list. | target choice can be a little off. | seen | 0x4204e0 |
 | In tutorial 1, a missing building makes a step run on. | the tutorial may skip a step. | seen | 0x421380 |
 | Turning a fire position by one quarter loses one coordinate. | fires are matched to the wrong place in some castles. | seen | 0x421d00 |
-| The same turning error in a second function. | in some castles the wrong place is used. | seen | 0x421ec0 |
+| The check for ruins compares two different kinds of coordinates. | ruins are almost never found. | seen | 0x421ec0 |
+| A ruin's position is converted a second time. | even a found ruin would be matched to the wrong place. | seen | 0x421ec0 |
 | The same turning error when looking for burning buildings. | the wrong buildings are looked at in some castles. | seen | 0x4220b0 |
 | A target list compares building numbers without the player. | one player's entry can remove or block another's. | seen | 0x4222c0 |
 | A list position is moved without checking whose list it is. | a walk over another player's buildings can jump. | seen | 0x422560 |
@@ -116,7 +117,8 @@ The original is documented as it is. These bugs are marked, not fixed.
 | 0x4204e0 | `ai_target_score` | seen | The owner's weapon list is followed with the next-bytes of the attacker's weapon records, so the cost sum over the owner's weapons can take the wrong weapons. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
 | 0x421380 | `tutorial_step_tick` | seen | In tutorial 1 step 4, when player 2 has no building of type 25 the step is set to 7 but the function does not leave the step: it goes on with record 255 and may add one more step, skipping step 7. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
 | 0x421d00 | `castle_count_fires_at` | seen | For rotations 1 and 3 the old x is overwritten by y before it is read for the new y, so the second part of the place is y itself and x is lost. A fire is then matched against the wrong place in those castles. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
-| 0x421ec0 | `castle_count_ruins_at` | seen | The rotation step has the same error as 0x421d00: for rotations 1 and 3 the x part of the place is lost. Here the word is already a place, yet it is still passed through the world to place conversion. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
+| 0x421ec0 | `castle_count_ruins_at` | seen | The place numbers 0 to 31 of a ruin are compared with the castle rectangle in world units, so a ruin is found only when the rectangle reaches next to the origin of the map. Elsewhere the count is 0. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
+| 0x421ec0 | `castle_count_ruins_at` | seen | The same ruin numbers are then converted as if they were world positions, and rotations 1 and 3 lose x as in 0x421d00. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
 | 0x4220b0 | `castle_burning_value` | seen | The rotation step has the same error as 0x421d00, so for rotations 1 and 3 the buildings looked at are not the burning ones. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
 | 0x4222c0 | `target_list_insert` | seen | The search for an existing entry compares only the record index, not the target player. Record indices repeat between players, so adding building k of one player removes or blocks building k of another. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
 | 0x422560 | `target_list_forget` | seen | The cursor is changed without checking that player i is walking owner's list (byte 0x237f4b3), so a walk over another player's list can be moved to a record number of owner's. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
