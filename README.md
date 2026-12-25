@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**Decompilation (P0 to P7): 379 / 398 tasks done (95%)** `█████████████████████████████░`
+**Decompilation (P0 to P7): 381 / 398 tasks done (95%)** `█████████████████████████████░`
 
 **Game functions properly explained: 1008 of 1034 (97.5%), 4 of them checked by running them** `█████████████████████████████░`
 
@@ -15,9 +15,9 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
 | P1 Static inventory | `██████████████████░░` | 89/99 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `███████████████████░` | 64/66 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `████████████████████` | 65/66 |
 | P3 Program structure | `████████████████████` | 29/29 |
-| P4 Game logic | `████████████████████` | 133/136 |
+| P4 Game logic | `████████████████████` | 134/136 |
 | P5 UI & content | `████████████████████` | 27/27 |
 | P6 Networking & side programs | `█████████████████░░░` | 19/22 |
 | P7 Dynamic verification | `███████████████████░` | 13/14 |
@@ -187,7 +187,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 - ✅ `P2.9c` Find where campaign mission completion is stored (block 1..31 of DAT_0239995c has no direct writer)
 - ✅ `P2.9d` Find the disk writer of Data/Spieler.dat (campaign mask in 0x2399e14)
 - ✅ `P2.10` ascaron.scripting.dll and menu_*.lua: which menus and game events call the Lua layer
-- 🟥 `P2.10a` Find the host that loads AutoData.cpr and runs menu_main.lua
+- ✅ `P2.10a` Find the host that loads AutoData.cpr and runs menu_main.lua
 - ✅ `P2.10b` Read the unnamed LoadLibrary sites in Ballerburg.exe and CBS.exe imports
 - ✅ `P2.10c` Find the callers of FUN_004d2700 (Ballerburg.exe) and CBS.exe 0x40bdb0, and the Borland locale suffix
 - ✅ `P2.10d` Find indirect callers of 0x4dcda7 (shortcut resolver) and the CBS message path to SafeLoadLibrary 0x40bdac
@@ -353,7 +353,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 - ✅ `P4.17b` Find readers: spell 0x70 Regen state and sound 0x32, spell 0x7a shield state
 - ✅ `P4.17c` Find the loop starter of rain sound 0x32 (variable sound index) and the 0x35 caller
 - ✅ `P4.17d` Find the writer of hit-record sound byte +0x38/+0x39 (rain 0x32)
-- ⬜ `P4.17e` Trace the hover record +0x39 writer at runtime when rain is cast (local watchpoint)
+- ✅ `P4.17e` Trace the hover record +0x39 writer at runtime when rain is cast (local watchpoint)
 - ✅ `P4.18` Unterstützen: find the action behind the label and what it does
 - ✅ `P4.18a` Unterstützen: menu entry, page state and list draw
 - ✅ `P4.18b` Unterstützen: gold transfer click handler and fields
