@@ -543,7 +543,8 @@ export function newSim(
   return {
     castles,
     actions: [],
-    statuePlayer: -1,
+    // The only write is a ball's tick (0x40a4f5): before the first shot a falling Statue strikes castle 0.
+    statuePlayer: 0,
     clock: 0,
     attacker: 0,
     figures: 0,

@@ -138,7 +138,6 @@ export function applyLevel(sim: Sim): void {
     castle.rules = rulesOf(sim, rec, castle);
     const player = sim.magic.players[i]!;
     player.queen = rec.queen[side]!;
-    player.incomeRate = castle.income;
     player.baseIncomeRate = castle.income;
     sim.magic.allowed[i] = rec.spellsAllowed[side]! | RAIN_BIT;
     sim.magic.delay[i] = rec.attackStart[side]! * ATTACK_START_SECONDS;
