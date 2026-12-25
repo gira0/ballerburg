@@ -108,6 +108,11 @@ test('back leads where the original goes', () => {
   assert.deepEqual([PAGE.medals, PAGE.records, PAGE.times, PAGE.credits].map(from), Array(4).fill(PAGE.extras));
 });
 
+test('HotSeat opens its part of the plain page', () => {
+  const step = press(firstView(profiles('a', 'b'), PAGE.multiplayer), 'row 0');
+  assert.deepEqual(step.effect, { kind: 'open', href: 'menu.html?plain#hotseat' });
+});
+
 test('switched-off rows do nothing', () => {
   for (const page of Object.values(PAGE)) {
     const view = firstView(profiles('a'), page);
