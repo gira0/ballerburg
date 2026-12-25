@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { ownerOf } from '../src/cpuTargets.js';
 import { RECORD_BYTES, parseLevelRecord, type LevelRecord } from '../src/campaign/levelRecord.js';
 import { FLAG_COUNT, HEIGHT_COUNT } from '../src/collision.js';
 import { Lcg } from '../src/computerOpponent.js';
@@ -124,7 +125,8 @@ test('a weapon fires at night only where the level lets it, as in the original',
     const { wealth, weapons } = s.castles[cpu]!;
     wealth.gold = 50_000; // a computer castle shares its gold out on tick 0
     const w = weapons[0]!;
-    Object.assign(w, { wantHeading: w.heading, wantElevation: w.elevation });
+    Object.assign(w, { wantHeading: w.heading, wantElevation: w.elevation, power: 38 });
+    s.tally.castles[ownerOf(w.target)]!.samples.push({ strength: 1, buildings: 0, weapons: 0, research: 0, magic: 0 }); // else a computer does not shoot (0x424eed)
     assert.equal(giveOrder(s, cpu, { k: 'fire', slot: 0 }), fired ? undefined : 'night', JSON.stringify([cpu, night, ban]));
   }
 });

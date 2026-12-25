@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { ownerOf } from '../src/cpuTargets.js';
 import { RECORD_BYTES, parseLevelRecord, type LevelRecord } from '../src/campaign/levelRecord.js';
 import { FLAG_COUNT, HEIGHT_COUNT } from '../src/collision.js';
 import type { ShotTables } from '../src/shotPhysics.js';
@@ -66,7 +67,8 @@ test('a weapon fires no earlier than in the original, and the first shot ends th
     }
     s.clock = clock;
     const w = s.castles[0]!.weapons[0]!;
-    Object.assign(w, { state: 0, countdown: 0, wantHeading: w.heading, wantElevation: w.elevation });
+    Object.assign(w, { state: 0, countdown: 0, wantHeading: w.heading, wantElevation: w.elevation, power: 38 });
+    s.tally.castles[ownerOf(w.target)]!.samples.push({ strength: 1, buildings: 0, weapons: 0, research: 0, magic: 0 }); // else a computer does not shoot (0x424eed)
     s.castles[0]!.wealth.gold = 100_000;
     s.over = false;
     s.castles[0]!.lost = false;

@@ -17,7 +17,7 @@ import { isPriority, writePriorities } from './repairWindow.js';
 import { cancelLearning, cast, learn, type MagicRefusal } from './magic.js';
 import { buildersSleep, peaceAtNight } from './daytime.js';
 import { STATE } from './queue.js';
-import { KEY_RESEARCH, cancelResearch, researchRefusal, researchTicks } from './research.js';
+import { KEY_RESEARCH, cancelResearch, researchOf, researchRefusal, researchTicks } from './research.js';
 import { readyFor } from './researchMenu.js';
 import {
   CELL_BUILDING, CELL_REPAIRING, LAST_BLOCK, TILE_RESERVED, TYPE_PALACE, TYPE_POWDER_MILL, TYPE_SUPERWEAPON,
@@ -213,8 +213,7 @@ function research(sim: Sim, owner: number, id: number): Refusal | undefined {
   if (sim.inputs.rules.action) return 'mode';
   const refusal = researchRefusal(castle, id);
   if (refusal !== undefined) return refusal;
-  // The castle counts as researching from the start tick on (0x409b71).
-  if (sim.actions.some((a) => a.owner === owner && a.state === STATE.research)) return 'busy';
+  if (researchOf(sim, owner) !== 0) return 'busy';
   if (!isComputer(castle) && !readyFor(castle, id)) return 'not ready';
   const cost = RESEARCH_COST[id - FIRST_RESEARCH]!;
   if (spendable(castle) < cost) return 'gold';
@@ -360,7 +359,7 @@ export function giveOrder(sim: Sim, owner: number, o: unknown): Refusal | undefi
     case 'cast': return cast(sim, owner, o.spell, o.target);
     case 'research': return research(sim, owner, o.id);
     case 'stopResearch':
-      if (castle.researching === 0) return 'nothing to cancel';
+      if (researchOf(sim, owner) === 0) return 'nothing to cancel';
       cancelResearch(sim, owner, true);
       return undefined;
     case 'stopLearning': return cancelLearning(sim, owner);

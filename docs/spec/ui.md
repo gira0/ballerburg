@@ -23,6 +23,10 @@ Evidence: [notes/P5.1-ui-layout.md](../../notes/P5.1-ui-layout.md). Numbers: `py
 ([notes/P8.5f](../../notes/P8.5f-menus-campaign-modes.md)).
 `own-rules.html` holds the options of a free match with own rules ([notes/P8.5fb](../../notes/P8.5fb-own-rules-page.md)).
 
+- With the user's cpr folder and `Ballerburg.exe` the page shows the game's own menus: every drawing call and hit area equals the
+  emulated original's in 200 scenes, for mouse, touch and keys ([notes/P8.4h](../../notes/P8.4h-original-menus.md); numbers:
+  `python3 -I tools_src/menu_paint.py`). HotSeat, medals, records, best times, credits, own rules and option values are off (P8.4ha).
+  Without the files, or with `menu.html?plain`, the plain page stays.
 - Level 1 of each campaign is open; winning level n opens n + 1. Locked levels are left out of the list
   ([notes/P2.9a](../../notes/P2.9a-unlock-rule.md)).
 - Mission goals are fields of the level record; nine missions have a second stage
@@ -45,7 +49,11 @@ Evidence: [notes/P5.1-ui-layout.md](../../notes/P5.1-ui-layout.md). Numbers: `py
   result screen is not rebuilt.
 - With a mouse and a large enough window the match shows the game's own battle screen, drawn from the player's files
   ([notes/P8.4fh](../../notes/P8.4fh-battle-screen.md)), with the game's fonts, frames, map and gauge colours, compass, countdown and
-  message log ([notes/P8.4fi](../../notes/P8.4fi-battle-screen-look.md)). The plain panel stays for touch and small windows. Both have magic
+  message log ([notes/P8.4fi](../../notes/P8.4fi-battle-screen-look.md)). Buildings, weapons, magic and
+  research open in the game's build window with turning model, price and description, with the original's rows and locks
+  ([notes/P8.4fq](../../notes/P8.4fq-build-window.md)). "Unterstützen" and "Optionen" are lists on the left edge too; the options lead to
+  the sound options, and each message has its sound ([notes/P8.4fp](../../notes/P8.4fp-support-options-pages.md)).
+  The plain panel stays for touch and small windows. Both have magic
   and research menus with the rows of the game's menus ([P8.3rd](../../notes/P8.3rd-magic-and-research-menus.md)).
 - While an advisor speaks, their film plays in the compass, on top of its markers and arrow, from the player's own `.sks` files
   ([notes/P8.4j](../../notes/P8.4j-talking-heads.md)). The plain panel has no compass and shows none.
