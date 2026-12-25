@@ -28,9 +28,9 @@ export const researchOpen = (castle: SimCastle): boolean => castle.rules.researc
 export const weaponCount = (castle: SimCastle, type: number): number =>
   castle.weapons.filter((w) => w?.type === type).length;
 
-const genie = (id: number, name: string, variants: number): SpeechEvent => line(id, name, variants, 'genie', 2);
-const magier = (id: number, name: string, variants: number): SpeechEvent => line(id, name, variants, 'magier', 2);
-const kampagne = (id: number, name: string, variants = 1): SpeechEvent => line(id, name, variants, 'kampagne', 3);
+export const genie = (id: number, name: string, variants: number): SpeechEvent => line(id, name, variants, 'genie', 2);
+export const magier = (id: number, name: string, variants: number): SpeechEvent => line(id, name, variants, 'magier', 2);
+export const kampagne = (id: number, name: string, variants = 1): SpeechEvent => line(id, name, variants, 'kampagne', 3);
 
 const U101 = genie(0, 'U101', 3);
 const M101 = magier(10, 'M101', 3);

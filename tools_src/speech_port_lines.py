@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Speech lines of the browser port against the calls in Ballerburg.exe (P8.4da, P8.4db).
+"""Speech lines of the browser port against the calls in Ballerburg.exe (P8.4da, P8.4db, P8.4dc).
 
 Stdlib only; reads the user's own EXE and embeds no game bytes. Compares id, clip name, folder, number of variants and
-priority of every line in port/src/speech.ts and port/src/speechCampaign.ts with the arguments of the calls of the speech
+priority of every line in port/src/speech.ts, speechCampaign.ts and speechOrders.ts with the arguments of the calls of the speech
 gate FUN_0042bc60, and the time of each mission hint with the tick compare in front of its call in FUN_0042a6a0.
 
 Usage (from the repo root): python3 -I tools_src/speech_port_lines.py [exe] [--selfcheck]
@@ -17,13 +17,14 @@ from sound_index_writers import PE, resolve, speech_calls  # noqa: E402
 from speech_conditions import hints  # noqa: E402
 
 SRC = os.path.join(HERE, "..", "port", "src")
-KIND = {"line": ("kugelschlepper", 1), "genie": ("genie", 2), "magier": ("magier", 2), "kampagne": ("kampagne", 3)}
-LINE = re.compile(r"\b(line|genie|magier|kampagne)\((\d+), '(\w+)'(?:, (\d+))?\)")
+KIND = {"line": ("kugelschlepper", 1), "genie": ("genie", 2), "magier": ("magier", 2), "kampagne": ("kampagne", 3),
+        "carrier": ("kugelschlepper", 1), "warning": ("kugelschlepper", 2)}
+LINE = re.compile(r"\b(line|genie|magier|kampagne|carrier|warning)\((\d+), '(\w+)'(?:, (\d+))?\)")
 
 
 def port_lines():
     out = {}
-    for name in ("speech.ts", "speechCampaign.ts"):
+    for name in ("speech.ts", "speechCampaign.ts", "speechOrders.ts"):
         with open(os.path.join(SRC, name), encoding="utf-8") as f:
             for kind, ident, clip, variants in LINE.findall(f.read()):
                 folder, prio = KIND[kind]
@@ -75,11 +76,9 @@ def main():
         len(pt), len(et), sorted(k for k in pt.keys() | et.keys() if pt.get(k) != et.get(k))))
     print("lines of the EXE that the port does not have (%d): %s" % (len(left), " ".join(left)))
     if "--selfcheck" in sys.argv:
-        assert not bad and len(port) == 131
+        assert not bad and len(port) == 218
         assert pt == et and len(pt) == 46
-        assert len(left) == 87
-        # Of the campaign only the clips of the mission starts (K1010, K1020, ...) and K3041 are left.
-        assert all(re.fullmatch(r"kampagne/k(\d\d\d0|3041)", n) for n in left if n.startswith("kampagne"))
+        assert not left
         print("selfcheck OK")
 
 

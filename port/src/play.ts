@@ -124,6 +124,10 @@ export interface Game {
   onEvent?: (e: SimEvent) => void;
   /** Called at the end of every tick. */
   onTick?: () => void;
+  /** Whether the page shows the view from the chosen weapon; a page without other views leaves it out. */
+  weaponView?: () => boolean;
+  /** Called when the player presses fire at night, where nobody can shoot. */
+  onNightShot?: () => void;
   /** Called when the turn has passed to `me` (HotSeat). */
   onTurn?: () => void;
 }
@@ -475,6 +479,7 @@ export function fireWeapon(g: Game, slot: number, aim: Aim): OrderResult {
   const refusal = order(g, { k: 'aim', slot, ...stepsOf(castle, w, aim) });
   if (refusal !== undefined) return result(refusal);
   const blocked = fireRefusal(g.match.sim, g.me, slot);
+  if (blocked === 'night') g.onNightShot?.();
   if (blocked !== undefined && blocked !== 'turning') return result(blocked);
   g.waiting.add(slot);
   fireWaiting(g);
@@ -488,7 +493,10 @@ function fireWaiting(g: Game): void {
     if (refusal === 'turning') continue;
     g.waiting.delete(slot);
     if (refusal === undefined) order(g, { k: 'fire', slot });
-    else g.lines.push(`Your weapon did not fire: ${REASONS[refusal]}`);
+    else {
+      if (refusal === 'night') g.onNightShot?.();
+      g.lines.push(`Your weapon did not fire: ${REASONS[refusal]}`);
+    }
   }
 }
 

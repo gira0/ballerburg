@@ -32,7 +32,7 @@ const world = (clock: number, me = castle(0), cpu = castle(5)): Sim =>
   }) as unknown as Sim;
 const names = (speech: MatchSpeech, sim: Sim): string[] => speech.tick(sim).map((e) => e.name);
 const landed = (side: number, target: number, type: number, damage: number, removed: boolean): SimEvent =>
-  ({ kind: 'landed', side, hit: { target, type, damage, removed }, blast: [] }) as unknown as SimEvent;
+  ({ kind: 'landed', side, slot: 0, hit: { target, type, damage, removed }, blast: [], end: 'castle', flagged: true }) as unknown as SimEvent;
 const removal = (kind: 'cell' | 'weapon', owner: number, type: number, by = 0, more: object = {}, fire = false): SimEvent =>
   ({ kind: 'removal', by, fire, what: { kind, owner, type, ...(kind === 'weapon' && { left: 1 }), ...more } }) as unknown as SimEvent;
 
