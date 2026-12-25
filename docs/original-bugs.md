@@ -68,7 +68,8 @@ The original is documented as it is. These bugs are marked, not fixed.
 | Some record values are saved with too few digits. | a value above 65,535 would be saved wrong. | seen | 0x4290b0 |
 | The debug screen prints the account line four times. | only the debug display is affected. | seen | 0x43e8c0 |
 | Particles of some shot kinds get a random transparency. | they could look wrong; not known whether such shots occur. | seen | 0x43f220 |
-| A new profile with all ten places full would write past the list. | none known; the menu refuses it first. | seen | 0x498540 |
+| Typing a new name with all places full would replace the built in Player profile. | none known; the menu refuses it first. | seen | 0x497cf0 |
+| A new profile with all ten places full would replace the built in Player profile. | none known; the menu refuses it first. | seen | 0x498540 |
 | Controls do not remember the one before them. | none known; only the first control is ever removed. | seen | 0x499b40 |
 
 ## Details
@@ -132,5 +133,6 @@ The original is documented as it is. These bugs are marked, not fixed.
 | 0x4290b0 | `records_and_medals_update` | seen | The records for 0x23809f0, 0x2380a04, 0x23809f8 and 0x2380a00 are compared as 32-bit values but stored as 16 bits, so a value above 65535 would be stored cut off. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
 | 0x43e8c0 | `frame_draw_interface` | seen | The debug overlay writes the account line ("Girokonto") four times, at heights 300 to 360, each time with the local player's account. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
 | 0x43f220 | `shot_model_update` | seen | For shot kinds 5 to 8, 18 to 22 and above 24 the two alpha bytes of the particles (+0x1f and +0x6f) are taken from stack bytes that nothing has written. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
-| 0x498540 | `profile_create_finish` | seen | With all ten slots taken the search ends at 10 and the profile is stored into an eleventh slot that does not exist. The menu action that leads here refuses when no slot is free, so no path to it is known. | [P1.18g](../notes/P1.18g-explain-490000-49ffff.md) |
+| 0x497cf0 | `profile_new_screen_update` | seen | The slot search is the same as in 0x498540: with all ten slots taken it ends at 10, the slot of the default "Player" profile, and overwrites it. The menu only opens this screen when a slot is free, so no path to it is known. | [P1.18g](../notes/P1.18g-explain-490000-49ffff.md) |
+| 0x498540 | `profile_create_finish` | seen | With all ten slots taken the search ends at 10, which is the reserved slot of the default "Player" profile (0x49e120), and the new profile overwrites it. The menu action that opens this screen (in 0x481a00) counts the free slots and only opens it when one is free, so no path to it is known. | [P1.18g](../notes/P1.18g-explain-490000-49ffff.md) |
 | 0x499b40 | `control_list_push` | seen | The back link of the old head is never set to the new record, so every record has back link 0. | [P1.18g](../notes/P1.18g-explain-490000-49ffff.md) |
