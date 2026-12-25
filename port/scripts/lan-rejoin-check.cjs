@@ -51,6 +51,7 @@ if (!cprDir || !exePath) {
     const before = new Set(relay.sockets());
     const second = await open();
     await second.click('#create');
+    for (const page of [first, second]) await page.click('#ready');
     for (const page of [first, second]) await status(page, 'You are player');
     await attack(first);
     await passes(second, 300);

@@ -44,8 +44,9 @@
   /* On a touch screen the picture stays in sight while the controls below it scroll. */
   body.touch #stage { position: sticky; top: 0; z-index: 1; background: #1b1d22; }
   body.touch.three #stage { height: 45dvh; }
+  html:has(body.touch) { scroll-padding-top: 46dvh; } /* what is scrolled to does not end up under the picture */
   body.touch:not(.three) #view { width: min(100%, 45dvh); }
-  body.touch button, body.touch select, body.touch input[type=text] { min-height: 44px; min-width: 44px; font-size: 1rem; }
+  body.touch button, body.touch select, body.touch input[type=text] { touch-action: manipulation; min-height: 44px; min-width: 44px; font-size: 1rem; }
   /* The game's battle screen (P8.4fh) on large screens with a mouse. */
   body.hud #stage { height: 100dvh; overflow: hidden; }
   body.hud #view, body.hud #controls > .panel:not(.menu), body.hud #weaponLook, body.hud #hitLook { display: none; }

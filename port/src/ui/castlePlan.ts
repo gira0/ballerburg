@@ -75,5 +75,6 @@ export function mountPlan(canvas: HTMLCanvasElement, on: {
     canvas.title = cell ? `${pieceName(cell.type)} ${cell.durability}/${fullDurability(cell.type)}` : '';
     on.hover(place);
   });
-  canvas.addEventListener('pointerleave', () => on.hover(undefined));
+  // Browsers send a leaving mouse some time after a tap too: the place that a finger chose stays.
+  canvas.addEventListener('pointerleave', () => { if (pointer === 'mouse') on.hover(undefined); });
 }
