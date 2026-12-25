@@ -67,7 +67,7 @@
 | +0xac..+0xaf | 4 | per side: castle layout number, 0xff = side absent | 0x40b6c2, 0x40b749, 0x40b8aa (+25) | `plateau`, `present` |
 | +0xb0..+0xb3 | 4 | per side | 0x414f1d, 0x414f50, 0x42a101 (+2) | `incomeFactor` |
 | +0xb4..+0xc3 | 16 | u32 mask per side | 0x418f3c, 0x419000, 0x42a4f5 (+19) | `researchAllowed` |
-| +0xc4..+0xc5 | 2 | word: bits 14-15 = 1, the rest a side that loses people with whoever destroys its buildings (only Lv2_7_1) | 0x418b41, 0x418b63 | `sharedLoss` (P2.13); `removal.ts` has the rule, no match sets it (P2.13a) |
+| +0xc4..+0xc5 | 2 | word: bits 14-15 = 1, the rest a side that loses people with whoever destroys its buildings (only Lv2_7_1) | 0x418b41, 0x418b63 | `sharedLoss` (P2.13); `removal.ts` has the rule, `applyStartCounters` sets it in the match (P2.13a; emulated start equal in `level_start_vectors.py`) |
 | +0xc6 | 1 | scratch: written 60 at 0x411f7f before it is read, so the file byte has no effect | 0x411fc4 | not parsed |
 | +0xc7 | 1 | 2 bits per side | 0x417668, 0x42a188, 0x42a243 (+2) | `team` |
 | +0xc8..+0xcb | 4 | per side: crest and colour | 0x4378f9, 0x45171a, 0x451776 (+22) | `crest` |
@@ -78,8 +78,8 @@
 | +0xf0 | 1 | 0..8; spells write it during a match | 0x411fac, 0x44e969, 0x459231 (+1) | `wind.strength` |
 | +0xf1 | 1 | 0..5, how often the wind turns | 0x411fe7 | `wind.change` |
 | +0xf2 | 1 | no reader found | none | not parsed |
-| +0xf3 | 1 | above 0: gunpowder weapons do not fire; Regen adds and removes 1 | 0x40bbfe, 0x40c521, 0x42466f (+1) | `rainStart` (P2.13); the match starts at 0 (P2.13a) |
-| +0xf4 | 1 | above 0: fog; Nebel adds and removes 1 | 0x40b509, 0x40c53c, 0x422a75 (+2) | `fogStart` (P2.13); the match starts at 0 (P2.13a) |
+| +0xf3 | 1 | above 0: gunpowder weapons do not fire; Regen adds and removes 1 | 0x40bbfe, 0x40c521, 0x42466f (+1) | `rainStart` (P2.13); the match starts with it (P2.13a; 0 in all 103 emulated starts, the one record with 5, Lv0_0_1, is loaded by no menu) |
+| +0xf4 | 1 | above 0: fog; Nebel adds and removes 1 | 0x40b509, 0x40c53c, 0x422a75 (+2) | `fogStart` (P2.13); the match starts with it (P2.13a; 0 in all 103 emulated starts) |
 | +0xf5 | 1 | time of day of the level | 0x4079d4, 0x40e2df, 0x412009 (+4) | `dayTime` |
 | +0xf6 | 1 | 1: nobody fires at night | 0x42423f | `peaceAtNight` (own-rules page only; no match rule, P8.3qc) |
 | +0xf7 | 1 | building at night allowed | 0x40ec8c, 0x419bb4, 0x41a3d6 (+14) | `nightWork` |

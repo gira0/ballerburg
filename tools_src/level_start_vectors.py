@@ -201,6 +201,10 @@ class Machine(iv.Machine):
             for name in PER_SIDE:
                 out["records"][0][name] = [v if there[p] else 0 for p, v in enumerate(out["records"][0][name])]
         out["waiting"] = self.waiting
+        # The match's own counters at tick 0 (P2.13a): the shared-loss player (word 0x2399944 = +0xc4 of stage 0, read by the
+        # removal rule; -1 when the top two bits are not 1) and the rain and fog counters of stage 0 (0x2399973, 0x2399974).
+        word = struct.unpack("<H", self.uc.mem_read(0x2399944, 2))[0]
+        out["match"] = {"sharedLoss": word & 0x3FFF if word >> 14 == 1 else -1, "rain": self.b(0x2399973), "fog": self.b(0x2399974)}
         out["wind"] = list(struct.unpack("<512i", self.uc.mem_read(iv.WIND_TABLE, 0x800)))
         return out
 
@@ -321,7 +325,8 @@ def read_files(folder):
 def digests(result):
     """One digest per part, so that a difference has a name."""
     castles = result["castles"]
-    out = {"records": iv.digest(result["records"]), "wind": iv.digest(result["wind"]), "waiting": result["waiting"]}
+    out = {"records": iv.digest(result["records"]), "wind": iv.digest(result["wind"]), "waiting": result["waiting"],
+           "match": iv.digest(result["match"])}
     for part in ("place", "cells", "weapons", "counters", "money", "side", "kind", "repair"):
         out[part] = iv.digest([c[part] for c in castles])
     return out
