@@ -37,7 +37,7 @@ HEDGE = re.compile(r'\b(unknown|unclear|presumably|likely|probably|possibly|perh
 HEAD = re.compile(r'^### (0x4[0-9a-f]{5}) +([A-Za-z_][A-Za-z0-9_:]*)\s*$')
 ITEM = re.compile(r'^- ([A-Z][A-Za-z ]+?): *(.*)$')
 BUG = re.compile(r'^(proven|seen)\. +(\S.*)$')
-EVIDENCE_PATH = re.compile(r'`((?:tools_src|port|notes)/[^`]+)`')
+EVIDENCE_PATH = re.compile(r'`((?:tools_src|port)/[^`]+)`')
 
 
 def parse(text, fname):
