@@ -1,8 +1,10 @@
-// The three tutorials (P8.5g; notes/P8.5g-tutorials.md): the step checker 0x421380, which the game runs every 16 ticks,
+// The three tutorials (P8.5g; notes/P8.5g-tutorials.md, proven against the emulated original in P8.5o): the step checker 0x421380, which the game runs every 16 ticks,
 // its hint clips and its cards. Pure functions and one small state class; no DOM. The texts, the pictures and the times of the
 // hints are read from the user's own files, no game text is here.
 
 import type { Game } from '../play.js';
+import type { CastleStart } from '../castles.js';
+import { direction } from '../direction.js';
 import { castleBox } from '../sim/impacts.js';
 import { cellCentre, count, weaponCentre, type SimCastle, type SimEvent } from '../sim/state.js';
 
@@ -16,11 +18,11 @@ const STEPS = 12;
 
 /** The parts of the page that a step asks about. The game keeps them in its view byte 0x239b377 and next to it. */
 export interface TutorialView {
-  /** Way the camera looks over the castle, in degrees: 0 is +z, 90 is +x. */
-  look: number;
-  /** Way the chosen weapon shall point, in the same degrees; undefined without a weapon. */
+  /** Way of the camera as the game keeps it (0x2378fc2): whole degrees, see `cameraWay`. */
+  camera: number;
+  /** Heading that the chosen weapon shall have (0x237ff12): half degrees 0..719; undefined without a weapon. */
   aim: number | undefined;
-  screen: 'castle' | 'weapon';
+  screen: 'castle' | 'weapon' | 'other';
   /** The player watches where the shot comes down (0x2378caa). */
   hitView: boolean;
   /** What the buy menu shows (0x23a383f: 0x0c buildings, 0x0b weapons). */
@@ -53,9 +55,9 @@ export interface Scene {
   /** The player's finished research (0x237f42c) and known spells (0x237f430). */
   readonly research: number;
   readonly spells: number;
-  /** Degrees from the player's castle to the middle of another. */
+  /** Way from the player's castle to the middle of another, in the camera's degrees. */
   castleWay(side: number): number;
-  /** Degrees from the chosen weapon to the first building of a type; undefined when there is none. */
+  /** Way from the chosen weapon to the first building of a type, the same way; undefined when none is finished. */
   buildingWay(side: number, type: number): number | undefined;
 }
 
@@ -69,10 +71,24 @@ const NOTED_SHOTS: ReadonlySet<number> = new Set([CATAPULT, LONG_FRITZ, TREBUCHE
 /** Sides whose palaces end a tutorial early when all are gone. */
 const ENEMIES: readonly (readonly number[])[] = [[2], [3], [1, 2, 3]];
 
-/** Whether two ways differ by less than `degrees`. The game counts whole degrees. */
-function near(a: number, b: number, degrees: number): boolean {
-  const apart = Math.abs(Math.floor(a) - Math.floor(b)) % 360;
-  return Math.min(apart, 360 - apart) < degrees;
+// The game measures ways in whole degrees turned by the player's castle, and compares them without going round the
+// circle: a way just below 360 is far from one just above 0.
+
+/** Way from one point to another as the game counts it for a castle turned `turns` quarters (0x421505, 0x421647). */
+function wayOf([x, z]: readonly [number, number], [tx, tz]: readonly [number, number], turns: number): number {
+  return (((direction((tx - x) >> 2, (tz - z) >> 2) - 0xc00 + turns * 0x400) & 0xfff) * 360) >> 12;
+}
+
+/** The game's camera way for a picture that looks `degrees` from +z towards +x (0x43a021). */
+export const cameraWay = (degrees: number): number => (((180 + Math.floor(degrees)) % 360) + 360) % 360;
+
+/** Step 1 of tutorial 1: the camera looks at the enemy castle (0x42156b). */
+const looksAt = (camera: number, way: number): boolean => Math.abs(camera - way) < 6;
+
+/** Step 4 of tutorial 1: the weapon shall point at the windmill (0x421690). */
+function aimsAt(aim: number, way: number): boolean {
+  const back = -((aim & 0x3ff) >> 1);
+  return Math.abs(way - (back + 360)) < 2 || Math.abs(way - ((back + 720) % 360)) < 2;
 }
 
 type Step = (scene: Scene, view: TutorialView, deeds: Deeds) => boolean;
@@ -81,12 +97,12 @@ type Step = (scene: Scene, view: TutorialView, deeds: Deeds) => boolean;
 const LADDER: readonly (readonly Step[])[] = [
   [
     (_s, _v, d) => d.helpRead,
-    (s, v) => near(v.look, s.castleWay(2), 6),
+    (s, v) => looksAt(v.camera, s.castleWay(2)),
     (_s, _v, d) => d.buildingClicked && d.mapClicked,
     (_s, v) => v.screen === 'weapon',
     (s, v) => {
       const way = s.buildingWay(2, WINDMILL);
-      return way !== undefined && v.aim !== undefined && near(v.aim, way, 2);
+      return way !== undefined && v.aim !== undefined && aimsAt(v.aim, way);
     },
     (_s, v, d) => (d.fired === CANNON || d.fired === CATAPULT) && v.hitView,
     (s) => s.buildings(2, WINDMILL) === 0,
@@ -166,8 +182,8 @@ export const hintFile = (tutorial: number, step: number, repeat: number): string
 /** What a check brings: a clip to say, and whether the help card opens by itself. */
 export interface Heard { readonly clip?: string; readonly card?: true }
 
-/** The first hint waits until this tick (0x40e1c3). */
-const FIRST_HINT = 0x21;
+/** The first hint comes once the game's clock is past this tick (0x40e1c3), whatever the step is by then. */
+const FIRST_HINT = 0x20;
 const CHECK_MASK = 0x0f;
 
 export class TutorialRun {
@@ -195,7 +211,7 @@ export class TutorialRun {
   /** To be called on every tick; `tick` counts from 0. */
   tick(tick: number, scene: Scene, view: TutorialView): Heard {
     const heard = (tick & CHECK_MASK) === 0 ? this.check(tick >> 4, scene, view) : {};
-    return tick === FIRST_HINT && this.step === 0 && this.repeats === 0 ? { ...heard, clip: hintFile(this.tutorial, 0, 0) } : heard;
+    return tick === FIRST_HINT ? { ...heard, clip: hintFile(this.tutorial, 0, 0) } : heard;
   }
 
   private check(second: number, scene: Scene, view: TutorialView): Heard {
@@ -206,7 +222,9 @@ export class TutorialRun {
       this.repeats = 0;
       return this.step === WON_STEP ? { card: true } : { clip: hintFile(this.tutorial, this.step, 0) };
     }
-    if (this.step >= WON_STEP || this.repeats >= REPEATS) return {};
+    // A won battle asks for its card with every check (0x421a92).
+    if (this.step >= WON_STEP) return { card: true };
+    if (this.repeats >= REPEATS) return {};
     if (second - this.since <= this.delay(this.tutorial, this.step, this.repeats)) return {};
     this.repeats += 1;
     // With the last hint the card opens as well.
@@ -216,34 +234,31 @@ export class TutorialRun {
 
 // ---- the match as the steps see it ----
 
-const degrees = (dx: number, dz: number): number => ((Math.atan2(dx, dz) * 180) / Math.PI + 360) % 360;
+/** Middle of a castle's box, halves cut off towards zero as in the game. */
+function castleMiddle(start: CastleStart): [number, number] {
+  const { xmin, xmax, ymin, ymax } = castleBox(start);
+  return [Math.trunc((xmin + xmax) / 2), Math.trunc((ymin + ymax) / 2)];
+}
 
 /** `slot` is the chosen weapon of the player. */
 export function sceneOf(g: Game, slot: number): Scene {
   const { sim } = g.match;
   const at = (side: number): SimCastle | undefined => sim.castles.find((c) => c.side === side);
-  const middle = (c: SimCastle): [number, number] => {
-    const { xmin, xmax, ymin, ymax } = castleBox(c.start);
-    return [(xmin + xmax) / 2, (ymin + ymax) / 2];
-  };
+  const middle = (c: SimCastle): [number, number] => castleMiddle(c.start);
   const own = at(PLAYER)!;
   return {
     buildings: (side, type) => { const c = at(side); return c ? count(c, type) : 0; },
     weapons: (side, type) => at(side)?.weapons.filter((w) => w?.type === type).length ?? 0,
     research: own.research,
     spells: sim.magic.players[sim.castles.indexOf(own)]!.magician.known,
-    castleWay(side) {
-      const [x, z] = middle(own), [ox, oz] = middle(at(side)!);
-      return degrees(ox - x, oz - z);
-    },
+    castleWay: (side) => wayOf(middle(own), middle(at(side)!), own.start.type),
     buildingWay(side, type) {
       const castle = at(side);
-      const goal = castle?.cells.find((c) => c?.type === type);
-      if (goal === undefined) return undefined;
-      const [x, z] = cellCentre(goal);
+      if (castle === undefined || count(castle, type) === 0) return undefined;
+      const goal = castle.cells.find((c) => c?.type === type);
+      if (!goal) return undefined;
       const weapon = own.weapons[slot];
-      const [wx, wz] = weapon ? weaponCentre(own, weapon) : middle(own);
-      return degrees(x - wx, z - wz);
+      return wayOf(weapon ? weaponCentre(own, weapon) : middle(own), cellCentre(goal), own.start.type);
     },
   };
 }
