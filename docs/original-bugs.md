@@ -51,6 +51,8 @@ The original is documented as it is. These bugs are marked, not fixed.
 | The computer's large tower has its unlock test reversed. | it builds it only when the level does not allow it. | seen | 0x41c6a0 |
 | A queued square is read as a building that does not exist. | a wall piece may connect wrongly. | seen | 0x41eef0 |
 | With no weapons, a computer loop counts down forever. | the game would hang. | seen | 0x41fde0 |
+| For larger buildings only the last column counts as cover. | the computer may aim at covered buildings. | seen | 0x4204e0 |
+| The computer adds up the enemy's weapons with its own list. | target choice can be a little off. | seen | 0x4204e0 |
 | In tutorial 1, a missing building makes a step run on. | the tutorial may skip a step. | seen | 0x421380 |
 | Turning a fire position by one quarter loses one coordinate. | fires are matched to the wrong place in some castles. | seen | 0x421d00 |
 | The same turning error in a second function. | in some castles the wrong place is used. | seen | 0x421ec0 |
@@ -109,6 +111,8 @@ The original is documented as it is. These bugs are marked, not fixed.
 | 0x41c6a0 | `ai_build_wall` | seen | The large tower (13) is chosen only when the level's bit for type 13 is clear; every other test of that dword requires the bit to be set. | [P1.18b](../notes/P1.18b-explain-400000-41ffff.md) |
 | 0x41eef0 | `wall_neighbour_kind` | seen | Only 0xff is excluded, so a place marked 0xfe by a queued order (0x406730) is read as record 254. The castle has 200 records; the word read lies just behind the weapon records, and the result depends on what is stored there. | [P1.18b](../notes/P1.18b-explain-400000-41ffff.md) |
 | 0x41fde0 | `ai_assign_weapons` | seen | When the owner's weapon count byte 0x237f497 is 0, the loop over the second list starts at the byte value 2 * 0 - 1 = 255 and ends only below 2 * 0 = 0, which a byte never is, so the function does not return. Its caller 0x415400 does not test the count. | [P1.18b](../notes/P1.18b-explain-400000-41ffff.md) |
+| 0x4204e0 | `ai_target_score` | seen | Covering is decided by the last footprint column of each row only, as in 0x427e80, and the neighbour sum stops with the first row that is not covered. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
+| 0x4204e0 | `ai_target_score` | seen | The owner's weapon list is followed with the next-bytes of the attacker's weapon records, so the cost sum over the owner's weapons can take the wrong weapons. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
 | 0x421380 | `tutorial_step_tick` | seen | In tutorial 1 step 4, when player 2 has no building of type 25 the step is set to 7 but the function does not leave the step: it goes on with record 255 and may add one more step, skipping step 7. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
 | 0x421d00 | `castle_count_fires_at` | seen | For rotations 1 and 3 the old x is overwritten by y before it is read for the new y, so the second part of the place is y itself and x is lost. A fire is then matched against the wrong place in those castles. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
 | 0x421ec0 | `castle_count_ruins_at` | seen | The rotation step has the same error as 0x421d00: for rotations 1 and 3 the x part of the place is lost. Here the word is already a place, yet it is still passed through the world to place conversion. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
