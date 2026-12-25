@@ -16,6 +16,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Tracker is valid
         run: python3 tracker/tasks.py check && python3 tracker/build.py
+      - name: Function explanations follow the format (facts are checked locally, they need the game)
+        run: python3 -I tools_src/explain_audit.py --check
       - name: No game media or generated output in git
         run: |
           bad="$(git ls-files | grep -iE '^(ballerburg|extracted|extracted_out|tools|site|port/(node_modules|dist))/|\.(iso|cpr)$' || true)"
