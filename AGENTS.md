@@ -12,6 +12,8 @@ Goal: reverse-engineer the 2001 Ascaron PC game Ballerburg (32-bit x86 MFC/C++ P
 - Game DLLs: `extracted/installer/app/` (renderer `d3d_Dll.dll`, network `Schnelltransfer.dll`, plus `Vto.dll`, `aim.dll`, `mss32.dll`, `Geometry.dll`). They are packed inside `Setup.exe`; `scripts/extract-installer.sh` unpacks them (`setup.sh` runs it). Older notes that call them "not on the media" are outdated.
 - Findings: one file per task in `notes/` (`ls notes/` is the index); `NOTES.md` is the short overview.
 - Plan: `tracker/phases.json` + one file per task in `tracker/tasks/`; use `python3 tracker/tasks.py --help`.
+- Function explanations: before writing or changing one, follow `.claude/skills/explain-game-code/SKILL.md`
+  (format, levels, how bugs of the original are marked, checks). Bugs found so far: `docs/original-bugs.md`.
 - System specs: `docs/spec/<system>.md` (the current truth, with links to the evidence). Port: `port/`.
 - Progress figure: function coverage (`tracker/coverage.json`, written by
   `tools_src/coverage_audit.py --record` after a batch of analysis PRs), shown beside the task count.

@@ -5,7 +5,7 @@ name: tracker-readme
 on:
   push:
     branches: [main]
-    paths: ["tracker/**"]
+    paths: ["tracker/**", "notes/P1.18*"]
   workflow_dispatch:
 
 permissions:
