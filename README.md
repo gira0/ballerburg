@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**531 / 574 tasks done (92%)** `████████████████████████████░░`
+**536 / 579 tasks done (92%)** `████████████████████████████░░`
 
 **Game functions with an explained role: 1034 of 1034 (100.0%)** `██████████████████████████████`
 
@@ -15,13 +15,13 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
 | P1 Static inventory | `███████████████████░` | 81/84 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `████████████████████` | 62/63 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `███████████████████░` | 63/65 |
 | P3 Program structure | `███████████████████░` | 28/29 |
 | P4 Game logic | `███████████████████░` | 128/135 |
 | P5 UI & content | `████████████████████` | 27/27 |
 | P6 Networking & side programs | `████████████████░░░░` | 18/22 |
 | P7 Dynamic verification | `██████████████████░░` | 12/13 |
-| P8 Port | `█████████████████░░░` | 170/196 |
+| P8 Port | `█████████████████░░░` | 174/199 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -187,6 +187,8 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P2.12` Vto.dll, aim.dll and Geometry.dll: exports used by the EXE and their role in the game
 - ✅ `P2.12b` Vto.dll: .sks video container and what SKDN_RenderVideoFrame writes
 - ✅ `P2.12c` sgl texture lock layout and Vto decode target for .sks frames (SKDN_RenderVideoFrame)
+- ✅ `P2.13` Every byte of the level record: meaning, reader, port use
+- ⬜ `P2.13a` Port: pass the record's shared-loss word +0xc4 into the match (Lv2_7_1), rain and fog start counters too
 
 </details>
 
@@ -503,7 +505,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P8.3me` Port the spread of each ball at launch (0x407dbd: base spread 0x5352b2, halved by Zielgenauigkeit) and the balls per salvo (0x5351ee) for both sides
 - ✅ `P8.3mf` Capture CPU target cells and aim corrections per salvo to explain why the port's landing shift is below the game's band
 - ✅ `P8.3n` Port: Freie Spiel mode gates (Action, Schnellspiel, Taktik, Strategie) in match.ts, with a test per gate
-- ⬜ `P8.3na` Runtime check: Action win rule, Schnell weapon factor on Taktik/Strategie, allowance 0x25/0x29 meaning
+- ✅ `P8.3na` Runtime check: Action win rule, Schnell weapon factor on Taktik/Strategie, allowance 0x25/0x29 meaning
 - ✅ `P8.3nb` Port: Freies Spiel start castles, Action weapon win rule, gold and income factor, score par time (notes/P4.13-mode-start-sets.md)
 - ✅ `P8.3o` Port the CPU castle upkeep: alarm level with double blast damage to the palace, tax rate and scored repair (P1.10)
 - ✅ `P8.3p` Real-time match core: build, buy, repair, reload, fire and removal from one tick queue, with a state hash
@@ -517,7 +519,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ⬜ `P8.3ph` Compare impacts, fires and explosions of the port with one captured match of the running game
 - ✅ `P8.3pi` Take wind strength and change of a campaign level from its level record (0x2399970, 0x2399971) instead of the page
 - ✅ `P8.3pj` Port: follow the 2026-12-24 runtime captures (round check of the side on turn, economy, alarm level, damage) and replay their golden vectors
-- ⬜ `P8.3pk` Port: people of the start farms (finish handler adds farmPeople per farm on top of +0x4c in solo modes and missions)
+- ✅ `P8.3pk` Port: people of the start farms (finish handler adds farmPeople per farm on top of +0x4c in solo modes and missions)
 - ✅ `P8.3q` Port the computer opponent's castle decisions: purchase, walls and towers, economy buildings, research, spells, repair, tax and alarm
 - ✅ `P8.3qa` Port: carry out the CPU's castle decisions in the match (action queue 0x406730, 0x4072d0, 0x406af0, 0x4071c0, payment, building time, blastDamage)
 - ✅ `P8.3qb` Port the CPU's target choice: opponent 0x41f780, cell scores 0x41f9d0 and 0x4204e0, weapon to target 0x41fde0 and 0x4202d0
@@ -542,6 +544,8 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P8.3u` Port: Magischer Sand also pays for damage by explosions
 - ✅ `P8.3v` All 13 spells against the emulated original, from cast to end (2 to 4 castles)
 - ⬜ `P8.3va` Tearing down an unfinished building: 0x4070c0 refuses unless the count to the next durability point is 0; what does the menu do?
+- ✅ `P8.3x` Start state of every mission and mode equals the emulated original (cells, weapons, gold, people, masks, wind at tick 0)
+- ⬜ `P8.3xa` Port: scripted player wins 4_2 and 4_7 against the true start castles; quarter turns in LAN matches and demo castles; trees after the level load (0x436330) compared
 - ⬜ `P8.4` Rendering, UI, audio
 - ✅ `P8.4a` Port: level loader for .hmm, .pln and .alp files, checked against local media counts
 - ✅ `P8.4aa` Trace the one-step CPR name shift in the directory walk and confirm the loader's names from the EXE read path
@@ -618,6 +622,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P8.5ma` Port: rest of the original's input (placing ends without Shift, last-shot aim, weapon list order)
 - ⬜ `P8.5mb` Port: the person's limit of Bauernhäuser (level record +0xfb) and of one Superwaffe (0x485aa6, 0x484636)
 - ✅ `P8.5n` Fix the random failure of the mission start check: Start during a level load
+- ✅ `P8.5o` Prove the tutorial steps and hints against the original in the emulator
 - ⬜ `P8.6` Multiplayer (WebSocket/WebRTC) if protocol understood
 - ✅ `P8.6a` Multiplayer base: WebSocket relay and lockstep clients with a test simulation
 - ✅ `P8.6aa` Multiplayer: connect the real-time match core (P8.3p) through LockstepSim
