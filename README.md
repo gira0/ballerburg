@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**Decompilation (P0 to P7): 378 / 398 tasks done (94%)** `████████████████████████████░░`
+**Decompilation (P0 to P7): 379 / 398 tasks done (95%)** `█████████████████████████████░`
 
 **Game functions properly explained: 1008 of 1034 (97.5%), 4 of them checked by running them** `█████████████████████████████░`
 
@@ -16,7 +16,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 | P0 Setup & triage | `████████████████████` | 5/5 |
 | P1 Static inventory | `██████████████████░░` | 89/99 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `███████████████████░` | 64/66 |
-| P3 Program structure | `███████████████████░` | 28/29 |
+| P3 Program structure | `████████████████████` | 29/29 |
 | P4 Game logic | `████████████████████` | 133/136 |
 | P5 UI & content | `████████████████████` | 27/27 |
 | P6 Networking & side programs | `█████████████████░░░` | 19/22 |
@@ -237,7 +237,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 - ✅ `P3.15b` Name the callers and fields of menu list block 0x4861f0-0x486be0 (0x21e7150 float, kinds 0x34-0x37, slot grid 0x2380104)
 - ✅ `P3.15c` Find the writer of the opponent list opp_list 0x2380a1e (3 bytes per player, read by the screen 10 opponent arrows)
 - ✅ `P3.16` Tutorial: the three tutorial screens, what each step teaches and which level files they load
-- 🟥 `P3.16a` Tutorial: confirm step prompts and ladder conditions with a runtime trace (local)
+- ✅ `P3.16a` Tutorial: confirm step prompts and ladder conditions with a runtime trace (local)
 - ✅ `P3.17` Menu and screen inventory: every screen id, its handler and its buttons (only some traced)
 - ✅ `P3.17a` Confirm builders and button stores for screen ids without a unique builder
 
