@@ -1,13 +1,13 @@
 // The controls of a running network match (P8.6ai; notes/P8.6ai-network-page.md): the plain panel with every order a person
 // can give, the plan of the castle, the game's battle screen and the original's keys, for web/lan.html. The parts are
 // those of the solo page (web/index.html); the orders leave through play.ts, which hands them to net/lanPlayer.ts.
-import { cellToWorld, clampAim, type Aim } from '../aim.js';
+import { clampAim, type Aim } from '../aim.js';
 import { fullDurability } from '../damage.js';
 import { flightAction, flightText } from '../flightControls.js';
 import type { LanPlayer } from '../net/lanPlayer.js';
 import {
   buy, castleOf, changeTax, currentAim, fireWeapon, freshEvents, giveGold, isOver, lastShotAim, pieceName, reasonText, repairCell, sideName, weaponAim,
-  weaponsOf, type FiredShot, type Game, type OrderResult,
+  weaponsOf, type Game, type OrderResult,
 } from '../play.js';
 import type { PickedPlace } from '../render/matchScene.js';
 import { WORLD_PER_UNIT } from '../render/terrainMesh.js';
@@ -41,6 +41,9 @@ export interface LanMatchPage {
   say(text: string): void;
   log(text: string): void;
   errorSound(): void;
+  messageSound(): void;
+  /** Gives the match up for good; the castle has lost. */
+  giveUp(): void;
   /** Draws the page anew; it calls refresh(). */
   redraw(): void;
   /** Puts the talking head into the compass. */
@@ -71,13 +74,13 @@ export function mountLanMatch(page: LanMatchPage): LanMatch {
   const plan = byId<HTMLCanvasElement>('plan'), battle = byId<HTMLCanvasElement>('battle'), stageBox = byId<HTMLElement>('stage');
   let aim: Aim = { heading: 2048, elevation: 418, power: 40 };
   let flat: MatchControls | undefined; // chooses and places on the plan when there is no 3D picture
-  let impact: readonly [number, number] | undefined;
   let art: HudArt | null = null;
   let hud: BattleHud | null = null;
   let hudView = 'castle';
   let plain = false; // the player chose the plain panel
   let followed: Game | undefined; // the message log follows this match
   const messages = new MessageLog();
+  messages.onMessage = page.messageSound;
 
   const running = (): boolean => page.game() !== null && page.playing();
   const controls = (): MatchControls | undefined => page.stage()?.controls ?? flat;
@@ -258,6 +261,16 @@ export function mountLanMatch(page: LanMatchPage): LanMatch {
 
   const person = (side: number): string => sideName(page.game()!, side);
   const views = () => page.stage()?.views;
+  let asked = -Infinity;
+  /** It cannot be undone, so it takes a second press within a few seconds. */
+  function giveUp(): void {
+    if (!running()) return;
+    if (performance.now() - asked < 5000) return page.giveUp();
+    asked = performance.now();
+    page.say('Press "Give up" once more to lose this match.');
+  }
+  byId('giveUpBtn').addEventListener('click', giveUp);
+
   const hudHost: HudHost = {
     game: page.game, controls, slot,
     chooseSlot(at) {
@@ -268,9 +281,11 @@ export function mountLanMatch(page: LanMatchPage): LanMatch {
     lookAtCastle: (side) => page.stage()?.lookAtCastle(side),
     lookAt: (x, z) => page.stage()?.camera?.lookAt(x / WORLD_PER_UNIT, z / WORLD_PER_UNIT),
     yaw: () => page.stage()?.camera?.yaw ?? 0,
-    lastImpact: () => impact,
+    lastImpact() {
+      const at = page.stage()?.hitOf(slot());
+      return at && [at[0], at[2]];
+    },
     lookAtWeapon: () => views()?.weapon(slot()),
-    hasHit: () => page.stage()?.hitOf(slot()) !== undefined,
     showHit: (on) => page.stage()?.showHit(slot(), on),
     wideView: () => views()?.wide ?? false,
     switchWide() {
@@ -286,6 +301,8 @@ export function mountLanMatch(page: LanMatchPage): LanMatch {
     goal: () => '',
     log: messages,
     person,
+    leave: () => location.assign('menu.html'), // the seat waits for a while
+    giveUp,
     usePanel() {
       plain = true;
       page.redraw();
@@ -342,7 +359,11 @@ export function mountLanMatch(page: LanMatchPage): LanMatch {
 
   function refresh(): void {
     const game = page.game();
-    if (!game) return;
+    if (!game) {
+      document.body.classList.remove('hud');
+      if (hud) hud.root.hidden = true;
+      return;
+    }
     for (const line of freshEvents(game)) page.log(line);
     listWeapons(game);
     listBuys(game);
@@ -578,15 +599,9 @@ export function mountLanMatch(page: LanMatchPage): LanMatch {
     },
     begin(game) {
       flat = new MatchControls(game, game.me);
-      impact = undefined;
       hudView = 'castle';
       if (hud) hud.screen = 'castle';
       menus.close();
-      const hear = game.onShot;
-      game.onShot = (shot: FiredShot) => {
-        hear?.(shot);
-        if (shot.side === game.me && shot.stage === 'impact') impact = cellToWorld(...shot.flight.cells.at(-1)!);
-      };
       delete weaponSelect.dataset.key;
       weaponSelect.value = '';
       listWeapons(game);

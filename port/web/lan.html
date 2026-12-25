@@ -122,7 +122,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   <div><button id="repairWorst" disabled>Repair the most damaged</button> <button id="autoRepairBtn" aria-controls="autoRepair" aria-expanded="false" hidden>Auto repair</button></div>
   <div id="taxRow">Tax: <button id="taxDown" aria-label="Lower the tax">&minus;</button> <span id="taxText"></span> <button id="taxUp" aria-label="Raise the tax">+</button></div>
   <div id="giveRow" hidden>Send 1000 gold to: <select id="giveTo"></select> <button id="giveBtn">Send</button></div>
-  <div><button id="magicBtn" aria-controls="magic" hidden>Magic</button> <button id="researchBtn" aria-controls="research" hidden>Research</button></div>
+  <div><button id="magicBtn" aria-controls="magic" hidden>Magic</button> <button id="researchBtn" aria-controls="research" hidden>Research</button> <button id="giveUpBtn">Give up</button></div>
 </div>
 <div class="panel menu" id="magic" hidden></div>
 <div class="panel menu" id="research" hidden></div>
@@ -334,6 +334,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     join(seat.ticket.room, seat.ticket.level, seat.seats, parseSetup(seat.setup) ?? DEFAULT_SETUP, seat.ticket);
   });
 
+  let gaveUp = false;
   /** Joins a room, or with `ticket` takes the seat in its running match back. */
   async function join(room, level, seats, setup, ticket) {
     if (!ready() || client !== null) return;
@@ -373,12 +374,16 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
       wanted: () => client.ticket !== undefined && !client.sim?.sim.over && !client.desync,
       lost: () => { say(shownStatus = 'Connection to the relay lost. Trying to get back into the match ...'); draw(); },
       ended: () => {
-        if (!client.sim?.sim.over && !client.refused && !client.desync) say('Connection to the relay lost.');
+        if (gaveUp) say('You gave the match up.');
+        else if (!client.sim?.sim.over && !client.refused && !client.desync) say('Connection to the relay lost.');
+        gaveUp = false;
         client = null;
         player = null;
         lobby.show(undefined);
         chat.enable(false);
         stageStarted = false;
+        document.body.classList.remove('match');
+        ui.refresh();
         stage?.leave();
         sounds.matchLeft();
         buttons(); // the status keeps saying why the connection ended
@@ -501,6 +506,13 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     say,
     log: logLine,
     errorSound: () => sounds.error(),
+    messageSound: () => sounds.message(),
+    giveUp() {
+      client.leave();
+      localStorage.removeItem(SAVED);
+      gaveUp = true;
+      link.close();
+    },
     redraw: () => draw(),
     head: (compass, disc) => heads.attach(compass, disc),
   });

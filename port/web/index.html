@@ -566,6 +566,7 @@ buttons to adjust, then tap Fire.</p>
   // The game's own messages go to the battle screen's info line; #news and #log keep the page's.
   // In HotSeat each player has a log of their own.
   const logs = [new MessageLog(), new MessageLog()];
+  for (const log of logs) log.onMessage = () => sounds.message();
   const playerName = () => {
     const { list, active } = loadProfiles(localStorage);
     return list[active]?.name;
@@ -596,7 +597,6 @@ buttons to adjust, then tap Fire.</p>
     lookAtCastle: (side) => stage?.lookAtCastle(side),
     lookAt: (x, z) => stage?.camera?.lookAt(x / WORLD_PER_UNIT, z / WORLD_PER_UNIT),
     lookAtWeapon: () => stage?.views?.weapon(slot()),
-    hasHit: () => stage?.hitOf(slot()) !== undefined,
     showHit: (on) => stage?.showHit(slot(), on),
     wideView: () => stage?.views?.wide ?? false,
     switchWide() {
@@ -604,13 +604,18 @@ buttons to adjust, then tap Fire.</p>
       draw();
     },
     yaw: () => stage?.camera?.yaw ?? 0,
-    lastImpact: () => (fired ? cellToWorld(...fired.cells.at(-1)) : undefined),
+    lastImpact() {
+      const at = stage?.hitOf(slot());
+      return at && [at[0], at[2]];
+    },
     preview: (wish) => { if (stage) stage.preview.wish = wish; },
     lookFromTower: (rival) => (rival === undefined ? stage?.views?.back() : stage?.views?.tower(rival)),
     goal: () => ($('chosenLevel').hidden ? '' : $('chosenLevel').textContent.trim()),
     get log() { return logs[game?.me ?? HUMAN]; },
     person: (side) => (!game.names && side === HUMAN && playerName()) || sideName(game, side),
     restart: () => startMatch(),
+    leave: () => location.assign('menu.html'),
+    beep: () => sounds.clock(),
     head: (compass, disc) => heads.attach(compass, disc),
     usePanel() {
       plain = true;

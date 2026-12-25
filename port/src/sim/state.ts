@@ -353,7 +353,7 @@ export function muzzle(castle: SimCastle, w: SimWeapon): Vec3 {
 export const isComputer = (castle: SimCastle): boolean => castle.level > 0;
 
 /** Buildings of a type, 0x4210e0. Walls, towers and other groups share one count. */
-export function count(castle: Castle, type: number, pending = false): number {
+export function count(castle: Pick<Castle, 'finished' | 'building'>, type: number, pending = false): number {
   const group = COUNTER_GROUP[type]!;
   return castle.finished[group]! + (pending ? castle.building[group]! : 0);
 }
