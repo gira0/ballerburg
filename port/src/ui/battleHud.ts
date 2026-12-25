@@ -5,7 +5,8 @@
 import type { Aim } from '../aim.js';
 import { castleGridToWorld } from '../castles.js';
 import { fullDurability } from '../damage.js';
-import { HUMAN, buy, castleOf, currentAim, dismissWeapon, giveGold, repairCell, setTax, sideName, status, weaponsOf, isOver,
+import { HUMAN, buy, castleOf, dismissWeapon, giveGold, lastShotAim, repairCell, setTax, sideName, status, weaponList, weaponsOf,
+  isOver,
   type Game, type OrderResult } from '../play.js';
 import { GRID_COLS, GRID_ROWS, footprint } from '../removal.js';
 import { flightText } from '../flightControls.js';
@@ -469,7 +470,7 @@ export class BattleHud {
     this.held(weapon, 'valueDial', L.DIALS[1]!, (event) => turn(0, 10 * side(event)));
     const cycle = (by: number): void => {
       const game = this.host.game()!;
-      const list = weaponsOf(game);
+      const list = weaponList(game, this.me);
       const at = list.findIndex((w) => w.slot === this.host.slot());
       const next = list[(at + by + list.length) % list.length];
       if (next) this.host.chooseSlot(next.slot);
@@ -679,7 +680,7 @@ export class BattleHud {
           }));
       } else {
         const { sim } = game.match, me = castleOf(game, this.me);
-        rows = weaponsOf(game).map((w) => ({
+        rows = weaponList(game, this.me).map((w) => ({
           name: this.art.word(L.PIECES + w.type, w.name), on: true, chosen: this.screen === 'weapon' && w.slot === this.host.slot(),
           bar: w.reload > 0 ? progressBar(w.reload, reloadTicks(sim, me, w.type), RELOADING_COLOUR) : { width: BAR_WIDTH, colour: READY_COLOUR },
           press: () => { this.host.chooseSlot(w.slot); this.show('weapon'); },
@@ -859,7 +860,7 @@ export class BattleHud {
   }
 
   private reset(): void {
-    const aim = currentAim(this.host.game()!, this.host.slot());
+    const aim = lastShotAim(this.host.game()!, this.host.slot(), 'button', this.me);
     if (aim) this.host.setAim(aim);
   }
 
@@ -878,7 +879,7 @@ export class BattleHud {
   }
 
   private weaponView(): void {
-    const list = weaponsOf(this.host.game()!);
+    const list = weaponList(this.host.game()!, this.me);
     if (list.length === 0) return;
     if (!list.some((w) => w.slot === this.host.slot())) this.host.chooseSlot(list[0]!.slot);
     this.show('weapon');
