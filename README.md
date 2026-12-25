@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**556 / 596 tasks done (93%)** `████████████████████████████░░`
+**557 / 597 tasks done (93%)** `████████████████████████████░░`
 
 **Game functions with an explained role: 1034 of 1034 (100.0%)** `██████████████████████████████`
 
@@ -21,7 +21,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 | P5 UI & content | `████████████████████` | 27/27 |
 | P6 Networking & side programs | `█████████████████░░░` | 19/22 |
 | P7 Dynamic verification | `███████████████████░` | 13/14 |
-| P8 Port | `██████████████████░░` | 187/213 |
+| P8 Port | `██████████████████░░` | 188/214 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -543,7 +543,8 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P8.3rg` Cancel a research (magic menu row 17, 0x48209x)
 - ✅ `P8.3rh` Allowed spells and magic delay of each level record (0x239995c, 0x2399980) passed into the match
 - ✅ `P8.3s` Whole-tick comparison: the port's match against the emulated original, tick by tick (two human sides)
-- ⬜ `P8.3sa` Whole-tick comparison with computer castles: planner, pots and payment at the start tick (follow-up of P8.3s; after PRs 568 and 570)
+- ✅ `P8.3sa` Whole-tick comparison with computer castles: planner, pots and payment at the start tick (follow-up of P8.3s; after PRs 568 and 570)
+- ⬜ `P8.3sb` Whole-tick comparison with computer castles: spells and gifts of computers, round end (follow-up of P8.3sa)
 - ✅ `P8.3t` Automatic repair window: threshold, gold reserve and priorities, set by order (F5, panel button, form for touch)
 - ✅ `P8.3u` Port: Magischer Sand also pays for damage by explosions
 - ✅ `P8.3v` All 13 spells against the emulated original, from cast to end (2 to 4 castles)
