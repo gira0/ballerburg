@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**519 / 561 tasks done (92%)** `████████████████████████████░░`
+**520 / 563 tasks done (92%)** `████████████████████████████░░`
 
 **Game functions with an explained role: 1034 of 1034 (100.0%)** `██████████████████████████████`
 
@@ -21,7 +21,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 | P5 UI & content | `████████████████████` | 27/27 |
 | P6 Networking & side programs | `████████████████░░░░` | 18/22 |
 | P7 Dynamic verification | `████████████████████` | 11/11 |
-| P8 Port | `██████████████████░░` | 163/186 |
+| P8 Port | `█████████████████░░░` | 164/188 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -569,6 +569,8 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ⬜ `P8.4fp` Battle screen rest: message sound, turn clock badge, original contents of the support and options windows, zeppelin target on the second map
 - ✅ `P8.4g` Play the intro, campaign and weapon videos in the port
 - ✅ `P8.4ga` Movie list of the Extras menu in the port (clips already converted by P8.4g)
+- ✅ `P8.4h` Show the port's menus in the original look: main menu, campaign, free play and profiles
+- ⬜ `P8.4ha` Original menus in the port: HotSeat, medals, records, best times, credits, own rules, option values and the question before leaving
 - ✅ `P8.4i` 3D match: the original's camera for castle, weapon, zeppelin, opponent, placing and impact views, checked against the emulated camera code
 - ⬜ `P8.4ia` Compare the camera views with the running game; ghost view, impact view timer
 - ✅ `P8.4j` Talking heads in the compass while an advisor speaks

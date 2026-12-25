@@ -26,6 +26,7 @@ const server = http.createServer((req, res) => {
   const errors = [];
   async function newPage(setup) {
     const context = await browser.newContext();
+    await context.addInitScript(() => localStorage.setItem('ballerburg.menu.plain', '1')); // the plain page, not the game's own menus
     if (setup) await context.addInitScript(setup);
     const page = await context.newPage();
     page.on('pageerror', (e) => errors.push(e.message));

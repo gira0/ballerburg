@@ -24,7 +24,7 @@ const dist = path.join(__dirname, '..', 'dist');
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GL Driver Message/.test(m.text())) errors.push(m.text()); });
 
   // The one visit: the menu only.
-  await page.goto(`${top}/web/menu.html`);
+  await page.goto(`${top}/web/menu.html?plain`);
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await page.fill('#name', 'Tester');
   await page.click('#new-profile button');
@@ -48,7 +48,7 @@ const dist = path.join(__dirname, '..', 'dist');
   // Off the network, with the server gone too.
   await relay.close();
   await context.setOffline(true);
-  await assert.rejects(fetch(`${top}/web/menu.html`));
+  await assert.rejects(fetch(`${top}/web/menu.html?plain`));
 
   async function startMatch() {
     await page.waitForFunction(() => !document.getElementById('start').disabled, null, { timeout: 60000 });
