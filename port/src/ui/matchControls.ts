@@ -70,10 +70,7 @@ export class MatchControls {
   /** The chosen building. Held as the record itself, because a new building can take the number of a lost one. */
   private chosen: SimCell | undefined;
 
-  /**
-   * `side` is the castle of the person at this page. The purchase and repair calls below order for castle 0 only:
-   * a network page with another seat uses tap() and marks(), and sends its own orders.
-   */
+  /** `side` is the castle of the person at this page. The orders below leave through play.ts, also over a network. */
   constructor(readonly game: Game, readonly side = game.me) {}
 
   private get castle(): SimCastle { return castleOf(this.game, this.side); }
