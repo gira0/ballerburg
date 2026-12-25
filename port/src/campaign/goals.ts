@@ -89,7 +89,7 @@ export function judge(rec: LevelRecord, state: GoalState, chapter: number, level
   return met ? { outcome: 'won', reason: 'goals' } : { outcome: 'open' };
 }
 
-/** Names of the goal-mask building types (P4.6f). Type 0x17 has no decoded name. */
+/** Names of the goal-mask building types (P4.6f). The game's own name of type 0x17 is "-", and no level asks for it (P4.6g). */
 export const BUILDING_NAMES: readonly string[] = [
   'Bauernhaus', 'Schänke', 'Steinmetz', 'Munitionsfabrik', 'Waffenschmiede', 'type 23', 'Schatzkammer', 'Windmühle',
   'Universalgenie', 'Magierturm', 'Götterstatue', 'Palast',
