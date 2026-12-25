@@ -1,5 +1,6 @@
 // Night and fog (P8.3qc). The vectors come from the original code in an emulator (tools_src/night_fog_vectors.py); the
 // castles and records here are made up.
+import { ownerOf } from '../src/cpuTargets.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -125,6 +126,7 @@ test('a weapon fires at night only where the level lets it, as in the original',
     wealth.gold = 50_000; // a computer castle shares its gold out on tick 0
     const w = weapons[0]!;
     Object.assign(w, { wantHeading: w.heading, wantElevation: w.elevation, power: 100 }); // a new weapon of a computer has no power yet
+    s.tally.castles[ownerOf(w.target)]!.samples.push({ strength: 1, buildings: 0, weapons: 0, research: 0, magic: 0 }); // else a computer does not shoot (0x424eed)
     assert.equal(giveOrder(s, cpu, { k: 'fire', slot: 0 }), fired ? undefined : 'night', JSON.stringify([cpu, night, ban]));
   }
 });
