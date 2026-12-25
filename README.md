@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**553 / 595 tasks done (92%)** `████████████████████████████░░`
+**556 / 596 tasks done (93%)** `████████████████████████████░░`
 
 **Game functions with an explained role: 1034 of 1034 (100.0%)** `██████████████████████████████`
 
@@ -17,11 +17,11 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 | P1 Static inventory | `███████████████████░` | 81/84 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `███████████████████░` | 64/66 |
 | P3 Program structure | `███████████████████░` | 28/29 |
-| P4 Game logic | `███████████████████░` | 131/136 |
+| P4 Game logic | `███████████████████░` | 132/136 |
 | P5 UI & content | `████████████████████` | 27/27 |
-| P6 Networking & side programs | `████████████████░░░░` | 18/22 |
+| P6 Networking & side programs | `█████████████████░░░` | 19/22 |
 | P7 Dynamic verification | `███████████████████░` | 13/14 |
-| P8 Port | `██████████████████░░` | 186/212 |
+| P8 Port | `██████████████████░░` | 187/213 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -221,7 +221,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P3.15b` Name the callers and fields of menu list block 0x4861f0-0x486be0 (0x21e7150 float, kinds 0x34-0x37, slot grid 0x2380104)
 - ✅ `P3.15c` Find the writer of the opponent list opp_list 0x2380a1e (3 bytes per player, read by the screen 10 opponent arrows)
 - ✅ `P3.16` Tutorial: the three tutorial screens, what each step teaches and which level files they load
-- ⬜ `P3.16a` Tutorial: confirm step prompts and ladder conditions with a runtime trace (local)
+- 🟥 `P3.16a` Tutorial: confirm step prompts and ladder conditions with a runtime trace (local)
 - ✅ `P3.17` Menu and screen inventory: every screen id, its handler and its buttons (only some traced)
 - ✅ `P3.17a` Confirm builders and button stores for screen ids without a unique builder
 
@@ -256,7 +256,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P4.1w` Weapon slot record: where the reload countdown is loaded and the unread fields (static; runtime damage is local issue #306)
 - ✅ `P4.1x` Weapon reload: name the event array producer, the table-load caller and the start of the countdown after a shot
 - ✅ `P4.1xa` Weapon reload: count the countdown adds per cannon shot (one state-6 event, count 1) and find the state-1 producer at 0x4069de
-- 🟥 `P4.1xb` Reload: read cannon countdown after one shot at runtime (expect 352)
+- ✅ `P4.1xb` Reload: read cannon countdown after one shot at runtime (expect 352)
 - ✅ `P4.2` Terrain generation + RNG (seed, algorithm)
 - ✅ `P4.2b` Terrain height lookup (FUN_00401540) and object store (FUN_0044d0c0): reproduce and trace the renderer
 - ✅ `P4.2c` RNG state before level load: which draws precede FUN_00436330's scatter call
@@ -423,7 +423,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P6.5b` Find the spectator reader of the defeat flag 0x2380A1D == 0xFF (ghost view, LMB castle switch)
 - ⬜ `P6.5c` Runtime check of ghost mode: LAN game with 3 sides, one castle destroyed, log screen 0x239b377 and watched castle 0x2191ee0
 - ✅ `P6.6` Schnelltransfer.dll: functions beyond the handshake (send, receive, session)
-- ⬜ `P6.6a` Confirm LAN search datagrams on a real game run
+- ✅ `P6.6a` Confirm LAN search datagrams on a real game run
 
 </details>
 
@@ -465,6 +465,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P8.3b` Decode the collision walk gates 0x401a2a-0x40296b (static; hit ticks not needed)
 - ✅ `P8.3ba` Map level source of the collision height table DAT_02398518 and flag byte DAT_02399870 (writers FUN_00412230, FUN_00436330, FUN_0040d413)
 - ✅ `P8.3bb` Confirm level table source at run time: heights and flags for one level, and Level 08 (local capture)
+- ✅ `P8.3bc` Runtime: hit ticks of the collision test 0x4019b0 in live shots
 - ✅ `P8.3c` Port: economy cost table from verified building types, with a unit test
 - ✅ `P8.3ca` Economy: name types 14 and 23 and trace income and repair (0x486db0)
 - ✅ `P8.3cb` Find writer of cell type 14/23 and the income mode table (P8.3ca follow-up)
