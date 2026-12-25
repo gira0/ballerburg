@@ -22,7 +22,9 @@ for (const scene of scenes) {
   test(`menu scene "${scene.name}" has the original's hit areas, pictures and text places`, () => {
     const view = viewOf(scene);
     const controls = controlsOf(view);
-    assert.deepEqual(controls.map((c) => [c.id, c.x, c.y, c.w, c.h].join()).sort(), scene.hits.map((h) => h.slice(0, 5).join()).sort());
+    // The game keeps all six buttons of the options page as items; the port has those of the highlighted row.
+    const hits = scene.hits.filter((h) => !(scene.page === PAGE.options && h[0] >= 1040 && !controls.some((c) => c.id === h[0])));
+    assert.deepEqual(controls.map((c) => [c.id, c.x, c.y, c.w, c.h].join()).sort(), hits.map((h) => h.slice(0, 5).join()).sort());
     if (scene.calls.length === 0) return;
     const off = controls.filter((c) => notYet(view).includes(c.key));
     // Only the state of a button that the port has switched off may differ.
@@ -102,7 +104,8 @@ test('back leads where the original goes', () => {
   const from = (page: MenuView['page']): number => goBack(firstView(profiles('a'), page)).view.page;
   assert.deepEqual([PAGE.remove, PAGE.campaigns, PAGE.wald, PAGE.players, PAGE.extras, PAGE.options, PAGE.movies, PAGE.confirm].map(from),
     [PAGE.players, PAGE.main, PAGE.campaigns, PAGE.options, PAGE.main, PAGE.main, PAGE.extras, PAGE.players]);
-  assert.equal(goBack(firstView(profiles('a'), PAGE.main)).effect?.kind, 'leave');
+  assert.equal(from(PAGE.main), PAGE.quit);
+  assert.deepEqual([PAGE.medals, PAGE.records, PAGE.times, PAGE.credits].map(from), Array(4).fill(PAGE.extras));
 });
 
 test('switched-off rows do nothing', () => {
@@ -135,4 +138,40 @@ test('the help text gives the rank and counts the medals', () => {
   for (const [medals, rank, counts] of [[0, 457, '0,0,0'], [0x300040db, 460, '3,1,2'], [0x3fffffff, 464, '15,0,0']] as const) {
     assert.match(said(medals), new RegExp(`phrase ${rank},${counts}`));
   }
+});
+
+test('the program is left only after "yes"', () => {
+  const asked = firstView(profiles('a'), PAGE.quit);
+  assert.deepEqual(press(asked, 'row 0').effect, { kind: 'leave' });
+  assert.equal(press(asked, 'row 1').view.page, PAGE.main);
+  assert.equal(goBack(firstView(profiles(), PAGE.quit)).view.page, PAGE.start);
+});
+
+test('the values of the options page change within their ends', () => {
+  const at = (row: number): MenuView => ({ ...firstView(profiles('a'), PAGE.options), row });
+  assert.equal(run(at(4), 'set 0 +').options.effects, 5);
+  assert.equal(run(at(4), ...Array(9).fill('set 2 -') as string[]).options.speech, 0);
+  assert.equal(run(at(2), 'set 0 -', 'set 0 -', 'set 0 -').options.detail, 'low');
+  // A browser decides the resolution and the colour depth.
+  for (const row of [1, 3]) assert.ok(controlsOf(at(row)).filter((c) => c.key.startsWith('set')).every((c) => c.off));
+  assert.equal(controlsOf(at(0)).some((c) => c.key.startsWith('set')), false);
+});
+
+test('the free-play page leads to the own rules', () => {
+  assert.deepEqual(press(firstView(profiles('a'), PAGE.freePlay), 'own rules').effect, { kind: 'open', href: 'own-rules.html' });
+});
+
+test('the records and best times turn their tabs, and the Extras rows open them', () => {
+  const extras = firstView(profiles('a'), PAGE.extras);
+  assert.deepEqual([0, 1, 2, 3].map((i) => press(extras, `row ${i}`).view.page), [PAGE.medals, PAGE.records, PAGE.times, PAGE.credits]);
+  assert.equal(run(firstView(profiles('a'), PAGE.times), 'tab 3').tab, 3);
+  assert.equal(goBack(run(firstView(profiles('a'), PAGE.records), 'tab 1')).view.tab, 0);
+});
+
+test('the credits fade from picture to picture', () => {
+  const shown = (seconds: number): [string, number | undefined][] => paintMenu({ ...firstView(profiles('a'), PAGE.credits), seconds }, words)
+    .flatMap((c) => (c.kind === 'picture' ? [[c.name.replace(/.*\\(Credits\d)\.jpg/, '$1'), c.alpha] as [string, number | undefined]] : []));
+  assert.deepEqual(shown(0), [['Credits1', 0]]);
+  assert.deepEqual(shown(3 * Math.PI).map(([name]) => name), ['Credits2', 'Credits1']); // lower, upper
+  assert.ok(shown(2 * Math.PI)[1]![1]! > 0.99 && shown(4 * Math.PI)[1]![1]! < 0.01);
 });

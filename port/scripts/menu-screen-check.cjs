@@ -21,7 +21,7 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { 'content-type': types[path.extname(file)] ?? 'application/octet-stream' });
   return fs.createReadStream(file).pipe(res);
 });
-const PAGE = { main: 0, start: 3, remove: 5, campaigns: 6, wald: 7, players: 9, extras: 0x18, options: 0x19, movies: 0x1f, confirm: 0x20, freePlay: 0x105, newPlayer: 0x113 };
+const PAGE = { main: 0, start: 3, remove: 5, campaigns: 6, wald: 7, players: 9, extras: 0x18, options: 0x19, movies: 0x1f, confirm: 0x20, quit: 0x0d, medals: 0x201, records: 0x202, times: 0x203, credits: 0x204, freePlay: 0x105, newPlayer: 0x113 };
 const errors = [];
 let base = '';
 
@@ -103,9 +103,28 @@ async function mouse(browser) {
   }
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.evaluate((p) => { const m = window.ballerburgMenu.menu; m.show(m.view.profiles, p); }, PAGE.main);
-  // Switched-off rows do nothing.
+  // The Extras screens show what is kept.
+  await page.evaluate(() => {
+    localStorage.setItem('ballerburg.records.v1', JSON.stringify({ missions: { 9: { units: 754, points: 321, name: 'Kept' } },
+      lists: [[{ value: 77, holders: [{ name: 'Kept', team: 1 }, { name: 'Other', team: 2 }] }], []] }));
+  });
+  await page.reload();
+  await on(PAGE.main);
   await press('row 4'); await on(PAGE.extras); await picture('extras');
-  await press('row 0'); await on(PAGE.extras);
+  await press('row 0'); await on(PAGE.medals);
+  await page.mouse.move(...await at('medal 8')); await picture('medals');
+  await press('back'); await on(PAGE.extras);
+  await press('row 1'); await on(PAGE.records); await picture('records');
+  assert.equal((await view()).records.lists[0][0].value, 77);
+  await press('tab 1'); assert.equal((await view()).tab, 1);
+  await press('back'); await on(PAGE.extras);
+  await press('row 2'); await on(PAGE.times); await press('tab 1'); await picture('times');
+  assert.deepEqual((await view()).records.missions[9], { units: 754, points: 321, name: 'Kept' });
+  await press('back'); await on(PAGE.extras);
+  await press('row 3'); await on(PAGE.credits);
+  await page.waitForFunction(() => window.ballerburgMenu.menu.view.seconds > 7, null, { timeout: 30000 });
+  await picture('credits');
+  await press('back'); await on(PAGE.extras);
   await press('row 4'); await on(PAGE.movies); await picture('movies');
   await press('row 0');
   await page.waitForFunction(() => /videos folder/.test(document.querySelector('#gameMenu .note').textContent));
@@ -113,6 +132,16 @@ async function mouse(browser) {
   await press('back'); await on(PAGE.main); await picture('main');
   // A second player, then the first one is deleted.
   await press('row 5'); await on(PAGE.options); await picture('options');
+  // The values beside the list change the options that the match pages read.
+  const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('ballerburg.options')));
+  await page.mouse.move(...await at('row 4')); await picture('sound');
+  await press('set 1 +'); await press('set 2 -');
+  assert.deepEqual([(await stored()).music, (await stored()).speech], [5, 3]);
+  await page.mouse.move(...await at('row 2'));
+  await press('set 0 -');
+  assert.equal((await stored()).detail, 'medium');
+  await page.mouse.move(...await at('row 1')); await picture('resolution');
+  await page.mouse.move(...await at('row 0'));
   await press('row 0'); await on(PAGE.players);
   await press('row 0'); await on(PAGE.newPlayer);
   await page.keyboard.type('Zwei');
@@ -123,6 +152,21 @@ async function mouse(browser) {
   await press('row 0'); await on(PAGE.confirm); await picture('confirm');
   await press('row 0'); await on(PAGE.players);
   assert.deepEqual((await view()).profiles.list.map((p) => p.name), ['Zwei']);
+  // The question before leaving: "no" stays, the own rules of free play have their page.
+  await press('back'); await on(PAGE.options); await press('back'); await on(PAGE.main);
+  await press('back'); await on(PAGE.quit); await picture('quit');
+  await press('row 1'); await on(PAGE.main);
+  await press('row 2'); await on(PAGE.freePlay);
+  await press('own rules');
+  await page.waitForURL(/own-rules\.html/);
+  await page.goBack();
+  await on(PAGE.main).catch(() => on(PAGE.freePlay));
+  await page.evaluate((p) => { const m = window.ballerburgMenu.menu; m.show(m.view.profiles, p); }, PAGE.main);
+  await press('back'); await on(PAGE.quit);
+  await press('row 0');
+  await page.waitForSelector('#gameMenu', { state: 'hidden' });
+  await page.click('#gameMenuBtn');
+  await on(PAGE.main);
   // Leaving for the plain page is remembered, and the button brings the menus back.
   await page.click('#gameMenu .leave');
   assert.ok(await page.isVisible('#campaign') && !(await page.isVisible('#gameMenu')));
