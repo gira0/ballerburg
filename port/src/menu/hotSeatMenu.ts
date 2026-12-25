@@ -2,8 +2,10 @@
 import type { HotSeatChoice } from '../campaign/hotSeat.js';
 import { FREE_CHAPTER_LEVELS } from '../campaign/freePlay.js';
 import { CAMPAIGNS } from '../campaign/missions.js';
+import { ownMode, type OwnRules } from '../campaign/ownRules.js';
 import type { Profiles } from '../campaign/profiles.js';
 import { FREE_MAPS } from '../campaign/setup.js';
+import { HOTSEAT_RULES_KEY, mountOwnRules } from '../ui/ownRulesPanel.js';
 
 export interface HotSeatMenu {
   /** Call whenever the players change. */
@@ -46,19 +48,32 @@ export function mountHotSeat(section: HTMLElement, open: (name: string, choice: 
       remember();
     });
   }
+  // The options of own rules (P8.5ha): their last choice starts the match as Taktik or Strategie.
+  let own: OwnRules | undefined;
+  const choiceOf = (mode: HotSeatChoice['mode'], rules?: OwnRules): HotSeatChoice => {
+    const chosen = numberOf(map);
+    return {
+      kind: 'hotseat', mode, players: [numberOf(one.player)!, numberOf(two.player)!], queens: [numberOf(one.queen), numberOf(two.queen)],
+      ...(chosen !== undefined && { map: chosen }), ...(rules && { own: rules }),
+    };
+  };
+  const optionsBox = document.createElement('details');
+  const optionsTitle = document.createElement('summary');
+  optionsTitle.textContent = 'Options of HotSeat (own rules)';
+  const optionsPanel = document.createElement('div');
+  optionsBox.append(optionsTitle, optionsPanel);
+  mountOwnRules(optionsPanel, { store: HOTSEAT_RULES_KEY, changed: (rules) => { own = rules; } });
+  const ownButton = document.createElement('button');
+  ownButton.type = 'button';
+  ownButton.textContent = 'Own rules';
+  ownButton.addEventListener('click', () => open('Own rules', () => choiceOf(ownMode(own!), own)));
   modes.append(...FREE_CHAPTER_LEVELS.map(({ mode, name }) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = name;
-    b.addEventListener('click', () => open(name, () => {
-      const chosen = numberOf(map);
-      return {
-        kind: 'hotseat', mode, players: [numberOf(one.player)!, numberOf(two.player)!], queens: [numberOf(one.queen), numberOf(two.queen)],
-        ...(chosen !== undefined && { map: chosen }),
-      };
-    }));
+    b.addEventListener('click', () => open(name, () => choiceOf(mode)));
     return b;
-  }));
+  }), ownButton, optionsBox);
 
   return {
     show({ list, active }) {

@@ -5,6 +5,7 @@
 import { TURN_CHAPTER, TURN_MIN_LEVEL_EXCLUSIVE } from '../turns.js';
 import { FREE_CHAPTER_LEVELS, type Mode } from './freePlay.js';
 import { loadProfiles, type KeyValue, PROFILE_SLOTS } from './profiles.js';
+import { hotSeatRules, ownMode, ownQuery, parseOwn, type OwnRules } from './ownRules.js';
 import { FREE_MAPS, type Choice, type LevelPlan } from './setup.js';
 
 export interface HotSeatChoice {
@@ -16,6 +17,8 @@ export interface HotSeatChoice {
   readonly queens: readonly [number | undefined, number | undefined];
   /** Landscape 0..27, undefined for a random one. */
   readonly map?: number;
+  /** The rules of the options page (P8.5ha); then `mode` is the one they give (Taktik or Strategie). */
+  readonly own?: OwnRules;
 }
 
 const HOTSEAT_LEVEL = TURN_MIN_LEVEL_EXCLUSIVE + 1;
@@ -26,11 +29,13 @@ type FreeChoice = Extract<Choice, { kind: 'free' }>;
 
 /** The match of a HotSeat choice; `free` plans a free match. */
 export async function hotSeatPlan(choice: HotSeatChoice, free: (choice: FreeChoice) => Promise<LevelPlan>): Promise<LevelPlan> {
-  const { mode, map, queens: [queen, rivalQueen] } = choice;
-  const plan = await free({
-    kind: 'free', mode, enemies: 1, cpuLevel: LIKE_A_PERSON,
-    ...(map !== undefined && { map }), ...(queen !== undefined && { queen }), ...(rivalQueen !== undefined && { rivalQueen }),
-  });
+  const { mode, map, queens: [queen, rivalQueen], own } = choice;
+  const plan = own
+    ? await free({ kind: 'free', mode: ownMode(own), enemies: 1, cpuLevel: 0, own: hotSeatRules(own, choice.queens), ...(map !== undefined && { map }) })
+    : await free({
+      kind: 'free', mode, enemies: 1, cpuLevel: LIKE_A_PERSON,
+      ...(map !== undefined && { map }), ...(queen !== undefined && { queen }), ...(rivalQueen !== undefined && { rivalQueen }),
+    });
   const records = plan.rules.goals.records.map((rec) => ({ ...rec, cpuLevel: rec.cpuLevel.map(() => 0) }));
   return {
     ...plan, choice,
@@ -51,10 +56,15 @@ export function playerNames(store: KeyValue, players: readonly number[]): string
 }
 
 /** Query of the battle page. It holds the numbers of the profiles, not the names. */
-export function hotSeatQuery({ mode, players, queens, map }: HotSeatChoice): string {
+export function hotSeatQuery({ mode, players, queens, map, own }: HotSeatChoice): string {
   const q = new URLSearchParams({ hotseat: String(mode), players: players.join('_') });
   queens.forEach((queen, i) => { if (queen !== undefined) q.set(`queen${i + 1}`, String(queen)); });
   if (map !== undefined) q.set('map', String(map));
+  if (own) {
+    const { rules, players: rulePlayers } = ownQuery(hotSeatRules(own, queens));
+    q.set('rules', rules);
+    q.set('rulePlayers', rulePlayers);
+  }
   return q.toString();
 }
 
@@ -65,8 +75,11 @@ export function parseHotSeat(q: URLSearchParams): HotSeatChoice | undefined {
   const [first, second, ...more] = (q.get('players') ?? '').split('_').map((p) => number(p, PROFILE_SLOTS));
   if (mode === undefined || first === undefined || second === undefined || first === second || more.length > 0) return undefined;
   const map = number(q.get('map'), FREE_MAPS.length);
+  const queens: [number | undefined, number | undefined] = [number(q.get('queen1'), 4), number(q.get('queen2'), 4)];
+  const own = q.has('rules') ? parseOwn(q.get('rules')!, q.get('rulePlayers') ?? '', true) : undefined;
+  if (q.has('rules') && (own === undefined || ownMode(own) !== mode)) return undefined;
   return {
-    kind: 'hotseat', mode: mode as Mode, players: [first, second], queens: [number(q.get('queen1'), 4), number(q.get('queen2'), 4)],
-    ...(map !== undefined && { map }),
+    kind: 'hotseat', mode: mode as Mode, players: [first, second], queens,
+    ...(map !== undefined && { map }), ...(own && { own: hotSeatRules(own, queens) }),
   };
 }
