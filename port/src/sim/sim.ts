@@ -237,6 +237,7 @@ function startBall(sim: Sim, a: BallRecord): void {
     // The game runs this for the balls a rocket sheds as well.
     w.state = WEAPON_STATE.reloading;
     w.countdown = reloadTicks(sim, castle, w.type);
+    w.lastShot = { heading: w.heading, elevation: w.elevation, power: w.power };
     const target = targetPoint(sim, w);
     if (target !== undefined) {
       rememberShot(w.track, { power: w.power, step: w.heading }, target, windSeen(sim));

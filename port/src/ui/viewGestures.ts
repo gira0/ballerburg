@@ -6,8 +6,8 @@ const TAP_WAY = 8;
 
 export interface ViewHandlers {
   views(): GameViews | undefined;
-  /** A click or tap at a point of the canvas, in CSS pixels. */
-  tap(x: number, y: number, pointer: string): void;
+  /** A click or tap at a point of the canvas, in CSS pixels; `shift` when Shift was held. */
+  tap(x: number, y: number, pointer: string, shift: boolean): void;
   /** A right click that stayed in place. */
   back?(): void;
   /** The mouse moves without a button; undefined when it leaves. */
@@ -72,7 +72,7 @@ export function mountGestures(canvas: HTMLCanvasElement, on: ViewHandlers): void
   };
   canvas.addEventListener('pointerup', (e) => {
     if (pointers.delete(e.pointerId) && pointers.size === 0 && !several && way < TAP_WAY) {
-      if (e.button === 0) on.tap(...at(e), e.pointerType);
+      if (e.button === 0) on.tap(...at(e), e.pointerType, e.shiftKey);
       else if (e.button === 2) on.back?.();
     }
     letGo();
