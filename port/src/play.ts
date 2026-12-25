@@ -24,7 +24,7 @@ import { freePlayRules } from './sim/cpuState.js';
 import { START_TAX, allowed, levelNow } from './sim/economy.js';
 import { fireRefusal, price, type Order, type Refusal } from './sim/orders.js';
 import {
-  TYPE_FARM, WEAPON_STATE, barrel, cellCentre, muzzle, weaponCentre, type CastleSetup, type LandedHit, type SimCastle, type SimCell,
+  TYPE_FARM, WEAPON_STATE, NO_ELEVATION, barrel, cellCentre, muzzle, weaponCentre, type CastleSetup, type LandedHit, type SimCastle, type SimCell,
   type SimEvent, type SimWeapon,
 } from './sim/state.js';
 import { researchName } from './sim/researchMenu.js';
@@ -68,8 +68,11 @@ export const BUILDING_NAMES: Readonly<Record<number, string>> = {
   27: 'Magierturm', 28: 'Götterstatue', 29: 'Palast', 0x1f: 'Plattform', 0x20: 'Plattform',
 };
 
+/** Names of the game for what nobody can buy (P4.22b): a tower that was cut, and the gold transporter. */
+const UNSOLD_NAMES: Readonly<Record<number, string>> = { 14: 'Riesiger Turm', 0x35: 'Geldballon' };
+
 export const pieceName = (type: number): string =>
-  BUILDING_NAMES[type] ?? WEAPON_NAMES[type] ?? `Type 0x${type.toString(16)}`;
+  BUILDING_NAMES[type] ?? WEAPON_NAMES[type] ?? UNSOLD_NAMES[type] ?? `Type 0x${type.toString(16)}`;
 
 /** Castle without a layout file: palace, three farms (a computer castle needs them to fire), walls and three weapons. */
 const PLACEHOLDER_PIECES: CastlePlan['pieces'] = [
@@ -242,6 +245,25 @@ export function currentAim(g: Game, slot: number, side = HUMAN): Aim | undefined
   const w = castle.weapons[slot];
   if (w?.flight) return { heading: pageHeading(w.flight.heading), elevation: 0, power: POWER_MIN };
   return w && { ...barrel(castle, w), power: w.power };
+}
+
+/** The weapons in the order of the game's weapon list, newest first (0x237f493): the panel's rows and keys 1 to 8. */
+export function weaponList(g: Game, side = HUMAN): WeaponView[] {
+  const bySlot = new Map(weaponsOf(g, side).map((w) => [w.slot, w]));
+  return castleOf(g, side).weaponOrder.flatMap((slot) => bySlot.get(slot) ?? []);
+}
+
+/**
+ * The aim of the weapon's last shot. The Home key takes it as it stands (0x4104a9). The button "Zurücksetzen" keeps the
+ * present elevation when the last shot's is empty, as before the first shot (0x45d2b0). Undefined for a zeppelin.
+ */
+export function lastShotAim(g: Game, slot: number, by: 'key' | 'button', side = HUMAN): Aim | undefined {
+  const castle = castleOf(g, side);
+  const w = castle.weapons[slot];
+  if (w === undefined || w.flight) return undefined;
+  const { heading, elevation, power } = w.lastShot;
+  const keep = by === 'button' && elevation === NO_ELEVATION;
+  return { ...barrel(castle, { ...w, heading, elevation: keep ? w.wantElevation : elevation }), power };
 }
 
 /** Path of a shot over the level: what the page draws and the sounds use. */
