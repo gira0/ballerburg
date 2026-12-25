@@ -43,14 +43,17 @@ for (const scene of scenes) {
   const first = a.findIndex((line, i) => line !== b[i]);
   if (first >= 0 || a.length !== b.length) {
     bad += 1;
+    if (process.env.DUMP === scene.name) console.log(a.slice(20).join('\n'), '\n--- game\n', b.slice(20).join('\n'));
     if (process.env.SHOW) console.log(`${scene.name}: ${a.length} calls, original ${b.length}, first difference at ${first}\n   ours ${a[first]}\n   game ${b[first]}`);
   } else same += a.length;
   const ourHits = controls.map((c) => [c.id, c.x, c.y, c.w, c.h].join()).sort();
-  assert.deepEqual(ourHits, scene.hits.filter((h) => !(h[0] >= 1040 && h[0] <= 1045 && scene.page === 0x19))
+  // The game keeps the six buttons of the options page as items on every row; the port has those that are drawn.
+  const drawn = (h) => scene.calls.some((c) => c.kind === 'picture' && c.box[0] === h[1] && c.box[1] === h[2] && c.box[2] === 23);
+  assert.deepEqual(ourHits, scene.hits.filter((h) => !(h[0] >= 1040 && h[0] <= 1045 && scene.page === 0x19 && !drawn(h)))
     .map((h) => h.slice(0, 5).join()).sort(), `${scene.name}: hit areas`);
   areas += controls.length;
 }
 assert.equal(bad, 0, `${bad} of ${scenes.length} scenes differ (SHOW=1 prints where)`);
-console.log(`${scenes.length} menu scenes: ${same} drawing calls and ${areas} hit areas equal the original's; ${off / 2} buttons are off in the port`);
+console.log(`${scenes.length} menu scenes: ${same} drawing calls and ${areas} hit areas equal the original's; ${off} pictures of buttons are off in the port`);
 const lost = [...pictures].filter((name) => !entries.has(name.toLowerCase()));
 console.log(`${pictures.size} pictures used, ${lost.length} not in the archive under this name${lost.length ? `: ${lost.join(', ')}` : ''}`);

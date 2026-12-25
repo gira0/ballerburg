@@ -1,5 +1,6 @@
 // The pages of the game's menus on their 800x600 screen (P8.4h, notes/P8.4h-original-menus.md): which rows a page has,
 // where they can be clicked, and what a click does. Pure functions; menuPaint.ts draws them, menuScreen.ts runs them.
+// The Extras screens, the values of the options page and the question before leaving came with P8.4ha.
 // Page numbers are the game's own states of screen 9. Words stay in the user's files: a row only names its entry.
 
 import type { Mission } from '../campaign/missions.js';
@@ -10,10 +11,15 @@ import {
 import type { Mode } from '../campaign/freePlay.js';
 import { CPU_LEVELS, FREE_MAPS, type Choice } from '../campaign/setup.js';
 import { listedMovies } from '../movieList.js';
+import { newRecords, type Records } from '../campaign/records.js';
+import { DEFAULTS, DETAILS, type Settings } from '../settings.js';
+import { VOLUME_STEPS } from '../sounds.js';
 
 export const PAGE = {
   main: 0, start: 3, remove: 5, campaigns: 6, wald: 7, players: 9, wueste: 0x11, eis: 0x12, vulkan: 0x16,
-  extras: 0x18, options: 0x19, tutorials: 0x1a, multiplayer: 0x1b, movies: 0x1f, confirm: 0x20,
+  extras: 0x18, options: 0x19, tutorials: 0x1a, multiplayer: 0x1b, movies: 0x1f, confirm: 0x20, quit: 0x0d,
+  /** Sub-pages 1 to 4 of the Extras page: medals, records, best times and credits. */
+  medals: 0x201, records: 0x202, times: 0x203, credits: 0x204,
   /** Sub-page 5 and screen 0x13, which are no states of the list screen. */
   freePlay: 0x105, newPlayer: 0x113,
 } as const;
@@ -26,7 +32,11 @@ export type Effect =
   | { readonly kind: 'open'; readonly href: string }
   | { readonly kind: 'leave' };
 
-type Target = { readonly page: Page } | Effect | { readonly profile: number } | { readonly remove: boolean };
+type Target = { readonly page: Page } | Effect | { readonly profile: number } | { readonly remove: boolean }
+  /** A row that only shows its values beside the list. */
+  | { readonly panel: true }
+  /** An answer to "quit the game?". */
+  | { readonly quit: boolean };
 
 /** One entry of a list page. */
 export interface Row {
@@ -64,6 +74,18 @@ export interface MenuView {
   readonly open: 'map' | 'queen' | null;
   readonly typed: string;
   readonly emblem: number;
+  /** Chosen tab of the records and best times. */
+  readonly tab: number;
+  /** What the Extras screens show (campaign/records.ts). */
+  readonly records: Records;
+  /** The options that the menu can change. */
+  readonly options: Pick<Settings, 'effects' | 'music' | 'speech' | 'detail'>;
+  /** Shown as the resolution: a text, or the number of one of the game's own words. */
+  readonly screen: string | number;
+  /** The two colour depths, 0 for 16 bit and 1 for 32 bit. The port draws in 32 bit. */
+  readonly depth: readonly [number, number];
+  /** Time on the credits screen. */
+  readonly seconds: number;
   /** Control under the pointer or the keyboard focus, and the one that is held down. */
   readonly hover: string | null;
   readonly pressed: string | null;
@@ -109,8 +131,9 @@ const MOVIE_ROWS: readonly (readonly [number, string, string])[] = [
   [0x47, '31', 'Trebuchet'], [0x48, '32', 'Zeppelin'],
 ];
 
-const OPTIONS = { kind: 'open', href: 'options.html' } as const;
+const PANEL = { panel: true } as const;
 const LAN = { kind: 'open', href: 'lan.html' } as const;
+const OWN_RULES = { kind: 'open', href: 'own-rules.html' } as const;
 const small = (name: string): string => `Images\\MenuItems\\small\\${name}.jpg`;
 
 function playerRows(p: Profiles, entry: number, coin?: string): Row[] {
@@ -144,15 +167,17 @@ const FIXED: Partial<Record<Page, readonly Row[]>> = {
     { entry: 0x17, coin: 'HOTSEAT' }, { entry: 0x2d, coin: 'NETZWERKNEU', target: LAN }, { entry: 0x2c, coin: 'NETZWERKDAZU', target: LAN },
   ],
   [PAGE.extras]: [
-    { entry: 0x2f, coin: 'MEDAILLEN' }, { entry: 0x05, coin: 'REKORDE' }, { entry: 0x30, coin: 'BESTZEITEN' }, { entry: 0x06, coin: 'CREDITS' },
+    { entry: 0x2f, coin: 'MEDAILLEN', target: { page: PAGE.medals } }, { entry: 0x05, coin: 'REKORDE', target: { page: PAGE.records } },
+    { entry: 0x30, coin: 'BESTZEITEN', target: { page: PAGE.times } }, { entry: 0x06, coin: 'CREDITS', target: { page: PAGE.credits } },
     { entry: 0x38, coin: 'MOVIES', target: { page: PAGE.movies } },
   ],
   [PAGE.options]: [
     { entry: 0x03, coin: 'NEUERSPIELER', target: { page: PAGE.players } },
-    { entry: 0x0a, coin: 'AUFLOESUNG', target: OPTIONS }, { entry: 0x0b, coin: 'TEXTURDETAIL', target: OPTIONS },
-    { entry: 0x0c, coin: 'FARBTIEFE', target: OPTIONS }, { entry: 0x0d, coin: 'SOUND', target: OPTIONS },
+    { entry: 0x0a, coin: 'AUFLOESUNG', target: PANEL }, { entry: 0x0b, coin: 'TEXTURDETAIL', target: PANEL },
+    { entry: 0x0c, coin: 'FARBTIEFE', target: PANEL }, { entry: 0x0d, coin: 'SOUND', target: PANEL },
   ],
   [PAGE.confirm]: [{ entry: 0x10, coin: 'JA', target: { remove: true } }, { entry: 0x11, coin: 'NEIN', target: { remove: false } }],
+  [PAGE.quit]: [{ entry: 0x10, coin: 'JA', target: { quit: true } }, { entry: 0x11, coin: 'NEIN', target: { quit: false } }],
 };
 
 const activeMask = (p: Profiles): number => p.list[p.active]?.mask ?? 0;
@@ -180,7 +205,7 @@ const SHIFTED: ReadonlySet<Page> = new Set([
 ]);
 /** Pages whose list stands further left, to make room for the help window. */
 export const isShifted = (page: Page): boolean => SHIFTED.has(page);
-export const hasBack = (page: Page): boolean => page !== PAGE.start;
+export const hasBack = (page: Page): boolean => page !== PAGE.start && page !== PAGE.quit;
 
 export const ROW_SIZE = { w: 265, h: 38 } as const;
 /** Top left corner of visible row i of n (0x488360). */
@@ -207,7 +232,7 @@ function freePlayControls({ free, open, scroll }: MenuView): Control[] {
     at(`item ${i}`, i, 59, LIST_TOP[name] + 26 + 15 * i, 95, 15, open !== name));
   return [
     at('back', 239, 658, 475, 109, 30),
-    at('own rules', 392, 528, 475, 109, 30, true),
+    at('own rules', 392, 528, 475, 109, 30),
     ...[0, 1, 2, 3].map((m) => at(`mode ${m}`, 388 + m, 39, 56 + 34 * m, 155, 30)),
     at('start', 437, 658, 507, 109, 64),
     at('enemies -', 1040, 40, 224, 23, 26, free.enemies <= 1), at('enemies +', 1041, 88, 224, 23, 26, free.enemies >= 3),
@@ -219,9 +244,58 @@ function freePlayControls({ free, open, scroll }: MenuView): Control[] {
   ];
 }
 
+const control = (key: string, id: number, x: number, y: number, w: number, h: number, off = false): Control => ({ key, id, x, y, w, h, off });
+
+/** Left edges of the tabs, and the right edge of the last one. */
+export const TABS: Partial<Record<Page, readonly number[]>> = {
+  [PAGE.records]: [29, 400, 772], [PAGE.times]: [29, 213, 400, 588, 772],
+};
+const TAB_IDS: Partial<Record<Page, readonly number[]>> = { [PAGE.records]: [2000, 2002], [PAGE.times]: [2000, 2001, 2002, 2003] };
+export const MEDAL_CELLS = 15;
+
+/** Top left corner of the picture of medal category i. */
+export const medalPlace = (i: number): { x: number; y: number } =>
+  (i < 12 ? { x: 58 + 113 * (i % 4), y: 83 + 129 * Math.trunc(i / 4) } : { x: 598, y: 83 + 129 * (i - 12) - (i === 12 ? 1 : 0) });
+
+function extrasControls({ page }: MenuView): Control[] | null {
+  if (page === PAGE.credits) return [control('back', 0, 0, 0, 800, 600)];
+  if (page !== PAGE.medals && page !== PAGE.records && page !== PAGE.times) return null;
+  const back = control('back', 239, 572, 540, 155, 30);
+  if (page === PAGE.medals) {
+    const cells = Array.from({ length: MEDAL_CELLS }, (_, i) => control(
+      `medal ${i}`, 0, i < 12 ? 41 + 113 * (i % 4) : 581, 95 + 129 * (i < 12 ? Math.trunc(i / 4) : i - 12), 108, 122));
+    return [...cells, back];
+  }
+  const xs = TABS[page]!;
+  return [back, ...TAB_IDS[page]!.map((id, t) => control(`tab ${t}`, id, xs[t]!, 43, xs[t + 1]! - xs[t]!, 24))];
+}
+
+/** The values beside the options list: how many the highlighted row shows. */
+export const panelSlots = (row: number | null): number => [0, 1, 1, 2, 3][row ?? 0] ?? 0;
+export const SOUNDS = ['effects', 'music', 'speech'] as const;
+
+/** Value of slot k of the panel and the highest one. The port cannot change the resolution and the colour depth. */
+export function panelValue({ row, options, depth }: MenuView, k: number): { value: number; most: number; fixed: boolean } {
+  if (row === 2) return { value: DETAILS.indexOf(options.detail), most: DETAILS.length - 1, fixed: false };
+  if (row === 4) return { value: options[SOUNDS[k]!], most: VOLUME_STEPS, fixed: false };
+  return { value: row === 3 ? depth[k]! : 0, most: 0, fixed: true };
+}
+
+function panelControls(view: MenuView): Control[] {
+  return Array.from({ length: panelSlots(view.row) }, (_, k) => {
+    const { value, most, fixed } = panelValue(view, k);
+    return [
+      control(`set ${k} -`, 1040 + 2 * k, 500, 234 + 44 * k, 23, 26, fixed || value <= 0),
+      control(`set ${k} +`, 1041 + 2 * k, 688, 234 + 44 * k, 23, 26, fixed || value >= most),
+    ];
+  }).flat();
+}
+
 /** Every area of a page that reacts to a click. A later one lies above an earlier one, as in the game. */
 export function controlsOf(view: MenuView): Control[] {
   if (view.page === PAGE.freePlay) return freePlayControls(view);
+  const extras = extrasControls(view);
+  if (extras) return extras;
   if (view.page === PAGE.newPlayer) {
     return [
       { key: 'emblem -', id: 5000, x: 349, y: 284, w: 23, h: 26, off: false },
@@ -231,7 +305,9 @@ export function controlsOf(view: MenuView): Control[] {
     ];
   }
   const rows = rowsOf(view);
-  const out: Control[] = hasBack(view.page) ? [{ key: 'back', id: 3000, x: 300, y: 490, w: 204, h: 49, off: false }] : [];
+  // The question before leaving has the back button too, switched off and not drawn.
+  const out: Control[] = view.page === PAGE.options ? panelControls(view) : [];
+  if (view.page !== PAGE.start) out.push(control('back', 3000, 300, 490, 204, 49, view.page === PAGE.quit));
   if (rows.length > VISIBLE_ROWS) {
     const x = isShifted(view.page) ? 268 : 380;
     out.push({ key: 'up', id: 3001, x, y: 136, w: 40, h: 33, off: view.scroll <= 0 });
@@ -255,15 +331,17 @@ export function controlAt(view: MenuView, x: number, y: number): Control | null 
 export function firstView(profiles: Profiles, page: Page): MenuView {
   return {
     page, row: 0, scroll: 0, profiles, doomed: -1, free: { mode: 0, enemies: 1, level: 1, map: 0, queen: 0 },
-    open: null, typed: '', emblem: 0, hover: null, pressed: null,
+    open: null, typed: '', emblem: 0, tab: 0, records: newRecords(), options: DEFAULTS, screen: '800 x 600', depth: [1, 1],
+    seconds: 0, hover: null, pressed: null,
   };
 }
 
 const goTo = (view: MenuView, page: Page): MenuView =>
-  ({ ...view, page, row: page === PAGE.freePlay ? null : 0, scroll: 0, open: null, typed: '', emblem: 0, hover: null, pressed: null });
+  ({ ...view, page, row: page === PAGE.freePlay ? null : 0, scroll: 0, open: null, typed: '', emblem: 0, tab: 0, seconds: 0, hover: null, pressed: null });
 
 const PARENT: Partial<Record<Page, Page>> = {
   [PAGE.remove]: PAGE.players, [PAGE.confirm]: PAGE.players, [PAGE.players]: PAGE.options, [PAGE.movies]: PAGE.extras,
+  [PAGE.medals]: PAGE.extras, [PAGE.records]: PAGE.extras, [PAGE.times]: PAGE.extras, [PAGE.credits]: PAGE.extras,
   ...Object.fromEntries(LEVEL_PAGES.map((page) => [page, PAGE.campaigns])),
 };
 
@@ -271,7 +349,8 @@ export interface Step { readonly view: MenuView; readonly effect?: Effect }
 
 export function goBack(view: MenuView): Step {
   if (view.open !== null) return { view: { ...view, open: null, row: null, scroll: 0 } };
-  if (view.page === PAGE.main || view.page === PAGE.start) return { view, effect: { kind: 'leave' } };
+  if (view.page === PAGE.main || view.page === PAGE.start) return { view: goTo(view, PAGE.quit) };
+  if (view.page === PAGE.quit) return { view: goTo(view, view.profiles.list.length ? PAGE.main : PAGE.start) };
   if (view.page === PAGE.newPlayer && view.profiles.list.length === 0) return { view: goTo(view, PAGE.start) };
   return { view: goTo(view, PARENT[view.page] ?? PAGE.main) };
 }
@@ -304,6 +383,8 @@ function follow(view: MenuView, row: Row | undefined): Step {
   const target = row?.target;
   if (target === undefined) return { view };
   if ('kind' in target) return { view, effect: target };
+  if ('panel' in target) return { view };
+  if ('quit' in target) return target.quit ? { view, effect: { kind: 'leave' } } : goBack(view);
   if ('remove' in target) {
     const profiles = target.remove ? deleteProfile(view.profiles, view.doomed) : view.profiles;
     return { view: goTo({ ...view, profiles, doomed: -1 }, PAGE.players) };
@@ -327,6 +408,7 @@ function pressFree(view: MenuView, key: string): Step {
   if (what === 'enemies') return set({ enemies: free.enemies + by });
   if (what === 'level') return set({ level: free.level + by });
   if (what === 'start') return { view, effect: { kind: 'play', choice: chosen(view) } };
+  if (what === 'own') return { view, effect: OWN_RULES };
   if (what === 'list') return { view: { ...view, open: open === arg ? null : arg as 'map' | 'queen', row: null, scroll: 0 } };
   if (what === 'item' && open) {
     const place = view.scroll + Number(arg);
@@ -341,6 +423,14 @@ export function press(view: MenuView, key: string): Step {
   if (key === 'back') return goBack(view);
   if (key === 'up' || key === 'down') return { view: scrollBy(view, key === 'up' ? -1 : 1) };
   if (view.page === PAGE.freePlay) return pressFree(view, key);
+  const [what, arg, sign] = key.split(' ');
+  if (what === 'tab') return { view: { ...view, tab: Number(arg) } };
+  if (what === 'medal') return { view };
+  if (what === 'set') {
+    const next = panelValue(view, Number(arg)).value + (sign === '+' ? 1 : -1);
+    const change = view.row === 2 ? { detail: DETAILS[next]! } : { [SOUNDS[Number(arg)]!]: next };
+    return { view: { ...view, options: { ...view.options, ...change } } };
+  }
   if (view.page === PAGE.newPlayer) {
     if (key === 'ok') {
       return { view: goTo({ ...view, profiles: addProfile(view.profiles, view.typed, view.emblem) }, PAGE.main) };

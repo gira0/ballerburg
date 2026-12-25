@@ -106,12 +106,14 @@ export class MenuArt implements Words {
         const picture = this.pictures.get(c.name);
         const { sx, sy, sw, sh, x, y, w, h } = c.from;
         if (!picture) continue;
+        context.globalAlpha = c.alpha ?? 1;
         if (w < 0) {
           context.save();
           context.scale(-1, 1);
           context.drawImage(picture, sx, sy, sw, sh, -x, y, -w, h);
           context.restore();
         } else context.drawImage(picture, sx, sy, sw, sh, x, y, w, h);
+        context.globalAlpha = 1;
       } else {
         const font = this.fonts[c.font];
         const sheet = this.inked(font, c.colour);
