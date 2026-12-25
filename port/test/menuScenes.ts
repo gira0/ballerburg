@@ -47,7 +47,7 @@ export function viewOf(s: Scene): MenuView {
 }
 
 /**
- * Controls that the game offers and the port does not; they are drawn as switched off: HotSeat (P8.5h), and the buttons
+ * Controls that the game offers and the port does not; they are drawn as switched off: the buttons
  * of the resolution and the colour depth, which a browser decides.
  */
 export function notYet(view: MenuView): string[] {
