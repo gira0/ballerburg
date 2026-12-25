@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ShotShocks } from '../src/cameraShake.js';
 import { FLAG_COUNT, HEIGHT_COUNT } from '../src/collision.js';
-import { DAY_TICKS, DAY_TIME, DayClock } from '../src/dayTime.js';
 import { CPU, HUMAN, castleOf, cellsOf, newGame, tickGame, type Game } from '../src/play.js';
 import { FOOTPRINT, removeCell } from '../src/removal.js';
 import { OrbitCamera } from '../src/render/camera.js';
@@ -16,6 +15,7 @@ import { STILL } from '../src/render/motion.js';
 import type { Tree } from '../src/render/scenery.js';
 import type { ShotTables } from '../src/shotPhysics.js';
 import { SPELL, type ActiveSpell } from '../src/spells.js';
+import { DAY_TICKS, DAY_TIME, endOfTick, hourOf } from '../src/sim/daytime.js';
 import { shieldCentre, type SpellRecord } from '../src/sim/magic.js';
 import { STATE } from '../src/sim/queue.js';
 import { cellCentre, enqueue } from '../src/sim/state.js';
@@ -33,24 +33,18 @@ function withDays(g: Game, ...kinds: number[]): Game {
   return { ...g, match: { ...g.match, sim: { ...g.match.sim, inputs: { ...g.match.sim.inputs, rules: { goals: { chapter: 1, level: 1, records } } as never } } } };
 }
 
-test('the day runs from dawn over noon to midnight in 8192 ticks', () => {
-  const day = new DayClock(DAY_TIME.passes);
-  const at: Record<number, number> = {};
-  for (let t = 0; t <= DAY_TICKS; t++, day.tick(DAY_TIME.passes)) at[t] = day.hour(DAY_TIME.passes);
-  assert.deepEqual([at[0], at[16], at[0x800], at[0x1800], at[DAY_TICKS]], [0, 0.5, 0x40, 0xc0, 0]);
-  assert.equal(new DayClock(DAY_TIME.passes, 100).hour(DAY_TIME.passes), 100 / 32);
-  assert.equal(new DayClock(DAY_TIME.fast, 0x100).hour(DAY_TIME.fast), 0x40);
+test('the light runs from dawn over noon to midnight in 8192 ticks', () => {
+  const { sim } = withDays(newGame(flat(), shots), DAY_TIME.runs, DAY_TIME.runsToo).match;
+  const at = (clock: number) => { sim.day.clock = clock; return hourOf(sim); };
+  assert.deepEqual([0, 16, 0x800, 0x1800, DAY_TICKS, DAY_TICKS + 100].map(at), [0, 0.5, 0x40, 0xc0, 0, 100 / 32]);
+  sim.stage = 1;
+  assert.equal(at(0x100), 0x40);
 });
 
-test('dawn, noon and night stand still, and a new stage keeps the clock', () => {
-  for (const [kind, hour] of [[DAY_TIME.dawn, 0xf0], [DAY_TIME.noon, 0x40], [DAY_TIME.night, 0xc0]] as const) {
-    const day = new DayClock(kind, 500);
-    day.tick(kind);
-    assert.equal(day.hour(kind), hour);
-  }
-  const day = new DayClock(DAY_TIME.passes, 0x1500);
-  day.tick(DAY_TIME.dawn);
-  assert.deepEqual([day.clock, day.hour(DAY_TIME.dawn)], [0x1500, 0xf0]);
+test('at dawn, noon and night the light stands still, whatever the clock', () => {
+  const { sim } = withDays(newGame(flat(), shots), DAY_TIME.morning, DAY_TIME.noon, DAY_TIME.night).match;
+  sim.day.clock = 0x1500;
+  assert.deepEqual([0, 1, 2].map((stage) => { sim.stage = stage; return hourOf(sim); }), [0xf0, 0x40, 0xc0]);
 });
 
 test('colours between two hours are mixed, and read once per hour', () => {
@@ -64,9 +58,10 @@ test('colours between two hours are mixed, and read once per hour', () => {
 test('the hour follows the level record; without one it is noon', () => {
   const g = newGame(flat(), shots);
   assert.equal(new MatchNature(g.match.sim, []).hour, 0x40);
-  const { sim } = withDays(g, DAY_TIME.passes, DAY_TIME.night).match;
+  const { sim } = withDays(g, DAY_TIME.runs, DAY_TIME.night).match;
+  sim.day.clock = 0;
   const nature = new MatchNature(sim, []);
-  for (let i = 0; i < 64; i++) nature.tick();
+  for (let i = 0; i < 64; i++) endOfTick(sim);
   assert.equal(nature.hour, 2);
   sim.stage = 1;
   assert.equal(nature.hour, 0xc0);
