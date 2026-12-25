@@ -5,9 +5,9 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**Decompilation (P0 to P7): 385 / 398 tasks done (96%)** `█████████████████████████████░`
+**Decompilation (P0 to P7): 386 / 398 tasks done (96%)** `█████████████████████████████░`
 
-**Game functions properly explained: 1008 of 1034 (97.5%), 4 of them checked by running them** `█████████████████████████████░`
+**Game functions properly explained: 1008 of 1034 (97.5%), 14 of them checked by running them** `█████████████████████████████░`
 
 Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 2026-12-24 at a1662dad.
 
@@ -20,7 +20,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 | P4 Game logic | `████████████████████` | 136/136 |
 | P5 UI & content | `████████████████████` | 27/27 |
 | P6 Networking & side programs | `██████████████████░░` | 20/22 |
-| P7 Dynamic verification | `███████████████████░` | 13/14 |
+| P7 Dynamic verification | `████████████████████` | 14/14 |
 
 **Port (P8): 190 / 215 tasks done (88%)** `███████████████████████████░░░`
 
@@ -458,7 +458,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 - ✅ `P7.7` Golden vectors for turn order and round end: player index writes at 0x41583a and the loser flags
 - ✅ `P7.8` Tool: which game code has run in the emulator, and which has been compared with the port
 - ✅ `P7.8a` Follow-up of P7.8: give the unreached functions with a port counterpart emulator cases
-- ⬜ `P7.8b` Give the 0x486cf0/0x486d30 counters, terrain prefix sums and RNG, and event enqueue 0x407400 emulator cases (state-only functions from P7.8a)
+- ✅ `P7.8b` Give the 0x486cf0/0x486d30 counters, terrain prefix sums and RNG, and event enqueue 0x407400 emulator cases (state-only functions from P7.8a)
 
 </details>
 
