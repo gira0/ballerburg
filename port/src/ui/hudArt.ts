@@ -32,18 +32,17 @@ const record = (name: string): string => `Images\\MenuItems\\32Bit\\${name}.tga`
 export class HudArt {
   private constructor(
     readonly sheets: Readonly<Record<SheetName, Sheet>>, readonly emblem: Sheet | undefined, private readonly phrases: readonly string[],
-    private readonly tips: readonly string[],
     readonly fonts: HudFonts, readonly colours: ColourTables,
     /** The countdown's badge and its digits. */
     readonly badge: Picture, readonly numbers: Picture,
+    private readonly tips: readonly string[],
   ) {}
 
   /** A word of the game, or `fallback` where the file has none. */
   word(index: number, fallback = ''): string { return this.phrases[index] || fallback; }
 
-  /** Name of an entry of the menus, and its help text. */
-  tip(index: number, fallback = ''): string { return this.tips[2 * index] || fallback; }
-  help(index: number): string { return this.tips[2 * index + 1] ?? ''; }
+  /** Name and description of a thing in the edge lists: its texts 2 k and 2 k + 1 (0x482760). */
+  tip(k: number): { name: string; help: string } { return { name: this.tips[2 * k] ?? '', help: this.tips[2 * k + 1] ?? '' }; }
 
   /** Throws when a picture is missing. `theme` picks the stone of the bottom panel. */
   static async load(files: GameFiles, theme: string): Promise<HudArt> {
@@ -51,18 +50,18 @@ export class HudArt {
     const sheets = await Promise.all(names.map(async (name) =>
       picture(await files.record(record(SHEETS[name] + (name === 'stone' ? theme : ''))))));
     const emblem = await files.record('Images\\Wappen\\Wappen01.tga').then(picture, () => undefined);
-    const words = (name: string): Promise<string[]> =>
+    const texts = (name: string): Promise<string[]> =>
       Promise.all([files.record(`Data\\${name}.dat`), files.record(`Data\\${name}pointer.dat`)])
         .then(([text, pointers]) => parsePhrases(text, pointers), () => []);
-    const [phrases, tips] = await Promise.all([words('ml_phrasen'), words('ml_tooltips')]);
+    const [phrases, tips] = await Promise.all([texts('ml_phrasen'), texts('ml_tooltips')]);
     const pixels = async (name: string): Promise<Pixels> => decodeImage(0, await files.record(`Images\\${name}.tga`));
     const fontNames = Object.keys(FONTS) as FontName[];
     const fonts = await Promise.all(fontNames.map((name) => pixels(`Fonts\\${FONTS[name].file}`)));
     const [badge, numbers] = await Promise.all([pixels('MenuItems\\1024CountDown'), pixels('Fonts\\1024FontNumber')]);
     return new HudArt(
-      Object.fromEntries(names.map((name, i) => [name, sheets[i]!])) as Record<SheetName, Sheet>, emblem, phrases, tips,
+      Object.fromEntries(names.map((name, i) => [name, sheets[i]!])) as Record<SheetName, Sheet>, emblem, phrases,
       new HudFonts(Object.fromEntries(fontNames.map((name, i) => [name, fonts[i]!])) as Record<FontName, Pixels>),
-      colourTables(await files.record('Images\\Special\\Gradients.raw')), pictureOf(badge), pictureOf(numbers),
+      colourTables(await files.record('Images\\Special\\Gradients.raw')), pictureOf(badge), pictureOf(numbers), tips,
     );
   }
 

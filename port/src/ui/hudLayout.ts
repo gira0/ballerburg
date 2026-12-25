@@ -10,7 +10,7 @@ export const BOTTOM_Y = 544;
 /** Picture files of Main.cpr below Images\MenuItems\32Bit. `stone` also takes the level's theme. */
 export const SHEETS = {
   stone: '1024Steinblende_', middle: '1024Mittelblende', map: '1024Karte', compass: '1024Kompass',
-  left: '1024Buttons1', right: '1024Buttons2',
+  left: '1024Buttons1', right: '1024Buttons2', magic: '1024Magieblende',
 } as const;
 export type SheetName = keyof typeof SHEETS;
 
@@ -28,7 +28,8 @@ export const BOTTOM_ART: readonly Piece[] = [
   { part: ['middle', 232, 0, 230, 195], at: [586, 575] },
 ];
 /** The middle piece: the castle view with the tax rate, or the weapon view with its two counters. */
-export const CENTRE = { at: [436, 557] as At, castle: ['middle', 150, 195, 150, 211] as Part, weapon: ['middle', 0, 195, 150, 211] as Part };
+export const CENTRE = { at: [436, 557] as At, castle: ['middle', 150, 195, 150, 211] as Part, weapon: ['middle', 0, 195, 150, 211] as Part,
+  magic: ['magic', 0, 0, 150, 211] as Part };
 
 /** Buttons of the bottom bar. Their four looks (normal, under the mouse, pressed, off) lie 32 rows apart. */
 export const BAR = {
@@ -59,6 +60,14 @@ export const DIALS: readonly Piece[] = [
   { part: ['middle', 378, 339, 60, 27], at: [512, 597] },
 ];
 export const DIGITS = { heading: [452, 471, 490], value: [514, 533, 552], y: 600, part: ['middle', 352, 287, 18, 23] as Part, step: 20 };
+
+/** The opponent view (screen 10, 0x454880 and 0x460410): the castle that a spell goes to. */
+export const TARGET = {
+  cast: { part: ['middle', 300, 195, 42, 42], at: [490, 627] } as Piece,
+  previous: { part: ['middle', 300, 363, 28, 30], at: [463, 680] } as Piece,
+  next: { part: ['middle', 328, 363, 22, 30], at: [539, 680] } as Piece,
+  marker: ['compass', 139, 0, 26, 30] as Part, markerAt: [499, 677] as At,
+};
 
 export const GAUGES = {
   left: { frame: { part: ['compass', 0, 173, 192, 38], at: [233, 617] } as Piece, track: [243, 627] as At, text: [329, 624] as At },
@@ -137,7 +146,7 @@ export const LEFT = {
 };
 
 export const PHRASES = { tearDown: 216, repair: 217, hitView: 170, bombView: 261, flightView: 262, reset: 171, back: 239, ready: 238, reloading: 142, gold: 126,
-  resting: 113, learning: 114, enemy: 483, ally: 486 } as const;
+  support: 161, resting: 113, learning: 114, enemy: 483, ally: 486 } as const;
 /** Names of the pieces and of the research, by their numbers. */
 export const PIECES = 8, RESEARCHES = 100;
 

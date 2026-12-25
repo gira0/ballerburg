@@ -114,15 +114,21 @@
   .gamehud .top { left: calc(50% - 512px); }
   .gamehud .bottom { left: calc(50% - 512px); top: calc(100% - 768px); }
   .gamehud .compass { left: calc(100% - 1024px); }
-  .gamehud .right { left: calc(100% - 26px); width: 207px; transition: left 0.4s; pointer-events: auto; top: calc(100% - 768px); }
-  .gamehud .right:hover, .gamehud .right:focus-within { left: calc(100% - 208px); }
+  .gamehud .right { left: calc(100% - 26px); width: 207px; pointer-events: auto; top: calc(100% - 768px); }
+  /* The entries slide one after the other, each along a quarter of a sine (0x45b450). */
+  .gamehud .right > button, .gamehud .left > button { transition: transform 256ms cubic-bezier(0.39, 0.575, 0.565, 1) var(--wait); }
+  .gamehud .right:hover > button, .gamehud .right:focus-within > button { transform: translateX(-182px); }
   .gamehud .right:not(:hover, :focus-within) canvas, .gamehud .right button:disabled canvas { visibility: hidden; }
-  .gamehud .left { left: -182px; top: calc(100% - 768px); transition: left 0.4s; pointer-events: auto; }
-  .gamehud .left:hover, .gamehud .left:focus-within, .gamehud .left.open { left: 0; }
+  .gamehud .left { left: -182px; top: calc(100% - 768px); pointer-events: auto; }
+  .gamehud .left:hover > button, .gamehud .left:focus-within > button, .gamehud .left.open > button { transform: translateX(182px); }
+  /* Locked entries: their picture at half brightness, which the text must not take on. */
+  .gamehud .left > button.locked { background-image: none; cursor: default; }
+  .gamehud .left > button.locked::before { content: ''; position: absolute; inset: 0; z-index: -1; background-image: var(--sheet); background-position: inherit; filter: brightness(0.502); }
+  @media (prefers-reduced-motion: reduce) { .gamehud .right > button, .gamehud .left > button { transition: none; } }
   .gamehud .stone { left: 0; top: calc(100% - 224px); width: 100%; height: 224px; background-position: center 0; pointer-events: auto; }
   .gamehud .bottom > div, .gamehud .bottom > div > div { pointer-events: none; }
   .gamehud .line { pointer-events: none; }
-  .gamehud .line.over, .gamehud button:enabled:hover:not(:active, .chosen) .line:not(.fixed) { display: none; }
+  .gamehud .line.over, .gamehud button:enabled:hover:not(:active, .chosen, .locked) .line:not(.fixed) { display: none; }
   .gamehud button:enabled:hover:not(:active, .chosen) .line.over { display: block; }
   .gamehud button { margin: 0; padding: 0; border: 0; background-color: transparent; background-repeat: no-repeat; pointer-events: auto; cursor: pointer; }
   .gamehud button:hover { filter: brightness(1.2); }
@@ -210,7 +216,7 @@ your aim and shoots once; then it reloads. Both castles are the game's own, read
 free play here.</p>
 <p>3D picture: click or tap one of your weapons, then a target, then Fire. The white line shows the way of the shot. Click or tap
 one of your buildings to repair it or tear it down; damaged ones have a yellow or red ground. To buy, choose a piece and press
-Choose place: green ground is free. With the mouse a click builds; on a touch screen tap the place, then Build here.
+Choose place: green ground is free. With the mouse a click builds one piece (with Shift held you go on building); on a touch screen tap the place, then Build here.
 Drag to turn the view, Shift and drag or two fingers to move it, the wheel or two fingers to zoom. A right click goes back. A click on the small
 map goes there.</p>
 <p>A zeppelin has to be researched first. It takes no place: it hovers over your palace. Choose it, load a bomb with Fire, then click where it should fly or
@@ -227,7 +233,7 @@ Research: a Universalgenie makes weapons and walls better, one research at a tim
 larger steps, <span data-keyname="fire">Space</span> fires. In the castle view of the battle screen the arrows turn the view.
 <span data-keyname="castleView">F1</span> my castle, <span data-keyname="weaponView">F2</span> weapons,
 <span data-keyname="buildMenu">F3</span>/<span data-keyname="weaponMenu">F4</span> build,
-<span data-keyname="impact">End</span> (held) shows the last hit, <span data-keyname="autoRepair">F5</span> automatic repair, <span data-keyname="research">F6</span> research, <span data-keyname="magic">F7</span> magic,
+<span data-keyname="reset">Home</span> takes the last shot's aim, <span data-keyname="impact">End</span> (held) shows the last hit, <span data-keyname="autoRepair">F5</span> automatic repair, <span data-keyname="research">F6</span> research, <span data-keyname="magic">F7</span> magic,
 <span data-keyname="support">F9</span> send gold, <span data-keyname="options">F10</span> options,
 1 to 8 a weapon, <span data-keyname="repair">R</span> repairs, <span data-keyname="pause">P</span> pauses. The number pad
 doubles these, its + and &minus; set the tax. The Options button below changes keys, volumes and picture detail. A browser
@@ -264,7 +270,7 @@ buttons to adjust, then tap Fire.</p>
   import { mountOptionsButton } from '../src/ui/optionsPanel.js';
   import {
     CPU, HUMAN, MATCH_START, aimAt, buy, castleOf, cellsOf, currentAim, fireWeapon, freshEvents, isOver, newGame, pieceName, preview,
-    sideName, status as matchStatus, steerZeppelin, tickGame, viewCellOf, weaponAim, weaponsOf,
+    sideName, status as matchStatus, steerZeppelin, tickGame, viewCellOf, lastShotAim, weaponAim, weaponsOf,
   } from '../src/play.js';
   import { Helm, flightAction, flightText } from '../src/flightControls.js';
   import { TYPE_ZEPPELIN } from '../src/sim/zeppelin.js';
@@ -576,7 +582,6 @@ buttons to adjust, then tap Fire.</p>
     followMessages(game, HUMAN, messages, { phrase: word, castle: (side) => castleName(game, side, word, hudHost.person) });
   };
 
-  const menuOpener = (button) => ($(button).hidden ? undefined : () => $(button).click());
   const hudHost = {
     game: () => game,
     controls: () => stage?.controls,
@@ -606,8 +611,8 @@ buttons to adjust, then tap Fire.</p>
       const at = stage?.hitOf(slot());
       return at && [at[0], at[2]];
     },
-    magic: () => menuOpener('magicBtn'),
-    research: () => menuOpener('researchBtn'),
+    preview: (wish) => { if (stage) stage.preview.wish = wish; },
+    lookFromTower: (rival) => (rival === undefined ? stage?.views?.back() : stage?.views?.tower(rival)),
     goal: () => ($('chosenLevel').hidden ? '' : $('chosenLevel').textContent.trim()),
     log: messages,
     person: (side) => (side === HUMAN && playerName()) || sideName(game, side),
@@ -630,6 +635,7 @@ buttons to adjust, then tap Fire.</p>
     document.body.classList.toggle('hud', wanted);
     if (!wanted) {
       if (hud) hud.root.hidden = true;
+      if (stage) stage.preview.wish = undefined;
       return;
     }
     hud ??= new BattleHud($('stage'), hudArt, hudHost);
@@ -770,7 +776,13 @@ buttons to adjust, then tap Fire.</p>
     draw();
   }
 
-  const ready = () => tables !== null && terrain !== null;
+  // Not while a level is being read: it ends the running match, so one started now would be lost (P8.5n).
+  let loading = 0;
+  const ready = () => loading === 0 && tables !== null && terrain !== null;
+  const setLoading = (step) => {
+    loading += step;
+    updateMatch();
+  };
 
   function fire() {
     if (game !== null) {
@@ -874,9 +886,16 @@ buttons to adjust, then tap Fire.</p>
     draw();
   }
 
-  function buildHere() {
+  /**
+   * Buys on the chosen place. As in the game, placing then ends in the castle view unless Shift is held; a finger, which
+   * has no Shift, goes on until Cancel.
+   */
+  function buildHere(keep) {
     const { placing } = stage.controls;
-    if (placing) answer(stage.controls.confirm(), `Bought: ${pieceName(placing.type)}.`);
+    if (!placing) return;
+    const done = stage.controls.confirm(keep);
+    if (done.ok && !stage.controls.placing) shownHud()?.press('castleView');
+    answer(done, `Bought: ${pieceName(placing.type)}.`);
   }
 
   function stopPlacing() {
@@ -885,7 +904,7 @@ buttons to adjust, then tap Fire.</p>
     draw();
   }
 
-  function tapBattle(x, y, pointer) {
+  function tapBattle(x, y, pointer, shift) {
     const { controls } = stage;
     const hit = controls && stage.pickAt(x, y);
     if (!hit) return;
@@ -905,7 +924,7 @@ buttons to adjust, then tap Fire.</p>
     } else if (tap.kind === 'course') {
       steer(hit.at);
     } else if (tap.kind === 'place' && clickFires(pointer)) {
-      buildHere(); // a finger hides the place, so a tap only chooses it
+      buildHere(shift); // a finger hides the place, so a tap only chooses it
     }
     draw();
   }
@@ -956,7 +975,7 @@ buttons to adjust, then tap Fire.</p>
   });
   window.addEventListener('resize', () => { if (game !== null) draw(); });
   $('turnBtn').addEventListener('click', () => stage.controls.turnPlacing());
-  $('confirmBtn').addEventListener('click', buildHere);
+  $('confirmBtn').addEventListener('click', (event) => buildHere(event.shiftKey || event.pointerType === 'touch'));
   $('cancelBtn').addEventListener('click', stopPlacing);
   $('repairBtn').addEventListener('click', () => answer(stage.controls.repair(), 'Repair ordered.'));
   $('tearBtn').addEventListener('click', () => {
@@ -1053,8 +1072,8 @@ buttons to adjust, then tap Fire.</p>
     steer,
     fire,
     undoAim() {
-      const now = running() && currentAim(game, slot());
-      if (now) setAim(now);
+      const last = running() && lastShotAim(game, slot(), 'key');
+      if (last) setAim(last);
     },
     showImpact: (on) => stage?.showHit(slot(), on),
     repair() {
@@ -1095,6 +1114,20 @@ buttons to adjust, then tap Fire.</p>
   folderInput.addEventListener('change', async () => {
     const picked = [...folderInput.files];
     if (picked.length === 0) return;
+    setLoading(1);
+    let shown, problem;
+    try {
+      const found = await readFolder(picked);
+      problem = found?.problem;
+      shown = found && loadLevel(levelSelect.value); // holds Start back itself from here on
+    } finally {
+      setLoading(-1);
+    }
+    await shown;
+    if (problem) status.textContent = `The chosen level cannot start: ${problem}`;
+  });
+
+  async function readFolder(picked) {
     await addGameFiles(picked);
     files = new Map(picked.map((f) => [relativeKey(f.webkitRelativePath), f]));
     const manifests = new Map();
@@ -1109,7 +1142,7 @@ buttons to adjust, then tap Fire.</p>
       levelSelect.disabled = true;
       levelSelect.innerHTML = '';
       status.textContent = 'No level in that folder. Choose extracted_out/port/cpr (the folder npm run assets writes).';
-      return;
+      return null;
     }
     folderBase = found.base;
     castleDoc = null;
@@ -1132,9 +1165,8 @@ buttons to adjust, then tap Fire.</p>
       await tutorial.load(files, folderBase);
     } catch (e) { problem = e.message; }
     levelSelect.value = [wanted, 'Level00'].find((id) => levels.some((l) => l.id === id)) ?? levels[0].id;
-    await loadLevel(levelSelect.value);
-    if (problem) status.textContent = `The chosen level cannot start: ${problem}`;
-  });
+    return { problem };
+  }
 
   levelSelect.addEventListener('change', () => loadLevel(levelSelect.value));
 
@@ -1213,6 +1245,12 @@ buttons to adjust, then tap Fire.</p>
     sounds.matchLeft();
     $('log').innerHTML = '';
     status.textContent = `loading ${id} ...`;
+    setLoading(1);
+    let held = true;
+    const release = () => {
+      if (held) setLoading(-1);
+      held = false;
+    };
     try {
       const [gridBytes, flagBytes] = await Promise.all([readEntry(pair.grid), readEntry(pair.flags)]);
       if (token !== loadToken) return;
@@ -1226,12 +1264,15 @@ buttons to adjust, then tap Fire.</p>
       const fills = grid.textureIds.reduce((n, t, i) => n + (t === 0xcd && grid.orientations[i] === 0xcd ? 1 : 0), 0);
       status.textContent = `${id}: ${VIEW_SIZE} x ${VIEW_SIZE} cells, ${fills} fill cells, terrain loaded. `
         + (tables ? 'Shot tables read from your file.' : 'Choose your Ballerburg.exe to fire.');
+      release();
       draw();
       await loadThree();
     } catch (err) {
       if (token !== loadToken) return;
       status.textContent = `No ${id} loaded (${err.message}).`;
       draw();
+    } finally {
+      release();
     }
   }
 
