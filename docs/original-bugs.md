@@ -58,6 +58,8 @@ The original is documented as it is. These bugs are marked, not fixed.
 | A target list compares building numbers without the player. | one player's entry can remove or block another's. | seen | 0x4222c0 |
 | A list position is moved without checking whose list it is. | a walk over another player's buildings can jump. | seen | 0x422560 |
 | The same position can be set to a building about to be removed. | a walk can continue in the unused list. | seen | 0x422560 |
+| A refused automatic repair refunds the wrong player. | your gold can be replaced by another player's. | seen | 0x426fa0 |
+| A repair price can be read past the weapon list. | a wrong price; not known whether it can happen. | seen | 0x426fa0 |
 | For larger buildings only the last column is checked for cover. | a covered building can count as open. | seen | 0x427e80 |
 | Some record values are saved with too few digits. | a value above 65,535 would be saved wrong. | seen | 0x4290b0 |
 | The debug screen prints the account line four times. | only the debug display is affected. | seen | 0x43e8c0 |
@@ -114,6 +116,8 @@ The original is documented as it is. These bugs are marked, not fixed.
 | 0x4222c0 | `target_list_insert` | seen | The search for an existing entry compares only the record index, not the target player. Record indices repeat between players, so adding building k of one player removes or blocks building k of another. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
 | 0x422560 | `target_list_forget` | seen | The cursor is changed without checking that player i is walking owner's list (byte 0x237f4b3), so a walk over another player's list can be moved to a record number of owner's. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
 | 0x422560 | `target_list_forget` | seen | The one caller, 0x413200, calls this before it unlinks the building. If that building is the head of the list, the cursor is set to the record that is about to go to the free list. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
+| 0x426fa0 | `steinmetz_auto_repair` | seen | When the order is refused, the player's earlier gold value is written into the local player's gold, whoever paid. In a game with other human castles the local player's money is then replaced. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
+| 0x426fa0 | `steinmetz_auto_repair` | seen | For a damaged building of type 30 or above with no weapon on its place, the cost is read through weapon number 255, past the weapon records. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
 | 0x427e80 | `building_cover_update` | seen | The result of each footprint row is that of its last column only: the found flag is cleared for every column and tested after the column loop. For buildings of size 2 or 3 a neighbour in front of the other columns is ignored. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
 | 0x4290b0 | `records_and_medals_update` | seen | The records for 0x23809f0, 0x2380a04, 0x23809f8 and 0x2380a00 are compared as 32-bit values but stored as 16 bits, so a value above 65535 would be stored cut off. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
 | 0x43e8c0 | `frame_draw_interface` | seen | The debug overlay writes the account line ("Girokonto") four times, at heights 300 to 360, each time with the local player's account. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
