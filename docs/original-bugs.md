@@ -68,6 +68,7 @@ The original is documented as it is. These bugs are marked, not fixed.
 | Some record values are saved with too few digits. | a value above 65,535 would be saved wrong. | seen | 0x4290b0 |
 | The debug screen prints the account line four times. | only the debug display is affected. | seen | 0x43e8c0 |
 | Particles of some shot kinds get a random transparency. | they could look wrong; not known whether such shots occur. | seen | 0x43f220 |
+| A broken renderer library is not unloaded again. | none worth noticing; the game cannot run without it anyway. | seen | 0x4a18b0 |
 
 ## Details
 
@@ -130,3 +131,4 @@ The original is documented as it is. These bugs are marked, not fixed.
 | 0x4290b0 | `records_and_medals_update` | seen | The records for 0x23809f0, 0x2380a04, 0x23809f8 and 0x2380a00 are compared as 32-bit values but stored as 16 bits, so a value above 65535 would be stored cut off. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
 | 0x43e8c0 | `frame_draw_interface` | seen | The debug overlay writes the account line ("Girokonto") four times, at heights 300 to 360, each time with the local player's account. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
 | 0x43f220 | `shot_model_update` | seen | For shot kinds 5 to 8, 18 to 22 and above 24 the two alpha bytes of the particles (+0x1f and +0x6f) are taken from stack bytes that nothing has written. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
+| 0x4a18b0 | `renderer_dll_load` | seen | When binding the renderer functions fails, 0x4a1990 is called to unload, but it only frees a library whose handle is already in 0x222b574, which is still 0; the just loaded library stays loaded. | [P1.18h](../notes/P1.18h-explain-4a0000-4a7fff.md) |
