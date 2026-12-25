@@ -132,7 +132,9 @@ async function buyAt(page, type, touch) {
   }
   const after = await state(page);
   assert(after.cash < before.cash, `type ${type}: not bought (${await page.textContent('#news')})`);
-  await button(page, '#cancelBtn', touch);
+  // Placing ends with the piece; a finger, which has no Shift, goes on until Cancel.
+  assert(await page.isVisible('#cancelBtn') === Boolean(touch), 'placing after the purchase');
+  if (touch) await button(page, '#cancelBtn', touch);
   await run(page, 3);
   const list = type >= 0x22 ? (await state(page)).slots : (await state(page)).cells;
   assert(list.some((x) => x && x.type === type && x.b === place.b && x.c === place.c),
