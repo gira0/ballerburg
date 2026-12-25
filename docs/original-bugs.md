@@ -79,10 +79,16 @@ The original is documented as it is. These bugs are marked, not fixed.
 | Loading a colour file would overwrite the shared empty text. | none on this media, which has no such file. | seen | 0x473160 |
 | The tenth chat or message line pushes out the first one too early. | a gap or an old line shows up. | seen | 0x47d430 |
 | The start screen picture is never freed. | a little memory stays in use while the program runs. | seen | 0x47db70 |
+| A graph with no data gets nonsense numbers on its scale. | not known whether it can happen. | seen | 0x4934c0 |
 | Typing a new name with all places full would replace the built in Player profile. | none known; the menu refuses it first. | seen | 0x497cf0 |
 | A new profile with all ten places full would replace the built in Player profile. | none known; the menu refuses it first. | seen | 0x498540 |
 | Controls do not remember the one before them. | none known; only the first control is ever removed. | seen | 0x499b40 |
+| At exit the program uses its main window object after throwing it away. | none, the old memory is still intact when it is used. | seen | 0x49ede0 |
 | A broken renderer library is not unloaded again. | none worth noticing; the game cannot run without it anyway. | seen | 0x4a18b0 |
+| Only one new falling-shot sound can begin per sound update. | when several shots start falling at once, their sounds begin one after another. | seen | 0x4a7ae0 |
+| The game does not reliably pick the nearest falling shots. | with more than six nearby, a closer one may be silent while a farther one is heard. | seen | 0x4a7b50 |
+| The sound code reads just outside two of its tables. | none. | seen | 0x4a7b50 |
+| A sound that fails to load leaves a discarded sound channel in use. | not known whether it can happen. | seen | 0x4a7b50 |
 
 ## Details
 
@@ -156,7 +162,13 @@ The original is documented as it is. These bugs are marked, not fixed.
 | 0x473160 | `shading_table_load` | seen | The numbers are read into the buffer of an empty string object, which is the one static empty string (0x537380) that all empty strings of the string class share. Each read writes text past it and leaves it not empty. | [P1.18e](../notes/P1.18e-explain-470000-47ffff.md) |
 | 0x47d430 | `message_line_add` | seen | The list has room for ten lines, but the shift already runs when nine are used. The oldest line is then lost although there was room, and the unused tenth record (empty, or an old line left over) is moved into the ninth place. | [P1.18e](../notes/P1.18e-explain-470000-47ffff.md) |
 | 0x47db70 | `start_picture_free` | seen | The condition is the wrong way round, so the loaded start picture is not released. | [P1.18e](../notes/P1.18e-explain-470000-47ffff.md) |
+| 0x4934c0 | `stats_screen_draw` | seen | With no sample recorded (n = 0) the largest value stays 0 and the smallest 65000, and tabs 1 to 5 write these as the ends of the scale. | [P1.18g](../notes/P1.18g-explain-490000-49ffff.md) |
 | 0x497cf0 | `profile_new_screen_update` | seen | The slot search is the same as in 0x498540: with all ten slots taken it ends at 10, the slot of the default "Player" profile, and overwrites it. The menu only opens this screen when a slot is free, so no path to it is known. | [P1.18g](../notes/P1.18g-explain-490000-49ffff.md) |
 | 0x498540 | `profile_create_finish` | seen | With all ten slots taken the search ends at 10, which is the reserved slot of the default "Player" profile (0x49e120), and the new profile overwrites it. The menu action that opens this screen (in 0x481a00) counts the free slots and only opens it when one is free, so no path to it is known. | [P1.18g](../notes/P1.18g-explain-490000-49ffff.md) |
 | 0x499b40 | `control_list_push` | seen | The back link of the old head is never set to the new record, so every record has back link 0. | [P1.18g](../notes/P1.18g-explain-490000-49ffff.md) |
+| 0x49ede0 | `app_init_instance` | seen | this+0x1c keeps pointing at the local window object after it is destroyed and the function has returned. WinMain then calls DestroyWindow (vtable slot 0x58) through that pointer. By the code the memory is not overwritten in between and the destroyed window handle is 0, so the call returns at once. | [P1.18g](../notes/P1.18g-explain-490000-49ffff.md) |
 | 0x4a18b0 | `renderer_dll_load` | seen | When binding the renderer functions fails, 0x4a1990 is called to unload, but it only frees a library whose handle is already in 0x222b574, which is still 0; the just loaded library stays loaded. | [P1.18h](../notes/P1.18h-explain-4a0000-4a7fff.md) |
+| 0x4a7ae0 | `falling_sound_voice_request` | seen | The search for a voice looks only at the "old" bytes, which do not change during an update. All entries that are new in one update therefore pick the same voice and overwrite each other; only the last one (the highest entry number) gets it. The others get a voice in later updates, at most one new one per update. | [P1.18h](../notes/P1.18h-explain-4a0000-4a7fff.md) |
+| 0x4a7b50 | `sound_falling_shots` | seen | Step 1 marks every entry that is nearer than the ones marked before it in the same pass, so far more than six can be wanted, and the six voices do not necessarily go to the six nearest falling shots. | [P1.18h](../notes/P1.18h-explain-4a0000-4a7fff.md) |
+| 0x4a7b50 | `sound_falling_shots` | seen | An entry number of 0xff (voice without an entry) is used as index -1 and reads the dword at 0x222b5b4 as a record number; a freed entry (record -1) makes step 1 read a word in front of the action records. The first value can never equal a record number and the second entry is too far to be chosen. | [P1.18h](../notes/P1.18h-explain-4a0000-4a7fff.md) |
+| 0x4a7b50 | `sound_falling_shots` | seen | When setting the sample file fails, the voice's handle is released but stays in the handle array and is used further, now and in later updates. | [P1.18h](../notes/P1.18h-explain-4a0000-4a7fff.md) |
