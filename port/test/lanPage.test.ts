@@ -47,9 +47,10 @@ test('the match gets realm and team: queen, foes and the text of a team win', ()
   for (let i = 0; i < 40 && !sim.over; i++) lan.tick();
   assert.equal(sim.over, true, 'one team is left');
   assert.equal(sim.castles[0]!.lost || sim.castles[2]!.lost, false);
-  const results = [0, 1, 2].map((seat) => status(Object.assign(lan.game, { me: seat })).result);
-  assert.equal(results[0], results[2]);
-  assert.notEqual(results[0], results[1]);
+  const results = [0, 1, 2].map((seat) => status(Object.assign(lan.game, { me: seat, remote: { name: (side: number) => lan.name(side) } })).result);
+  assert.match(results[0]!, /you win/);
+  assert.equal(results[2], results[0]);
+  assert.match(results[1]!, /you lose/);
 });
 
 test('the match starts when every seat is taken and everybody is ready, with everyone\'s choice; the choice survives a restart', () => {

@@ -16,8 +16,8 @@ speak the original's protocol. Code: `port/server/`, `port/src/net/` ([P8.6a](..
 
 | Step | Rule |
 |---|---|
-| Join | `join {room, seats, level, data, setup}`: the first player sets 2 to 4 seats, the level, the data fingerprint and the match settings. A player with another level, fingerprint or settings is refused. The match starts when all seats are taken; `start` carries the seed and the player's secret token. Nobody new can join a running match. |
-| Lobby | `list` answers with the rooms (name, level, settings, seats, taken, running). `lobby {taken, seats}` tells a waiting room who is there. |
+| Join | `join {room, seats, level, data, setup, choice, ready}`: the first player sets 2 to 4 seats, the level, the data fingerprint and the match settings. A player with another level, fingerprint or settings is refused. The match starts when all seats are taken and everybody is ready (a join without `ready` is); `start` carries the seed, every seat's choice and the player's secret token. Nobody new can join a running match. |
+| Lobby | `list` answers with the rooms (name, level, settings, seats, taken, running). `lobby {taken, seats, players}` tells a waiting room who is there, with each one's choice and whether they are ready. `choose {choice, ready}` changes one's own until the match starts ([P8.6ai](../../notes/P8.6ai-network-page.md)). |
 | Chat | `chat {text}`: at once to everybody in the room, also while it waits; not part of the match. One line of up to 200 characters, without control or text-direction characters; 5 lines in 5 s per player. The original has text messages too, 0x14 in the lobby and 0x18 in the match ([P1.10j](../../notes/P1.10j-open-functions.md)). |
 | Order | `order {o}`: opaque to the relay, which stamps the sender's seat. It goes into the next turn. |
 | Turn | `turn {n, drops, orders}` every 520 ms. Clients apply drops, then orders, at tick `n * 8` and run 8 ticks. |
@@ -37,7 +37,9 @@ speak the original's protocol. Code: `port/server/`, `port/src/net/` ([P8.6a](..
 |---|---|
 | Castles | Seat 0 gets the record's human slot of the level, the other seats the remaining castles in player order. A level with fewer castles than seats cannot be chosen. |
 | Start values | As a solo match of the port: income factor 15, 8 weapons, no turns. |
-| Settings | Chosen by the room's creator ([P8.6ae](../../notes/P8.6ae-match-settings.md)), as `mode,minutes,gold,computers,level`: Freie Spiel mode (only Action changes the rules: no gold, no building), time limit 0 to 120 minutes (then every castle is out, a draw), start gold, 0 to 2 computer castles of level 1 to 10. People and computers together are at most 4; every castle is its own side. |
+| Settings | Chosen by the room's creator ([P8.6ae](../../notes/P8.6ae-match-settings.md)), as `mode,minutes,gold,computers,level`: Freie Spiel mode (only Action changes the rules: no gold, no building), time limit 0 to 120 minutes (then every castle is out, a draw), start gold, 0 to 2 computer castles of level 1 to 10. People and computers together are at most 4. |
+| Realm and team | Each player's `choice` is `realm,team`, both 0 to 3; without one the seat number is taken for both. The realm gives the queen, with her weapon, research and spell. Players of one team are allies and win together; a computer castle is always alone. Everybody in one team without computers is played as everybody for themselves; the page does not offer it. |
+| Orders | The client first tries an order in a copy of its match, after its own orders that are still on their way, and tells the player at once why it is refused. Otherwise it is sent; every match runs it at the same tick. |
 | Drop | A player who leaves, or does not come back in time, has lost. What they ordered still happens. |
 | State | `src/net/snapshot.ts` writes every field that the hash covers, as JSON (about 60 KB at most in the tests; the relay takes 1 MiB). Terrain and shot values are not in it. |
 | Coming back | The page reconnects by itself every second for a minute (`src/net/lanLink.ts`), also when it hears nothing for 8 s. After a reload it offers "Back into the match"; the game files must be chosen again. Orders on their way when the connection broke or the relay stopped are lost. |
@@ -47,12 +49,13 @@ speak the original's protocol. Code: `port/server/`, `port/src/net/` ([P8.6a](..
 Run it: `cd port && npm run build && node dist/server/main.js`, then open the printed address in each browser
 (`HOST`, `PORT`, `TURN_MS`, `ROOMS_DIR`; this machine only by default). The relay also serves the page (`web/lan.html`).
 The page shows the match on the 2D map and, with the `Graphics` folder, in 3D, with sounds and the speech of the player's own
-castle ([notes/P8.6af-network-3d-sound.md](../../notes/P8.6af-network-3d-sound.md)).
+castle ([P8.6af](../../notes/P8.6af-network-3d-sound.md)). Every order a person can give is there for mouse and touch, on a plain panel with a plan of
+the castle or, with 3D and a mouse, on the game's battle screen ([P8.6ai](../../notes/P8.6ai-network-page.md)).
 
 ## Open
 - Only run on one machine; not yet over a real network between two computers (P8.6ad).
 - The 3D picture and the sounds of the network page are checked in one headless browser only, not by a person.
-- The seat token is kept per browser tab: a closed tab or a restarted browser cannot take its seat back (P8.6ah).
+- A beaten player cannot watch the other castles as in the original's ghost mode (P8.6aj).
 - The relay cannot check a match state; a modified client can send a bad one, and a player brought back from it is refused.
 - No authentication, TLS or Internet hosting. A modified client can stop a room by reporting a wrong hash, and sees
   the whole match state, as every lockstep client does.
