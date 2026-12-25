@@ -55,9 +55,13 @@ const FIXED_HOURS: Readonly<Record<number, number>> = { [DAY_TIME.morning]: 0xf0
  * Hour tile of the light picture with its fraction, 0 up to 256: 0x40 is noon, 0xc0 midnight. The light of `runsToo` goes
  * eight times as fast (0x44d532); no record on the media has it.
  */
+export function hourOfClock(clock: number, mode: number): number {
+  const pace = mode === DAY_TIME.runsToo ? 8 : 1;
+  return FIXED_HOURS[mode] ?? (clock * pace % DAY_TICKS) / 32;
+}
+
 export function hourOf(sim: Sim): number {
-  const mode = modeOf(sim), pace = mode === DAY_TIME.runsToo ? 8 : 1;
-  return FIXED_HOURS[mode] ?? (sim.day.clock * pace % DAY_TICKS) / 32;
+  return hourOfClock(sim.day.clock, modeOf(sim));
 }
 
 /** Whether the level lets nobody fire at this hour (+0xf6; 0x424224). */

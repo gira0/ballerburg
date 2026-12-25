@@ -14,6 +14,12 @@ export const TERRAIN_TEXTURE_BASE = 1000;
 /** Edge of the light picture (Level\LevelNN.jpg): 16 x 16 tiles of one vertex colour per grid corner. */
 export const LIGHT_EDGE = 2048;
 const TILES = 16;
+/**
+ * The game packs the ground textures into pages, each with a border of 8 pixels, and samples from one pixel inside a
+ * tile to one pixel before its far edge: the table of texture coordinates it builds at 0x480870 for tiles of 128 pixels.
+ * Only a card too small for two tiles on a page samples the whole tile (0x437710).
+ */
+const INSET = 1 / 128;
 
 export interface TerrainMesh {
   /** Four vertices per drawn cell. */
@@ -64,7 +70,7 @@ export function buildTerrain(grid: HmmGrid, corners: readonly (readonly number[]
         const corner = z * GRID + x;
         // Stored heights grow upwards; the game negates them on load.
         positions.set([x * CELL_UNITS - HALF, -grid.heights[corner]! / WORLD_PER_UNIT, z * CELL_UNITS - HALF], 3 * vertex);
-        uvs.set([uv[2 * c]!, uv[2 * c + 1]!], 2 * vertex);
+        uvs.set([uv[2 * c]! ? 1 - INSET : INSET, uv[2 * c + 1]! ? 1 - INSET : INSET], 2 * vertex);
         cornerIds[vertex] = corner;
       }
       const at = next.get(id)!;
