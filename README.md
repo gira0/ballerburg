@@ -608,7 +608,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P8.5ib` Port: find which volume the original uses for films (effect, speech or music)
 - ✅ `P8.5j` Port: scripted player finishes every mission and free-play mode (headless, fixed seeds, equal hashes)
 - ✅ `P8.5ja` Port: scripted player flies the zeppelin (wins mission 4_1, after P8.3pg) and wins 4_2 and 4_8 without extra gold
-- ⬜ `P8.5jb` Port: scripted player wins mission 4_8 without extra gold (three computer castles that cast spells)
+- 🟥 `P8.5jb` Port: scripted player wins mission 4_8 without extra gold (three computer castles that cast spells)
 - ✅ `P8.5m` Port: the original's keys and right mouse button
 - ✅ `P8.5ma` Port: rest of the original's input (placing ends without Shift, last-shot aim, weapon list order)
 - ⬜ `P8.5mb` Port: the person's limit of Bauernhäuser (level record +0xfb) and of one Superwaffe (0x485aa6, 0x484636)
