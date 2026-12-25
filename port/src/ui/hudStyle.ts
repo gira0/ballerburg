@@ -22,7 +22,7 @@ const STYLE = `
 .gamehud .stone { left: 0; top: calc(100% - 224px); width: 100%; height: 224px; background-position: center 0; pointer-events: auto; }
 .gamehud .bottom > div, .gamehud .bottom > div > div { pointer-events: none; }
 .gamehud .line { pointer-events: none; }
-.gamehud .line.over, .gamehud button:enabled:hover:not(:active, .chosen, .locked) .line { display: none; }
+.gamehud .line.over, .gamehud button:enabled:hover:not(:active, .chosen, .locked) .line:not(.fixed) { display: none; }
 .gamehud button:enabled:hover:not(:active, .chosen) .line.over { display: block; }
 .gamehud button { margin: 0; padding: 0; border: 0; background-color: transparent; background-repeat: no-repeat; pointer-events: auto; cursor: pointer; }
 .gamehud button:hover { filter: brightness(1.2); }
