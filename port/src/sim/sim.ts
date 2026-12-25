@@ -22,7 +22,7 @@ import { reshapeWalls } from '../walls.js';
 import { autoRepair } from './autoRepair.js';
 import { endOfTick, firstDay, startOfTick } from './daytime.js';
 import { rangeOf, setDirections, shareIncome, targetPoint, tickComputer } from './cpu.js';
-import { applyLevel, farmFinished, tickGift, tickPeople } from './economy.js';
+import { applyLevel, applyStartCounters, farmFinished, tickGift, tickPeople } from './economy.js';
 import { hitType, launchBalls, moveBall, movePredicted, shedBalls, straightBall } from './balls.js';
 import { FIRE_KIND, startFire, tickFires } from './fires.js';
 import { applyImpact, strikeBuildings, struckAir, struckCell, type ImpactResult } from './impacts.js';
@@ -60,6 +60,8 @@ export function createSim(setups: readonly CastleSetup[], inputs: SimInputs, see
   setDirections(sim.castles);
   const match: Sim = Object.assign(sim, { magic: newMagic(sim, setups) });
   applyLevel(match);
+  const first = inputs.rules.goals?.records[0];
+  if (first) applyStartCounters(match, first);
   match.day = firstDay(match);
   for (const [owner, castle] of match.castles.entries()) {
     castle.autoRepair = startAutoRepair(inputs.rules.action, isComputer(castle));
