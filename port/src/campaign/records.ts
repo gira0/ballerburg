@@ -241,11 +241,11 @@ export function roundOf(sim: Sim, me: number, name: (castle: number) => string):
 
 /**
  * Keeps a finished match in the browser's storage. `name` gives the other castles' names; the player's own is the
- * selected profile's. Calling it again for the same match changes nothing. Returns the new medals.
+ * profile's: the selected one, or profile number `player` in HotSeat. Calling it again for the same match changes nothing. Returns the new medals.
  */
-export function keepRecords(store: KeyValue, sim: Sim, me: number, name: (castle: number) => string): Gained[] {
+export function keepRecords(store: KeyValue, sim: Sim, me: number, name: (castle: number) => string, player?: number): Gained[] {
   const profiles = loadProfiles(store);
-  const profile = profiles.list[profiles.active];
+  const index = player ?? profiles.active, profile = profiles.list[index];
   const round = roundOf(sim, me, (i) => (i === me ? profile?.name ?? name(i) : name(i)));
   // A mission that is still locked does not count (keepWin).
   const locked = profile !== undefined && round.chapter >= 1 && round.chapter <= 4
@@ -254,7 +254,7 @@ export function keepRecords(store: KeyValue, sim: Sim, me: number, name: (castle
   const kept = keepRound(loadRecords(store), profile, round);
   store.setItem(RECORDS_KEY, JSON.stringify(kept.records));
   if (kept.profile !== undefined && kept.profile !== profile) {
-    saveProfiles(store, { ...profiles, list: profiles.list.map((p, i) => (i === profiles.active ? kept.profile! : p)) });
+    saveProfiles(store, { ...profiles, list: profiles.list.map((p, i) => (i === index ? kept.profile! : p)) });
   }
   return kept.gained;
 }

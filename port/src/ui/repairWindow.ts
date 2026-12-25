@@ -38,9 +38,9 @@ class Settings {
     this.keep = keep;
   }
 
-  /** False once the window has to close: another match, or the last Steinmetz is gone. */
+  /** False once the window has to close: another match or player, or the last Steinmetz is gone. */
   stays(game: Game | null): boolean {
-    return game === this.game && !isOver(this.game) && count(castleOf(this.game, this.side), TYPE_MASON) > 0;
+    return game === this.game && game.me === this.side && !isOver(this.game) && count(castleOf(this.game, this.side), TYPE_MASON) > 0;
   }
 
   values(): { priority: readonly number[]; gold: number; rows: ReturnType<typeof repairRows> } {

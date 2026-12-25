@@ -6,6 +6,7 @@
 import { Lcg } from '../computerOpponent.js';
 import type { Match } from '../match.js';
 import { SKIPPED } from '../sim/hash.js';
+import type { Sim } from '../sim/state.js';
 
 /** Key of an object that stands for something JSON cannot say. */
 const TAG = '$';
@@ -41,9 +42,16 @@ function decode(v: unknown): unknown {
   return tag === 'rng' ? Object.assign(new Lcg(0), out) : out;
 }
 
+const stateOf = (sim: Sim): object => Object.fromEntries(Object.entries(sim).filter(([key]) => !SKIPPED.has(key)));
+
 export function saveMatch(match: Match): string {
-  const sim = Object.fromEntries(Object.entries(match.sim).filter(([key]) => !SKIPPED.has(key)));
-  return JSON.stringify(encode({ turn: match.turn, sim }));
+  return JSON.stringify(encode({ turn: match.turn, sim: stateOf(match.sim) }));
+}
+
+/** A second match state on the same inputs, to try something out in. */
+export function copySim(sim: Sim): Sim {
+  const { inputs, ranges } = sim;
+  return { ...(decode(encode(stateOf(sim))) as Sim), inputs, ranges, events: [] };
 }
 
 /** Puts a saved state into a match that was started with the same data, seed and castles. */
