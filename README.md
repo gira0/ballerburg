@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**549 / 591 tasks done (92%)** `████████████████████████████░░`
+**551 / 593 tasks done (92%)** `████████████████████████████░░`
 
 **Game functions with an explained role: 1034 of 1034 (100.0%)** `██████████████████████████████`
 
@@ -21,7 +21,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 | P5 UI & content | `████████████████████` | 27/27 |
 | P6 Networking & side programs | `████████████████░░░░` | 18/22 |
 | P7 Dynamic verification | `██████████████████░░` | 12/13 |
-| P8 Port | `██████████████████░░` | 184/210 |
+| P8 Port | `██████████████████░░` | 186/212 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -544,7 +544,8 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P8.3t` Automatic repair window: threshold, gold reserve and priorities, set by order (F5, panel button, form for touch)
 - ✅ `P8.3u` Port: Magischer Sand also pays for damage by explosions
 - ✅ `P8.3v` All 13 spells against the emulated original, from cast to end (2 to 4 castles)
-- ⬜ `P8.3va` Tearing down an unfinished building: 0x4070c0 refuses unless the count to the next durability point is 0; what does the menu do?
+- ✅ `P8.3va` Tearing down an unfinished building: 0x4070c0 refuses unless the count to the next durability point is 0; what does the menu do?
+- ⬜ `P8.3vb` Unfinished building torn down: its removal in the emulator (harness leaves the cell), and the menu's silent refusal in the port UI
 - ✅ `P8.3x` Start state of every mission and mode equals the emulated original (cells, weapons, gold, people, masks, wind at tick 0)
 - ⬜ `P8.3xa` Port: scripted player wins 4_2 and 4_7 against the true start castles; quarter turns in LAN matches and demo castles; trees after the level load (0x436330) compared
 - ⬜ `P8.4` Rendering, UI, audio
@@ -615,7 +616,8 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P8.5ff` Port: score and par time at the end of a free-play match
 - ✅ `P8.5fg` Port: per-side attack delay of the level record (+0x100, 0x41593a) for computer castles
 - ✅ `P8.5fh` Port: keep the score next to the best time of a mission, and medals from it (0x4290b0, notes/P5.9a, notes/P8.5fe-score-and-transporter.md)
-- ⬜ `P8.5fha` Records and medals from the HotSeat page, and player names in network records
+- ✅ `P8.5fha` Records and medals from the HotSeat page, and player names in network records
+- ⬜ `P8.5fhb` Port: player names in network records (name exchange in the LAN handshake, protocol bump; records.ts roundOf)
 - ✅ `P8.5g` Port: tutorials 1 to 3 playable (step ladder, prompts and hint speech from the player's own files)
 - ✅ `P8.5ga` Port: tutorial 2 to its end card with the zeppelin on the page (after PR 540: run port/scripts/tutorial-check.cjs)
 - ✅ `P8.5h` Port: HotSeat, two people on one device (turn-change box, view, orders and speech of the side on turn)
