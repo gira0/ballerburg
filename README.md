@@ -5,22 +5,22 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**Decompilation (P0 to P7): 384 / 398 tasks done (96%)** `█████████████████████████████░`
+**Decompilation (P0 to P7): 391 / 398 tasks done (98%)** `█████████████████████████████░`
 
-**Game functions properly explained: 1008 of 1034 (97.5%), 4 of them checked by running them** `█████████████████████████████░`
+**Game functions properly explained: 1022 of 1034 (98.8%), 14 of them checked by running them** `██████████████████████████████`
 
 Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 2026-12-24 at a1662dad.
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
-| P1 Static inventory | `██████████████████░░` | 89/99 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `████████████████████` | 65/66 |
+| P1 Static inventory | `███████████████████░` | 94/99 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `████████████████████` | 66/66 |
 | P3 Program structure | `████████████████████` | 29/29 |
 | P4 Game logic | `████████████████████` | 136/136 |
 | P5 UI & content | `████████████████████` | 27/27 |
 | P6 Networking & side programs | `██████████████████░░` | 20/22 |
-| P7 Dynamic verification | `███████████████████░` | 13/14 |
+| P7 Dynamic verification | `████████████████████` | 14/14 |
 
 **Port (P8): 190 / 215 tasks done (88%)** `███████████████████████████░░░`
 
@@ -130,11 +130,11 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 - ✅ `P1.18i` Explain the game functions 0x4a8000-0x4affff properly (skill explain-game-code)
 - ⬜ `P1.18j` Finish the two L1 explanations of P1.18c: battle frame 0x439a70 and impact effects 0x43f790
 - ⬜ `P1.18k` Finish the ten L1 explanations of P1.18d (large screen, weapon model and effect functions)
-- ⬜ `P1.18l` Explain the two setup screen builders 0x474560 and 0x4782e0 to L2 (read the disassembly)
-- ⬜ `P1.18m` Explain 0x480e50, 0x482760, 0x483460, 0x4889e0 and 0x48ec70 to L2 (read the disassembly)
-- ⬜ `P1.18n` Explain the L1 functions of 0x490000-0x49ffff: screen drawers 0x490e00 and 0x4934c0, 0x49ede0, others marked L1
-- ⬜ `P1.18o` Explain the L1 functions of 0x4a0000-0x4a7fff (0x4a7b50 and others)
-- ⬜ `P1.18p` Explain to L2 the three functions of 0x400000-0x41ffff that P1.18b left at L1: 0x40ce40 0x40ce70 0x40ce90 
+- ✅ `P1.18l` Explain the two setup screen builders 0x474560 and 0x4782e0 to L2 (read the disassembly)
+- ✅ `P1.18m` Explain 0x480e50, 0x482760, 0x483460, 0x4889e0 and 0x48ec70 to L2 (read the disassembly)
+- ✅ `P1.18n` Explain the L1 functions of 0x490000-0x49ffff: screen drawers 0x490e00 and 0x4934c0, 0x49ede0, others marked L1
+- ✅ `P1.18o` Explain the L1 functions of 0x4a0000-0x4a7fff (0x4a7b50 and others)
+- ✅ `P1.18p` Explain to L2 the three functions of 0x400000-0x41ffff that P1.18b left at L1: 0x40ce40 0x40ce70 0x40ce90 
 
 </details>
 
@@ -205,7 +205,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 - ✅ `P2.12c` sgl texture lock layout and Vto decode target for .sks frames (SKDN_RenderVideoFrame)
 - ✅ `P2.13` Every byte of the level record: meaning, reader, port use
 - ✅ `P2.13a` Port: pass the record's shared-loss word +0xc4 into the match (Lv2_7_1), rain and fog start counters too
-- ⬜ `P2.13b` Match scene: Lv2_7_1 attacker loses people when a Bauernhaus of player 3 falls
+- ✅ `P2.13b` Match scene: Lv2_7_1 attacker loses people when a Bauernhaus of player 3 falls
 
 </details>
 
@@ -458,7 +458,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 - ✅ `P7.7` Golden vectors for turn order and round end: player index writes at 0x41583a and the loser flags
 - ✅ `P7.8` Tool: which game code has run in the emulator, and which has been compared with the port
 - ✅ `P7.8a` Follow-up of P7.8: give the unreached functions with a port counterpart emulator cases
-- ⬜ `P7.8b` Give the 0x486cf0/0x486d30 counters, terrain prefix sums and RNG, and event enqueue 0x407400 emulator cases (state-only functions from P7.8a)
+- ✅ `P7.8b` Give the 0x486cf0/0x486d30 counters, terrain prefix sums and RNG, and event enqueue 0x407400 emulator cases (state-only functions from P7.8a)
 
 </details>
 
