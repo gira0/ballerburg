@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**Decompilation (P0 to P7): 382 / 398 tasks done (95%)** `█████████████████████████████░`
+**Decompilation (P0 to P7): 383 / 398 tasks done (96%)** `█████████████████████████████░`
 
 **Game functions properly explained: 1008 of 1034 (97.5%), 4 of them checked by running them** `█████████████████████████████░`
 
@@ -17,7 +17,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 | P1 Static inventory | `██████████████████░░` | 89/99 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `████████████████████` | 65/66 |
 | P3 Program structure | `████████████████████` | 29/29 |
-| P4 Game logic | `████████████████████` | 135/136 |
+| P4 Game logic | `████████████████████` | 136/136 |
 | P5 UI & content | `████████████████████` | 27/27 |
 | P6 Networking & side programs | `█████████████████░░░` | 19/22 |
 | P7 Dynamic verification | `███████████████████░` | 13/14 |
@@ -250,7 +250,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 - ✅ `P4.1c` Castle record layout (4 x 0x48 table, fields, state block)
 - ✅ `P4.1d` Cannon sub-record fields (12-byte entries at player +0xc2, slot records 0x40)
 - ✅ `P4.1da` Name block classes 0..14 (DAT_00534f18, DAT_0053516c) and the castle cell owner
-- ⬜ `P4.1db` Name the block classes from the castle grid runtime (P7 capture)
+- ✅ `P4.1db` Name the block classes from the castle grid runtime (P7 capture)
 - ✅ `P4.1e` Explain plateau.99 (16,364 bytes, no terminator)
 - ✅ `P4.1f` Locate cannon records (not in the P4.1d grid)
 - ✅ `P4.1g` Identify castle position and state fields (0x23809f0 / 0xb06 tables)
