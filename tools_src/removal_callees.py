@@ -86,6 +86,7 @@ def centre(ox, oz, rot, b, c, size):
 class Machine:
     """The EXE in an emulator with leaf calls stubbed. Only memory below the stack is game state."""
     STACK, STOP = 0x7F0000, 0x7000000
+    MOST = 2000000                                                    # instructions of one call
     STUBS = {0x42BC60: 4, 0x49EC50: 1, 0x4A2250: 1, 0x4A2130: 1, 0x4A8F70: 1, 0x4A7480: 1, 0x4A5870: 3,
              0x483320: 4, 0x422560: 2, 0x49B880: 4, 0x4857C0: 0, 0x485BA0: 0, 0x4B7E9C: 1, 0x413920: 2}
 
@@ -101,7 +102,8 @@ class Machine:
         self.log = []
         for addr in self.STUBS:
             uc.mem_write(addr, b"\xc3")
-        uc.hook_add(unicorn.UC_HOOK_CODE, self._stub, begin=0x401000, end=0x4ED000)
+        for addr in {*self.STUBS, 0x403630}:                          # one hook each: a hook on all code is slow
+            uc.hook_add(unicorn.UC_HOOK_CODE, self._stub, begin=addr, end=addr)
         self.reset()
 
     def _stub(self, uc, addr, size, _):
@@ -150,7 +152,7 @@ class Machine:
         esp = self.STOP + 0x10000
         self.w(esp, struct.pack("<%di" % (len(args) + 1), self.STOP, *args))
         self.uc.reg_write(self.x86.UC_X86_REG_ESP, esp)
-        self.uc.emu_start(addr, self.STOP, count=2000000)
+        self.uc.emu_start(addr, self.STOP, count=self.MOST)
         assert self.uc.reg_read(self.x86.UC_X86_REG_EIP) == self.STOP, "did not return from %#x" % addr
         return self.uc.reg_read(self.x86.UC_X86_REG_EAX)
 
