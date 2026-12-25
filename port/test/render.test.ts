@@ -77,7 +77,8 @@ test('the terrain draws 127 x 127 cells, sorted by texture, clockwise from above
   assert.equal(new Set(mesh.indices).size, 4 * 127 * 127);
   assert.deepEqual([...mesh.positions.subarray(0, 3)], [-1280, -0, -1280]);
   assert.deepEqual([...mesh.positions.subarray(9, 12)], [-1260, -10, -1260]);
-  assert.deepEqual([...mesh.uvs.subarray(0, 8)], STRAIGHT[0]);
+  // The game samples from one of the 128 pixels of a tile inside its edge to one before the far edge.
+  assert.deepEqual([...mesh.uvs.subarray(0, 8)], STRAIGHT[0]!.map((bit) => (bit ? 127 / 128 : 1 / 128)));
   for (let i = 0; i < mesh.indices.length; i += 3) {
     const [a, b, c] = [0, 1, 2].map((k) => 3 * mesh.indices[i + k]!) as [number, number, number];
     const p = mesh.positions;
