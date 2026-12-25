@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**557 / 597 tasks done (93%)** `████████████████████████████░░`
+**Decompilation (P0 to P7): 369 / 383 tasks done (96%)** `█████████████████████████████░`
 
 **Game functions with an explained role: 1034 of 1034 (100.0%)** `██████████████████████████████`
 
@@ -21,7 +21,8 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 | P5 UI & content | `████████████████████` | 27/27 |
 | P6 Networking & side programs | `█████████████████░░░` | 19/22 |
 | P7 Dynamic verification | `███████████████████░` | 13/14 |
-| P8 Port | `██████████████████░░` | 188/214 |
+
+**Port (P8): 188 / 214 tasks done (87%)** `██████████████████████████░░░░`
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
