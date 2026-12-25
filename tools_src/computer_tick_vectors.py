@@ -43,6 +43,9 @@ ORDER_STATES = {0: 0, 1: 0, 3: 0, 4: 0, 9: 0, 10: 0x22}              # queue sta
 QUEEN_WEAPON, QUEEN_RESEARCH = (1 << 4, 1 << 11, 1 << 15, 1 << 16), (1 << 13, 1 << 11, 1 << 14, 1 << 15)
 ZEPPELIN = 0x34
 BUILD_MASK, WEAPON_MASK, RESEARCH_MASK = 0x1F7C3041, 0xE760F, 0xF177F
+# What the orders of the computer castles are counted as, by their state in the queue.
+DEEDS = {"buildings": (0,), "weapons": (1,), "repairs": (3,), "shots": (10,), "research": (9,)}
+TOTAL = {}
 MATCHES = [
     {"seed": 31, "gold": [6000, 5000], "level": [0, 5], "kind": [0, 1], "people": [8, 10], "truce": 1},
     {"seed": 32, "gold": [9000, 4000, 9000, 1500], "level": [0, 2, 7, 10], "kind": [0, 0, 1, 2], "people": [8, 10, 10, 6],
@@ -50,7 +53,7 @@ MATCHES = [
     {"seed": 34, "gold": [9000, 20000], "level": [0, 10], "kind": [0, 2], "people": [8, 20], "truce": 0, "wind": [99, 5, 3]},
     {"seed": 41, "gold": [30000, 40000], "level": [0, 10], "kind": [0, 1], "people": [30, 40], "truce": 0},
     {"seed": 42, "gold": [30000, 60000, 40000], "level": [0, 9, 10], "kind": [0, 2, 0], "people": [30, 60, 50], "truce": 0, "wind": [7, 5, 3]},
-    {"seed": 43, "gold": [30000, 60000, 60000, 60000], "level": [0, 8, 9, 10], "kind": [0, 2, 1, 2], "people": [30, 60, 50, 60], "truce": 2},
+    {"seed": 44, "gold": [30000, 60000, 60000, 60000], "level": [0, 8, 9, 10], "kind": [0, 2, 1, 2], "people": [30, 60, 50, 60], "truce": 2},
 ]
 
 
@@ -163,7 +166,8 @@ class Machine(wt.Machine):
             state = r[0xC]
             if state in ORDER_STATES:
                 kind = r[0x14] if state == 9 else struct.unpack_from("<h", r, 0x14)[0]
-                out.append([state, r[0xE] & 3, kind + ORDER_STATES[state], struct.unpack_from("<i", r)[0]])
+                plus = 0 if kind == ZEPPELIN else ORDER_STATES[state]  # its bomb is loaded under the number of the weapon itself
+                out.append([state, r[0xE] & 3, kind + plus, struct.unpack_from("<i", r)[0]])
         return out
 
     def state(self, now):
@@ -188,7 +192,7 @@ def compass(p, q):
 def play(m, setup, stop=None):
     rng = random.Random(setup["seed"])
     cells = m.match(rng, setup)
-    orders, money, shown = [], [], []
+    orders, money, shown, seen = [], [], [], set()
     for now in range(TICKS):
         if now < TICKS - QUIET and rng.random() < 0.15:
             m.u32(bp.CLOCK, now)
@@ -198,12 +202,15 @@ def play(m, setup, stop=None):
                 orders.append([now, *given])
         m.tick(now)
         state = m.state(now)
+        seen.update(map(tuple, state[2]))
         if now == stop:
             return m.money(), state, orders
         money.append(m.money())
         shown.append(iv.digest(state)[:8])
     changes = [[[n, row[k]] for n, row in enumerate(money) if n == 0 or money[n - 1][k] != row[k]] for k in range(3 * m.n + 1)]
-    return {"setup": setup, "terrain": m.land, "cells": cells, "orders": orders, "money": changes, "states": shown, "left": m.durabilities()}
+    did = {name: sum(o[0] in states and o[1] > 0 for o in seen) for name, states in DEEDS.items()}
+    did["beaten"] = sum(not m.b(LEVEL + p * rc.STRIDE) for p in range(1, m.n))
+    return {"did": did, "setup": setup, "terrain": m.land, "cells": cells, "orders": orders, "money": changes, "states": shown, "left": m.durabilities()}
 
 
 def play_alone(path, setup):
@@ -241,7 +248,9 @@ def main(argv):
         return 0
     data = generate(path)
     for match in data["matches"]:
-        print("%d ticks, %d orders of the person, %d cells gone" % (len(match["states"]), len(match["orders"]), match["left"].count(-1)))
+        print("%d ticks, %d orders of the person, %d cells gone; the computers: %s" % (
+            len(match["states"]), len(match["orders"]), match["left"].count(-1),
+            ", ".join("%d %s" % (n, name) for name, n in match["did"].items())))
     if "--write" in argv:
         with open(GOLDEN, "w") as f:
             f.write(mq.dump(data))
@@ -249,6 +258,9 @@ def main(argv):
     if "--selfcheck" in argv:
         with open(GOLDEN) as f:
             assert f.read() == mq.dump(data), "tools_src/golden/computer_tick.json differs from the original code"
+        assert [(len(m["states"]), len(m["setup"]["level"]) - 1) for m in data["matches"]] == [(2400, n) for n in (1, 3, 1, 1, 2, 3)]
+        total = {name: sum(m["did"][name] for m in data["matches"]) for name in data["matches"][0]["did"]}
+        assert total == TOTAL, total
         print("selfcheck ok: the golden file equals the emulated original")
     return 0
 
