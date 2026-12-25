@@ -56,15 +56,15 @@ export const WEAPON_NAMES: Readonly<Record<number, string>> = {
   0x22: 'Katapult', 0x23: 'Feuerkatapult', 0x24: 'Langer Fritz', 0x25: 'Heiße Gina', 0x26: 'Trebuchet', 0x2b: 'Ballista',
   0x2c: 'Feuerballista', 0x2d: 'Arcaballista', 0x2e: 'Kanone', 0x2f: 'Doppelkanone', 0x30: 'Raketenwerfer II',
   0x31: 'Dicke Luise', 0x32: 'Höllenorgel', 0x33: 'Raketenwerfer',
-  [TYPE_ZEPPELIN]: 'Zeppelin',
+  [TYPE_ZEPPELIN]: 'Zeppelin', 0x35: 'Geldballon',
 };
 
-/** Building names of the manual (docs/spec/economy.md). The twelve wall types are shapes of two sizes. */
+/** Building names of the manual (docs/spec/economy.md). The twelve wall types are shapes of two sizes; type 14 is never built. */
 export const BUILDING_NAMES: Readonly<Record<number, string>> = {
   ...Object.fromEntries([0, 1, 2, 3, 4, 5].map((t) => [t, 'Mauer'])),
   ...Object.fromEntries([6, 7, 8, 9, 10, 11].map((t) => [t, 'Große Mauer'])),
-  12: 'Turm', 13: 'Großer Turm', 15: 'Burgtor', 17: 'Superwaffe', 18: 'Bauernhaus', 19: 'Schänke', 20: 'Steinmetz',
-  21: 'Munitionsfabrik', 22: 'Waffenschmiede', 24: 'Schatzkammer', 25: 'Windmühle', 26: 'Universalgenie',
+  12: 'Turm', 13: 'Großer Turm', 14: 'Riesiger Turm', 15: 'Burgtor', 17: 'Superwaffe', 18: 'Bauernhaus', 19: 'Schänke',
+  20: 'Steinmetz', 21: 'Munitionsfabrik', 22: 'Waffenschmiede', 24: 'Schatzkammer', 25: 'Windmühle', 26: 'Universalgenie',
   27: 'Magierturm', 28: 'Götterstatue', 29: 'Palast', 0x1f: 'Plattform', 0x20: 'Plattform',
 };
 
