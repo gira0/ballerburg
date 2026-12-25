@@ -21,7 +21,7 @@ import { type ShotTables, type Vec3 } from './shotPhysics.js';
 import { SHAPE_TRANSPORTER, type AirHit } from './sim/airTargets.js';
 import { movePredicted, straightBall } from './sim/balls.js';
 import { freePlayRules } from './sim/cpuState.js';
-import { START_TAX, allowed, levelNow } from './sim/economy.js';
+import { MAX_TAX, START_TAX, allowed, levelNow } from './sim/economy.js';
 import { fireRefusal, price, type Order, type Refusal } from './sim/orders.js';
 import {
   TYPE_FARM, WEAPON_STATE, barrel, cellCentre, muzzle, weaponCentre, type CastleSetup, type LandedHit, type SimCastle, type SimCell,
@@ -79,6 +79,18 @@ const PLACEHOLDER_PIECES: CastlePlan['pieces'] = [
   [12, 20, 10], [0x2f, 20, 10], [0x26, 20, 4], [0x24, 20, 14],
 ];
 
+/** The orders of a network match: they go to the relay and reach the match a moment later (net/lanPlayer.ts). */
+export interface RemoteOrders {
+  /** Sends an order, or says why the match would refuse it. */
+  order(o: Order): Refusal | undefined;
+  /** Turns a weapon to the aim and fires once it points there. */
+  fire(slot: number, aim: Aim): Refusal | undefined;
+  /** The player's castle as it will be once the orders on their way have arrived. */
+  castle(): SimCastle;
+  /** What the page calls another castle. */
+  name(side: number): string;
+}
+
 export interface Game {
   readonly terrain: CollisionTables;
   /** View cells of the two palaces: from the game's start table when known, else the placeholders. */
@@ -91,6 +103,8 @@ export interface Game {
   readonly match: Match;
   /** The side at the screen, whose orders the calls below give. Only a HotSeat match changes it. */
   me: number;
+  /** Network match: where the player's orders go. */
+  remote?: RemoteOrders;
   /** Names of the two people of a HotSeat match, by side. */
   readonly names?: readonly string[];
   /** HotSeat: the box between two turns is open. The clock stands still and no order is taken until takeTurn(). */
@@ -332,6 +346,7 @@ export interface OrderResult { ok: boolean; reason?: string }
 /** What the page calls a castle: You, Ally, CPU; numbered when there are several. In HotSeat both have their names. */
 export function sideName(g: Game, side: number): string {
   if (g.names) return g.names[side]!;
+  if (g.remote) return side === g.me ? 'You' : g.remote.name(side);
   if (side === HUMAN) return 'You';
   const { castles } = g.match.sim;
   const kindOfSide = (i: number): string => (castles[i]!.team === castles[HUMAN]!.team ? 'Ally' : 'CPU');
@@ -360,7 +375,13 @@ const result = (refusal: Refusal | 'turn' | undefined): OrderResult =>
   (refusal === undefined ? { ok: true } : { ok: false, reason: REASONS[refusal] });
 
 /** An order of the side at the screen. While the turn passes nobody gives any. */
-const order = (g: Game, o: Order): Refusal | 'turn' | undefined => (g.handover ? 'turn' : orderInMatch(g.match, g.me, o));
+function order(g: Game, o: Order): Refusal | 'turn' | undefined {
+  if (g.remote) return g.remote.order(o);
+  return g.handover ? 'turn' : orderInMatch(g.match, g.me, o);
+}
+
+/** The player's castle, with what orders on their way through the network will change. */
+const comingCastle = (g: Game): SimCastle => g.remote?.castle() ?? castleOf(g, g.me);
 
 /** Everything the player can buy, in a match what its level allows: buildings and weapons with their price. */
 export function buildChoices(g?: Game): { type: number; cost: number; name: string }[] {
@@ -376,7 +397,7 @@ export function buildChoices(g?: Game): { type: number; cost: number; name: stri
 export function buy(g: Game, type: number): OrderResult {
   if (isOver(g)) return result('over');
   if (price(type) === undefined) return result('unknown type');
-  const place = type === TYPE_ZEPPELIN ? [0, 0] as const : freePlace(castleOf(g, g.me), type);
+  const place = type === TYPE_ZEPPELIN ? [0, 0] as const : freePlace(comingCastle(g), type);
   if (place === undefined) return result('no place');
   return result(order(g, { k: 'build', type, b: place[0], c: place[1] }));
 }
@@ -386,6 +407,12 @@ export const orderFor = (g: Game, o: Order): OrderResult => result(order(g, o));
 
 /** Sets the player's tax: 0..80 percent in steps of 5. */
 export const setTax = (g: Game, tax: number): OrderResult => result(order(g, { k: 'tax', tax }));
+
+/** Raises or lowers the player's tax, within its limits. */
+export function changeTax(g: Game, by: number): { result: OrderResult; tax: number } {
+  const tax = Math.min(MAX_TAX, Math.max(0, comingCastle(g).tax + by));
+  return { result: setTax(g, tax), tax };
+}
 
 /** Sends 1000 gold to another castle. It needs a Schatzkammer. */
 export const giveGold = (g: Game, to: number): OrderResult => result(order(g, { k: 'give', to }));
@@ -418,6 +445,7 @@ export const steerZeppelin = (g: Game, o: SteerOrder): OrderResult => result(ord
  * on board, or drops it.
  */
 export function fireWeapon(g: Game, slot: number, aim: Aim): OrderResult {
+  if (g.remote) return result(g.remote.fire(slot, aim));
   const castle = castleOf(g, g.me);
   const w = castle.weapons[slot];
   if (w === undefined) return result('missing');
@@ -600,6 +628,12 @@ function resultText(g: Game): string {
   const lost = losers(g.match);
   // The game judges the side on turn alone: the other one is not told that it has won (P7.7).
   if (g.names) return `${g.names[g.me]} has ${lost.includes(g.me) ? 'lost' : 'won'}.`;
+  if (g.remote) {
+    const { castles } = g.match.sim;
+    if (castles.every((c) => c.lost)) return 'No castle is left: a draw.';
+    if (!lost.includes(g.me)) return 'Your castle is standing: you win.';
+    return castles.some((c) => !c.lost && c.team === castles[g.me]!.team) ? 'Your castle fell, but your team wins.' : 'Your castle fell: you lose.';
+  }
   if (levelNow(g.match.sim)) return lost.includes(HUMAN) ? 'You have lost.' : 'You have won.';
   if (lost.includes(HUMAN) && lost.includes(CPU)) return 'Both castles fell: a draw.';
   return lost.includes(CPU) ? 'Your castle is standing: you win.' : 'Your castle fell: the CPU wins.';
