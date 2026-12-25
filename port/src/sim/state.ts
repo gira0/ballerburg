@@ -11,11 +11,11 @@ import { HEADING_STEPS, newTrack, type AimTrack, type RangeEntry } from '../cpuA
 import { fullDurability } from '../damage.js';
 import { direction } from '../direction.js';
 import {
-  COUNTER_GROUP, GRID_COLS, GRID_EMPTY, GRID_ROWS, RUIN_BASE, clearRuin, emptyCastle, footprint, footprintTiles, takeIndex,
+  COUNTER_GROUP, GRID_COLS, FOOTPRINT, GRID_EMPTY, GRID_ROWS, RUIN_BASE, cellRecord, clearRuin, emptyCastle, footprint, footprintTiles, takeIndex,
   type Castle, type CastleCell, type CastleWeapon, type CastleWorld, type RemovalEvent,
 } from '../removal.js';
 import { PEOPLE_PER_FARM } from '../removalLosses.js';
-import { NO_TARGET, type TargetRef } from '../cpuTargets.js';
+import { NO_TARGET, type OldWeapon, type TargetRef } from '../cpuTargets.js';
 import { SINE, cdiv, type ShotTables, type Vec3, type Wind } from '../shotPhysics.js';
 import { reshapeWalls } from '../walls.js';
 import type { AirHit } from './airTargets.js';
@@ -85,6 +85,8 @@ export interface SimWeapon extends CastleWeapon {
   /** What a computer castle aims at with it, and what its last shot aimed at (cpuTargets.ts). */
   target: TargetRef;
   lastTarget: TargetRef;
+  /** Place of the target when the weapon got it (cpuTargets.ts). */
+  aimedAt?: readonly [number, number] | undefined;
   /** Only for a zeppelin: it stands on no tile (zeppelin.ts). */
   flight?: Flight;
 }
@@ -117,6 +119,8 @@ export interface SimCastle extends Castle {
   readonly weapons: (SimWeapon | undefined)[];
   /** Live weapon slots, newest first (list head 0x237f493). */
   weaponOrder: number[];
+  /** What removed weapons left in their slots (cpuTargets.ts weaponValue). */
+  readonly oldWeapons: (OldWeapon | undefined)[];
   readonly start: CastleStart;
   /** Height that shots must be below on each square of the map before its buildings are tested (impacts.ts). */
   readonly tops: Record<number, number>;
@@ -124,8 +128,10 @@ export interface SimCastle extends Castle {
   mapOrder: number[];
   /** Ground height of the castle, y down (word +2 at 0x237f478). */
   readonly ground: number;
-  /** 0 for a person, else the level 1..10 of the computer (0x237f498). */
-  readonly level: number;
+  /** 0 for a person, else the level 1..10 of the computer (0x237f498). Falls to 0 with the palace (round.ts palaceFell). */
+  level: number;
+  /** `level` at the start, which the level record keeps (0x2399882). */
+  readonly firstLevel: number;
   /** Player kind 0..2 (0x237f487): row of the income and shot gold tables. */
   readonly kind: number;
   /** Finished research, bits of 0x237f42c, and the id of the running one or 0 (0x237f4b1). */
@@ -325,6 +331,26 @@ export function cellCentre(cell: Pick<SimCell, 'x' | 'z' | 'size'>): [number, nu
   return [cell.x + cell.size / 2, cell.z + cell.size / 2];
 }
 
+/** Entry of the target list whose second word the game reads as cell 0xff. */
+const PAST_THE_CELLS = 3;
+
+/**
+ * Middle of the cell that a target names (0x41f420). A removed cell counts as one tile at its old place. A weapon that
+ * lost its last target reads cell 0xff, which is past the 200 records, in the list of targets of that castle.
+ */
+export function recordCentre(castle: SimCastle, index: number): [number, number] {
+  const cell = castle.cells[index];
+  if (cell) return cellCentre(cell);
+  if (index === (NO_TARGET & 0xff)) {
+    const { score, count } = castle.cpu.targets.list[PAST_THE_CELLS]!;
+    const word = (count << 8) | score;
+    const half = (FOOTPRINT[word >> 10] ?? 0) / 2;
+    return castleGridToWorld(castle.start, (word & 0x1f) + half, ((word >> 5) & 0x1f) + half);
+  }
+  const { b, c } = cellRecord(castle, index);
+  return castleGridToWorld(castle.start, b + 1 / 2, c + 1 / 2);
+}
+
 /** Heading of a weapon in 1/4096 turns and its elevation (0x406c10). */
 export function barrel(castle: SimCastle, w: SimWeapon): { heading: number; elevation: number } {
   return { heading: (castle.start.type * 1024 - ((w.heading * 91) >> 4)) & 0xfff, elevation: w.elevation * 11 };
@@ -432,7 +458,8 @@ export function addWeapon(castle: SimCastle, type: number, b: number, c: number,
   const heading = cdiv(((castle.start.type + 1) * 1024 + direction(x, -z)) * 16, 91) % HEADING_STEPS;
   castle.weapons[slot] = {
     type, b, c, state: WEAPON_STATE.ready, countdown: 0, heading, wantHeading: heading, elevation, wantElevation: elevation,
-    power: FIRST_POWER[type] ?? rangePower(), demolished: false, track: newTrack(),
+    // A computer castle's weapon gets its power with the first aim (0x408fc6).
+    power: castle.level ? 0 : FIRST_POWER[type] ?? rangePower(), demolished: false, track: { ...newTrack(), step: heading },
     target: NO_TARGET, lastTarget: NO_TARGET,
   };
   castle.weaponOrder.unshift(slot);
@@ -450,11 +477,13 @@ function newCastle(setup: CastleSetup, owner: number, inputs: SimInputs, rangePo
     cells: [],
     weapons: [],
     weaponOrder: [],
+    oldWeapons: [],
     start: setup.start,
     tops: {},
     mapOrder: [],
     ground: surfaceAt(inputs.terrain, gx, gz),
     level: setup.level,
+    firstLevel: setup.level,
     kind: setup.kind,
     research: setup.research ?? 0,
     researching: 0,

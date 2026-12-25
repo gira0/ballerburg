@@ -235,10 +235,10 @@ export function aimBallista({ from, target, drift, limits, error, wind = CALM, m
 }
 
 /** Remembers a fired shot in the track (0x4252c0). */
-export function rememberShot(track: AimTrack, shot: AimResult, target: readonly [number, number], wind: Wind = CALM): void {
+export function rememberShot(track: AimTrack, shot: AimResult, target?: readonly [number, number], wind: Wind = CALM): void {
   track.power = shot.power;
   track.step = shot.step;
-  track.target = [target[0], target[1]];
+  if (target !== undefined) track.target = [target[0], target[1]];
   track.wind = wind;
 }
 
