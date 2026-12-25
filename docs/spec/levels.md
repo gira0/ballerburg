@@ -31,7 +31,8 @@
   ([P2.9a](../../notes/P2.9a-unlock-rule.md)).
 - Tutorials: records `Lv6_<1..3>_1.odn`, all on map 0. A checker (0x421380) looks once per second whether the task of the step is done;
   a step says at most four hints, the last one opens the help card, and the card's button after step 0x0a leads to the next tutorial. No
-  round check and no comments. Static reading, playable in the port ([P8.5g](../../notes/P8.5g-tutorials.md)).
+  round check and no comments. Writers of the flags are a static reading ([P8.5g](../../notes/P8.5g-tutorials.md)); the checker, its
+  conditions, the hint ticks and the first hint were run in an emulator and the port equals them ([P8.5o](../../notes/P8.5o-tutorial-proof.md)).
 
 - Freies Spiel with own rules ("Frei"): the options page fills the record of Taktik or Strategie (0x49d9f0), with the same rights for all
   sides, and money and team per player. Static reading, playable in the port ([P8.5fb](../../notes/P8.5fb-own-rules-page.md)).

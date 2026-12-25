@@ -204,6 +204,9 @@ class Pupil {
     const steps = new Map();
     for (const [step, clip] of heard) steps.set(step, [...(steps.get(step) ?? []), clip]);
     for (const [step, clips] of steps) {
+      // The main loop says the first hint of step 1 at tick 32, also when a quick player is past it by then (P8.5o).
+      const late = `speech/${'abc'[tutorial - 1]}01a.mp3`;
+      if (step > 0 && clips.includes(late)) clips.splice(clips.indexOf(late), 1);
       const all = ['a', 'b', 'c', 'd'].map((r) => `speech/${'abc'[tutorial - 1]}${String(step + 1).padStart(2, '0')}${r}.mp3`);
       assert.deepEqual(clips, all.slice(0, clips.length));
     }
