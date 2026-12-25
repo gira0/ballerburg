@@ -16,6 +16,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0   # betterleaks scans the full git history
+      - name: Workflow files are valid (actionlint)
+        uses: raven-actions/actionlint@v2
+      - name: Shell scripts pass shellcheck (warnings and errors)
+        run: shellcheck -S warning scripts/*.sh
       - name: Tracker is valid
         run: python3 tracker/tasks.py check && python3 tracker/build.py
       - name: Function explanations follow the format (facts are checked locally, they need the game)
