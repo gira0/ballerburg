@@ -7,9 +7,9 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 
 **Decompilation (P0 to P7): 370 / 383 tasks done (96%)** `█████████████████████████████░`
 
-**Game functions with an explained role: 1034 of 1034 (100.0%)** `██████████████████████████████`
+**Game functions properly explained: 0 of 1034 (0.0%), 0 of them checked by running them** `░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░`
 
-Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 2026-12-24 at a1662dad.
+Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 2026-12-24 at a1662dad.
 
 | Phase | Progress | Done |
 |---|---|---|
