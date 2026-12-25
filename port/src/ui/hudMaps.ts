@@ -6,6 +6,7 @@ import { fullDurability } from '../damage.js';
 import { direction } from '../direction.js';
 import { GRID_COLS, GRID_EMPTY, GRID_ROWS, footprint } from '../removal.js';
 import { castleBox } from '../sim/cpuState.js';
+import { BLAST_DAMAGE } from '../sim/impacts.js';
 import type { SimCastle } from '../sim/state.js';
 import { MAPS } from './hudLayout.js';
 
@@ -130,6 +131,41 @@ function centre(start: CastleStart): [number, number] {
 export function mapTurn(me: CastleStart, other: CastleStart): number {
   const [x0, z0] = centre(me), [x1, z1] = centre(other);
   return (other.type - (((direction(x1 - x0, z1 - z0) + 0x600) >> 10) & 3)) & 3;
+}
+
+/** What the weapon view puts on the second map: the reach of the blast, a point, or an arrow at the edge with its look. */
+export type TargetMark =
+  | { readonly kind: 'disc'; readonly x: number; readonly y: number; readonly radius: number }
+  | { readonly kind: 'point'; readonly x: number; readonly y: number }
+  | { readonly kind: 'arrow'; readonly x: number; readonly y: number; readonly way: number };
+
+/** Radius of the disc per hit type, world units: word at 0x5356f4 + 10 * t. The blast's own reach is another field. */
+const MARK_RADIUS = [
+  1024, 800, 1024, 800, 1024, 0, 0, 0, 0, 0, 400, 320, 640, 640, 1152, 1536, 640, 1152, 1536, 0, 1536, 1224, 1536, 1536, 1152,
+] as const;
+
+const quarter = (turn: number, x: number, y: number): [number, number] =>
+  [[x, y], [-y, x], [-x, -y], [y, -x]][turn & 3] as [number, number];
+
+/** The mark of the place where a weapon's last shot came down (0x453a5d), from the upper left corner of the map. */
+export function targetMark(turn: number, start: CastleStart, weapon: number, [x, z]: readonly [number, number]): TargetMark {
+  const [x0, x1, z0, z1] = castleBox(start), [mx, mz] = centre(start);
+  const { cell, down } = MAPS;
+  const middle = { x: 1 + (GRID_ROWS >> 1) * cell, y: 1 + (down + (GRID_COLS >> 1)) * cell };
+  const dx = ((x - mx) * cell) >> 8, dz = ((z - mz) * cell) >> 8;
+  // Along the castle's own rows and columns.
+  const [row, col] = [[dx, -dz], [-dz, -dx], [-dx, dz], [dz, dx]][start.type] as [number, number];
+  if (x >= x0 && x <= x1 && z >= z0 && z <= z1) {
+    const [right, below] = quarter(turn, row, col);
+    const at = { x: middle.x + right, y: middle.y + below };
+    const hitType = weapon - 0x22;
+    return BLAST_DAMAGE[hitType] ? { kind: 'disc', ...at, radius: (MARK_RADIUS[hitType]! * cell) >> 8 } : { kind: 'point', ...at };
+  }
+  const sector = ((0x500 - direction(row, col)) >> 9) & 7;
+  const edge = ((GRID_ROWS >> 1) - 1) * cell;
+  const [ex, ey] = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]][sector] as [number, number];
+  const [right, below] = quarter(turn, ex * edge, ey * edge);
+  return { kind: 'arrow', x: middle.x + right, y: middle.y + below, way: (sector + 2 * turn) & 7 };
 }
 
 // ---- which castle ----

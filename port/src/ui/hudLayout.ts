@@ -70,6 +70,12 @@ export const GAUGES = {
 
 export const MAPS = { own: [23, 585] as At, enemy: [838, 585] as At, size: 161, cell: 5, down: 4 };
 
+/** Arrows to a target outside the second map, clockwise from up. */
+export const TARGET_ARROWS: readonly Part[] = [
+  ['map', 78, 56, 11, 12], ['map', 77, 96, 12, 11], ['map', 112, 56, 12, 11], ['map', 98, 95, 12, 12],
+  ['map', 89, 56, 11, 12], ['map', 88, 96, 11, 11], ['map', 100, 56, 12, 11], ['map', 67, 96, 11, 11],
+];
+
 /** "Gegner", the name and the realm above the second map; x is their right end. */
 export const CAPTIONS = { x: 970, y: [490, 508, 526] };
 
@@ -135,12 +141,13 @@ export const PHRASES = { tearDown: 216, repair: 217, hitView: 170, bombView: 261
 /** Names of the pieces and of the research, by their numbers. */
 export const PIECES = 8, RESEARCHES = 100;
 
-/** Windows of the game, centred (0x4566fa, 0x4622ff, 0x455d00), with the buttons that the port puts in them. */
-export const WINDOWS = {
-  support: { y: 204, size: [512, 290] as At }, options: { y: 182, size: [512, 313] as At }, mission: { y: 164, size: [640, 340] as At },
-};
-export const WINDOW_TITLE = 22;
-export const WINDOW_BUTTONS = { first: 72, pitch: 40 };
+/** Words of the options page in ml_tooltips.dat, and the one before a castle's name on the support page with its help. */
+export const TIPS = { sound: 0x09, giveUp: 0xc4, leave: 0xc6, support: 0xe1 } as const;
+/** Room of a castle's name in an entry. */
+export const NAME_WIDTH = 162;
+
+/** The goal window, centred (0x455d00); the port puts a button in it. */
+export const GOAL_WINDOW = { y: 164, size: [640, 340] as At };
 
 /** Scale of the screen on a stage of this size. Below MIN_SCALE the buttons are too small to use. */
 export const MIN_SCALE = 0.6, MAX_SCALE = 1.5;

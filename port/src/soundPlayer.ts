@@ -25,6 +25,9 @@ export interface PageSounds {
   shot(shot: FiredShot): void;
   /** The game's input error sound. */
   error(): void;
+  /** The sound of a new message, and the clock in the last seconds of a turn. */
+  message(): void;
+  clock(): void;
   readonly speech: PageSpeech;
   /** What was started so far, newest last (for the headless check). */
   readonly played: readonly { index: number; at: number; seconds: number }[];
@@ -297,6 +300,8 @@ export function mountSounds(
     },
     shot: (fired) => void shot(fired),
     error: () => play(SOUND.error),
+    message: () => play(SOUND.message),
+    clock: () => play(SOUND.clock),
     played,
     speech,
     track: () => (stream.paused ? null : streamFile?.name ?? null),
