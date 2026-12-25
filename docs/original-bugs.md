@@ -70,6 +70,8 @@ The original is documented as it is. These bugs are marked, not fixed.
 | Particles of some shot kinds get a random transparency. | they could look wrong; not known whether such shots occur. | seen | 0x43f220 |
 | A finished building without its building-site model is handled with a wrong pointer. | the game would crash; not known whether it can happen. | seen | 0x449a90 |
 | Burnt trees and plants can change into another kind. | the look after an impact does not always match the plant that stood there. | seen | 0x44d3a0 |
+| The player name code swallows punctuation attached to it. | a comma or bracket next to the name is not shown. | seen | 0x458ae0 |
+| The last word before a forced line break has no shadow. | that word looks slightly different. | seen | 0x458ae0 |
 | Picking a talking-head clip uses the game's random numbers. | speech changes later random results; not checked whether this matters between network players. | seen | 0x4659c0 |
 
 ## Details
@@ -135,4 +137,6 @@ The original is documented as it is. These bugs are marked, not fixed.
 | 0x43f220 | `shot_model_update` | seen | For shot kinds 5 to 8, 18 to 22 and above 24 the two alpha bytes of the particles (+0x1f and +0x6f) are taken from stack bytes that nothing has written. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
 | 0x449a90 | `building_models_update` | seen | In state 0, when 0x221efd0 holds no object, the slot number is kept in the register used as that object pointer; if 0x221d8c8[type] is set, its position fields are then read from address cell + 0xc0. Whether such a record can exist is not established. | [P1.18d](../notes/P1.18d-explain-440000-46ffff.md) |
 | 0x44d3a0 | `flora_damage_area` | seen | The new value is built with OR where the layout stage * 3 + kind would need an addition. Stage 1 turns every kind into 3; stage 2 gives 6, 7 and 6 for kinds 0, 1 and 2. Only the intent is in doubt. | [P1.18d](../notes/P1.18d-explain-440000-46ffff.md) |
+| 0x458ae0 | `text_draw_wrapped` | seen | `@V` copies the name to the start of the word buffer and then handles the letter V as an ordinary letter at position 16, so characters of the same word before `@V` are overwritten and characters after it are hidden behind the name's end mark. | [P1.18d](../notes/P1.18d-explain-440000-46ffff.md) |
+| 0x458ae0 | `text_draw_wrapped` | seen | A word that is drawn because `@n` follows it directly gets no shadow. | [P1.18d](../notes/P1.18d-explain-440000-46ffff.md) |
 | 0x4659c0 | `talking_head_start` | seen | The video clip is chosen with the generator that the game logic uses (0x411ef0), so starting a line moves the random sequence of the game. It is also started again each time the video ends (0x465ae0), so the number of draws depends on how long frames and lines take. | [P1.18d](../notes/P1.18d-explain-440000-46ffff.md) |
