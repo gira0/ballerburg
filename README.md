@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**Decompilation (P0 to P7): 383 / 398 tasks done (96%)** `█████████████████████████████░`
+**Decompilation (P0 to P7): 384 / 398 tasks done (96%)** `█████████████████████████████░`
 
 **Game functions properly explained: 1008 of 1034 (97.5%), 4 of them checked by running them** `█████████████████████████████░`
 
@@ -19,7 +19,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 | P3 Program structure | `████████████████████` | 29/29 |
 | P4 Game logic | `████████████████████` | 136/136 |
 | P5 UI & content | `████████████████████` | 27/27 |
-| P6 Networking & side programs | `█████████████████░░░` | 19/22 |
+| P6 Networking & side programs | `██████████████████░░` | 20/22 |
 | P7 Dynamic verification | `███████████████████░` | 13/14 |
 
 **Port (P8): 190 / 215 tasks done (88%)** `███████████████████████████░░░`
@@ -437,7 +437,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 - ✅ `P6.5` LAN game messages: meaning of each message type, ghost mode and turn sync
 - ✅ `P6.5a` Find the writer of the ghost-mode (defeated spectator) flag and its wire type
 - ✅ `P6.5b` Find the spectator reader of the defeat flag 0x2380A1D == 0xFF (ghost view, LMB castle switch)
-- ⬜ `P6.5c` Runtime check of ghost mode: LAN game with 3 sides, one castle destroyed, log screen 0x239b377 and watched castle 0x2191ee0
+- ✅ `P6.5c` Runtime check of ghost mode: LAN game with 3 sides, one castle destroyed, log screen 0x239b377 and watched castle 0x2191ee0
 - ✅ `P6.6` Schnelltransfer.dll: functions beyond the handshake (send, receive, session)
 - ✅ `P6.6a` Confirm LAN search datagrams on a real game run
 
