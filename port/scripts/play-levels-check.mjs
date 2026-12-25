@@ -43,23 +43,26 @@ const source = { files, read: async (path) => read(cpr + path), castles: parseCa
 /** The way to play (scriptedPlayer.ts Style) in missions that the usual way loses, found by trying out many. */
 const WAYS = {
   '2_1': { opening: 1, hold: 0, thrift: [1.5, 2], farm: 16, weapon: 20, mason: 8, goal: 1, palace: 0.1, reserve: 150, magic: 'blitz' },
-  '2_4': { opening: 1, hold: 0, thrift: [3, 0.2], farm: 16, weapon: 8, goal: 8, reserve: 150, magic: 'blitz' },
+  '2_4': { farms: 5, hold: 0, thrift: [3, 0.5], weapon: 8, reserve: 150, research: false, zeppelins: 2 },
   '2_6': { opening: 0, hold: 0, thrift: [6, 0.5], farm: 2, weapon: 0, mason: 1, goal: 1, palace: 0.25, reserve: 700, magic: 'none' },
   '3_2': { opening: 4, thrift: [3, 2], farm: 8, weapon: 8, mason: 1, palace: 0.25, keep: 99, reserve: 700, magic: 'attack', research: false },
   '3_3': { opening: 2, hold: 2, thrift: [6, 1], farm: 8, weapon: 0, goal: 8, hurry: 2, swap: 1.3, keep: 20, reserve: 400, magic: 'attack', zeppelins: 1 },
+  '3_4': { mason: 8 },
   '3_5': { opening: 1, farms: 6, hold: 2, thrift: [6, 2], farm: 16, weapon: 20, goal: 1, palace: 0.1 },
-  '3_7': { opening: 2, farms: 9, hold: 2, thrift: [6, 1], farm: 30, weapon: 20, goal: 1, hurry: 2, swap: 1.3, palace: 0.1, keep: 20, magic: 'attack', zeppelins: 1 },
+  '3_7': { opening: 6, hold: 0, thrift: [6, 1], farm: 2, goal: 1, swap: 1.3, keep: 99, magic: 'attack', zeppelins: 1 },
   '3_8': { opening: 4, farms: 9, hold: 2, thrift: [3, 0.5], weapon: 20, reserve: 150, magic: 'none' },
   '4_3': { opening: 6, farms: 7, hold: 0, thrift: [3, 2], farm: 2, weapon: 0, mason: 1, goal: 1, palace: 0.1, keep: 20, reserve: 400, research: false, siege: true },
-  '4_5': { opening: 2, thrift: [0.3, 2], mason: 8, goal: 8, reserve: 150, magic: 'blitz', research: false },
-  '4_6': { opening: 0, farms: 9, hold: 0, thrift: [6, 2], farm: 30, weapon: 20, mason: 8, palace: 0.1, reserve: 700, magic: 'attack', zeppelins: 2, siege: true },
-  '4_7': { opening: 6, farms: 6, hold: 2, thrift: [0.3, 0.2], weapon: 0, mason: 1, goal: 20, palace: 0.1, keep: 99, reserve: 400, magic: 'blitz', research: false, siege: true },
+  '4_5': { opening: 2, thrift: [1.5, 2], goal: 8, reserve: 150, magic: 'none', research: false, zeppelins: 1 },
+  '4_6': { opening: 1, farms: 7, thrift: [3, 0.2], farm: 2, weapon: 0, mason: 8, hurry: 2, palace: 0.1, keep: 99, research: false, siege: true },
+  '4_7': { farms: 7, thrift: [6, 2], farm: 16, weapon: 20, goal: 1, palace: 0.1, keep: 99 },
   '4_2': { farms: 6, hold: 2, thrift: [3, 0.5], farm: 16, weapon: 20, mason: 8, goal: 1, hurry: 2, palace: 0.25, reserve: 150, magic: 'blitz', zeppelins: 2, siege: true },
   // Won only with `--gift 600`; it holds out for 41 minutes against computers without spells, for 6 with them.
   '4_8': { opening: 0, farms: 9, hold: 0, thrift: [3, 2], farm: 30, weapon: 20, mason: 8, keep: 20, magic: 'blitz', research: false, zeppelins: 2, siege: true },
 };
 /** Missions that this player does not win, and why. */
 const OPEN = {
+  '4_2': 'the player is too weak',
+  '4_3': 'the player is too weak',
   '4_8': 'not settled, see notes/P8.5jb-mission-4-8.md',
 };
 

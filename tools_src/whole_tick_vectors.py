@@ -252,9 +252,12 @@ def order(m, rng, p, now, other=None):
         return ["dismiss", p, g[0]] if m.call(TEAR_DOWN, p, g[2], g[0]) == 0 else None
     if kind == "research":
         study = rng.choice(STUDIES)
-        if rest[3] or rest[2] & 1 << study - 0x5A or budget < m.cost(study) or not m.call(0x4210E0, p, GENIE, 0):
+        # 0x4072d0 would queue a second research in the tick before the first one starts and is marked (0x409b71); the port refuses it.
+        waiting = getattr(m, "studies", {}).get(p) == now - 1
+        if waiting or rest[3] or rest[2] & 1 << study - 0x5A or budget < m.cost(study) or not m.call(0x4210E0, p, GENIE, 0):
             return None
         m.call(RESEARCH_ORDER, p, study)
+        m.studies = {**getattr(m, "studies", {}), p: now}
         return ["research", p, study]
     if kind == "tax":
         tax = rng.randrange(0, 81, 5)
