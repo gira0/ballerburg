@@ -99,6 +99,7 @@ function startOrder(sim: Sim, a: OrderRecord): void {
     case STATE.build:
       settlePiece(castle, a.type);
       a.index = addCell(castle, a.type, a.b, a.c, a.turn, orderConstruction(a.type, sim.clock - 1).construction);
+      if (a.type === TYPE_SUPERWEAPON) sim.events.push({ kind: 'started', side: a.owner, type: a.type });
       break;
     case STATE.weapon: {
       settlePiece(castle, a.type);
@@ -337,7 +338,7 @@ function tickBall(sim: Sim, a: BallRecord): void {
   }
   a.end = sim.clock;
   sim.events.push({
-    kind: 'landed', side: a.owner, type: a.type, shot: a.shot, trail: a.trail, ticks: sim.clock - a.start,
+    kind: 'landed', side: a.owner, type: a.type, slot: a.index, shot: a.shot, trail: a.trail, ticks: sim.clock - a.start,
     end: shielded ? 'shield' : impact.air ? 'air' : impact.hit ? 'castle' : left ? 'left' : 'ground',
     flagged: !shielded && (flag & FLAG_HIT_BIT) !== 0, at, ...impact,
   });

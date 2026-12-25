@@ -121,7 +121,12 @@ export function mountSpeech(
       const { chapter, level: number } = game.match;
       if (chapter === TUTORIAL_CHAPTER || turnsEnabled(chapter, number)) return;
       const top = game.match.sim.inputs.rules.action ? ACTION_COMMENT_LEVEL : MAX_COMMENT_LEVEL;
-      const match = new MatchSpeech(side, () => Math.floor(Math.random() * 100));
+      const sight = () => game.weaponView?.() ?? true;
+      const match = new MatchSpeech(side, () => Math.floor(Math.random() * 100), sight);
+      say(match.start(game.match.sim), game.match.sim.clock, top);
+      game.onNightShot = () => {
+        if (followed === game) say(match.nightShot(game.match.sim), game.match.sim.clock, top);
+      };
       game.onEvent = (e) => match.event(e, game.match.sim);
       // A match that was left may still be run by the page: it has nothing to say.
       game.onTick = () => {
