@@ -44,7 +44,12 @@ All rules here are ported (`port/src/cpuPlanner.ts`) and equal the original func
 - Magic: with a finished tower, a rested magician and no alarm it casts the last useful spell that it knows and can pay with a reserve by level. Only
   without one does it learn: three basic spells at random, then its queen's own ([P8.3rf](../../notes/P8.3rf-cpu-magic.md)).
 - In a match the port carries out all these orders (`port/src/sim/cpu.ts`, spells in `port/src/sim/cpuMagic.ts`,
-  [P8.3qa](../../notes/P8.3qa-cpu-in-match.md)). It takes the gold with the order, the game one tick later.
+  [P8.3qa](../../notes/P8.3qa-cpu-in-match.md)).
+- A computer pays from its cash and pot at the start tick of an order, one tick after giving it. When its palace falls it becomes level 0: no more
+  orders or shots, only the automatic repair (0x418752). It does not shoot at a castle whose newest strength sample is 0 (0x424eed).
+- It still reads removed cells and weapons, so a weapon may go on shooting at the place of a fallen building (0x41f420, 0x41f9d0, 0x421036).
+- Six matches of 2400 ticks with one to three computers equal the emulated original on every tick, including random numbers
+  ([P8.3sa](../../notes/P8.3sa-computer-castles-whole-tick.md)). Spells, gifts and a round end are not compared yet.
 
 ## Aim (P8.3md)
 - FUN_00422960 sets power and heading right before a weapon fires. First shot: power from the distance and a range table per weapon

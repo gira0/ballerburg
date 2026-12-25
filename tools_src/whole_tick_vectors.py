@@ -193,8 +193,9 @@ def spots(m, p, typ):
     return out
 
 
-def order(m, rng, p, now):
-    """Gives one random order the state allows; returns it as the test reads it, or None."""
+def order(m, rng, p, now, other=None):
+    """Gives one random order the state allows; returns it as the test reads it, or None. Shots go at castle `other`."""
+    other = 1 - p if other is None else other
     o = p * rc.STRIDE
     kind = rng.choices(["fire", "build", "buy", "repair", "remove", "dismiss", "research", "tax"], [60, 14, 6, 12, 3, 1, 9, 2])[0]
     budget = m.long(GOLD + o) + m.long(RESERVED + o)
@@ -210,10 +211,10 @@ def order(m, rng, p, now):
             return ["fire", p, g[0]] if m.b(mq.WORD + o + 36 * g[0] + 1) >> 6 == 3 or m.long(GOLD + o) != before else None
         low, high = m.exe.read(0x535268 + 2 * g[2], 2)
         # At the other castle, now and then somewhere else.
-        x0, x1, z0, z1 = iv.box(*CASTLES[p])
-        u0, u1, v0, v1 = iv.box(*CASTLES[1 - p])
+        x0, x1, z0, z1 = iv.box(*iv.CASTLES[p])
+        u0, u1, v0, v1 = iv.box(*iv.CASTLES[other])
         angle = round(iv.math.atan2(u0 + u1 - x0 - x1, v0 + v1 - z0 - z1) / iv.math.tau * 4096)
-        turn = ((CASTLES[p][2] * 1024 - angle & 0xFFF) * 16 // 91 + rng.randint(-22, 22)) % 720
+        turn = ((iv.CASTLES[p][2] * 1024 - angle & 0xFFF) * 16 // 91 + rng.randint(-22, 22)) % 720
         height, power = rng.randint(low, high), rng.randint(20, 90)
         m.w(mq.WANT + o + 36 * g[0], struct.pack("<H", height - 5 << 10 | turn))
         m.w(mq.POWER + o + 36 * g[0], [power])
@@ -251,11 +252,12 @@ def order(m, rng, p, now):
         return ["dismiss", p, g[0]] if m.call(TEAR_DOWN, p, g[2], g[0]) == 0 else None
     if kind == "research":
         study = rng.choice(STUDIES)
-        if rest[3] or rest[2] & 1 << study - 0x5A or budget < m.cost(study) or not m.call(0x4210E0, p, GENIE, 0):
+        # 0x4072d0 would queue a second research in the tick before the first one starts and is marked (0x409b71); the port refuses it.
+        waiting = getattr(m, "studies", {}).get(p) == now - 1
+        if waiting or rest[3] or rest[2] & 1 << study - 0x5A or budget < m.cost(study) or not m.call(0x4210E0, p, GENIE, 0):
             return None
-        # The game marks the castle on the next tick (0x409b71), the port with the order.
-        m.w(RUNNING + o, [study])
         m.call(RESEARCH_ORDER, p, study)
+        m.studies = {**getattr(m, "studies", {}), p: now}
         return ["research", p, study]
     if kind == "tax":
         tax = rng.randrange(0, 81, 5)

@@ -5,7 +5,7 @@ import { castleOf, orderFor, reasonText, type Game, type OrderResult } from '../
 import { allowed } from '../sim/economy.js';
 import { spendable } from '../sim/orders.js';
 import { STATE } from '../sim/queue.js';
-import { RESEARCH_TIME, refundOf, researchRefusal } from '../sim/research.js';
+import { RESEARCH_TIME, refundOf, researchOf, researchRefusal } from '../sim/research.js';
 import { RESEARCH_ROWS, readyFor, researchName } from '../sim/researchMenu.js';
 import { count, type OrderRecord } from '../sim/state.js';
 import type { MenuRow } from './menuRows.js';
@@ -26,7 +26,7 @@ export function researchView(g: Game): ResearchView | undefined {
   if (!genius) return { state: 'You need a Universalgenie.', rows: [] };
   const rows: MenuRow[] = [];
   for (const { id, name } of RESEARCH_ROWS) {
-    const why = researchRefusal(castle, id);
+    const why = researchRefusal(castle, id) ?? (researchOf(sim, g.me) !== 0 ? 'busy' : undefined);
     if (why === 'mode' || why === 'known' || !readyFor(castle, id)) continue;
     const blocked = why ?? (spendable(castle) < priceOf(id) ? 'gold' : undefined);
     rows.push({ key: String(id), text: `${name}, ${priceOf(id)} gold, ${RESEARCH_TIME[id - FIRST_RESEARCH]} s`, blocked: blocked && reasonText(blocked) });
