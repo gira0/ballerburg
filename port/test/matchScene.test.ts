@@ -50,7 +50,7 @@ test('the picture follows the match: buildings, building sites, weapons and what
   const controls = new MatchControls(g);
   controls.startPlacing(BARN);
   controls.tap(gridPoint(g, HUMAN, 9, 5), 0);
-  assert.deepEqual(controls.confirm(), { ok: true });
+  assert.deepEqual(controls.confirm(true), { ok: true }); // with Shift
   tickGame(g, 3);
   const barn = cellsOf(g, HUMAN).at(-1)!;
   assert.deepEqual([barn.type, barn.b, barn.c], [BARN, 8, 4]);

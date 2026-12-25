@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**520 / 563 tasks done (92%)** `████████████████████████████░░`
+**531 / 574 tasks done (92%)** `████████████████████████████░░`
 
 **Game functions with an explained role: 1034 of 1034 (100.0%)** `██████████████████████████████`
 
@@ -14,14 +14,14 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
-| P1 Static inventory | `███████████████████░` | 80/83 |
+| P1 Static inventory | `███████████████████░` | 81/84 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `████████████████████` | 62/63 |
 | P3 Program structure | `███████████████████░` | 28/29 |
-| P4 Game logic | `███████████████████░` | 125/135 |
+| P4 Game logic | `███████████████████░` | 128/135 |
 | P5 UI & content | `████████████████████` | 27/27 |
 | P6 Networking & side programs | `████████████████░░░░` | 18/22 |
-| P7 Dynamic verification | `████████████████████` | 11/11 |
-| P8 Port | `█████████████████░░░` | 164/188 |
+| P7 Dynamic verification | `██████████████████░░` | 12/13 |
+| P8 Port | `█████████████████░░░` | 170/196 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -118,6 +118,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P1.15e` Name the owners of objects A, B, C (0x5611a8, 0x561118, 0x22228d8) and the +0x20 slot and pool object
 - ✅ `P1.15ea` Find the class behind objects A (0x5611a8) and B (0x561118) and the callers of 0x4b770d
 - ✅ `P1.16` New coverage count on main and explain the largest open game groups
+- ✅ `P1.17` Renderer DLL: what each export that the game calls does
 
 </details>
 
@@ -288,7 +289,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P4.6d` Trace build-menu callbacks to the constant ids passed to the build queue
 - ✅ `P4.6e` Verify object type to cost id link for build hotspots (placement code, +8 field)
 - ✅ `P4.6f` Name each object type from the loader and resolve Schatzkammer cost
-- 🟥 `P4.6g` Name object types 14 and 23 (cost 1200)
+- ✅ `P4.6g` Name object types 14 and 23 (cost 1200)
 - ✅ `P4.6h` Find the research purchase path that reads cost ids 14 and 23 (upgrade slots 0x221efc4)
 - ✅ `P4.6i` Find the consumer of the menu queue record (FUN_004071c0, rec +0x0f/+0x14) and check it reaches the placement id
 - ✅ `P4.6j` Find which menu entry places a building: buy handler 0x45ea6f, who sets DAT_0239bd72
@@ -358,8 +359,8 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P4.21f` Runtime check: delete list drawn on screen 9 and row 11 shows LOESCHEN
 - ✅ `P4.22` Manual rules still open: damage numbers, wind, object cap 149, gold cap 2000, tax 40 percent
 - ✅ `P4.22a` Map damage hit types, gold cap field and tax constant to manual rules
-- 🟥 `P4.22b` Name weapon ids 39-42, 53-57 and the field +0x174 behind the 2000 clamp
-- ⬜ `P4.22c` Buy-check weapon ids 39-42 and 53-57 at runtime (queue id)
+- ✅ `P4.22b` Name weapon ids 39-42, 53-57 and the field +0x174 behind the 2000 clamp
+- ✅ `P4.22c` Buy-check weapon ids 39-42 and 53-57 at runtime (queue id)
 
 </details>
 
@@ -435,6 +436,8 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P7.5` Golden vectors for damage: hit id, cell type and durability before and after at 0x403820 and 0x405670
 - ✅ `P7.6` Golden vectors for economy: gold, cost id and amounts for purchases and income over a timed match
 - ✅ `P7.7` Golden vectors for turn order and round end: player index writes at 0x41583a and the loser flags
+- ✅ `P7.8` Tool: which game code has run in the emulator, and which has been compared with the port
+- ⬜ `P7.8a` Follow-up of P7.8: give the unreached functions with a port counterpart emulator cases
 
 </details>
 
@@ -525,7 +528,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P8.3qg` Port: research on the match page, and cancelling it with half the price back (0x409f60)
 - ✅ `P8.3qh` Emulator vectors for the end of a research and the upgrade of standing walls and weapons (0x409bf0, 0x409610)
 - ✅ `P8.3r` Port the 13 spells: cost, rest, targets, start, tick and end (port/src/spells.ts)
-- ⬜ `P8.3ra` Check spell effects against the original in play (durability after Erdbeben, Blitz, Gewitter; rain, fog, craters)
+- ⬜ `P8.3ra` See rain, fog, storm and craters on screen in the original (the numbers and clouds are checked by emulation: P8.3v, P8.4fn)
 - ✅ `P8.3rb` Wire spells into the browser match: magic menu, shields in the flight loop, rain lock, Eishauch area hits, sand gold
 - ✅ `P8.3rc` Research order of spells (0x415f90) and the menu's gold test for casting
 - ✅ `P8.3rd` Magic menu in the page: learn and cast through giveOrder, show magician state, shields, weather and craters
@@ -537,6 +540,8 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ⬜ `P8.3sa` Whole-tick comparison with computer castles: planner, pots and payment at the start tick (follow-up of P8.3s; after PRs 568 and 570)
 - ✅ `P8.3t` Automatic repair window: threshold, gold reserve and priorities, set by order (F5, panel button, form for touch)
 - ✅ `P8.3u` Port: Magischer Sand also pays for damage by explosions
+- ✅ `P8.3v` All 13 spells against the emulated original, from cast to end (2 to 4 castles)
+- ⬜ `P8.3va` Tearing down an unfinished building: 0x4070c0 refuses unless the count to the next durability point is 0; what does the menu do?
 - ⬜ `P8.4` Rendering, UI, audio
 - ✅ `P8.4a` Port: level loader for .hmm, .pln and .alp files, checked against local media counts
 - ✅ `P8.4aa` Trace the one-step CPR name shift in the directory walk and confirm the loader's names from the EXE read path
@@ -566,7 +571,9 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P8.4fl` 3D view: smoke, dust and fire-pot particles (FUN_00464490, FUN_0044f2a0), craters (FUN_00430a80), stars at night (0x21d613c)
 - ✅ `P8.4fm` 3D match: flags, sails, clouds, burnt trees, ruins and night from the match state (motion.ts, burnTrees, CastleItem.destroyed)
 - ✅ `P8.4fn` 3D view: clouds of spells over a whole castle (plague, rain and grey cloud, castle fields +0x159c..+0x15a2)
-- ⬜ `P8.4fp` Battle screen rest: message sound, turn clock badge, original contents of the support and options windows, zeppelin target on the second map
+- ✅ `P8.4fp` Battle screen rest: message sound, turn clock badge, original contents of the support and options windows, zeppelin target on the second map
+- ✅ `P8.4fq` Build window: buildings, weapons, magic and research with turning 3D model, texts and hover texts
+- ⬜ `P8.4fr` Battle screen: connect the turn clock (HotSeat) and Aufgeben (network page)
 - ✅ `P8.4g` Play the intro, campaign and weapon videos in the port
 - ✅ `P8.4ga` Movie list of the Extras menu in the port (clips already converted by P8.4g)
 - ✅ `P8.4h` Show the port's menus in the original look: main menu, campaign, free play and profiles
@@ -574,6 +581,8 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P8.4i` 3D match: the original's camera for castle, weapon, zeppelin, opponent, placing and impact views, checked against the emulated camera code
 - ⬜ `P8.4ia` Compare the camera views with the running game; ghost view, impact view timer
 - ✅ `P8.4j` Talking heads in the compass while an advisor speaks
+- ✅ `P8.4n` Compare drawing of castle buildings, weapons, attached parts, ruins and building stages with the emulated original
+- ⬜ `P8.4na` Draw the lightning bolt of Blitz, Gewitter and a falling statue (0x4496a0)
 - ⬜ `P8.5` Single-player playable end to end; accept only with golden vectors green plus a headless smoke test that plays a full match
 - ✅ `P8.5a` Port: draw one level in the browser from the user's own converted .hmm data
 - ✅ `P8.5b` Port page: mouse or key input on the drawn level, no game art (follow-up to P8.5a)
@@ -604,9 +613,11 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P8.5ib` Port: find which volume the original uses for films (effect, speech or music)
 - ✅ `P8.5j` Port: scripted player finishes every mission and free-play mode (headless, fixed seeds, equal hashes)
 - ✅ `P8.5ja` Port: scripted player flies the zeppelin (wins mission 4_1, after P8.3pg) and wins 4_2 and 4_8 without extra gold
-- ⬜ `P8.5jb` Port: scripted player wins mission 4_8 without extra gold (three computer castles that cast spells)
+- 🟥 `P8.5jb` Port: scripted player wins mission 4_8 without extra gold (three computer castles that cast spells)
 - ✅ `P8.5m` Port: the original's keys and right mouse button
-- ⬜ `P8.5ma` Port: rest of the original's input (placing ends without Shift, last-shot aim, weapon list order)
+- ✅ `P8.5ma` Port: rest of the original's input (placing ends without Shift, last-shot aim, weapon list order)
+- ⬜ `P8.5mb` Port: the person's limit of Bauernhäuser (level record +0xfb) and of one Superwaffe (0x485aa6, 0x484636)
+- ✅ `P8.5n` Fix the random failure of the mission start check: Start during a level load
 - ⬜ `P8.6` Multiplayer (WebSocket/WebRTC) if protocol understood
 - ✅ `P8.6a` Multiplayer base: WebSocket relay and lockstep clients with a test simulation
 - ✅ `P8.6aa` Multiplayer: connect the real-time match core (P8.3p) through LockstepSim

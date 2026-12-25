@@ -60,7 +60,7 @@ const WAYS = {
 };
 /** Missions that this player does not win, and why. */
 const OPEN = {
-  '4_8': 'the player is too weak',
+  '4_8': 'not settled, see notes/P8.5jb-mission-4-8.md',
 };
 
 const matches = [

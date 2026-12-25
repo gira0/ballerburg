@@ -169,9 +169,9 @@ test('a building under construction rises out of the ground, and only real damag
   assert.equal(constructionStage(20, full / 2, 0.5, 3), 0);
   assert.equal(constructionStage(20, 0, 0.5, 3), 2);
   const half = look({ type: 20, durability: full / 2, unbuilt: 0.5 });
-  assert.deepEqual(half.map((m) => m.model), ['buildings\\steinmetz_z0.7do', 'groundplanes\\steinmetz_groundplane.7do']);
+  // 0x449a90 makes the ground picture only for a finished building (P8.4n).
+  assert.deepEqual(half.map((m) => m.model), ['buildings\\steinmetz_z0.7do']);
   assert.equal(half[0]!.at[7], GROUND_Y + 10);
-  assert.equal(half[1]!.at[7], GROUND_Y);
 });
 
 test('a building loses its flag, sails and lit windows with damage, and leaves a ruin', () => {
