@@ -77,6 +77,7 @@ The original is documented as it is. These bugs are marked, not fixed.
 | Loading a colour file would overwrite the shared empty text. | none on this media, which has no such file. | seen | 0x473160 |
 | The tenth chat or message line pushes out the first one too early. | a gap or an old line shows up. | seen | 0x47d430 |
 | The start screen picture is never freed. | a little memory stays in use while the program runs. | seen | 0x47db70 |
+| The repair percentage of something that costs nothing divides by zero. | the game would crash; not known whether it can happen. | seen | 0x482760 |
 | Typing a new name with all places full would replace the built in Player profile. | none known; the menu refuses it first. | seen | 0x497cf0 |
 | A new profile with all ten places full would replace the built in Player profile. | none known; the menu refuses it first. | seen | 0x498540 |
 | Controls do not remember the one before them. | none known; only the first control is ever removed. | seen | 0x499b40 |
@@ -152,6 +153,7 @@ The original is documented as it is. These bugs are marked, not fixed.
 | 0x473160 | `shading_table_load` | seen | The numbers are read into the buffer of an empty string object, which is the one static empty string (0x537380) that all empty strings of the string class share. Each read writes text past it and leaves it not empty. | [P1.18e](../notes/P1.18e-explain-470000-47ffff.md) |
 | 0x47d430 | `message_line_add` | seen | The list has room for ten lines, but the shift already runs when nine are used. The oldest line is then lost although there was room, and the unused tenth record (empty, or an old line left over) is moved into the ninth place. | [P1.18e](../notes/P1.18e-explain-470000-47ffff.md) |
 | 0x47db70 | `start_picture_free` | seen | The condition is the wrong way round, so the loaded start picture is not released. | [P1.18e](../notes/P1.18e-explain-470000-47ffff.md) |
+| 0x482760 | `menu_entry_text_build` | seen | The "R" value divides by price * 75 / 100. For a selected building type with price 0 (16, or 30 to 33) and no weapon of class 3 on it, that is a division by zero. | [P1.18f](../notes/P1.18f-explain-480000-48ffff.md) |
 | 0x497cf0 | `profile_new_screen_update` | seen | The slot search is the same as in 0x498540: with all ten slots taken it ends at 10, the slot of the default "Player" profile, and overwrites it. The menu only opens this screen when a slot is free, so no path to it is known. | [P1.18g](../notes/P1.18g-explain-490000-49ffff.md) |
 | 0x498540 | `profile_create_finish` | seen | With all ten slots taken the search ends at 10, which is the reserved slot of the default "Player" profile (0x49e120), and the new profile overwrites it. The menu action that opens this screen (in 0x481a00) counts the free slots and only opens it when one is free, so no path to it is known. | [P1.18g](../notes/P1.18g-explain-490000-49ffff.md) |
 | 0x499b40 | `control_list_push` | seen | The back link of the old head is never set to the new record, so every record has back link 0. | [P1.18g](../notes/P1.18g-explain-490000-49ffff.md) |
