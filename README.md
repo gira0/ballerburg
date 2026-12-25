@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**552 / 594 tasks done (92%)** `████████████████████████████░░`
+**553 / 595 tasks done (92%)** `████████████████████████████░░`
 
 **Game functions with an explained role: 1034 of 1034 (100.0%)** `██████████████████████████████`
 
@@ -20,7 +20,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 | P4 Game logic | `███████████████████░` | 131/136 |
 | P5 UI & content | `████████████████████` | 27/27 |
 | P6 Networking & side programs | `████████████████░░░░` | 18/22 |
-| P7 Dynamic verification | `██████████████████░░` | 12/13 |
+| P7 Dynamic verification | `███████████████████░` | 13/14 |
 | P8 Port | `██████████████████░░` | 186/212 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
@@ -441,7 +441,8 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P7.6` Golden vectors for economy: gold, cost id and amounts for purchases and income over a timed match
 - ✅ `P7.7` Golden vectors for turn order and round end: player index writes at 0x41583a and the loser flags
 - ✅ `P7.8` Tool: which game code has run in the emulator, and which has been compared with the port
-- ⬜ `P7.8a` Follow-up of P7.8: give the unreached functions with a port counterpart emulator cases
+- ✅ `P7.8a` Follow-up of P7.8: give the unreached functions with a port counterpart emulator cases
+- ⬜ `P7.8b` Give the 0x486cf0/0x486d30 counters, terrain prefix sums and RNG, and event enqueue 0x407400 emulator cases (state-only functions from P7.8a)
 
 </details>
 
