@@ -50,6 +50,7 @@ async function main() {
   await page.waitForSelector('#gameHud', { state: 'visible' });
   await page.evaluate(() => document.getElementById('stage').scrollIntoView());
 
+  const plainView = '.gamehud .left button:has-text("Einfache Ansicht")';
   const hud = (id) => `[data-hud="${id}"]`;
   const me = () => page.evaluate(() => {
     const { sim } = window.ballerburgPlay.game().match;
@@ -146,7 +147,7 @@ async function main() {
     assert(await page.isHidden(hud('repairWindow')), 'back does not close the repair window');
     // The same in the plain panel.
     await panel('options');
-    await page.click(hud('panel'));
+    await page.click(plainView);
     await page.click('#autoRepairBtn');
     await page.click('[data-repair="row1+"]');
     await page.click('[data-repair="gold+"]');
@@ -245,6 +246,7 @@ async function main() {
   await page.click(hud('log'));
   assert(await page.isVisible(hud('messages')), 'the message log does not open');
   assert((await log()).some((line) => /nachgeladen/.test(line)), `message log: ${await log()}`);
+  await page.waitForFunction(() => window.ballerburgPlay.sounds.played.some((p) => p.index === 0x39), null, { timeout: 5000 });
   assert(await drawn(hud('messages')) > 100000, 'the log has no paper');
   await snap('log');
   await page.click(hud('log'));
@@ -320,16 +322,70 @@ async function main() {
   await snap('countdown');
   await page.evaluate(() => { window.ballerburgPlay.game().match.sim.actions.pop(); window.ballerburgPlay.redraw(); });
 
-  // The support window sends gold, or the order says why not.
+  // The support page: off without a Schatzkammer, else the other castles in their colours, with a window beside the entry.
+  const entries = () => page.$$eval('.gamehud .left button:not([hidden])', (all) => all.map((b) => ({
+    text: [...b.querySelectorAll('.line:not(.over)')].map((c) => c.textContent).join(''), on: b.getAttribute('aria-disabled') !== 'true',
+  })));
+  const treasury = (n, gold) => page.evaluate(([count, value]) => {
+    const castle = window.ballerburgPlay.game().match.sim.castles[0];
+    castle.finished[10] = count;
+    castle.wealth.gold = value;
+    window.ballerburgPlay.redraw();
+  }, [n, gold]);
+  await treasury(0, 5000);
+  assert(await page.isDisabled(hud('support')), 'support without a Schatzkammer');
+  await treasury(1, 500);
   await panel('support');
-  assert(await page.$eval('.gamehud .window > canvas', (c) => c.width === 512 && c.height === 290), 'no stone window');
+  let listed = await entries();
+  assert(listed.length > 0 && listed.every((e) => /^an ./.test(e.text) && !e.on), `support page ${JSON.stringify(listed)}`);
+  await treasury(1, 5000);
+  listed = await entries();
+  assert(listed.every((e) => e.on), 'support page stays off');
+  await page.mouse.move(640, 300);
+  assert(await page.isHidden(hud('buildWindow')), 'a window without the mouse');
+  await page.hover(hud('entry0'));
+  assert(await page.isVisible(hud('buildWindow')), 'the support window stays away');
+  assert(/1000/.test(await page.textContent(hud('buildWindow'))), 'no price in the support window');
+  await page.waitForFunction(() => {
+    window.ballerburgPlay.stage().draw(1);
+    const canvas = document.querySelector('[data-hud="buildModel"]');
+    return canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some((v, i) => i % 4 === 3 && v > 200);
+  }, null, { timeout: 15000 });
+  assert(await page.isVisible(`${hud('entry0')} canvas.fixed:has-text("an ")`), 'the name goes away under the mouse');
   await snap('support');
-  await page.click(hud('give1'));
+  await page.click(hud('entry0'));
   await run(2);
-  await page.click(hud('close'));
+  const { gold } = await me();
+  assert(gold > 3900 && gold < 4100, `gold ${gold} after sending 1000 of 5000`);
+  assert((await entries()).every((e) => !/^an ./.test(e.text)), 'the support page stays open');
+  assert(await page.isDisabled(hud('support')), 'a second Goldtransporter');
+
+  // The options page and the sound options, which change the page's own settings.
   await panel('options');
+  listed = await entries();
+  assert(listed[0].text === 'Soundoptionen' && listed[1].text === 'Beenden', `options page ${JSON.stringify(listed)}`);
   await snap('options');
-  await page.click(hud('panel'));
+  await page.click(hud('entry0'));
+  assert(await page.isVisible(hud('soundWindow')), 'no sound options');
+  const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('ballerburg.options') ?? '{}'));
+  const width = (name) => page.$eval(hud(`${name}Bar`), (el) => el.offsetWidth);
+  const wide = await width('effects');
+  await page.click(hud('effectsUp'));
+  assert(await width('effects') > wide && (await stored()).effects === 5, 'the volume does not change');
+  // Held down it goes on every 200 ms, to the end.
+  const down = await page.locator(hud('musicDown')).boundingBox();
+  await page.mouse.move(down.x + down.width / 2, down.y + down.height / 2);
+  await page.mouse.down();
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('ballerburg.options')).music === 0, null, { timeout: 5000 });
+  await page.mouse.up();
+  assert(await page.isDisabled(hud('musicDown')) && await width('music') === 0, 'music is not off');
+  await page.click(hud('commentsDown'));
+  assert((await stored()).comments === 4, 'the comments do not change');
+  await snap('sound');
+  await page.click(hud('back'));
+  assert(await page.isHidden(hud('soundWindow')), 'back leaves the sound options open');
+  await panel('options');
+  await page.click(plainView);
   assert(await page.isVisible('#fire') && await page.isHidden('#gameHud'), 'no plain panel');
   assert(await page.isVisible('#giveBtn'), 'no give button in the plain panel');
   await page.click('#hudBtn');
@@ -340,7 +396,7 @@ async function main() {
   assert(await page.isHidden('#gameHud'), 'game screen on a small window');
 
   assert(errors.length === 0, `page errors: ${errors.join('; ')}`);
-  console.log('battle screen: texts, compass, colours, gauges, message log, countdown, windows, tax, panel words, auto repair, weapon view, map aim, fire, build list, tear down, support, plain panel: ok');
+  console.log('battle screen: texts, compass, colours, gauges, message log and sound, countdown, support page, options, sound options, tax, panel words, auto repair, weapon view, map aim, fire, build list, tear down, support, plain panel: ok');
   await browser.close();
   server.close();
 }
