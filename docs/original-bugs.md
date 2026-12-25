@@ -51,6 +51,23 @@ The original is documented as it is. These bugs are marked, not fixed.
 | The computer's large tower has its unlock test reversed. | it builds it only when the level does not allow it. | seen | 0x41c6a0 |
 | A queued square is read as a building that does not exist. | a wall piece may connect wrongly. | seen | 0x41eef0 |
 | With no weapons, a computer loop counts down forever. | the game would hang. | seen | 0x41fde0 |
+| For larger buildings only the last column counts as cover. | the computer may aim at covered buildings. | seen | 0x4204e0 |
+| The computer adds up the enemy's weapons with its own list. | target choice can be a little off. | seen | 0x4204e0 |
+| In tutorial 1, a missing building makes a step run on. | the tutorial may skip a step. | seen | 0x421380 |
+| Turning a fire position by one quarter loses one coordinate. | fires are matched to the wrong place in some castles. | seen | 0x421d00 |
+| The check for ruins compares two different kinds of coordinates. | ruins are almost never found. | seen | 0x421ec0 |
+| A ruin's position is converted a second time. | even a found ruin would be matched to the wrong place. | seen | 0x421ec0 |
+| The same turning error when looking for burning buildings. | the wrong buildings are looked at in some castles. | seen | 0x4220b0 |
+| A target list compares building numbers without the player. | one player's entry can remove or block another's. | seen | 0x4222c0 |
+| A list position is moved without checking whose list it is. | a walk over another player's buildings can jump. | seen | 0x422560 |
+| The same position can be set to a building about to be removed. | a walk can continue in the unused list. | seen | 0x422560 |
+| When switching to another block, aim error depends on map position. | a computer's shot can be far off or very close. | seen | 0x422960 |
+| A refused automatic repair refunds the wrong player. | your gold can be replaced by another player's. | seen | 0x426fa0 |
+| A repair price can be read past the weapon list. | a wrong price; not known whether it can happen. | seen | 0x426fa0 |
+| For larger buildings only the last column is checked for cover. | a covered building can count as open. | seen | 0x427e80 |
+| Some record values are saved with too few digits. | a value above 65,535 would be saved wrong. | seen | 0x4290b0 |
+| The debug screen prints the account line four times. | only the debug display is affected. | seen | 0x43e8c0 |
+| Particles of some shot kinds get a random transparency. | they could look wrong; not known whether such shots occur. | seen | 0x43f220 |
 
 ## Details
 
@@ -96,3 +113,20 @@ The original is documented as it is. These bugs are marked, not fixed.
 | 0x41c6a0 | `ai_build_wall` | seen | The large tower (13) is chosen only when the level's bit for type 13 is clear; every other test of that dword requires the bit to be set. | [P1.18b](../notes/P1.18b-explain-400000-41ffff.md) |
 | 0x41eef0 | `wall_neighbour_kind` | seen | Only 0xff is excluded, so a place marked 0xfe by a queued order (0x406730) is read as record 254. The castle has 200 records; the word read lies just behind the weapon records, and the result depends on what is stored there. | [P1.18b](../notes/P1.18b-explain-400000-41ffff.md) |
 | 0x41fde0 | `ai_assign_weapons` | seen | When the owner's weapon count byte 0x237f497 is 0, the loop over the second list starts at the byte value 2 * 0 - 1 = 255 and ends only below 2 * 0 = 0, which a byte never is, so the function does not return. Its caller 0x415400 does not test the count. | [P1.18b](../notes/P1.18b-explain-400000-41ffff.md) |
+| 0x4204e0 | `ai_target_score` | seen | Covering is decided by the last footprint column of each row only, as in 0x427e80, and the neighbour sum stops with the first row that is not covered. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
+| 0x4204e0 | `ai_target_score` | seen | The owner's weapon list is followed with the next-bytes of the attacker's weapon records, so the cost sum over the owner's weapons can take the wrong weapons. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
+| 0x421380 | `tutorial_step_tick` | seen | In tutorial 1 step 4, when player 2 has no building of type 25 the step is set to 7 but the function does not leave the step: it goes on with record 255 and may add one more step, skipping step 7. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
+| 0x421d00 | `castle_count_fires_at` | seen | For rotations 1 and 3 the old x is overwritten by y before it is read for the new y, so the second part of the place is y itself and x is lost. A fire is then matched against the wrong place in those castles. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
+| 0x421ec0 | `castle_count_ruins_at` | seen | The place numbers 0 to 31 of a ruin are compared with the castle rectangle in world units, so a ruin is found only when the rectangle reaches next to the origin of the map. Elsewhere the count is 0. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
+| 0x421ec0 | `castle_count_ruins_at` | seen | The same ruin numbers are then converted as if they were world positions, and rotations 1 and 3 lose x as in 0x421d00. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
+| 0x4220b0 | `castle_burning_value` | seen | The rotation step has the same error as 0x421d00, so for rotations 1 and 3 the buildings looked at are not the burning ones. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
+| 0x4222c0 | `target_list_insert` | seen | The search for an existing entry compares only the record index, not the target player. Record indices repeat between players, so adding building k of one player removes or blocks building k of another. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
+| 0x422560 | `target_list_forget` | seen | The cursor is changed without checking that player i is walking owner's list (byte 0x237f4b3), so a walk over another player's list can be moved to a record number of owner's. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
+| 0x422560 | `target_list_forget` | seen | The one caller, 0x413200, calls this before it unlinks the building. If that building is the head of the list, the cursor is set to the record that is about to go to the free list. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
+| 0x422960 | `ai_aim_weapon` | seen | After a change of cell the range and side errors are percentages of the new target's map coordinates, not of the distance, so the size of the error depends on where on the map the castle is. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
+| 0x426fa0 | `steinmetz_auto_repair` | seen | When the order is refused, the player's earlier gold value is written into the local player's gold, whoever paid. In a game with other human castles the local player's money is then replaced. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
+| 0x426fa0 | `steinmetz_auto_repair` | seen | For a damaged building of type 30 or above with no weapon on its place, the cost is read through weapon number 255, past the weapon records. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
+| 0x427e80 | `building_cover_update` | seen | The result of each footprint row is that of its last column only: the found flag is cleared for every column and tested after the column loop. For buildings of size 2 or 3 a neighbour in front of the other columns is ignored. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
+| 0x4290b0 | `records_and_medals_update` | seen | The records for 0x23809f0, 0x2380a04, 0x23809f8 and 0x2380a00 are compared as 32-bit values but stored as 16 bits, so a value above 65535 would be stored cut off. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
+| 0x43e8c0 | `frame_draw_interface` | seen | The debug overlay writes the account line ("Girokonto") four times, at heights 300 to 360, each time with the local player's account. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
+| 0x43f220 | `shot_model_update` | seen | For shot kinds 5 to 8, 18 to 22 and above 24 the two alpha bytes of the particles (+0x1f and +0x6f) are taken from stack bytes that nothing has written. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
