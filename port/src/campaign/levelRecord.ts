@@ -1,6 +1,6 @@
-// The 324-byte level record `Data\Kampagne\Lv<chapter>_<level>_<stage>.odn` (P8.5f; notes/P8.5f-menus-campaign-modes.md).
-// Only the fields that the round-end check (0x4163f0), the stage change (0x4174b0) and the free-play set-up read
-// are decoded. No record bytes are part of the port: the caller passes in the user's own.
+// The 324-byte level record `Data\Kampagne\Lv<chapter>_<level>_<stage>.odn` (P8.5f, P2.13).
+// Every byte the game reads from the file is decoded (notes/P2.13-level-record-bytes.md has the table of all 324).
+// No record bytes are part of the port: the caller passes in the user's own.
 
 import type { WindSetting } from '../sim/wind.js';
 
@@ -13,6 +13,9 @@ export const NO_PLATEAU = 0xff;
 export const FIRST_BUILDING = 0x12;
 export const BUILDING_BITS = 12;
 export const PALACE_BIT = 1 << 11; // type 0x1d
+
+/** Crest number of the human in a free match; the others follow (0x42a1d9). */
+export const FREE_CREST = 0xd;
 
 export interface LevelRecord {
   /** +0x00: number of the landscape, Level00..Level27. */
@@ -45,10 +48,20 @@ export interface LevelRecord {
   gravity: number;
   buildingLimit: number;
   farmPeople: number;
+  /** +0xc4: with 1 in the top two bits, the low 14 name a side that loses people with whoever destroys its buildings. */
+  sharedLoss: number;
+  /** +0xf3, +0xf4: rain and fog counters as the match starts; while above 0 no gunpowder / no look into enemy castles. */
+  rainStart: number;
+  fogStart: number;
+  /** +0x107: the small map of an enemy castle is drawn; fog clears it. */
+  enemyView: boolean;
   /** +0x124: research finished at the start, per side. */
   research: number[];
   /** +0x0a: the queen each side serves, which also names its big weapon. */
   queen: number[];
+  /** +0x0e, the computer's name (from phrase 144 on), and +0xc8, its crest and colour (ui/hudNames.ts). */
+  name: number[];
+  crest: number[];
   /** +0x44, +0x48: per side, the sides a computer castle attacks and the ones its walls face (bit per side). */
   attack: number[];
   enemies: number[];
@@ -109,8 +122,14 @@ export function parseLevelRecord(bytes: Uint8Array): LevelRecord {
     gravity: v.getUint16(0xec, true),
     buildingLimit: u8(0xf8),
     farmPeople: u8(0xf9),
+    sharedLoss: v.getUint16(0xc4, true),
+    rainStart: u8(0xf3),
+    fogStart: u8(0xf4),
+    enemyView: u8(0x107) !== 0,
     research: u32s(0x124),
     queen: four((i) => u8(0x0a + i)),
+    name: four((i) => u8(0x0e + i)),
+    crest: four((i) => u8(0xc8 + i)),
     attack: four((i) => u8(0x44 + i)),
     enemies: four((i) => u8(0x48 + i)),
     peaceAtNight: u8(0xf6) === 1,

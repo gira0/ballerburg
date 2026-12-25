@@ -7,11 +7,10 @@ import type { CastleDoc, CastleStart } from '../castles.js';
 import { matchGravity } from '../aim.js';
 import { START_TAX } from '../sim/economy.js';
 import { TYPE_FARM, type CastleSetup, type SimRules } from '../sim/state.js';
-import { isWeapon } from '../sim/tables.js';
-import { allowance, limitBits, moneyFactor, msvcRand, plateauIndex, plateauWords, thinPlateau, type Mode, type Slot } from './freePlay.js';
+import { allowance, limitBits, moneyFactor, msvcRand, placementOrder, plateauIndex, plateauWords, thinPlateau, type Mode, type Piece } from './freePlay.js';
 import { FREE_CHAPTER, TUTORIAL_CHAPTER } from './goals.js';
 import { ownAllowance, ownMode, ownQuery, ownRecord, parseOwn, type OwnRules } from './ownRules.js';
-import { NO_PLATEAU, PALACE_BIT, SIDES, parseLevelRecord, type LevelRecord } from './levelRecord.js';
+import { FREE_CREST, NO_PLATEAU, PALACE_BIT, SIDES, parseLevelRecord, type LevelRecord } from './levelRecord.js';
 import { recordName, stageCount, type Mission } from './missions.js';
 import { freeRecordFile, missionFiles, plateauFile } from './userRecords.js';
 
@@ -66,12 +65,20 @@ export function weaponCapOf(research: number): number {
   return research & 0x10000 ? 3 : 2;
 }
 
-/** A limit of 200 and more is 199 (0x4a0510). */
-const buildingLimit = (rec: LevelRecord): number => Math.min(rec.buildingLimit, 199);
+/** Rain, which every castle may cast, and the Katapult, which a castle that knows the Doppelkatapult no longer builds. */
+const RAIN = 4, CATAPULT = 1, DOUBLE_CATAPULT = 0x400;
 
-type Piece = readonly [number, number, number];
-const piecesOf = (slots: readonly Slot[]): Piece[] => slots.map(({ id, x, y }) => [id, x, y]);
-const listed = (words: readonly number[]): Piece[] => words.map((w) => [(w >>> 16) & 0x3f, (w >>> 10) & 0x1f, (w >>> 4) & 0x1f]);
+/** What the game writes into the records of a level when it starts (0x4a0510): the building limit is at most 199. */
+function atStart(records: readonly LevelRecord[]): LevelRecord[] {
+  return records.map((rec, stage) => ({
+    ...rec,
+    spellsAllowed: rec.spellsAllowed.map((mask) => (mask | RAIN) >>> 0),
+    ...(stage === 0 && {
+      buildingLimit: Math.min(rec.buildingLimit, 199),
+      weaponsAllowed: rec.weaponsAllowed.map((mask, side) => (rec.research[side]! & DOUBLE_CATAPULT ? mask & 0xfffff & ~CATAPULT : mask)),
+    }),
+  }));
+}
 
 function startOf(doc: CastleDoc, map: number, player: number): CastleStart {
   const castle = doc.levels.find((l) => l.level === map)?.castles.find((c) => c.player === player);
@@ -82,16 +89,21 @@ function startOf(doc: CastleDoc, map: number, player: number): CastleStart {
 const withHumanFirst = (human: number, present: readonly boolean[]): number[] =>
   [human, ...present.flatMap((there, i) => (there && i !== human ? [i] : []))];
 
-function setupOf(rec: LevelRecord, side: number, start: CastleStart, pieces: readonly Piece[], kind: number): CastleSetup {
+/** `list` is the start castle's list. `settled`: the record's start people count, which they do in missions and the four modes (0x4a0707). */
+function setupOf(rec: LevelRecord, side: number, start: CastleStart, list: readonly number[], kind: number, settled: boolean): CastleSetup {
   const research = rec.research[side]!;
+  const weaponCap = weaponCapOf(research);
+  const pieces: readonly Piece[] = placementOrder(list, weaponCap, rec.buildingLimit);
+  const farms = pieces.filter(([type]) => type === TYPE_FARM).length;
   return {
-    start, pieces, side, kind, research,
+    start, pieces, side, kind, research, weaponCap,
     level: side === rec.human ? 0 : rec.cpuLevel[side]!,
     gold: rec.startGold[side]!,
     income: rec.incomeFactor[side]!,
-    people: rec.startPeople[side]!,
+    // Every Bauernhaus of the start castle is finished like a new one and brings its people (0x4087fa), room or not.
+    people: (settled ? rec.startPeople[side]! : 0) + farms * rec.farmPeople,
     tax: START_TAX,
-    weaponCap: weaponCapOf(research),
+    lastIndexFirst: true,
   };
 }
 
@@ -118,16 +130,17 @@ async function planTutorial(choice: Extract<Choice, { kind: 'tutorial' }>, sourc
 }
 
 async function planRecords(
-  choice: Choice, source: LevelSource, chapter: number, level: number, records: readonly LevelRecord[],
+  choice: Choice, source: LevelSource, chapter: number, level: number, read: readonly LevelRecord[],
 ): Promise<LevelPlan> {
+  const records = atStart(read);
   const first = records[0]!;
   const castles = await Promise.all(withHumanFirst(first.human, first.present).map(async (side) => setupOf(
-    first, side, startOf(source.castles, first.map, side), listed(await plateau(source, first.plateau[side]!)),
-    kindOf(first.character[side]!),
+    first, side, startOf(source.castles, first.map, side), await plateau(source, first.plateau[side]!),
+    kindOf(first.character[side]!), chapter !== TUTORIAL_CHAPTER,
   )));
   return {
     choice, map: first.map, gravity: first.gravity, castles,
-    rules: { action: false, buildingLimit: buildingLimit(first), goals: { chapter, level, records } },
+    rules: { action: false, buildingLimit: first.buildingLimit, goals: { chapter, level, records } },
   };
 }
 
@@ -144,7 +157,7 @@ const MAGIC_TOWER = 1 << 27;
 /** Spell mask of the last of several computer castles (0x42a080). */
 const LAST_CPU_SPELLS = 4;
 
-/** Draws slot numbers in a random order. The game draws one of the 24 orders of its table 0x536544. */
+/** One of the 24 orders of the four sides, as in the game's table 0x536544. */
 function shuffledSlots(draw: number): number[] {
   const left = [0, 1, 2, 3];
   const out: number[] = [];
@@ -153,12 +166,16 @@ function shuffledSlots(draw: number): number[] {
     out.push(...left.splice(Math.floor(k / block), 1));
     k %= block;
   }
-  return out;
+  return out.reverse();
 }
 
 /** The landscape of a free-play match: the chosen one or a random one. */
 export const freeMap = (choice: Extract<Choice, { kind: 'free' }>, draw: number): number =>
   choice.map ?? RANDOM_MAPS[draw % RANDOM_MAPS.length]!;
+
+/** Weapons a start castle is allowed, whether the list has room for them or not (0x2378ca4). */
+const startWeapons = (allowed: ReadonlyMap<number, number>): number =>
+  [...allowed].reduce((n, [type, count]) => n + (type >= 0x22 ? count : 0), 0);
 
 async function planFree(choice: Extract<Choice, { kind: 'free' }>, source: LevelSource, seed: number): Promise<LevelPlan> {
   const { mode, enemies, cpuLevel, own } = choice;
@@ -166,51 +183,69 @@ async function planFree(choice: Extract<Choice, { kind: 'free' }>, source: Level
   const path = freeRecordFile(source.files, mode);
   if (path === undefined) throw new Error('The level record of this mode is not in the folder.');
   const base = parseLevelRecord(await source.read(path));
-  const map = freeMap(choice, rand());
-  const slots = shuffledSlots(rand()).slice(0, enemies + 1);
+  const per = <T>(f: (side: number) => T): T[] => Array.from({ length: SIDES }, (_, side) => f(side));
+  // Every draw has its place in the game's order: 0x42a080 for the modes, 0x49d9f0 for own rules.
+  const drawnGravity = own && matchGravity(rand());
+  const order = shuffledSlots(rand());
+  const slots = order.slice(0, enemies + 1);
   const human = slots[0]!;
   const last = enemies > 1 ? slots.at(-1)! : -1;
   const factor = own ? 1 : moneyFactor(mode, enemies);
-  const per = <T>(f: (side: number) => T): T[] => Array.from({ length: SIDES }, (_, side) => f(side));
   const present = per((side) => slots.includes(side));
-  const queens = per((side) => (own ? own.players[slots.indexOf(side)]?.queen : side === human ? choice.queen : undefined) ?? rand() & 3);
-  const lists = per((side) => (present[side] ? plateauIndex(mode, rand()) : NO_PLATEAU));
-  const kinds = per(() => rand() % 3);
-  const gravity = matchGravity(rand());
-  const pieces: Piece[][] = [];
-  for (const side of slots) {
-    pieces[side] = piecesOf(thinPlateau(await plateau(source, lists[side]!), mode, own ? ownAllowance(own) : allowance(mode, enemies, side !== human), rand, queens[side]));
+  const queens = per(() => 0), kinds = per(() => 0), lists = per(() => NO_PLATEAU);
+  for (const [i, side] of slots.entries()) {
+    queens[side] = (own ? own.players[i]!.queen : i === 0 ? choice.queen : undefined) ?? rand() & 3;
+    if (own) lists[side] = plateauIndex(mode, rand());
+    else kinds[side] = i === 0 ? kindOf(base.character[side]!) : rand() % 3;
   }
+  const map = choice.map ?? freeMap(choice, rand());
+  const gravity = drawnGravity ?? matchGravity(rand());
+  if (!own) {
+    for (const [i, side] of order.entries()) {
+      const list = plateauIndex(mode, rand());
+      if (i <= enemies) lists[side] = list;
+    }
+  }
+  const allowed = (side: number): Map<number, number> => (own ? ownAllowance(own) : allowance(mode, enemies, side !== human));
+  const pieces: number[][] = per(() => []);
+  for (const side of [...slots].sort()) {
+    pieces[side] = thinPlateau(await plateau(source, lists[side]!), mode, allowed(side), rand, queens[side]);
+  }
+  // The page of own rules has no box for the character, so it is drawn, after all draws of the game.
+  if (own) for (const side of slots) kinds[side] = rand() % 3;
+  const bits = per((side) => limitBits(mode, side === human ? 0 : cpuLevel, startWeapons(allowed(side))));
   // The game writes its choices into the record and starts the level from there; so does the port.
   const money = (values: readonly number[]) => per((side) => Math.trunc(values[side]! * (side === human ? factor : 1)));
+  // The masks of the record stay: for side 3 they have a bit that does nothing (0x4a1475). Own rules add their teams in ownRecord.
   const foes = per((side) => slots.reduce((mask, other) => ((side === human) === (other === human) ? mask : mask | (1 << other)), 0));
   const byMode: LevelRecord = {
     ...base,
     map, human, gravity, present, plateau: lists,
     queen: queens,
+    // The computers in the order the slots were drawn (0x42a1d9); the human keeps the record's, by own rules theirs come first.
+    crest: per((side) => (side === human && !own ? base.crest[side]! : FREE_CREST + Math.max(0, slots.indexOf(side)))),
     cpuLevel: per((side) => (side === human || !present[side] ? 0 : cpuLevel)),
     team: per((side) => (side === human ? 0 : 1)),
-    // These masks are empty in the records (inferred: the game fills them from the teams).
-    attack: foes,
-    enemies: foes,
-    keepPalaces: 1 << human,
+    attack: per((side) => base.attack[side]! | (own ? 0 : foes[side]!)),
+    enemies: per((side) => base.enemies[side]! | (own ? 0 : foes[side]!)),
+    // By own rules the palace counts through `keep`.
+    keepPalaces: own ? base.keepPalaces : 1 << human,
     keep: per((side) => (mode > 0 && present[side] ? PALACE_BIT : 0)),
     startGold: money(base.startGold),
     incomeFactor: money(base.incomeFactor),
     buildAllowed: per((side) => (base.buildAllowed[queens[side]!]! & (side === last ? ~MAGIC_TOWER : ~0)) >>> 0),
     weaponsAllowed: per((side) => base.weaponsAllowed[queens[side]!]!),
     spellsAllowed: per((side) => (side === last ? LAST_CPU_SPELLS : base.spellsAllowed[queens[side]!]!)),
-    researchAllowed: per((side) => base.researchAllowed[queens[side]!]!),
-    research: per((side) => (base.research[queens[side]!]!
-      | limitBits(mode, side === human ? 0 : cpuLevel, pieces[side]?.filter(([type]) => isWeapon(type)).length ?? 0)) >>> 0),
+    // The steps of the weapon limit count as known and as allowed (0x42a490).
+    researchAllowed: per((side) => (base.researchAllowed[queens[side]!]! | bits[side]!) >>> 0),
+    research: per((side) => (base.research[queens[side]!]! | bits[side]!) >>> 0),
   };
-  const farms = per((side) => pieces[side]?.filter(([type]) => type === TYPE_FARM).length ?? 0);
-  const rec = own ? ownRecord(own, byMode, slots, farms) : byMode;
+  const [rec] = atStart([own ? ownRecord(own, byMode, slots) : byMode]) as [LevelRecord];
   return {
     choice, map, gravity,
-    castles: withHumanFirst(human, present).map((side) => setupOf(rec, side, startOf(source.castles, map, side), pieces[side]!, kinds[side]!)),
+    castles: withHumanFirst(human, present).map((side) => setupOf(rec, side, startOf(source.castles, map, side), pieces[side]!, kinds[side]!, own === undefined)),
     rules: {
-      action: mode === 0, buildingLimit: buildingLimit(rec),
+      action: mode === 0, buildingLimit: rec.buildingLimit,
       goals: { chapter: FREE_CHAPTER, level: mode + 1, records: [rec] },
     },
   };

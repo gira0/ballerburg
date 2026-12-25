@@ -4,8 +4,7 @@
 //   node scripts/tutorial-check.cjs <cpr folder> <Graphics folder> <Ballerburg.exe> <Sound folder> [folder for pictures]
 // Checks on the way: the tasks go on one by one, the hints of a step come in their order and at most once each, the last one
 // opens the help card, every card has its text and picture, and no page error. Prints counts only.
-// The last steps of tutorial 2 need a zeppelin (P8.3qd). Without one the check wears the enemy palace down there and fires
-// the last shot, which also ends it, and says so. The pictures show game art: they are only written when a folder is given; never commit or share them.
+// Tutorial 2 ends with a zeppelin that is bought, loaded and drops its bomb (P8.5ga). The pictures show game art: they are only written when a folder is given; never commit or share them.
 // Needs Playwright (see play-smoke.cjs).
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -21,7 +20,7 @@ if (!sound) {
 const WALL = 0, TOWER = 12, BARN = 18, MASON = 20, AMMUNITION = 21, SMITH = 22, MILL = 25, GENIUS = 26, MAGIC_TOWER = 27, PALACE = 29;
 const CATAPULT = 0x22, LONG_FRITZ = 0x24, TREBUCHET = 0x26, CANNON = 0x2e, ZEPPELIN = 0x34;
 const LEARN_FRITZ = 0x64, LEARN_TREBUCHET = 0x67, LEARN_PLACE = 0x6a, RAIN = 0x70, STORM = 0x73;
-const LAST = 10, WON = 11;
+const LAST = 10;
 const dist = path.resolve(__dirname, '..', 'dist');
 const types = { '.html': 'text/html', '.js': 'text/javascript' };
 
@@ -205,6 +204,9 @@ class Pupil {
     const steps = new Map();
     for (const [step, clip] of heard) steps.set(step, [...(steps.get(step) ?? []), clip]);
     for (const [step, clips] of steps) {
+      // The main loop says the first hint of step 1 at tick 32, also when a quick player is past it by then (P8.5o).
+      const late = `speech/${'abc'[tutorial - 1]}01a.mp3`;
+      if (step > 0 && clips.includes(late)) clips.splice(clips.indexOf(late), 1);
       const all = ['a', 'b', 'c', 'd'].map((r) => `speech/${'abc'[tutorial - 1]}${String(step + 1).padStart(2, '0')}${r}.mp3`);
       assert.deepEqual(clips, all.slice(0, clips.length));
     }
@@ -284,16 +286,6 @@ class Pupil {
     await this.past(7);
     await this.buy(AMMUNITION);
     await this.run(320);
-    if (await this.page.locator(`#buy option[value="${ZEPPELIN}"]`).count() === 0) {
-      this.noZeppelin = true;
-      assert.equal((await this.lesson()).step, 8);
-      await this.page.evaluate((palace) => {
-        window.ballerburgPlay.game().match.sim.castles[1].cells.find((c) => c?.type === palace).durability = 1;
-      }, PALACE);
-      await this.choose(CATAPULT);
-      await this.past(8, () => this.shoot(1, PALACE), 1200);
-      return this.finish(2, WON);
-    }
     await this.buy(ZEPPELIN);
     await this.past(8);
     await this.choose(ZEPPELIN);
@@ -341,7 +333,7 @@ class Pupil {
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text())) errors.push(m.text()); });
     const pupil = new Pupil(page, name, three, touch);
-    await page.goto(`http://127.0.0.1:${server.address().port}/web/menu.html`);
+    await page.goto(`http://127.0.0.1:${server.address().port}/web/menu.html?plain`);
     await page.setInputFiles('#folder', path.resolve(cpr));
     await page.setInputFiles('#exe', path.resolve(exe));
     if (three) await page.setInputFiles('#graphics', path.resolve(graphics));
@@ -356,7 +348,7 @@ class Pupil {
     assert.deepEqual(errors, []);
     await context.close();
     console.log(`${name}: three tutorials to their end cards, hints in ${steps.join('/')} steps, ${pupil.clips} clips, no page error, `
-      + `${Math.round((Date.now() - began) / 1000)} s.${pupil.noZeppelin ? ' Tutorial 2 ended at step 8 by razing the palace: no zeppelin in this version.' : ''}`);
+      + `${Math.round((Date.now() - began) / 1000)} s.`);
   };
   try {
     const results = await Promise.allSettled([

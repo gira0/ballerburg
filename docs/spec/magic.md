@@ -4,8 +4,9 @@ The port's copy of these rules is [`port/src/spells.ts`](../../port/src/spells.t
 `port/test/spells.test.ts`; the match wiring is [`port/src/sim/magic.ts`](../../port/src/sim/magic.ts). Evidence:
 [P8.3rb](../../notes/P8.3rb-spells-in-match.md), [P8.3r](../../notes/P8.3r-spells-port.md),
 [P4.17](../../notes/P4.17-magic-spells.md), [P4.17b](../../notes/P4.17b-regen-shield-readers.md) and
-[PR 502](https://github.com/gira0/ballerburg/pull/502) (P4.17a). Everything below is read from the code or the manual;
-nothing is checked against a run of the game.
+[PR 502](https://github.com/gira0/ballerburg/pull/502) (P4.17a). All 13 spells are checked
+tick by tick against the original code in an emulator ([P8.3v](../../notes/P8.3v-spells-against-original.md)), not against the
+running game.
 
 ## Casting
 - There are 13 spells, ids 0x6e to 0x7d (without 0x75, 0x78, 0x79). Every magician starts with Regen. Up to four
@@ -34,9 +35,9 @@ nothing is checked against a run of the game.
 | 0x76 | Erdbeben | 500 | 4 s | 150 s | one enemy | at the end every wall and tower loses 6 to 30 |
 | 0x77 | Pesthauch | 500 | 6 s | 120 s | one enemy | 25 % of the people at the start leave, spread over the 6 s |
 | 0x7a | Königlicher Schild | 700 | 90 s | 200 s | own castle | the two shields in turn, 10 s each; income rate + 2 for every Forest castle |
-| 0x7b | Magischer Sand | 700 | 90 s | 200 s | enemy queens | Desert castles get a quarter of the gold value of the damage they do there |
+| 0x7b | Magischer Sand | 700 | 90 s | 200 s | enemy queens | Desert castles get a quarter of the gold value of the damage credited to them there, explosions included ([P8.3u](../../notes/P8.3u-magic-sand-explosions.md)) |
 | 0x7c | Eishauch | 700 | 90 s | 200 s | enemy queens | after 5 s, 12 impacts of shot type 0x15 in each castle and half income until the end |
-| 0x7d | Höllenquellen | 700 | 90 s | 200 s | enemy queens | 18 / max(2, castles) lava craters per castle, on free tiles; the rest vanish at the end |
+| 0x7d | Höllenquellen | 700 | 90 s | 200 s | enemy queens | 18 / max(2, castles) lava craters per castle, on free tiles, one tick after the start; the rest vanish at the end |
 
 Queens: 0x7a Forest, 0x7b Desert, 0x7c Ice, 0x7d Volcano. An "enemy queens" spell hits every castle of another
 team that does not serve the caster's queen.
@@ -44,6 +45,10 @@ team that does not serve the caster's queen.
 ## In the port
 - An Eishauch impact uses the blast code of a shot ([P8.3pa](../../notes/P8.3pa-shot-impacts.md)), so walls shield what is behind them.
 - Rain puts out the ordinary fires of the match, and a storm adds to the wind of every ball.
+- A building that a spell destroys takes its share of gold or people along, as with a shot.
+- A crater is a building order without build time (0x406730): its tile is reserved at once, and it enters the cell list at the
+  head on the next tick. A shot that meets its faces stops there and damages it like any building.
+- A spell goes on when its caster loses the Magierturm; only a research is lost.
 
 ## Where the code differs from the manual
 - Regen costs 300, not 500.
@@ -52,4 +57,3 @@ team that does not serve the caster's queen.
 
 ## Open
 - The visible parts (clouds, shield bubble, fog, screen shake) are not ported.
-- Where a new crater goes in the cell list; the port puts it at the head.

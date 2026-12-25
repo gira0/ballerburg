@@ -3,7 +3,8 @@
 // Fails when a match throws, has no end at its time limit, when two runs differ, or when a match is lost that is not listed
 // under OPEN (notes/P8.5j-scripted-player.md).
 // Usage, after `npm run assets` and `npm run build` (no list means everything; the work can be split over several runs):
-//   node scripts/play-levels-check.mjs [--seed 1] [--part 0/4] [--once] [--log] [--gift 0] [1_3 2_7 mode0 ...]
+//   node scripts/play-levels-check.mjs [--seed 1] [--part 0/4] [--once] [--log] [--gift 0] [--style '{"opening":2}'] [1_3 2_7 mode0 ...]
+// --style plays with that way instead of the listed one, for looking for a new one.
 // --gift gives the player that much gold every ten seconds. It shows that the level can come to its end, not that it is fair.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -26,6 +27,7 @@ const option = (name, byDefault) => {
 const seed = Number(option('--seed', '1'));
 const [part, parts] = option('--part', '0/1').split('/').map(Number);
 const gift = Number(option('--gift', '0'));
+const tried = option('--style', undefined);
 const once = args.includes('--once');
 const GIFT_TICKS = 160;
 const verbose = args.includes('--log');
@@ -40,26 +42,32 @@ const source = { files, read: async (path) => read(cpr + path), castles: parseCa
 
 /** The way to play (scriptedPlayer.ts Style) in missions that the usual way loses, found by trying out many. */
 const WAYS = {
+  'mode0': { opening: 4, farms: 7, hold: 0, thrift: [0.3, 0.5], farm: 30, weapon: 8, mason: 8, goal: 1, hurry: 0, swap: 0, palace: 0.1, keep: 5, reserve: 150, magic: 'blitz', research: false, zeppelins: 2, siege: false },
   '2_1': { opening: 1, hold: 0, thrift: [1.5, 2], farm: 16, weapon: 20, mason: 8, goal: 1, palace: 0.1, reserve: 150, magic: 'blitz' },
-  '2_4': { opening: 1, hold: 0, thrift: [3, 0.2], farm: 16, weapon: 8, goal: 8, reserve: 150, magic: 'blitz' },
+  '2_4': { farm: 4, goal: 20, keep: 99, zeppelins: 1 },
+  '2_5': { opening: 0, farms: 9, hold: 0, thrift: [3, 2], farm: 8, weapon: 3, mason: 8, goal: 1, hurry: 0, swap: 0, palace: 0.25, keep: 99, reserve: 150, magic: 'none', research: false, zeppelins: 1, siege: true },
   '2_6': { opening: 0, hold: 0, thrift: [6, 0.5], farm: 2, weapon: 0, mason: 1, goal: 1, palace: 0.25, reserve: 700, magic: 'none' },
-  '3_2': { opening: 4, thrift: [3, 2], farm: 8, weapon: 8, mason: 1, goal: 8, palace: 0.25, keep: 99, reserve: 700, magic: 'attack', research: false },
-  '3_5': { opening: 1, farms: 6, hold: 2, thrift: [6, 2], farm: 16, weapon: 20, goal: 1, palace: 0.1 },
-  '3_7': { opening: 4, hold: 2, thrift: [3, 0.2], weapon: 20, mason: 8, goal: 1, palace: 0.1, keep: 20, reserve: 150, magic: 'attack', research: false },
-  '3_8': { opening: 4, farms: 9, hold: 2, thrift: [3, 0.5], weapon: 20, goal: 8, reserve: 150, magic: 'none' },
-  '4_3': { opening: 0, farms: 6, hold: 0, thrift: [1.5, 2], farm: 8, weapon: 0, mason: 8, magic: 'none' },
+  '3_2': { opening: 3, thrift: [6, 2], farm: 16, weapon: 3, mason: 3, palace: 0.5, keep: 20, reserve: 150, magic: 'shields', research: false, farms: 5, hold: 0, goal: 1, hurry: 0, swap: 0, zeppelins: 0, siege: true },
+  '3_3': { opening: 2, hold: 2, thrift: [6, 1], farm: 8, weapon: 0, goal: 8, hurry: 0, swap: 1.3, keep: 20, reserve: 400, magic: 'blitz', zeppelins: 1, farms: 7, palace: 0.25, siege: false },
+  '3_5': { opening: 4, farms: 7, hold: 0, thrift: [6, 0.5], farm: 8, weapon: 0, goal: 8, palace: 0.25, mason: 8, hurry: 0, swap: 0, keep: 99, reserve: 400, magic: 'shields', research: false, zeppelins: 0, siege: false },
+  '3_6': { palace: 0.25, zeppelins: 2 },
+  '3_7': { opening: 6, farms: 7, hold: 3, thrift: [1.5, 0.2], farm: 16, weapon: 3, goal: 1, hurry: 2, swap: 0, palace: 0.5, keep: 20, magic: 'attack', zeppelins: 1, mason: 3, reserve: 0, research: true, siege: true },
+  '3_8': { opening: 4, farms: 9, hold: 2, thrift: [3, 0.5], weapon: 20, reserve: 150, magic: 'none' },
+  '4_3': { farms: 7, thrift: [6, 2], mason: 3, goal: 1, swap: 0, palace: 0.25, keep: 20, research: false, zeppelins: 0, siege: false },
+  '4_4': { mason: 1 },
   '4_5': { opening: 2, thrift: [0.3, 2], mason: 8, goal: 8, reserve: 150, magic: 'blitz', research: false },
-  '4_6': { opening: 1, thrift: [6, 1], weapon: 8, goal: 1, palace: 0.1, keep: 20, reserve: 700 },
-  '4_7': { opening: 4, farms: 9, hold: 0, thrift: [1.5, 1], farm: 16, weapon: 20, mason: 8, goal: 1, palace: 0.25, keep: 99, reserve: 700, research: false },
-  // These two are won only with `--gift 600`.
-  '4_2': { opening: 4, thrift: [0.3, 0.2], hurry: 2, swap: 1.3, palace: 0.1, keep: 20 },
-  '4_8': { opening: 2, keep: 20 },
+  '4_6': { opening: 0, farms: 9, hold: 0, thrift: [6, 2], farm: 30, weapon: 20, mason: 8, palace: 0.1, reserve: 150, magic: 'shields', zeppelins: 0, siege: true, goal: 3, swap: 0, keep: 20, research: true },
+  '4_7': { opening: 6, farms: 6, hold: 2, thrift: [0.3, 0.2], weapon: 0, mason: 1, goal: 20, palace: 0.1, keep: 99, reserve: 400, magic: 'blitz', research: false, siege: true },
+  '4_2': { farms: 6, hold: 2, thrift: [3, 0.5], farm: 16, weapon: 20, mason: 8, goal: 1, hurry: 2, palace: 0.25, reserve: 150, magic: 'blitz', zeppelins: 2, siege: true },
+  // Won only with `--gift 600`; it holds out for 41 minutes against computers without spells, for 6 with them.
+  '4_8': { opening: 0, farms: 9, hold: 0, thrift: [3, 2], farm: 30, weapon: 20, mason: 8, keep: 20, magic: 'blitz', research: false, zeppelins: 2, siege: true },
 };
 /** Missions that this player does not win, and why. */
 const OPEN = {
-  '4_1': 'needs the zeppelin (P8.3pg)',
-  '4_2': 'the player is too weak',
-  '4_8': 'the player is too weak',
+  // Won before the start states were those of the original (P8.3x); no new plan found yet (P8.3xa).
+  '4_2': 'no plan found against the true start castles',
+  '4_7': 'no plan found against the true start castles',
+  '4_8': 'not settled, see notes/P8.5jb-mission-4-8.md',
 };
 
 const matches = [
@@ -95,12 +103,13 @@ function play(plan, style) {
 let bad = 0;
 for (const { name, stages, choice } of matches.filter((m) => only.length === 0 || only.includes(m.name)).filter((_, i) => i % parts === part)) {
   const plan = await planLevel(choice, source, seed);
-  const r = play(plan, WAYS[name]);
+  const way = tried === undefined ? WAYS[name] : JSON.parse(tried);
+  const r = play(plan, way);
   const problems = [
     !r.over && 'NO END',
     !once && r.won && gift === 0 && name in OPEN && 'NO LONGER OPEN',
     r.over && !r.won && (OPEN[name] ?? 'LOST'),
-    !once && play(plan, WAYS[name]).hashes.join() !== r.hashes.join() && 'RUNS DIFFER',
+    !once && play(plan, way).hashes.join() !== r.hashes.join() && 'RUNS DIFFER',
   ].filter(Boolean);
   bad += problems.filter((p) => p === p.toUpperCase()).length;
   console.log(`${name} ${r.won ? 'won' : r.over ? 'lost' : 'still running'} stage ${r.stage + 1}/${stages} ${r.clock} ticks (${(r.clock / 960).toFixed(1)} min), `

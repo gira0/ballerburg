@@ -31,7 +31,7 @@ const server = http.createServer((req, res) => {
     return tab;
   }
   const page = await newTab();
-  const menu = `http://127.0.0.1:${server.address().port}/web/menu.html`;
+  const menu = `http://127.0.0.1:${server.address().port}/web/menu.html?plain`;
   const missionsOf = (tab) => tab.locator('#campaigns button');
   const missions = missionsOf(page);
 
@@ -59,6 +59,23 @@ const server = http.createServer((req, res) => {
   await missions.nth(0).click();
   const first = await start(page);
   assert.equal(first.state.over, false);
+
+  // A level being read again (the folder picked again, or the kept copies handed back late) ends the running match.
+  // Start waits for it, so that a match started right then is not lost.
+  await page.evaluate(() => {
+    const status = document.getElementById('status');
+    window.levelLoads = 0;
+    window.blobText = Blob.prototype.text; // slow reads, so that the click below falls into the load on any machine
+    Blob.prototype.text = function () { return new Promise((r) => setTimeout(r, 500)).then(() => window.blobText.call(this)); };
+    new MutationObserver(() => {
+      if (status.textContent.startsWith('loading ')) window.levelLoads += 1;
+    }).observe(status, { childList: true });
+  });
+  await page.setInputFiles('#folder', cpr);
+  await page.click('#start');
+  await page.waitForFunction(() => window.levelLoads > 0 && !document.getElementById('status').textContent.startsWith('loading '));
+  assert.ok(await page.evaluate(() => window.ballerburgPlay.state() !== null), 'the match started during a load is gone');
+  await page.evaluate(() => { Blob.prototype.text = window.blobText; });
   await page.click('#taxLess');
   assert.equal((await page.evaluate(() => window.ballerburgPlay.state())).tax, 25);
   const end = await page.evaluate(() => {

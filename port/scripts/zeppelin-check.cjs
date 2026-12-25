@@ -68,7 +68,9 @@ const pointOf = (page, [x, z], three, height) => page.evaluate(({ x, z, three, h
   const canvas = document.getElementById(three ? 'battle' : 'view'), box = canvas.getBoundingClientRect();
   if (!three) return { x: box.left + (x / 1024 + 64) / 128 * box.width, y: box.top + (z / 1024 + 64) / 128 * box.height };
   const stage = window.ballerburgPlay.stage(), { sim } = window.ballerburgPlay.game().match;
+  stage.lookAtCastle(1); // from the side of the own castle, a little steeper than the page to see over the walls
   stage.camera.lookAt(x / 51.2, z / 51.2, 260);
+  stage.camera.pitch = 0.6;
   const y = height ?? sim.castles[1].ground / 51.2;
   const m = stage.camera.matrix(canvas.clientWidth / canvas.clientHeight);
   const at = (r) => m[r] * x / 51.2 + m[4 + r] * y + m[8 + r] * z / 51.2 + m[12 + r];
@@ -168,7 +170,12 @@ async function battleScreen(browser) {
     await page.click(hud(id));
   };
   const entry = '.gamehud .left button:not([hidden]):has-text("Zeppelin")';
-  await page.evaluate(() => document.getElementById('stage').scrollIntoView());
+  await page.evaluate(async () => {
+    document.getElementById('stage').scrollIntoView();
+    // The game's list sells it only to a castle with a Waffenschmiede and a Munitionsfabrik (P8.4fq).
+    const { COUNTER_GROUP } = await import('../src/removal.js');
+    for (const type of [0x15, 0x16]) window.ballerburgPlay.game().match.sim.castles[0].finished[COUNTER_GROUP[type]] += 1;
+  });
   await run(page, 1);
   await panel('weapons');
   await page.mouse.move(400, 300);

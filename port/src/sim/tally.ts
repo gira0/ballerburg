@@ -54,7 +54,7 @@ const SAMPLE_TICK = 5;
 
 /** Types that buildingCost does not list, with their price in the game's table 0x534f88. */
 const OTHER_COST: Readonly<Record<number, number>> = { 14: 1200, 23: 1200 };
-const costOf = (type: number): number => buildingCost(type) ?? OTHER_COST[type] ?? 0;
+export const costOf = (type: number): number => buildingCost(type) ?? OTHER_COST[type] ?? 0;
 
 export function countShot(sim: Sim, owner: number, type: number, gold: number): void {
   const t = sim.tally.castles[owner]!;

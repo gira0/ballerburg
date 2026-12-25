@@ -27,8 +27,9 @@
   | 29 | Palast | 2000 |
 
 - The port's copy of this table, with store addresses: [`port/src/economy.ts`](../../port/src/economy.ts) ([P8.3c](../../notes/P8.3c-economy-cost-table.md)).
-- Ids 14 and 23 (cost 1200) have no building model and are not named
-  ([P4.6g](../../notes/P4.6g-building-types-14-23.md)).
+- Type 14 is "Riesiger Turm" in the game's own name table (string type + 8 of ml_phrasen.dat). It and type 23, whose name there is
+  "-", cost 1200 but never occur: no menu, castle list, computer, upgrade or level mask has them, and they have no model
+  ([P4.22b, P4.6g](../../notes/P4.22b-last-ids.md)).
 
 ## Repair (order and pace checked in an emulator, [P8.3p](../../notes/P8.3p-real-time-match-core.md); price by decompile, [P8.3ca](../../notes/P8.3ca-repair-income.md))
 - FUN_00486db0 (0x486db0) repairs a cell. Durability is the cell byte at +4, the maximum is `0x53516c + type`.
@@ -68,7 +69,9 @@
 - Placing a weapon (ids 0x22 to 0x35) does not change the people counter (0x237f4a8). The code subtracts a per-type
   weight, but no code fills that table (0x2378cac to 0x2378cbf), so every weight is 0
   ([P4.16b](../../notes/P4.16b-weight-table-never-filled.md); static proof, seen at runtime in [P4.16c](../../notes/P4.16c-population-weights-runtime.md)).
-- Weapon names for ids from 0x22 up: [P4.6l](../../notes/P4.6l-cost-ids-34-53-names.md).
+- Weapon names for ids from 0x22 up: [P4.6l](../../notes/P4.6l-cost-ids-34-53-names.md). Id 53 is the gold transporter, "Geldballon".
+  Ids 39 to 42 (cost 1500) are unused: the game's name for them is "-" and nothing can order them
+  ([P4.22b](../../notes/P4.22b-last-ids.md)).
 
 ## Unterstützen: sending gold (verified by code and emulation, [P4.18e](../../notes/P4.18e-unterstuetzen-recipient-credit.md))
 - Needs a finished Schatzkammer. Each player can have one transfer under way at a time; the amount is 1000.
@@ -94,7 +97,9 @@
 ## People and tax (read from the code, [P8.5fa](../../notes/P8.5fa-play-missions-and-modes.md))
 - People change on tick 1 of every 32 by an even share of `40 - tax` people per 64 rounds: four times as many with a finished
   Windmühle, twice as many leave when the tax is above 40 (0x4180a0, 0x414d03). A finished Bauernhaus has room for 10.
-- A finished Bauernhaus brings 5 people (record byte +0xf9, 0x4087d4).
+- A finished Bauernhaus brings 5 people (record byte +0xf9, 0x4087d4). Those of the start castle do too, on top of the record's start
+  people (+0x4c) and without a limit: mission 1.1 starts with 80 people and room for 60. Tutorials and own rules leave the start people
+  out. Emulated ([P8.3x](../../notes/P8.3x-level-start-state.md)).
 - Tax starts at 30, moves in steps of 5 and is at most 80. A computer castle takes 30, or 40 when its farms are full (0x418130).
 - Start gold, people, income factor, research and permissions come from the level record (0x4a0510). The weapon limit comes from its
   research bits: 8, 6, 4, 3 or 2 weapons.
@@ -113,4 +118,4 @@
   [P4.13](../../notes/P4.13-mode-start-sets.md)).
 - The manual's advice of 40 % tax fits the code: 40 is where the people neither come nor go ([P4.22a](../../notes/P4.22a-hit-types-caps.md), [P0.4](../../notes/P0.4-manual-readme.md)).
 - Income: the per-turn routine is FUN_00418fc0 (0x4191ca) with four pots capped at 3000. Its percentages come from a per-player kind row at 0x5354ce (kinds 0..2; no others occur, see above). The gates are CountBuildings (FUN_004210e0, counter groups from 0x536520) and NextUnmetBuildCode (FUN_0041aaa0, returns 0x11 when the build order is complete); see [P8.3cb](../../notes/P8.3cb-income-mode-gates.md), arithmetic in `port/src/income.ts`. Open: the letter-mask loop and its count (follow-up P8.3cc).
-- Types 14 and 23: no writer of a cell with these types was found; names stay open ([P8.3ca](../../notes/P8.3ca-repair-income.md)).
+- Types 14 and 23 never stand in a castle ([P4.22b, P4.6g](../../notes/P4.22b-last-ids.md)).
