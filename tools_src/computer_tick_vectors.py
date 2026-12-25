@@ -45,7 +45,7 @@ ZEPPELIN = 0x34
 BUILD_MASK, WEAPON_MASK, RESEARCH_MASK = 0x1F7C3041, 0xE760F, 0xF177F
 # What the orders of the computer castles are counted as, by their state in the queue.
 DEEDS = {"buildings": (0,), "weapons": (1,), "repairs": (3,), "shots": (10,), "research": (9,)}
-TOTAL = {}
+TOTAL = {"buildings": 268, "weapons": 45, "repairs": 99, "shots": 341, "research": 33, "beaten": 4}
 MATCHES = [
     {"seed": 31, "gold": [6000, 5000], "level": [0, 5], "kind": [0, 1], "people": [8, 10], "truce": 1},
     {"seed": 32, "gold": [9000, 4000, 9000, 1500], "level": [0, 2, 7, 10], "kind": [0, 0, 1, 2], "people": [8, 10, 10, 6],

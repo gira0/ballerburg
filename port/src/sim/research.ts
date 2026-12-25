@@ -52,6 +52,10 @@ export function researchRefusal(castle: SimCastle, id: number): Refusal | undefi
   return castle.researching === 0 ? undefined : 'busy';
 }
 
+/** The research that runs or begins on the next tick, or 0. The castle itself knows it from the start tick on (0x409b71). */
+export const researchOf = (sim: Sim, owner: number): number => sim.castles[owner]!.researching
+  || ((sim.actions.find((a) => a.owner === owner && a.state === STATE.research) as OrderRecord | undefined)?.type ?? 0);
+
 /** Half the price, which a cancelled research gives back. */
 export const refundOf = (id: number): number => RESEARCH_COST[id - FIRST_RESEARCH]! >> 1;
 
