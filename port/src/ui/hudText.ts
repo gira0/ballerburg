@@ -76,7 +76,8 @@ export class TextLine {
   constructor(parent: HTMLElement, private readonly fonts: HudFonts, private readonly look: TextLook, private readonly x: number, y: number) {
     this.canvases = [look.colour, look.over].filter((c) => c !== undefined).map((_, i) => {
       const canvas = canvasOf(1, fonts.font(look.font).height);
-      canvas.className = i === 0 ? 'line' : 'line over';
+      // A text without a colour for the mouse stays as it is under it.
+      canvas.className = look.over === undefined ? 'line fixed' : i === 0 ? 'line' : 'line over';
       if (i > 0) canvas.setAttribute('aria-hidden', 'true');
       canvas.style.top = `${y}px`;
       parent.appendChild(canvas);
