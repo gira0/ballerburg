@@ -109,6 +109,22 @@ test('a won mission is kept once, with the player\'s name', () => {
   assert.deepEqual(loadRecords(store), records);
 });
 
+test('a HotSeat round goes to the multiplayer list and to the player on turn', () => {
+  const store = memory();
+  const people = ['Kim', 'Ada', 'Bo'].map((name) => ({ name, mask: 0, best: {} }));
+  store.setItem(STORAGE_KEY, JSON.stringify({ list: people, active: 0 }));
+  const sim = finished(5, 9);
+  Object.assign(sim.castles[1]!, { level: 0 });
+  Object.assign(sim.castles[0]!, { lost: true, cells: [] });
+  sim.tally.winners = 1;
+  // Castle 1 belongs to profile 2; the profile selected in the menu does not play.
+  assert.ok(keepRecords(store, sim, 1, (i) => ['Ada', 'Bo'][i]!, 2).length > 0);
+  const [single, multi] = loadRecords(store).lists;
+  assert.ok(single.every((e) => e.holders.length === 0));
+  assert.deepEqual(multi[2]!.holders.slice(0, 2), [{ name: 'Bo', team: 1 }, { name: 'Ada', team: 0 }]);
+  assert.deepEqual(loadProfiles(store).list.map((p) => (p.medals ?? 0) > 0), [false, false, true]);
+});
+
 test('a locked mission keeps nothing', () => {
   const store = memory();
   store.setItem(STORAGE_KEY, JSON.stringify({ list: [{ name: 'Kim', mask: 0, best: {} }], active: 0 }));

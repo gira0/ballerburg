@@ -3,12 +3,13 @@
 // The tasks, help texts and pictures come from the user's own files. The short lines below are the port's own: they say where
 // this page has what a help text describes, because its controls differ from the game's.
 
+import { headingStep } from '../cpuAim.js';
 import { HUMAN, type Game } from '../play.js';
 import { isWeapon } from '../sim/tables.js';
 import { TUTORIAL_CHAPTER } from './goals.js';
 import { parseChoice } from './setup.js';
 import {
-  PHRASES, PHRASE_OFFSETS, TUTORIALS, TutorialRun, WON_STEP, cardPicture, readHintDelays, sceneOf, tutorialText,
+  PHRASES, PHRASE_OFFSETS, TUTORIALS, TutorialRun, WON_STEP, cameraWay, cardPicture, readHintDelays, sceneOf, tutorialText,
   type TutorialView,
 } from './tutorial.js';
 import { entryFiles } from './userRecords.js';
@@ -111,7 +112,7 @@ export function mountTutorial(host: TutorialHost): TutorialPage {
   let picked: { read(entry: string): File | undefined; phrases: Uint8Array; offsets: Uint8Array } | undefined;
   let shown = -1;
   let picture = '';
-  const view: Omit<TutorialView, 'look' | 'aim'> = { screen: 'castle', hitView: false, buying: undefined };
+  const view: Omit<TutorialView, 'camera' | 'aim'> = { screen: 'castle', hitView: false, buying: undefined };
 
   const add = <K extends keyof HTMLElementTagNameMap>(tag: K, parent: HTMLElement, id: string, text = ''): HTMLElementTagNameMap[K] => {
     const e = parent.appendChild(document.createElement(tag));
@@ -227,8 +228,10 @@ export function mountTutorial(host: TutorialHost): TutorialPage {
       game.onTick = () => {
         onTick?.();
         if (run !== mine) return;
-        const aim = match.sim.castles[HUMAN]!.weapons[host.slot()] ? host.aim() : undefined;
-        const heard = mine.tick(match.sim.clock - 1, sceneOf(game, host.slot()), { ...view, aim, look: host.look() ?? host.aim() });
+        const own = match.sim.castles[HUMAN]!;
+        const aim = own.weapons[host.slot()] ? headingStep(Math.round((host.aim() * 4096) / 360), own.start.type) : undefined;
+        const camera = cameraWay(host.look() ?? host.aim());
+        const heard = mine.tick(match.sim.clock - 1, sceneOf(game, host.slot()), { ...view, aim, camera });
         if (heard.clip !== undefined) host.say(heard.clip);
         show();
         if (heard.card) openCard();

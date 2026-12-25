@@ -38,6 +38,7 @@ LEGACY = "tracker/tracker.json"
 WHERE = ("local",)
 PRIORITIES = (1, 2, 3, 4, 5)
 DEFAULT_PRIORITY = 3
+PORT_PHASES = ("P8",)  # the port is counted apart from the decompilation; every other phase is decompilation
 ID_RE = re.compile(r"^P\d+\.[0-9A-Za-z.]+$")
 
 
@@ -124,6 +125,14 @@ def validate(data, root=ROOT):
     return bad
 
 
+def areas(data):
+    """[(name, [phases])]: the decompilation (every phase but the port) and the port, each counted on its own."""
+    port = [p for p in data["phases"] if p["id"] in PORT_PHASES]
+    decomp = [p for p in data["phases"] if p["id"] not in PORT_PHASES]
+    ids = lambda ps: ps[0]["id"] if len(ps) == 1 else f'{ps[0]["id"]} to {ps[-1]["id"]}'
+    return [(f"{name} ({ids(ps)})", ps) for name, ps in (("Decompilation", decomp), ("Port", port)) if ps]
+
+
 def load_coverage(root=ROOT):
     """Numbers of tracker/coverage.json (written by tools_src/coverage_audit.py --record), or None."""
     p = pathlib.Path(root) / "tracker" / "coverage.json"
@@ -134,9 +143,20 @@ def coverage_lines(c):
     """The function-coverage figure as two plain sentences, strict rule first."""
     n = c["game_functions"]
     one = lambda k: f"{c[k]} of {n} ({100 * c[k] / n if n else 0:.1f}%)"
-    return (f"Game functions with an explained role: {one('explained_strict')}",
+    return (f"Game functions with at least a role line: {one('explained_strict')}",
             f"Counting any cited line with 3 or more words: {one('explained')}. "
             f"Measured {c['date']} at {c['commit']}.")
+
+
+def explained_line(c, root=ROOT):
+    """The figure that counts: functions with a full explanation (L2 or L3, .claude/skills/explain-game-code),
+    as (number, sentence). Computed from the notes, so it needs no recorded file."""
+    sys.path.insert(0, str(ROOT / "tools_src"))
+    import explain_audit
+    k = explain_audit.counts(explain_audit.load(pathlib.Path(root) / "notes")[0])
+    n, done = c["game_functions"], k["L2"] + k["L3"]
+    return done, (f"Game functions properly explained: {done} of {n} ({100 * done / n if n else 0:.1f}%), "
+                  f"{k['L3']} of them checked by running them")
 
 
 def pick_next(tasks):

@@ -7,7 +7,7 @@ import { pieceName } from '../play.js';
 import { SPELLS, spellInfo } from '../spells.js';
 import { allowed } from '../sim/economy.js';
 import { price, spendable } from '../sim/orders.js';
-import { researchRefusal } from '../sim/research.js';
+import { researchOf, researchRefusal } from '../sim/research.js';
 import { RESEARCH_ROWS, readyFor, researchName, unlocked } from '../sim/researchMenu.js';
 import { TYPE_SUPERWEAPON, count, type Sim } from '../sim/state.js';
 import { tooLateForWalls } from '../sim/workTimes.js';
@@ -114,7 +114,7 @@ function magic(sim: Sim, side: number): BuyEntry[] {
 }
 
 function research(sim: Sim, side: number): BuyEntry[] {
-  const castle = sim.castles[side]!, gold = spendable(castle), busy = castle.researching !== 0;
+  const castle = sim.castles[side]!, gold = spendable(castle), busy = researchOf(sim, side) !== 0;
   const list: BuyEntry[] = RESEARCH_ROWS.flatMap(({ id }, row) => {
     const why = researchRefusal(castle, id);
     if (why === 'mode' || why === 'known' || !readyFor(castle, id)) return [];

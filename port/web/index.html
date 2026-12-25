@@ -95,6 +95,10 @@
     max-height: calc(100dvh - 4rem); box-sizing: border-box; overflow-y: auto; }
   #tutorialCard h2 { font-size: 1.2rem; margin-top: 0; }
   #tutorialCard button { min-height: 44px; font-size: 1rem; }
+  #turnBox { background: #22252b; color: inherit; border: 1px solid #555; border-radius: 6px; padding: 1.5rem 2rem; text-align: center; }
+  #turnBox::backdrop { background: #000a; }
+  #turnBox h2 { margin-top: 0; overflow-wrap: anywhere; }
+  #turnBox button { min-height: 44px; min-width: 8rem; font-size: 1.1rem; margin: 0; }
   #tutorialPicture { max-width: 100%; }
   #tutorialText { white-space: pre-line; }
   body.touch #fire { background: #b3261e; color: #fff; border: 1px solid #e0524c; border-radius: 4px; }
@@ -107,40 +111,6 @@
   body.hud #views { right: auto; max-width: 18rem; }
   body.hud #weaponLook, body.hud #hitLook { display: none; }
   body.hud .menu { bottom: 16rem; max-height: calc(100dvh - 18rem); right: 15rem; }
-  .gamehud { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; z-index: 1; user-select: none; -webkit-user-select: none;
-    color: #ffeb9b; }
-  .gamehud div, .gamehud canvas, .gamehud button { position: absolute; }
-  .gamehud .group { left: 0; top: 0; width: 0; height: 0; }
-  .gamehud .top { left: calc(50% - 512px); }
-  .gamehud .bottom { left: calc(50% - 512px); top: calc(100% - 768px); }
-  .gamehud .compass { left: calc(100% - 1024px); }
-  .gamehud .right { left: calc(100% - 26px); width: 207px; pointer-events: auto; top: calc(100% - 768px); }
-  /* The entries slide one after the other, each along a quarter of a sine (0x45b450). */
-  .gamehud .right > button, .gamehud .left > button { transition: transform 256ms cubic-bezier(0.39, 0.575, 0.565, 1) var(--wait); }
-  .gamehud .right:hover > button, .gamehud .right:focus-within > button { transform: translateX(-182px); }
-  .gamehud .right:not(:hover, :focus-within) canvas, .gamehud .right button:disabled canvas { visibility: hidden; }
-  .gamehud .left { left: -182px; top: calc(100% - 768px); pointer-events: auto; }
-  .gamehud .left:hover > button, .gamehud .left:focus-within > button, .gamehud .left.open > button { transform: translateX(182px); }
-  /* Locked entries: their picture at half brightness, which the text must not take on. */
-  .gamehud .left > button.locked { background-image: none; cursor: default; }
-  .gamehud .left > button.locked::before { content: ''; position: absolute; inset: 0; z-index: -1; background-image: var(--sheet); background-position: inherit; filter: brightness(0.502); }
-  @media (prefers-reduced-motion: reduce) { .gamehud .right > button, .gamehud .left > button { transition: none; } }
-  .gamehud .stone { left: 0; top: calc(100% - 224px); width: 100%; height: 224px; background-position: center 0; pointer-events: auto; }
-  .gamehud .bottom > div, .gamehud .bottom > div > div { pointer-events: none; }
-  .gamehud .line { pointer-events: none; }
-  .gamehud .line.over, .gamehud button:enabled:hover:not(:active, .chosen, .locked) .line { display: none; }
-  .gamehud button:enabled:hover:not(:active, .chosen) .line.over { display: block; }
-  .gamehud button { margin: 0; padding: 0; border: 0; background-color: transparent; background-repeat: no-repeat; pointer-events: auto; cursor: pointer; }
-  .gamehud button:hover { filter: brightness(1.2); }
-  .gamehud button:active { filter: brightness(0.85); }
-  .gamehud button:disabled { filter: grayscale(1) brightness(0.65); cursor: default; }
-  .gamehud button.looks { background-position: var(--up); filter: none; }
-  .gamehud button.looks:hover { background-position: var(--over); }
-  .gamehud button.looks:active, .gamehud button.looks.chosen { background-position: var(--down); }
-  .gamehud button.looks:disabled { background-position: var(--off); }
-  .gamehud canvas { pointer-events: none; }
-  .gamehud canvas[data-hud$="Map"] { pointer-events: auto; cursor: crosshair; }
-  .gamehud .window { pointer-events: auto; }
 </style>
 </head>
 <body>
@@ -226,6 +196,8 @@ zeppelin to aim ahead of it.</p>
 <p>On a large screen with a mouse the 3D match shows the game's own battle screen: the right edge holds the views, building, magic and
 research, the left edge your weapons, and the two maps choose a building of yours or aim at the other castle. The Game screen
 button switches back to the plain panel.</p>
+<p>HotSeat, from the menu: two people take turns of half a minute on this device. The match stands still until the next player
+presses Start. Only the player on turn gives orders; what the other one has begun goes on.</p>
 <p>Magic: with a Magierturm your magician can learn new spells and cast those it knows. The game draws which spell it learns.
 Research: a Universalgenie makes weapons and walls better, one research at a time. Cancelling gives half the price back.</p>
 <p>Keys, as in the original: <span data-keyname="left">&larr;</span> <span data-keyname="right">&rarr;</span> direction,
@@ -269,8 +241,8 @@ buttons to adjust, then tap Fire.</p>
   import { goBack, handleKey, handleKeyUp } from '../src/ui/originalKeys.js';
   import { mountOptionsButton } from '../src/ui/optionsPanel.js';
   import {
-    CPU, HUMAN, MATCH_START, aimAt, buy, castleOf, cellsOf, currentAim, fireWeapon, freshEvents, isOver, newGame, pieceName, preview,
-    sideName, status as matchStatus, steerZeppelin, tickGame, viewCellOf, lastShotAim, weaponAim, weaponsOf,
+    HUMAN, MATCH_START, aimAt, buy, castleOf, cellsOf, currentAim, fireWeapon, freshEvents, isOver, lastShotAim, newGame, pieceName, preview,
+    sideName, status as matchStatus, steerZeppelin, takeTurn, tickGame, viewCellOf, weaponAim, weaponsOf,
   } from '../src/play.js';
   import { Helm, flightAction, flightText } from '../src/flightControls.js';
   import { TYPE_ZEPPELIN } from '../src/sim/zeppelin.js';
@@ -289,6 +261,8 @@ buttons to adjust, then tap Fire.</p>
   import { effectsText, paintMagic } from '../src/ui/magicMenu.js';
   import { buyMenu } from '../src/ui/matchControls.js';
   import { mountMenus } from '../src/ui/matchMenus.js';
+  import { mountTurnBox } from '../src/ui/turnBox.js';
+  import { turnClockOf } from '../src/ui/turnClock.js';
   import { mountGestures } from '../src/ui/viewGestures.js';
   import { BattleHud } from '../src/ui/battleHud.js';
   import { mountRepairForm } from '../src/ui/repairWindow.js';
@@ -354,10 +328,31 @@ buttons to adjust, then tap Fire.</p>
   let stage = null; // the 3D picture (battleStage.ts), null until its files are there
   const three = () => document.body.classList.contains('three');
 
+  // HotSeat (P8.5h): the box between two turns, and the page in front of the other player
+  const turnBox = mountTurnBox(document.body, () => {
+    takeTurn(game);
+    clock = performance.now();
+    draw();
+    if (document.body.classList.contains('touch') || three()) $('stage').scrollIntoView();
+  });
+  function passTurn() {
+    hold.stop();
+    helm = new Helm();
+    fired = null;
+    menus.close();
+    askTear(false);
+    stage?.turnTo(game.me);
+    hud?.handOver();
+    hudView = 'castle';
+    delete weaponSelect.dataset.key;
+    listWeapons();
+    turnBox.open(sideName(game, game.me));
+  }
+
   // Magic and research (P8.3rd, P8.3qg)
   const menus = mountMenus({ magic: $('magic'), research: $('research'), magicButton: $('magicBtn'), researchButton: $('researchBtn') },
     { game: () => game, answer, aimMagic: (rival) => (rival === undefined ? stage?.views?.back() : stage?.views?.tower(rival)) });
-  const repairForm = mountRepairForm($('autoRepairBtn'), $('autoRepair'), { game: () => game, side: () => HUMAN, answer });
+  const repairForm = mountRepairForm($('autoRepairBtn'), $('autoRepair'), { game: () => game, side: () => game.me, answer });
 
   const paint = (cells, colour) => {
     ctx.fillStyle = colour;
@@ -367,10 +362,10 @@ buttons to adjust, then tap Fire.</p>
   const slot = () => Number(weaponSelect.value);
   const chosen = () => (game ? weaponsOf(game).find((w) => w.slot === slot()) : undefined);
   /** The chosen weapon when it is a zeppelin: it takes a course in place of an aim. */
-  const zeppelin = () => (game ? castleOf(game, HUMAN).weapons[slot()]?.flight : undefined);
-  const helm = new Helm();
+  const zeppelin = () => (game ? castleOf(game, game.me).weapons[slot()]?.flight : undefined);
+  let helm = new Helm();
   // The shot starts at the chosen weapon in a match, else at the placeholder cell.
-  const origin = () => (game ? chosen()?.cell ?? game.anchors.human : START_CELL);
+  const origin = () => (game ? chosen()?.cell ?? (game.me === HUMAN ? game.anchors.human : game.anchors.cpu) : START_CELL);
 
   /** Takes a new aim, in a match in the steps and limits of the chosen weapon. */
   function setAim(next) {
@@ -387,7 +382,7 @@ buttons to adjust, then tap Fire.</p>
   /** Steers the chosen zeppelin: a step of the aim keys, or a world point to fly to. */
   function steer(to) {
     if (isOver(game)) return;
-    const order = helm.order(castleOf(game, HUMAN), slot(), to);
+    const order = helm.order(castleOf(game, game.me), slot(), to);
     const r = order && steerZeppelin(game, order);
     if (r && !r.ok) {
       sounds.error();
@@ -400,7 +395,7 @@ buttons to adjust, then tap Fire.</p>
     if (!picture) return;
     ctx.drawImage(picture, 0, 0);
     if (ready()) {
-      const path = game ? preview(game, HUMAN, slot(), aim) : flight(tables, terrain, aim);
+      const path = game ? preview(game, game.me, slot(), aim) : flight(tables, terrain, aim);
       if (path) paint(path.cells, 'rgba(255, 255, 255, 0.45)');
       if (stage) {
         stage.path = game && chosen() && !isOver(game) ? path?.track : undefined;
@@ -429,20 +424,20 @@ buttons to adjust, then tap Fire.</p>
     };
     const { castles } = game.match.sim;
     for (const side of castles.keys()) {
-      const ally = castles[side].team === castles[HUMAN].team;
-      const [building, palace] = side === HUMAN ? ['#4f8cff', '#cfe0ff'] : ally ? ['#3fae5a', '#c9f0d2'] : ['#e0524c', '#ffd0cd'];
+      const ally = castles[side].team === castles[game.me].team;
+      const [building, palace] = side === game.me ? ['#4f8cff', '#cfe0ff'] : ally ? ['#3fae5a', '#c9f0d2'] : ['#e0524c', '#ffd0cd'];
       for (const cell of cellsOf(game, side)) square(cell.x, cell.z, cell.size, cell.type === PALACE_TYPE ? palace : building);
     }
-    const weapon = game.match.sim.castles[HUMAN].weapons[slot()];
-    const below = weapon && !weapon.flight && cellsOf(game, HUMAN).find((c) => c.b === weapon.b && c.c === weapon.c);
+    const weapon = game.match.sim.castles[game.me].weapons[slot()];
+    const below = weapon && !weapon.flight && cellsOf(game, game.me).find((c) => c.b === weapon.b && c.c === weapon.c);
     if (below) square(below.x, below.z, below.size, '#ffd21f');
     for (const [side, { weapons, team }] of castles.entries()) {
       for (const w of weapons) {
-        if (w?.flight) paintZeppelin(w.flight, w === weapon ? '#ffd21f' : side === HUMAN ? '#9ec1ff' : team === castles[HUMAN].team ? '#8fe0a4' : '#ff9d99');
+        if (w?.flight) paintZeppelin(w.flight, w === weapon ? '#ffd21f' : side === game.me ? '#9ec1ff' : team === castles[game.me].team ? '#8fe0a4' : '#ff9d99');
       }
     }
     for (const { at, owner, shape } of airTargets(game.match.sim)) {
-      if (shape === SHAPE_TRANSPORTER) square(at[0] - 512, at[2] - 512, 1024, owner === HUMAN ? '#ffd21f' : '#ff9d3c');
+      if (shape === SHAPE_TRANSPORTER) square(at[0] - 512, at[2] - 512, 1024, owner === game.me ? '#ffd21f' : '#ff9d3c');
     }
     paintMagic(ctx, game);
     const { actions, clock: now } = game.match.sim;
@@ -493,7 +488,7 @@ buttons to adjust, then tap Fire.</p>
 
   function weaponText(w) {
     if (!w) return 'No weapon.';
-    if (zeppelin()) return `Zeppelin: ${flightText(castleOf(game, HUMAN), zeppelin())}.`;
+    if (zeppelin()) return `Zeppelin: ${flightText(castleOf(game, game.me), zeppelin())}.`;
     const seconds = Math.ceil(w.reload * TICK_SECONDS);
     const state = { reloading: seconds > 0 ? `reloading, ${seconds} s` : 'firing', turning: 'turning', gold: 'too little gold', 'too early': 'too early to attack', night: 'silent at night' };
     return `${w.name}: ${game.waiting.has(w.slot) ? 'turning' : state[w.refusal === 'turning' ? undefined : w.refusal] ?? 'ready'}.`;
@@ -518,10 +513,10 @@ buttons to adjust, then tap Fire.</p>
     listTargets(playing);
     updateHud();
     const seconds = s ? Math.floor(s.tick * TICK_SECONDS) : 0;
-    const each = (values) => s.names.map((name, i) => `${i === HUMAN ? 'you' : name} ${values[i]}`).join(', ');
+    const each = (values) => s.names.map((name, i) => `${!s.turn && i === game.me ? 'you' : name} ${values[i]}`).join(', ');
     $('hud').textContent = s
       ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}. Gold ${s.cash}. ${playing ? `${weaponText(weapon)} ` : ''}`
-        + `Palace: ${each(s.palaceHp)}. Buildings: ${each(s.cellsAlive)}. Weapons: ${each(s.weapons)}. Shots: ${each(s.fired)}. ${effectsText(game)}`
+        + `${playing && s.turn ? `${s.turn.name}'s turn, ${s.turn.seconds} s left. ` : ''}Palace: ${each(s.palaceHp)}. Buildings: ${each(s.cellsAlive)}. Weapons: ${each(s.weapons)}. Shots: ${each(s.fired)}. ${effectsText(game)}`
       : '';
     $('result').textContent = s?.result ?? '';
     chosenLevel.follow(game);
@@ -554,7 +549,7 @@ buttons to adjust, then tap Fire.</p>
 
   /** The castles that gold can go to; the order itself says why it is refused (no Schatzkammer, too little gold). */
   function listTargets(playing) {
-    const sides = playing ? game.match.sim.castles.flatMap((c, side) => (side === HUMAN || c.lost ? [] : [side])) : [];
+    const sides = playing ? game.match.sim.castles.flatMap((c, side) => (side === game.me || c.lost ? [] : [side])) : [];
     $('giveRow').hidden = sides.length === 0;
     const key = sides.join();
     if ($('giveTo').dataset.key === key) return;
@@ -570,7 +565,9 @@ buttons to adjust, then tap Fire.</p>
   const hudFits = () => hudScale(window.innerWidth, window.innerHeight) >= MIN_SCALE && !document.body.classList.contains('touch');
 
   // The game's own messages go to the battle screen's info line; #news and #log keep the page's.
-  const messages = new MessageLog();
+  // In HotSeat each player has a log of their own.
+  const logs = [new MessageLog(), new MessageLog()];
+  for (const log of logs) log.onMessage = () => sounds.message();
   const playerName = () => {
     const { list, active } = loadProfiles(localStorage);
     return list[active]?.name;
@@ -578,7 +575,9 @@ buttons to adjust, then tap Fire.</p>
   const followLog = () => {
     if (!hudArt) return;
     const word = (i) => hudArt.word(i);
-    followMessages(game, HUMAN, messages, { phrase: word, castle: (side) => castleName(game, side, word, hudHost.person) });
+    for (const side of game.names ? [0, 1] : [HUMAN]) {
+      followMessages(game, side, logs[side], { phrase: word, castle: (other) => castleName(game, other, word, hudHost.person) });
+    }
   };
 
   const hudHost = {
@@ -599,7 +598,6 @@ buttons to adjust, then tap Fire.</p>
     lookAtCastle: (side) => stage?.lookAtCastle(side),
     lookAt: (x, z) => stage?.camera?.lookAt(x / WORLD_PER_UNIT, z / WORLD_PER_UNIT),
     lookAtWeapon: () => stage?.views?.weapon(slot()),
-    hasHit: () => stage?.hitOf(slot()) !== undefined,
     showHit: (on) => stage?.showHit(slot(), on),
     wideView: () => stage?.views?.wide ?? false,
     switchWide() {
@@ -607,13 +605,19 @@ buttons to adjust, then tap Fire.</p>
       draw();
     },
     yaw: () => stage?.camera?.yaw ?? 0,
-    lastImpact: () => (fired ? cellToWorld(...fired.cells.at(-1)) : undefined),
+    lastImpact() {
+      const at = stage?.hitOf(slot());
+      return at && [at[0], at[2]];
+    },
     preview: (wish) => { if (stage) stage.preview.wish = wish; },
     lookFromTower: (rival) => (rival === undefined ? stage?.views?.back() : stage?.views?.tower(rival)),
     goal: () => ($('chosenLevel').hidden ? '' : $('chosenLevel').textContent.trim()),
-    log: messages,
-    person: (side) => (side === HUMAN && playerName()) || sideName(game, side),
+    get log() { return logs[game?.me ?? HUMAN]; },
+    person: (side) => (!game.names && side === HUMAN && playerName()) || sideName(game, side),
     restart: () => startMatch(),
+    leave: () => location.assign('menu.html'),
+    turnClock: () => (game ? turnClockOf(game.match) : undefined),
+    beep: () => sounds.clock(),
     head: (compass, disc) => heads.attach(compass, disc),
     usePanel() {
       plain = true;
@@ -647,7 +651,7 @@ buttons to adjust, then tap Fire.</p>
     if (wanted === hudView || !stage?.views) return;
     hudView = wanted;
     if (hud.screen === 'weapon') stage.views.weapon(slot());
-    else stage.views.castle(HUMAN);
+    else stage.views.castle(game.me);
   }
 
   async function loadHud(number) {
@@ -699,7 +703,7 @@ buttons to adjust, then tap Fire.</p>
     const hear = game.onShot;
     game.onShot = (shot) => {
       hear(shot);
-      if (shot.side === HUMAN && shot.stage === 'impact') fired = { ...shot.flight, struck: shot.struck };
+      if (shot.side === game.me && shot.stage === 'impact') fired = { ...shot.flight, struck: shot.struck };
     };
     fired = null;
     $('log').innerHTML = '';
@@ -714,21 +718,24 @@ buttons to adjust, then tap Fire.</p>
     hudView = 'castle';
     if (hud) hud.screen = 'castle';
     tutorial.start(game);
+    game.onTurn = passTurn;
     delete weaponSelect.dataset.key;
     listWeapons();
+    if (game.handover) turnBox.open(sideName(game, game.me));
+    else turnBox.close();
     draw();
     if (document.body.classList.contains('touch') || three()) $('stage').scrollIntoView();
   }
 
   /** Runs the match and shows what happened. */
   function run(ticks) {
-    if (game === null || isOver(game)) return;
+    if (game === null || isOver(game) || game.handover) return;
     const tick = () => {
       tickGame(game);
-      helm.settle(castleOf(game, HUMAN));
+      helm.settle(castleOf(game, game.me));
     };
     if (stage) stage.run(ticks, tick);
-    else for (let i = 0; i < ticks; i++) tick();
+    else for (let i = 0; i < ticks && !game.handover; i++) tick();
     logLines(freshEvents(game));
     listWeapons();
     listBuys();
@@ -808,11 +815,11 @@ buttons to adjust, then tap Fire.</p>
     pointer = cellAt(event);
     if (zeppelin()) return; // a click sets its course
     // From the middle of the weapon to the very point: on a phone a cell is three pixels wide, too coarse for a small target.
-    const weapon = game?.match.sim.castles[HUMAN].weapons[slot()];
+    const weapon = game?.match.sim.castles[game.me].weapons[slot()];
     const rect = canvas.getBoundingClientRect();
     const at = [(event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height].map((v) => v * VIEW_SIZE);
     const h = weapon
-      ? headingToward(weaponCentre(game.match.sim.castles[HUMAN], weapon).map((v) => v / CELL + VIEW_CENTRE), at)
+      ? headingToward(weaponCentre(game.match.sim.castles[game.me], weapon).map((v) => v / CELL + VIEW_CENTRE), at)
       : headingToward(origin(), pointer);
     if (h !== undefined) setAim({ ...aim, heading: h });
   }
@@ -871,7 +878,7 @@ buttons to adjust, then tap Fire.</p>
   /** Says no as the game does: with a sound, and with its own words where it has some. */
   function refused(reason) {
     sounds.error();
-    messages.add(hudArt?.word(refusalPhrase(reason) ?? -1) || reason, game.match.sim.clock);
+    hudHost.log.add(hudArt?.word(refusalPhrase(reason) ?? -1) || reason, game.match.sim.clock);
   }
 
   /** Tells the player why an order was refused, or what was done. */
@@ -935,10 +942,12 @@ buttons to adjust, then tap Fire.</p>
   for (const button of document.querySelectorAll('[data-look]')) {
     button.addEventListener('click', () => {
       const look = Number(button.dataset.look);
-      stage?.lookAtCastle(look);
-      tutorial.did(look === HUMAN ? 'castle' : 'hit view');
+      stage?.lookAtCastle(look === 0 ? game?.me ?? HUMAN : enemySide());
+      tutorial.did(look === 0 ? 'castle' : 'hit view');
     });
   }
+  /** The castle that "Enemy" shows: the first one that is not the player's. */
+  const enemySide = () => (game?.me === 1 ? 0 : 1);
   $('weaponLook').addEventListener('click', () => {
     if (stage?.views?.name === 'weapon' && zeppelin()) stage.views.wide = !stage.views.wide;
     else stage?.views?.weapon(slot());
@@ -984,7 +993,7 @@ buttons to adjust, then tap Fire.</p>
 
   let live = true; // the headless check draws its own frames
   function frame() {
-    if (live && three()) stage.draw(Math.min(1, (performance.now() - clock) / (TICK_SECONDS * 1000)));
+    if (live && three()) stage.draw(game?.handover ? 0 : Math.min(1, (performance.now() - clock) / (TICK_SECONDS * 1000)));
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
@@ -1020,7 +1029,8 @@ buttons to adjust, then tap Fire.</p>
 
   let paused = false;
   const running = () => game !== null && !isOver(game);
-  const chosenWeapon = () => game?.match.sim.castles[HUMAN].weapons[slot()];
+  const ownCastle = () => game?.match.sim.castles[game.me];
+  const chosenWeapon = () => ownCastle()?.weapons[slot()];
   /** The battle screen, when it is shown. */
   const shownHud = () => (hud && !hud.root.hidden ? hud : undefined);
   const keyPage = {
@@ -1046,7 +1056,7 @@ buttons to adjust, then tap Fire.</p>
       draw();
       return true;
     },
-    list: () => game?.match.sim.castles[HUMAN].weaponOrder.filter((at) => game.match.sim.castles[HUMAN].weapons[at]) ?? [],
+    list: () => ownCastle()?.weaponOrder.filter((at) => ownCastle().weapons[at]) ?? [],
     slot,
     choose(at) {
       weaponSelect.value = String(at);
@@ -1062,7 +1072,7 @@ buttons to adjust, then tap Fire.</p>
     setAim,
     weapon() {
       if (zeppelin()) return undefined;
-      return { type: chosenWeapon()?.type ?? 0, mode: game?.match.sim.castles[HUMAN].start.type ?? 0 };
+      return { type: chosenWeapon()?.type ?? 0, mode: ownCastle()?.start.type ?? 0 };
     },
     steer,
     fire,
@@ -1075,7 +1085,7 @@ buttons to adjust, then tap Fire.</p>
       if (stage?.controls?.selection()?.repair !== undefined) answer(stage.controls.repair(), 'Repair ordered.');
     },
     tax(by) {
-      const tax = Math.min(80, Math.max(0, castleOf(game, HUMAN).tax + by));
+      const tax = Math.min(80, Math.max(0, ownCastle().tax + by));
       answer(setTax(game, tax), `Tax ${tax}%.`);
     },
     click(id) {
@@ -1087,7 +1097,7 @@ buttons to adjust, then tap Fire.</p>
       part.scrollIntoView({ block: 'nearest' });
       part.focus({ preventScroll: true });
     },
-    lookAtCastle: () => stage?.lookAtCastle(HUMAN),
+    lookAtCastle: () => stage?.lookAtCastle(game?.me ?? HUMAN),
     pause(on) {
       if (on !== undefined) {
         paused = on;
@@ -1194,12 +1204,14 @@ buttons to adjust, then tap Fire.</p>
     setAim,
     redraw: draw,
     weapons: () => (game ? weaponsOf(game) : []),
-    /** Aims at the first CPU's palace, or at its first building of the given types. */
+    /** HotSeat: what Start in the box does. */
+    takeTurn: () => $('turnStart').click(),
+    /** Aims at the first enemy's palace, or at its first building of the given types. */
     aimAtCpu(at, types) {
       if (game === null) throw new Error('no match');
       weaponSelect.value = String(at);
-      const goal = types && cellsOf(game, CPU).find((c) => types.includes(c.type));
-      aim = aimAt(game, at, goal ? viewCellOf(goal) : game.anchors.cpu);
+      const goal = types && cellsOf(game, enemySide()).find((c) => types.includes(c.type));
+      aim = aimAt(game, at, goal ? viewCellOf(goal) : enemySide() === HUMAN ? game.anchors.human : game.anchors.cpu);
       draw();
       return aim;
     },
@@ -1234,6 +1246,7 @@ buttons to adjust, then tap Fire.</p>
     fired = null;
     if (game) aim = FREE_AIM;
     game = null;
+    turnBox.close();
     stage?.leave();
     document.body.classList.remove('three');
     listWeapons();

@@ -9,7 +9,6 @@ import { worldToCell } from '../aim.js';
 import { FLAG_HIT, FLAG_HIT_BIT, FLAG_OUT_OF_WORLD, collide, type ShotRecord } from '../collision.js';
 import { Lcg } from '../computerOpponent.js';
 import { buildTicks, orderConstruction, stepConstruction } from '../construction.js';
-import { FIRST_RESEARCH, RESEARCH_COST } from '../cpuPlannerTables.js';
 import { impactCorrection, rangeEntry, rememberShot } from '../cpuAim.js';
 import { forgetTarget, ownerOf } from '../cpuTargets.js';
 import { areaDamageForType, fullDurability } from '../damage.js';
@@ -22,14 +21,14 @@ import { reshapeWalls } from '../walls.js';
 import { autoRepair } from './autoRepair.js';
 import { endOfTick, firstDay, startOfTick } from './daytime.js';
 import { rangeOf, setDirections, shareIncome, targetPoint, tickComputer } from './cpu.js';
-import { applyLevel, farmFinished, tickGift, tickPeople } from './economy.js';
+import { applyLevel, applyStartCounters, farmFinished, tickGift, tickPeople } from './economy.js';
 import { hitType, launchBalls, moveBall, movePredicted, shedBalls, straightBall } from './balls.js';
 import { FIRE_KIND, startFire, tickFires } from './fires.js';
 import { applyImpact, strikeBuildings, struckAir, struckCell, type ImpactResult } from './impacts.js';
 import { magicSeconds, newMagic, runSpellRecord, shieldHit, type SpellRecord } from './magic.js';
-import { KEY_PROTECTED, price, repairPace, settle } from './orders.js';
+import { KEY_PROTECTED, repairPace, settlePiece, settleResearch } from './orders.js';
 import { STATE, pump } from './queue.js';
-import { endResearch, stopResearch, tickResearch, upgradePieces } from './research.js';
+import { endResearch, stopResearch, tickResearch, upgradePieces, upgradeStart } from './research.js';
 import { checkRound, palaceFell, superweaponFinished } from './round.js';
 import {
   CELL_REPAIRING, LAST_BLOCK, TYPE_FARM, TYPE_PALACE, TYPE_POWDER_MILL, TYPE_SUPERWEAPON, TYPE_TREASURY, WEAPON_STATE, addCell, addWeapon,
@@ -60,8 +59,13 @@ export function createSim(setups: readonly CastleSetup[], inputs: SimInputs, see
   setDirections(sim.castles);
   const match: Sim = Object.assign(sim, { magic: newMagic(sim, setups) });
   applyLevel(match);
+  const first = inputs.rules.goals?.records[0];
+  if (first) applyStartCounters(match, first);
   match.day = firstDay(match);
-  for (const castle of match.castles) castle.autoRepair = startAutoRepair(inputs.rules.action);
+  for (const [owner, castle] of match.castles.entries()) {
+    castle.autoRepair = startAutoRepair(inputs.rules.action, isComputer(castle));
+    upgradeStart(match, owner);
+  }
   return match;
 }
 
@@ -76,10 +80,11 @@ function reportRemoval(sim: Sim, events: readonly RemovalEvent[], fire = false):
   for (const what of events) {
     if (what.kind === 'weapon') {
       const castle = castleOf(sim, what.owner);
-      castle.weaponOrder = castle.weaponOrder.filter((slot) => castle.weapons[slot] !== undefined);
+      castle.oldWeapons[what.slot] = { type: what.type, next: castle.weaponOrder[castle.weaponOrder.indexOf(what.slot) + 1] ?? 0xff };
+      castle.weaponOrder = castle.weaponOrder.filter((slot) => slot !== what.slot);
     }
     if (what.kind === 'cell') {
-      forgetTarget(sim.castles.map((c) => c.cpu.targets), what.owner, what.cell, castleOf(sim, what.owner).cellOrder[0] ?? 0xff);
+      forgetTarget(sim.castles.map((c) => c.cpu.targets), what.owner, what.cell, castleOf(sim, what.owner).oldCells[what.cell]!.head);
     }
     if (what.kind === 'gold' && what.reshare) shareIncome(sim, what.owner);
     if (what.kind === 'effect') queueExplosion(sim, what);
@@ -92,11 +97,11 @@ function startOrder(sim: Sim, a: OrderRecord): void {
   const castle = castleOf(sim, a.owner);
   switch (a.state) {
     case STATE.build:
-      settle(castle, price(a.type) ?? 0);
+      settlePiece(castle, a.type);
       a.index = addCell(castle, a.type, a.b, a.c, a.turn, orderConstruction(a.type, sim.clock - 1).construction);
       break;
     case STATE.weapon: {
-      settle(castle, price(a.type) ?? 0);
+      settlePiece(castle, a.type);
       if (a.type === TYPE_ZEPPELIN) {
         a.index = addZeppelin(castle, sim.inputs.terrain);
         break;
@@ -122,7 +127,8 @@ function startOrder(sim: Sim, a: OrderRecord): void {
       a.count = 1;
       break;
     case STATE.research:
-      settle(castle, RESEARCH_COST[a.type - FIRST_RESEARCH] ?? 0);
+      settleResearch(castle, a.type);
+      castle.researching = a.type;
       break;
     case STATE.upgrade:
       upgradePieces(sim, a);
@@ -238,11 +244,8 @@ function startBall(sim: Sim, a: BallRecord): void {
     w.state = WEAPON_STATE.reloading;
     w.countdown = reloadTicks(sim, castle, w.type);
     w.lastShot = { heading: w.heading, elevation: w.elevation, power: w.power };
-    const target = targetPoint(sim, w);
-    if (target !== undefined) {
-      rememberShot(w.track, { power: w.power, step: w.heading }, target, windSeen(sim));
-      w.lastTarget = w.target;
-    }
+    rememberShot(w.track, { power: w.power, step: w.heading }, w.track.target, windSeen(sim));
+    w.lastTarget = w.target;
   }
   a.key |= KEY_PROTECTED;
   if (a.trail.length === 0) a.trail = [worldToCell(a.ball.pos[0], a.ball.pos[2])];
@@ -344,10 +347,14 @@ function tickBall(sim: Sim, a: BallRecord): void {
 function endBall(sim: Sim, a: BallRecord): void {
   const castle = castleOf(sim, a.owner);
   const w = castle.weapons[a.index];
-  if (w === undefined || w.track.target === undefined) return;
-  // The game does not use the ball itself: it flies the shot again without the random turns.
+  if (w === undefined || castle.firstLevel === 0) return;
+  // The target it has now, which another assignment may have changed since the shot.
+  const target = targetPoint(sim, w);
+  if (target === undefined) return;
+  // The game does not use the ball itself: it flies the shot again without the random turns, from the middle of the weapon.
   const { terrain, shots, gravity } = sim.inputs;
-  const ball = straightBall(shots, { type: w.type, from: muzzle(castle, w), ...barrel(castle, w), power: w.power });
+  const [x, z] = weaponCentre(castle, w);
+  const ball = straightBall(shots, { type: w.type, from: [x, muzzle(castle, w)[1], z], ...barrel(castle, w), power: w.power });
   const rec: ShotRecord = { prev: ball.pos, cur: ball.pos, hit: [0, 0, 0], flag: 0 };
   let flag = 0;
   for (let tick = sim.clock + 1; flag === 0; tick++) {
@@ -358,7 +365,7 @@ function endBall(sim: Sim, a: BallRecord): void {
   const left = (flag & FLAG_OUT_OF_WORLD) !== 0;
   const middle = (i: 0 | 1 | 2): number => cdiv(rec.prev[i] + rec.cur[i], 2);
   const point: Vec3 = left ? rec.prev : [middle(0), middle(1), middle(2)];
-  Object.assign(w.track, impactCorrection(weaponCentre(castle, w), w.track.target, castleOf(sim, ownerOf(w.lastTarget)).ground, { point, left }));
+  Object.assign(w.track, impactCorrection([x, z], target, castleOf(sim, ownerOf(w.target)).ground, { point, left }));
 }
 
 // ---- frame pass 0x414010 ----

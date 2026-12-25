@@ -20,7 +20,7 @@ export interface CastleItem {
   readonly turn: number;
   /** Buildings: durability left, in the units of damage.ts (FULL_DURABILITY). */
   readonly durability?: number;
-  /** Buildings: share of the building time still to go, 1 (just begun) to 0 (finished). */
+  /** Share of the building time still to go, 1 (just begun) to 0 (finished). A weapon only shows whether it is finished. */
   readonly unbuilt?: number;
   /** Only the ruin is left. */
   readonly destroyed?: boolean;
@@ -209,7 +209,7 @@ const WEAPONS: Readonly<Record<number, { readonly body: string; readonly rx?: nu
     part(`${O}zeppelin_propeller`, -1.45, -0.445, -0.78, { role: 'propeller' })] },
   0x35: { body: 'schatzkiste', parts: [] },
 };
-const ZEPPELIN = 0x34;
+const ZEPPELIN = 0x34, DICKE_LUISE = 0x31;
 
 export function multiply(a: Placement, b: Placement): Placement {
   const out: number[] = [];
@@ -319,17 +319,29 @@ export function castleScene(castle: CastleInput, ground: number,
 
   const building = (item: CastleItem, whole: string): void => {
     const { type } = item, size = sizeOf(type), stages = tables.damageStages[type] ?? 0;
-    const full = FULL_DURABILITY[type]!, durability = item.durability ?? full, unbuilt = item.unbuilt ?? 0;
-    const underConstruction = unbuilt > 0;
+    const full = FULL_DURABILITY[type]!, durability = item.durability ?? full;
+    const underConstruction = (item.unbuilt ?? 0) > 0;
+    // The game counts in 256ths; the small addend makes up for rounding in the share.
+    const unbuilt = Math.floor((item.unbuilt ?? 0) * 256 + 1e-6) / 256;
     const share = durabilityShare(type, durability);
     const stage = underConstruction ? constructionStage(type, durability, unbuilt, stages) : damageStage(share, stages);
     const at = itemPlace(castle, item, size, ground + unbuilt * tables.riseHeights[type]!);
     if (still) {
       solid(B + damagedModel(whole, stage), at);
-      decal(GROUND[type], item, size);
+      if (!underConstruction) decal(GROUND[type], item, size);
     }
-    // Shadow, lights and moving parts come with the finished building.
-    if (underConstruction) return;
+    // Shadow, lights and ground picture come with the finished building. Flag, mill head and sails are there from the
+    // start and stand still; only the gem turns already.
+    if (underConstruction) {
+      if (!moving) return;
+      if (FLAGS[type]) solid(flagModel(0), multiply(at, place(...FLAGS[type].at)));
+      if (type === MAGICIAN) solid(`${B}diamant`, multiply(at, turnY(motion.gem)));
+      if (type === WINDMILL) {
+        solid(`${B}windmuehle_spitze_z0`, at);
+        solid(`${B}windrad_z0`, multiply(at, place(...SAILS_AT)));
+      }
+      return;
+    }
     const yaw = castleYaw(castle, item.turn);
     const flag = FLAGS[type];
     if (moving && flag && share >= flag.from) {
@@ -358,14 +370,20 @@ export function castleScene(castle: CastleInput, ground: number,
     // A weapon's quarter turns are not used: it looks along the castle and turns with its aim (0x44e850).
     let at = flight
       ? multiply(place(flight.x / WORLD_PER_UNIT, flight.y / WORLD_PER_UNIT, flight.z / WORLD_PER_UNIT),
-        turnY(type === ZEPPELIN ? ((90 - flight.heading) * Math.PI) / 180 : 0))
+        turnY(((type === ZEPPELIN ? 90 - flight.heading : flight.heading) * Math.PI) / 180))
       : multiply(itemPlace(castle, { ...item, turn: 0 }, sizeOf(type), y), turnY((-(item.aim ?? 0) * Math.PI) / 180));
+    const flat = at;
     if (rx) at = multiply(at, turnX(rx));
+    // Until a weapon is finished only its body casts a shadow, and the ground below it has no picture yet.
+    const finished = !item.unbuilt;
     const pose = item.sinceShot === undefined ? AT_REST : weaponPose(type, item.sinceShot, tables.reloads[type]!);
     const cast = (model: string, where: Placement): void => {
       const name = model.slice(O.length).replace(/^feuerkatapult/, 'katapult');
       if (!flight && WEAPON_SHADOWS.has(name)) shadow(name, where);
     };
+    // The game casts the shadow of the Dicke Luise's barrel as if the barrel lay flat.
+    const shade = (p: Part, parent: Placement, where: Placement): Placement =>
+      (type === DICKE_LUISE && p.rx ? multiply(parent, place(...p.at)) : where);
     const add = (parent: Placement, list: readonly Part[], fires: boolean): void => {
       for (const p of list) {
         const local = posed(p, pose, type, item, motion);
@@ -373,7 +391,7 @@ export function castleScene(castle: CastleInput, ground: number,
         const where = multiply(parent, local);
         if (p.role !== 'flash') {
           solid(p.model, where);
-          cast(p.model, where);
+          if (finished) cast(p.model, shade(p, parent, where));
         } else if (pose.flash && fires) {
           models.push({ model: `${p.model}.7do`, at: multiply(where, stretch(p.width!, p.width!, pose.flash.length)),
             layer: 'flash', glow: pose.flash.glow });
@@ -382,10 +400,10 @@ export function castleScene(castle: CastleInput, ground: number,
       }
     };
     solid(O + body, at);
-    cast(O + body, at);
+    cast(O + body, finished ? at : flat);
     add(at, parts, true);
     const plane = WEAPON_GROUND[type];
-    if (plane !== undefined && !flight) decal(GROUND[plane], item, sizeOf(plane));
+    if (plane !== undefined && !flight && finished) decal(GROUND[plane], item, sizeOf(plane));
   };
 
   for (const item of castle.items) {

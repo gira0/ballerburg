@@ -2,7 +2,7 @@
 // (0x483460 case 0x0f): learnt spells, "research" and "cancel research". Which spell a research brings, the game draws.
 import { CELL } from '../collision.js';
 import { VIEW_CENTRE } from '../castles.js';
-import { HUMAN, castleOf, cellsOf, orderFor, reasonText, sideName, type Game, type OrderResult } from '../play.js';
+import { castleOf, cellsOf, orderFor, reasonText, sideName, type Game, type OrderResult } from '../play.js';
 import { allowed } from '../sim/economy.js';
 import { learnRefusal, shieldCentre, spellRefusal } from '../sim/magic.js';
 import { count } from '../sim/state.js';
@@ -23,15 +23,15 @@ export interface MagicView {
 /** Castles of other teams that still stand. */
 export function enemiesOf(g: Game): number[] {
   const { castles } = g.match.sim;
-  return castles.flatMap((c, side) => (c.team !== castles[HUMAN]!.team && !c.lost ? [side] : []));
+  return castles.flatMap((c, side) => (c.team !== castles[g.me]!.team && !c.lost ? [side] : []));
 }
 
 function stateText(g: Game): string {
   const { sim } = g.match;
-  const { magician } = sim.magic.players[HUMAN]!;
-  if (count(castleOf(g, HUMAN), MAGIC_TOWER) === 0) return reasonText('no tower');
+  const { magician } = sim.magic.players[g.me]!;
+  if (count(castleOf(g, g.me), MAGIC_TOWER) === 0) return reasonText('no tower');
   if (magician.research > 0) return `Your magician learns a new spell: ${magician.research} s left.`;
-  const wait = sim.magic.delay[HUMAN]! + 1 - (sim.clock >> 4);
+  const wait = sim.magic.delay[g.me]! + 1 - (sim.clock >> 4);
   if (wait > 0) return `No magic for another ${wait} s.`;
   if (magician.rest === READY) return 'Your magician is ready.';
   const after = SPELLS.find((s) => s.id === magician.spell);
@@ -41,19 +41,19 @@ function stateText(g: Game): string {
 /** The menu, or undefined when this match has no magic for the player. */
 export function magicView(g: Game, target: number | undefined): MagicView | undefined {
   const { sim } = g.match;
-  const castle = castleOf(g, HUMAN);
+  const castle = castleOf(g, g.me);
   const tower = count(castle, MAGIC_TOWER) > 0;
   if (sim.inputs.rules.action || (!tower && !allowed(sim, castle, MAGIC_TOWER))) return undefined;
   const targets = enemiesOf(g).map((side) => ({ side, name: sideName(g, side) }));
-  const { known, research } = sim.magic.players[HUMAN]!.magician;
+  const { known, research } = sim.magic.players[g.me]!.magician;
   const rows: MenuRow[] = [];
   if (tower) {
     for (const { id, name, cost } of SPELLS) {
       if ((known & (1 << (id - 0x6e))) === 0) continue;
-      const why = spellRefusal(sim, HUMAN, id, target ?? HUMAN);
+      const why = spellRefusal(sim, g.me, id, target ?? g.me);
       rows.push({ key: String(id), text: `${name}, ${cost} gold`, blocked: why && reasonText(why) });
     }
-    const why = learnRefusal(sim, HUMAN);
+    const why = learnRefusal(sim, g.me);
     if (why === undefined) rows.push({ key: LEARN, text: 'Learn a new spell (30 s, free)' });
     if (research > 0) rows.push({ key: STOP, text: 'Cancel learning' });
   }
@@ -65,7 +65,7 @@ export function pressMagic(g: Game, key: string, target: number | undefined): { 
   if (key === LEARN) return { result: orderFor(g, { k: 'learn' }), done: 'Your magician looks for a new spell.' };
   if (key === STOP) return { result: orderFor(g, { k: 'stopLearning' }), done: 'Learning cancelled.' };
   const spell = spellInfo(Number(key));
-  return { result: orderFor(g, { k: 'cast', spell: spell.id, target: target ?? HUMAN }), done: `${spell.name}: ${spell.cost} gold.` };
+  return { result: orderFor(g, { k: 'cast', spell: spell.id, target: target ?? g.me }), done: `${spell.name}: ${spell.cost} gold.` };
 }
 
 const SHIELDS = ['', 'against stones', 'against guns', 'against stones and guns'];

@@ -1,5 +1,6 @@
 // The keyboard and right mouse button of the match page (P8.5m, notes/P8.5m-original-keys.md). The page hands over what
 // its buttons do; a key works only when its button does.
+import type { Screen } from './battleHud.js';
 import type { Aim } from '../aim.js';
 import { PAD_TAX, actionOf, aimKey, cycleSlot, isAimKey, weaponNumber } from '../originalKeys.js';
 import { settings, type Action } from '../settings.js';
@@ -20,7 +21,7 @@ export interface KeyPage {
   stopPlacing(): void;
   turnPiece(): void;
   /** The battle screen, when it is shown. */
-  screen(): 'castle' | 'weapon' | 'buildings' | 'weapons' | undefined;
+  screen(): Screen | undefined;
   /** Presses a button of the battle screen's right panel; false when there is none or it is off. */
   panel(id: PanelId | 'log'): boolean;
   /** Closes what lies over the match or is chosen; false when there was nothing. */

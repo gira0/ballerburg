@@ -1,5 +1,6 @@
 // What a level record says about wind, spells and the first attack (P8.3pi, P8.3rh, P8.5fg). The vectors come from the
 // original code in an emulator (tools_src/level_gate_vectors.py); the castles and records here are made up.
+import { ownerOf } from '../src/cpuTargets.js';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -66,7 +67,8 @@ test('a weapon fires no earlier than in the original, and the first shot ends th
     }
     s.clock = clock;
     const w = s.castles[0]!.weapons[0]!;
-    Object.assign(w, { state: 0, countdown: 0, wantHeading: w.heading, wantElevation: w.elevation });
+    Object.assign(w, { state: 0, countdown: 0, wantHeading: w.heading, wantElevation: w.elevation, power: 100 }); // a computer's new weapon has no power yet
+    s.tally.castles[ownerOf(w.target)]!.samples.push({ strength: 1, buildings: 0, weapons: 0, research: 0, magic: 0 }); // else a computer does not shoot (0x424eed)
     s.castles[0]!.wealth.gold = 100_000;
     s.over = false;
     s.castles[0]!.lost = false;

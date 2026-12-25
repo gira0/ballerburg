@@ -34,8 +34,8 @@ export interface LayoutDoc {
 /** One castle of a match: where it stands and what is in it. */
 export interface CastlePlan {
   readonly start: CastleStart;
-  /** Buildings and weapons as [type, x, y] on the castle's grid. */
-  readonly pieces: readonly (readonly [number, number, number])[];
+  /** Buildings and weapons as [type, x, y, quarter turns] on the castle's grid. */
+  readonly pieces: readonly (readonly [type: number, x: number, y: number, turn?: number])[];
 }
 
 export interface MatchCastles {

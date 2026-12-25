@@ -4,7 +4,7 @@
 import { judgeAction } from '../campaign/freePlay.js';
 import { FREE_CHAPTER, TUTORIAL_CHAPTER, judge, type Verdict } from '../campaign/goals.js';
 import { FIRST_BUILDING, BUILDING_BITS } from '../campaign/levelRecord.js';
-import { TICK_SHIFT } from '../turns.js';
+import { TICK_SHIFT, TURN_CHAPTER } from '../turns.js';
 import { applyLevel, levelNow } from './economy.js';
 import { TYPE_PALACE, count, type Sim, type SimCastle } from './state.js';
 import { stampTime, stands } from './tally.js';
@@ -51,21 +51,36 @@ function humanLoses(sim: Sim): void {
 /** The finished Superwaffe wins the round for its builder's team (0x40883d, P5.8b). */
 export const superweaponFinished = (sim: Sim, owner: number): void => teamWins(sim, sim.castles[owner]!.team);
 
+/**
+ * A computer castle without its palace counts as a person's from now on (0x418752): it gives no more orders, and its
+ * Steinmetz repairs by himself. The gold he spares is in the byte where the planner kept its stage (0x237f441).
+ */
+function retire(castle: SimCastle): void {
+  castle.level = 0;
+  castle.wealth.usesPots = false;
+  castle.autoRepair = { ...castle.autoRepair, keep: (castle.cpu.economyStage << 24) >> 24 };
+}
+
 /** A palace fell to `sim.attacker` (0x4186af..0x4187bc). In Action that loses the match for the attacker. */
 export function palaceFell(sim: Sim, owner: number): void {
   const { action, goals } = sim.inputs.rules;
-  if (goals === undefined || sim.over) return;
-  if (!action) {
-    if (sim.castles[owner]!.level > 0) lose(sim, owner);
+  const castle = sim.castles[owner]!;
+  // At once only in Action of chapters 7 and 8 (0x41864d). Elsewhere, HotSeat too, only a computer is beaten here.
+  if (!action || goals?.chapter === TURN_CHAPTER) {
+    if (castle.level > 0) {
+      retire(castle);
+      if (!sim.over) lose(sim, owner);
+    }
     return;
   }
+  if (goals === undefined || sim.over) return;
   if (sim.attacker === owner) {
     // The game does not offer to tear down a palace; an order that does is a surrender here.
     lose(sim, owner);
     endRound(sim);
     return;
   }
-  teamWins(sim, sim.castles[owner]!.team);
+  teamWins(sim, castle.team);
 }
 
 /** Building types a castle has finished, among those a goal can name. */
@@ -80,7 +95,7 @@ function judgeLevel(sim: Sim): Verdict {
     for (const [i, c] of sim.castles.entries()) if (i !== human && c.liveWeapons === 0) lose(sim, i);
     return judgeAction(human, sim.castles.map((c) => ({ present: true, team: c.team, weapons: c.liveWeapons })));
   }
-  for (const [i, c] of sim.castles.entries()) if (c.level > 0 && count(c, TYPE_PALACE) === 0) lose(sim, i);
+  for (const [i, c] of sim.castles.entries()) if (c.firstLevel > 0 && count(c, TYPE_PALACE) === 0) lose(sim, i);
   const sides = [];
   for (const c of sim.castles) sides[c.side] = { palace: count(c, TYPE_PALACE) > 0, buildings: standing(c) };
   const own = sim.castles[human]!;
@@ -97,7 +112,7 @@ function judgeLevel(sim: Sim): Verdict {
 export function checkRound(sim: Sim, onTurn?: number): void {
   if (sim.over) return;
   for (const [i, castle] of sim.castles.entries()) if (stands(sim, castle)) stampTime(sim, i);
-  if (sim.inputs.rules.goals) {
+  if (sim.inputs.rules.goals && onTurn === undefined) {
     // Nobody wins or loses a tutorial: its steps lead to the end (0x415006 skips the check).
     if (sim.inputs.rules.goals.chapter === TUTORIAL_CHAPTER) return;
     const { outcome } = judgeLevel(sim);

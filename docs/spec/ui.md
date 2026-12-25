@@ -38,6 +38,7 @@ Evidence: [notes/P5.1-ui-layout.md](../../notes/P5.1-ui-layout.md). Numbers: `py
 - The intro plays on the menu page, a mission's weapon clip after Start, and the campaign film after winning mission 8,
   from the user's converted files; each can be skipped ([notes/P8.4g](../../notes/P8.4g-videos.md)). The event table is
   [notes/P5.8](../../notes/P5.8-event-video-map.md), from static reading.
+- HotSeat: two players from the list, a realm each, landscape and mode ([notes/P8.5h](../../notes/P8.5h-hotseat-page.md)).
 - The original starts an outside player (`binkplay`) without a volume argument, so its three volumes do not act on a
   film; the port plays films at full level ([notes/P8.5ib](../../notes/P8.5ib-film-volume.md)). Not heard in the
   running game.
@@ -51,7 +52,9 @@ Evidence: [notes/P5.1-ui-layout.md](../../notes/P5.1-ui-layout.md). Numbers: `py
   ([notes/P8.4fh](../../notes/P8.4fh-battle-screen.md)), with the game's fonts, frames, map and gauge colours, compass, countdown and
   message log ([notes/P8.4fi](../../notes/P8.4fi-battle-screen-look.md)). Buildings, weapons, magic and
   research open in the game's build window with turning model, price and description, with the original's rows and locks
-  ([notes/P8.4fq](../../notes/P8.4fq-build-window.md)). The plain panel stays for touch and small windows. Both have magic
+  ([notes/P8.4fq](../../notes/P8.4fq-build-window.md)). "Unterstützen" and "Optionen" are lists on the left edge too; the options lead to
+  the sound options, and each message has its sound ([notes/P8.4fp](../../notes/P8.4fp-support-options-pages.md)).
+  The plain panel stays for touch and small windows. Both have magic
   and research menus with the rows of the game's menus ([P8.3rd](../../notes/P8.3rd-magic-and-research-menus.md)).
 - While an advisor speaks, their film plays in the compass, on top of its markers and arrow, from the player's own `.sks` files
   ([notes/P8.4j](../../notes/P8.4j-talking-heads.md)). The plain panel has no compass and shows none.

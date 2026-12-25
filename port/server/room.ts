@@ -51,7 +51,7 @@ export interface RelayOptions {
 
 /** A running match, as a list of records: one 'room', then what happened to it. */
 export type RoomRecord =
-  | { k: 'room'; name: string; level?: string; data?: string; setup?: string; seed: number; tokens: string[] }
+  | { k: 'room'; name: string; level?: string; data?: string; setup?: string; seed: number; tokens: string[]; choices?: (string | null)[] }
   | { k: 'state'; n: number; hash: number; state: string }
   | { k: 'turn'; turn: TurnMsg }
   | { k: 'lost'; seat: number };
@@ -97,6 +97,10 @@ interface Session {
   chats: number[];
   /** Turn of the snapshot this player got. Its first acknowledgement shows whether the state is right. */
   restored: number;
+  /** What this player wants in the match, passed on to everybody. */
+  choice: string | undefined;
+  /** The match may start for this player. */
+  ready: boolean;
   /** This player's match is over. */
   finished: boolean;
   gone: boolean;
@@ -120,6 +124,8 @@ interface Room {
   seed: number;
   /** Per seat, the secret that takes it back. */
   tokens: string[];
+  /** Per seat, what the player chose in the lobby. */
+  choices: (string | null)[];
   /** Seats whose player may come back, with the time at which the seat is lost. */
   readonly away: Map<number, number>;
   /** The latest turn packets as sent; the last one is turn - 1. */
@@ -167,6 +173,8 @@ export class Relay {
       progressAt: now,
       chats: [],
       restored: -1,
+      choice: undefined,
+      ready: true,
       finished: false,
       gone: false,
     };
@@ -201,6 +209,7 @@ export class Relay {
     const m = parse(data, s.room?.donor === s ? MAX_SNAPSHOT_BYTES : MAX_CLIENT_BYTES);
     if (m === undefined) return this.drop(s, now);
     if (m.t === 'join') return this.join(s, m, now);
+    if (m.t === 'choose') return this.choose(s, m, now);
     if (m.t === 'rejoin') return this.rejoin(s, m, now);
     if (m.t === 'pong') return;
     if (m.t === 'leave') return this.drop(s, now, true);
@@ -292,6 +301,7 @@ export class Relay {
     const short = (v: unknown): boolean => v === undefined || (typeof v === 'string' && v.length <= MAX_NAME);
     if (!short(m.level) || !short(m.data)) return refuse('level');
     if (!short(m.setup)) return refuse('settings');
+    if (!short(m.choice)) return refuse('choice');
     let room = this.rooms.get(m.room);
     if (room === undefined) {
       if (!Number.isInteger(m.seats) || m.seats < MIN_SEATS || m.seats > MAX_SEATS) return refuse('seat count');
@@ -307,16 +317,32 @@ export class Relay {
     room.seats[seat] = s;
     s.room = room;
     s.seat = seat;
+    s.choice = m.choice;
+    s.ready = m.ready !== false;
     send(s, { t: 'joined', seat, seats: room.seats.length });
-    if (room.seats.includes(undefined)) return waiting(room);
+    this.startOrWait(room, now);
+  }
+
+  private choose(s: Session, m: Extract<ClientMsg, { t: 'choose' }>, now: number): void {
+    // One that crossed the start of the match on its way comes too late.
+    if (s.room === undefined || s.room.started) return;
+    s.choice = m.choice;
+    s.ready = m.ready;
+    this.startOrWait(s.room, now);
+  }
+
+  /** Starts the match once every seat is taken and everybody is ready. */
+  private startOrWait(room: Room, now: number): void {
+    if (room.seats.some((p) => !p?.ready)) return waiting(room);
     room.started = true;
     room.nextTurnAt = now + this.options.turnMs;
     room.seed = this.options.seed();
     room.tokens = room.seats.map(() => randomUUID());
+    room.choices = room.seats.map((p) => p!.choice ?? null);
     this.save(room);
     for (const p of live(room)) {
       p.progressAt = now;
-      send(p, { t: 'start', seat: p.seat, seats: room.seats.length, seed: room.seed, token: room.tokens[p.seat]! });
+      send(p, { t: 'start', seat: p.seat, seats: room.seats.length, seed: room.seed, token: room.tokens[p.seat]!, choices: room.choices });
     }
   }
 
@@ -349,7 +375,7 @@ export class Relay {
     s.room = room;
     s.seat = seat;
     s.progressAt = now;
-    const start = { t: 'resume', seat, seats: room.seats.length, seed: room.seed } as const;
+    const start = { t: 'resume', seat, seats: room.seats.length, seed: room.seed, choices: room.choices } as const;
     if (own) {
       s.acked = done;
       send(s, { ...start, n: done });
@@ -402,8 +428,8 @@ export class Relay {
   private save(room: Room): void {
     const { store } = this.options;
     if (!store) return;
-    const { name, level, data, setup, seed, tokens, snapshot, log } = room;
-    const records: RoomRecord[] = [{ k: 'room', name, level, data, setup, seed, tokens }];
+    const { name, level, data, setup, seed, tokens, choices, snapshot, log } = room;
+    const records: RoomRecord[] = [{ k: 'room', name, level, data, setup, seed, tokens, choices }];
     if (snapshot) {
       records.push({ k: 'state', ...snapshot });
       for (const t of log.slice(snapshot.n + 1 - (room.turn - log.length))) {
@@ -424,6 +450,7 @@ export class Relay {
       room.started = true;
       room.seed = head.seed;
       room.tokens = [...head.tokens];
+      room.choices = head.choices ?? head.tokens.map(() => null); // stored by an older relay
       for (const r of records) {
         if (r.k === 'state') {
           room.snapshot = { n: r.n, hash: r.hash, state: r.state };
@@ -525,6 +552,7 @@ function emptyRoom(
     hashes: new Map(),
     seed: 0,
     tokens: [],
+    choices: [],
     away: new Map(),
     log: [],
     logBytes: 0,
@@ -552,7 +580,10 @@ function trimLog(room: Room): boolean {
 }
 
 function waiting(room: Room): void {
-  broadcast(room, { t: 'lobby', taken: live(room).length, seats: room.seats.length });
+  broadcast(room, {
+    t: 'lobby', taken: live(room).length, seats: room.seats.length,
+    players: room.seats.map((s) => (s ? { choice: s.choice, ready: s.ready } : null)),
+  });
 }
 
 function tellAway(room: Room): void {
@@ -590,6 +621,8 @@ function parse(data: string, maxBytes: number): ClientMsg | undefined {
     case 'list':
     case 'leave':
       return msg;
+    case 'choose':
+      return typeof msg.choice === 'string' && msg.choice.length <= MAX_NAME && typeof msg.ready === 'boolean' ? msg : undefined;
     case 'chat':
       return typeof msg.text === 'string' ? msg : undefined;
     case 'rejoin':

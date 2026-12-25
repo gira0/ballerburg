@@ -275,13 +275,20 @@ test('Eishauch: after 0x50 ticks 12 impacts and half income until the end', () =
   assert.deepEqual([enemy.incomeRate, enemy.ice], [6, 0]);
 });
 
-test('Höllenquellen: nine craters for one enemy, gone without ruins at the end', () => {
+test('Höllenquellen: nine craters ordered for one enemy, gone without ruins at the end', () => {
   const w = setup(Queen.VOLCANO);
   const castle = w.world.castles[1]!;
   const craters = () => castle.cells.filter((c) => c?.type === 0x10).length;
   const r = roll();
   r.bytes = r.bytes.map((_, i) => (i % 2 === 0 ? 1 : 1 + (i >> 1)));
   const { events } = run(w, SPELL.HELL_SPRINGS, r, (t) => {
+    if (t === 0) {
+      assert.equal(castle.cellGrid.filter((i) => i === 0xfe).length, 9);
+      // The match builds them on the next tick; here they stand at once.
+      for (const [i, tile] of [...castle.cellGrid.entries()].filter(([, v]) => v === 0xfe).map(([k]) => k).entries()) {
+        addCell(castle, 1 + i, 0x10, Math.floor(tile / GRID_COLS), tile % GRID_COLS, 8);
+      }
+    }
     if (t < 1440) assert.equal(craters(), 9);
   });
   assert.equal(events.filter(([t, e]) => t === 0 && e.kind === 'crater').length, 9);

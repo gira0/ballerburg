@@ -50,6 +50,13 @@ export type OwnRules = Readonly<Record<Switch, boolean>> & Readonly<Record<Amoun
 };
 
 export const DEFAULT_PLAYERS: readonly OwnPlayer[] = [{ level: 0, team: 0, money: 2 }, { level: 5, team: 1, money: 2 }];
+/** Two people on one device (P8.5ha): both castles are persons, in different teams, with the same money. */
+export const HOTSEAT_PLAYERS: readonly OwnPlayer[] = [{ level: 0, team: 0, money: 2 }, { level: 0, team: 1, money: 2 }];
+
+/** The rules of a HotSeat match by own rules: the two people and their realms (undefined: random). */
+export const hotSeatRules = (r: OwnRules, queens: readonly [number | undefined, number | undefined]): OwnRules => ({
+  ...r, players: HOTSEAT_PLAYERS.map((p, i) => ({ ...p, ...(queens[i] !== undefined && { queen: queens[i] }) })),
+});
 
 /** What the tab shows after a choice of the preset. */
 export function presetRules(preset: 0 | 1, players: readonly OwnPlayer[] = DEFAULT_PLAYERS): OwnRules {
@@ -144,13 +151,15 @@ export function playersProblem(players: readonly OwnPlayer[]): string | undefine
   return new Set(players.map((p) => p.team)).size < 2 ? 'All castles are in one team. Put one in another team.' : undefined;
 }
 
-/** Whether the page could have made these rules. */
-function sound(r: OwnRules): boolean {
+/** Whether the page could have made these rules: a match of computer castles, or with `hotSeat` two persons (P8.5ha). */
+function sound(r: OwnRules, hotSeat: boolean): boolean {
   return r.catapults + r.cannons <= START_WEAPONS && (r.gold <= GOLD_WITHOUT_TREASURY || r.treasury)
     && (r.research || !(r.genius || r.zeppelin || r.queenWeapon || r.superweapon)) && (r.queenWeapon || !r.superweapon)
     && (r.magic || !r.tower) && (r.day || !(r.peaceAtNight || r.restAtNight)) && !(r.peaceAtNight && r.restAtNight)
     && (r.build || ((r.mason || !r.repair) && (r.tower || !r.magic) && (r.genius || !r.research)))
-    && r.players[0]?.level === 0 && r.players.slice(1).every((p) => p.level > 0) && playersProblem(r.players) === undefined;
+    && (hotSeat
+      ? r.players.length === 2 && r.players.every((p) => p.level === 0) && r.players[0]!.team !== r.players[1]!.team
+      : r.players[0]?.level === 0 && r.players.slice(1).every((p) => p.level > 0) && playersProblem(r.players) === undefined);
 }
 
 // ---- links and storage ----
@@ -166,8 +175,8 @@ export function ownQuery(r: OwnRules): { rules: string; players: string } {
 
 const numbers = (text: string): number[] => text.split('-').map((n) => (/^\d{1,5}$/.test(n) ? Number(n) : NaN));
 
-/** Reads the two texts back; undefined for anything the page could not have made. */
-export function parseOwn(rules: string, players: string): OwnRules | undefined {
+/** Reads the two texts back; undefined for anything the page could not have made. `hotSeat` reads the options of HotSeat. */
+export function parseOwn(rules: string, players: string, hotSeat = false): OwnRules | undefined {
   const [preset, bits, ...at] = numbers(rules);
   if ((preset !== 0 && preset !== 1) || !(bits! < 1 << SWITCHES.length) || at.length !== AMOUNTS.length) return undefined;
   const amounts = AMOUNTS.map((name, i) => VALUES[name][at[i]!]);
@@ -183,7 +192,7 @@ export function parseOwn(rules: string, players: string): OwnRules | undefined {
     ...Object.fromEntries(SWITCHES.map((name, i) => [name, ((bits! >> i) & 1) === 1])),
     ...Object.fromEntries(AMOUNTS.map((name, i) => [name, amounts[i]])),
   } as unknown as OwnRules;
-  return sound(r) ? r : undefined;
+  return sound(r, hotSeat) ? r : undefined;
 }
 
 // ---- the match ----
@@ -208,9 +217,9 @@ const DELAY_PER_MINUTE = 6;
 
 /**
  * The record of a match by own rules. `rec` is the record of the preset with map, sides, start castles and queens filled in.
- * `slots` are the sides of the players in their order, `farms` the Bauernhäuser of each side at the start.
+ * `slots` are the sides of the players in their order.
  */
-export function ownRecord(r: OwnRules, rec: LevelRecord, slots: readonly number[], farms: readonly number[]): LevelRecord {
+export function ownRecord(r: OwnRules, rec: LevelRecord, slots: readonly number[]): LevelRecord {
   const per = <T>(empty: T, f: (player: OwnPlayer, side: number) => T): T[] =>
     Array.from({ length: SIDES }, (_, side) => {
       const player = r.players[slots.indexOf(side)];
@@ -227,14 +236,12 @@ export function ownRecord(r: OwnRules, rec: LevelRecord, slots: readonly number[
     ...night,
     team: per(0, (p) => p.team),
     cpuLevel: per(0, (p) => p.level),
-    attack: foes,
-    enemies: foes,
+    attack: per(0, (_, side) => rec.attack[side]! | foes[side]!),
+    enemies: per(0, (_, side) => rec.enemies[side]! | foes[side]!),
     keep: per(0, () => PALACE_BIT),
     // 0x477f30 cuts to the whole number.
     startGold: per(0, (p) => (r.gold * p.money) >> 1),
     incomeFactor: per(0, (p, side) => (rec.incomeFactor[side]! * p.money) >> 1),
-    // The record's own start people do not count here (0x4a0708). Each Bauernhaus of the start castle brings its people (0x4087fa).
-    startPeople: per(0, (_, side) => farms[side]! * r.farmPeople),
     farmPeople: r.farmPeople,
     buildAllowed: per(0, () => buildings),
     weaponsAllowed: per(0, () => weapons),

@@ -19,11 +19,14 @@ export interface Message { readonly text: string; readonly tick: number }
 export class MessageLog {
   /** Oldest first. */
   readonly messages: Message[] = [];
+  /** Called with every new message but those before the first tick (0x483320). */
+  onMessage: (() => void) | undefined;
 
   add(text: string, tick: number): void {
     if (text === '' || text.length > MAX_LENGTH) return;
     this.messages.push({ text, tick });
     if (this.messages.length > LOG_LINES) this.messages.shift();
+    if (tick !== 0) this.onMessage?.();
   }
 
   get latest(): Message | undefined { return this.messages.at(-1); }

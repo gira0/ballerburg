@@ -1,6 +1,8 @@
 // Lockstep client (P8.6a; docs/spec/network.md). It owns no socket and no timer: feed it the frames from the
 // relay with receive(), and call step() once per game tick. Works in Node and in the browser.
-import { HASH_TICKS, NET_TURN_TICKS, PROTOCOL_VERSION, cleanChat, hashDue, type ClientMsg, type RoomInfo, type ServerMsg } from './protocol.js';
+import {
+  HASH_TICKS, NET_TURN_TICKS, PROTOCOL_VERSION, cleanChat, hashDue, type ClientMsg, type LobbyChoice, type RoomInfo, type ServerMsg,
+} from './protocol.js';
 
 /**
  * What the network layer needs from a match core. It must be deterministic: the same seed, seat count and
@@ -18,8 +20,12 @@ export interface LockstepSim {
   save(): string;
 }
 
-/** Makes a new match, or with `state` (from save()) one that goes on from there. It may throw for a bad `state`. */
-export type SimFactory<S extends LockstepSim> = (seed: number, seats: number, state?: string) => S;
+/**
+ * Makes a new match, or with `state` (from save()) one that goes on from there. It may throw for a bad `state`.
+ * `choices` is what each seat chose in the lobby.
+ */
+export type SimFactory<S extends LockstepSim> =
+  (seed: number, seats: number, state: string | undefined, choices: readonly (string | undefined)[]) => S;
 
 /** What a player needs to take their seat back, also after the page was reloaded. */
 export interface Ticket { readonly room: string; readonly token: string; readonly level?: string; readonly data?: string }
@@ -37,6 +43,8 @@ export class NetClient<S extends LockstepSim> {
   refused: string | undefined;
   /** Seats taken while the room waits for players. */
   taken = 0;
+  /** Who sits where while the room waits, and what they chose; null is a free seat. */
+  lobby: readonly (Partial<LobbyChoice> | null)[] = [];
   rooms: RoomInfo[] | undefined;
   desync: { tick: number; seats: number[]; hashes: number[] } | undefined;
   /** Seats that have left, with the tick at which the drop was applied. */
@@ -61,9 +69,15 @@ export class NetClient<S extends LockstepSim> {
     private readonly makeSim: SimFactory<S>,
   ) {}
 
-  join(room: string, seats: number, level?: string, data?: string, setup?: string): void {
+  /** Without `lobby` this player is ready at once, with the default choice. */
+  join(room: string, seats: number, level?: string, data?: string, setup?: string, lobby?: Partial<LobbyChoice>): void {
     this.asked = { room, level, data };
-    this.post({ t: 'join', v: PROTOCOL_VERSION, room, seats, level, data, setup });
+    this.post({ t: 'join', v: PROTOCOL_VERSION, room, seats, level, data, setup, ...lobby });
+  }
+
+  /** While the room waits: what this player wants, and whether the match may start. */
+  choose(choice: string, ready: boolean): void {
+    this.post({ t: 'choose', choice, ready });
   }
 
   /**
@@ -114,6 +128,7 @@ export class NetClient<S extends LockstepSim> {
         break;
       case 'lobby':
         this.taken = m.taken;
+        this.lobby = m.players;
         break;
       case 'rooms':
         this.rooms = m.rooms;
@@ -122,7 +137,7 @@ export class NetClient<S extends LockstepSim> {
         this.seat = m.seat;
         this.seats = m.seats;
         this.ticket = { ...this.asked, token: m.token };
-        this.sim = this.makeSim(m.seed, m.seats);
+        this.sim = this.makeSim(m.seed, m.seats, undefined, m.choices.map((c) => c ?? undefined));
         break;
       case 'resume':
         this.resume(m);
@@ -169,7 +184,7 @@ export class NetClient<S extends LockstepSim> {
     this.seat = m.seat;
     this.seats = m.seats;
     if (m.turns === undefined) return;
-    this.sim = this.makeSim(m.seed, m.seats, m.state);
+    this.sim = this.makeSim(m.seed, m.seats, m.state, m.choices.map((c) => c ?? undefined));
     this.turns.length = 0;
     this.nextTurn = m.n + 1;
     this.ticks = this.nextTurn * NET_TURN_TICKS;

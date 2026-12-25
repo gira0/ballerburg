@@ -3,13 +3,22 @@
 
 import { CAMPAIGNS } from '../campaign/missions.js';
 import {
-  DEFAULT_PLAYERS, MONEY, NEVER, TEAMS, VALUES, ownQuery, parseOwn, playersProblem, presetRules, stepped, toggled,
+  DEFAULT_PLAYERS, HOTSEAT_PLAYERS, MONEY, NEVER, TEAMS, VALUES, ownQuery, parseOwn, playersProblem, presetRules, stepped, toggled,
   type Amount, type OwnPlayer, type OwnRules, type Switch,
 } from '../campaign/ownRules.js';
 import { SIDES } from '../campaign/levelRecord.js';
 import { CPU_LEVELS, FREE_MAPS, choiceQuery, ownChoice } from '../campaign/setup.js';
 
 export const OWN_RULES_KEY = 'ballerburg.ownRules.v1';
+/** The options of HotSeat with own rules (P8.5ha), kept apart from the Frei tab's. */
+export const HOTSEAT_RULES_KEY = 'ballerburg.hotSeatRules.v1';
+
+/** The HotSeat variant: two persons, no castle rows, no landscape and no Start (the menu's HotSeat part starts). */
+export interface HotSeatOptions {
+  readonly store: string;
+  /** Called with the rules at once and after each change. */
+  readonly changed: (rules: OwnRules) => void;
+}
 
 const PRESETS = ['Taktik', 'Strategie'] as const;
 
@@ -66,20 +75,21 @@ const playerHtml = (i: number): string => `<div class="player" data-player="${i}
   <label>Money <select data-field="money">${options(MONEY.map((m) => [m, `× ${m / 2}`] as const))}</select></label></div>`;
 
 /** What was set last time, or the game's own start values. */
-function load(): { rules: OwnRules; map: string } {
-  const q = new URLSearchParams(localStorage.getItem(OWN_RULES_KEY) ?? '');
+function load(key: string, players: readonly OwnPlayer[], seat: boolean): { rules: OwnRules; map: string } {
+  const q = new URLSearchParams(localStorage.getItem(key) ?? '');
   const map = q.get('map') ?? '';
   return {
-    rules: parseOwn(q.get('rules') ?? '', q.get('players') ?? '') ?? presetRules(0),
+    rules: parseOwn(q.get('rules') ?? '', q.get('players') ?? '', seat) ?? presetRules(0, players),
     map: FREE_MAPS.some((n) => String(n) === map) ? map : '',
   };
 }
 
-/** Fills `root` with the form. */
-export function mountOwnRules(root: HTMLElement): void {
-  let { rules, map } = load();
+/** Fills `root` with the form; with `seat`, the options of HotSeat (P8.5ha). */
+export function mountOwnRules(root: HTMLElement, seat?: HotSeatOptions): void {
+  const seated = HOTSEAT_PLAYERS;
+  let { rules, map } = load(seat?.store ?? OWN_RULES_KEY, seat ? seated : DEFAULT_PLAYERS, seat !== undefined);
   // The rows keep what was set in them, also while an opponent is switched off.
-  const rows: OwnPlayer[] = Array.from({ length: SIDES }, (_, i) => rules.players[i] ?? { ...DEFAULT_PLAYERS[1]!, level: 0 });
+  const rows: OwnPlayer[] = seat ? [...seated] : Array.from({ length: SIDES }, (_, i) => rules.players[i] ?? { ...DEFAULT_PLAYERS[1]!, level: 0 });
 
   const style = document.createElement('style');
   style.textContent = STYLE;
@@ -87,10 +97,10 @@ export function mountOwnRules(root: HTMLElement): void {
   form.innerHTML = `
     <fieldset><legend>Match</legend>
       <label class="row">Start from the rules of <select data-preset>${options(PRESETS.map((name, i) => [i, name] as const))}</select></label>
-      <p>Another choice here sets all rules below back.</p>
-      <label class="row">Landscape <select data-map>${options([['', 'Random'], ...FREE_MAPS.map((n) => [n, `Level ${n}`] as const)])}</select></label>
+      <p data-note>Another choice here sets all rules below back.</p>
+      <label class="row" data-landscape>Landscape <select data-map>${options([['', 'Random'], ...FREE_MAPS.map((n) => [n, `Level ${n}`] as const)])}</select></label>
     </fieldset>
-    <fieldset><legend>Castles</legend>${rows.map((_, i) => playerHtml(i)).join('')}
+    <fieldset data-castles><legend>Castles</legend>${rows.map((_, i) => playerHtml(i)).join('')}
       <p>Castles of the same team are allies.</p></fieldset>
     <div class="groups">${GROUPS.map(([title, list]) => `<fieldset><legend>${title}</legend>${list.map(rowHtml).join('')}</fieldset>`).join('')}</div>
     <p role="alert" data-problem></p>
@@ -99,6 +109,13 @@ export function mountOwnRules(root: HTMLElement): void {
     <p>Some rules need others, so a switch can turn others with it. Your choice is kept in this browser.</p>`;
   root.classList.add('own-rules');
   root.append(style, form);
+  if (seat) {
+    // Two persons: their rows are not castle rows, and the menu starts the match.
+    form.querySelector<HTMLElement>('[data-castles]')!.hidden = true;
+    form.querySelector<HTMLElement>('[data-landscape]')!.hidden = true;
+    form.querySelector<HTMLElement>('[data-start]')!.hidden = true;
+    form.querySelector<HTMLElement>('[data-note]')!.hidden = true;
+  }
 
   const all = <T extends HTMLElement>(selector: string): T[] => [...form.querySelectorAll<T>(selector)];
   const one = <T extends HTMLElement>(selector: string): T => form.querySelector<T>(selector)!;
@@ -106,13 +123,16 @@ export function mountOwnRules(root: HTMLElement): void {
   const mapChoice = one<HTMLSelectElement>('[data-map]');
   const start = one<HTMLButtonElement>('[data-start]');
 
+  const fresh = (preset: 0 | 1): OwnRules => presetRules(preset, seat ? seated : DEFAULT_PLAYERS);
+
   function set(next: OwnRules): void {
-    rules = { ...next, players: rows.filter((p, i) => i === 0 || p.level > 0) };
+    rules = seat ? { ...next, players: seated } : { ...next, players: rows.filter((p, i) => i === 0 || p.level > 0) };
     show();
-    const problem = playersProblem(rules.players);
+    const problem = seat ? undefined : playersProblem(rules.players);
     one('[data-problem]').textContent = problem ?? '';
     start.disabled = problem !== undefined;
-    if (problem === undefined) localStorage.setItem(OWN_RULES_KEY, new URLSearchParams({ ...ownQuery(rules), map }).toString());
+    if (problem === undefined) localStorage.setItem(seat?.store ?? OWN_RULES_KEY, new URLSearchParams({ ...ownQuery(rules), map }).toString());
+    seat?.changed(rules);
   }
 
   function show(): void {
@@ -130,8 +150,8 @@ export function mountOwnRules(root: HTMLElement): void {
     }
   }
 
-  preset.addEventListener('change', () => set(presetRules(preset.value === '1' ? 1 : 0)));
-  one('[data-reset]').addEventListener('click', () => set(presetRules(rules.preset)));
+  preset.addEventListener('change', () => set(fresh(preset.value === '1' ? 1 : 0)));
+  one('[data-reset]').addEventListener('click', () => set(fresh(rules.preset)));
   mapChoice.addEventListener('change', () => {
     map = mapChoice.value;
     set(rules);
@@ -147,6 +167,7 @@ export function mountOwnRules(root: HTMLElement): void {
     });
   }
   start.addEventListener('click', () => {
+    if (seat) return;
     location.href = `index.html?${choiceQuery(ownChoice(rules, map === '' ? undefined : Number(map)))}`;
   });
   set(rules);
