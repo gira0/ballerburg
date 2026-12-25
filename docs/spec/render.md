@@ -3,8 +3,9 @@
 What the game draws in a battle, and how the port draws it (`port/src/render/`, page `port/web/view3d.html`).
 Evidence, addresses and commands: [P8.4f](../../notes/P8.4f-battle-view-3d.md) (terrain, sky, models) and
 [P8.4fb](../../notes/P8.4fb-scenery-shadows-damage-motion.md) (trees, shadows, windows, damage, motion),
-[P8.4fg](../../notes/P8.4fg-shots-impacts-particles.md) (shots, impacts, smoke, craters, stars) and
-[P8.4fm](../../notes/P8.4fm-night-flags-shake.md) (the hour, wind and burnt trees of a match).
+[P8.4fg](../../notes/P8.4fg-shots-impacts-particles.md) (shots, impacts, smoke, craters, stars),
+[P8.4fm](../../notes/P8.4fm-night-flags-shake.md) (the hour, wind and burnt trees of a match) and
+[P8.4n](../../notes/P8.4n-castle-models.md) (castle models against the emulated original).
 
 ## Verified
 - Units: 20 per terrain cell (world units / 51.2), x right, y **down**, z forward. Clockwise triangles are visible.
@@ -33,7 +34,11 @@ Evidence, addresses and commands: [P8.4f](../../notes/P8.4f-battle-view-3d.md) (
 - Lit windows: `Objects\LightObjects` (alien levels: `LightObjectsAlien`) with `Images\Special\Beleuchtung.bmp`, from
   clock 0x12c0 to 0x1d40, on undamaged buildings only.
 - Damage: a building has three damaged models (the palace four), in equal steps of the durability; then a ruin with a
-  ground picture of its own. While it is built it rises out of the ground, without a shadow.
+  ground picture of its own. While it is built it rises out of the ground in 256 steps, without shadow, lit windows and
+  ground picture; flag, mill head and sails are there but stand still, only the gem turns. An unfinished weapon has no
+  ground picture and only its body casts a shadow.
+- Castle models: for every building and weapon type the port places the same files at the same place and turn as the
+  emulated original (`port/test/castleModels.test.ts`; within 0.001 units and 0.0002 per matrix entry).
 - Motion: flags and windmill turn with the wind, sails at 0.5 + 0.8 x strength radians per second, the clouds at 0.006,
   0.004 and 0.002. Weapons turn with the aim. Throwing arms swing in 3 ticks, wait, and are wound back in the last 49 of
   the reload; guns flash for 3 ticks. Only ballistas show the elevation.
@@ -70,6 +75,9 @@ Evidence, addresses and commands: [P8.4f](../../notes/P8.4f-battle-view-3d.md) (
   `port/scripts/match-day-check.cjs` (a day and a night mission in the match).
 
 ## Open
+- Not drawn: the lightning bolt of Blitz, Gewitter and a falling statue (0x4496a0, P8.4na).
+- Known differences: rubble takes its quarter turn from the cell (random in the original), and the shadow of a badly
+  damaged windmill does not keep the last wind direction.
 - The camera views were not compared with the running game (P8.4ia).
 - Only exception of the texture check: id 0 on some faces of the zeppelin's gondola. It is drawn untextured.
 - Unverified against the running game (P8.4ff): the mirror direction of shiny parts, the drawing order of clouds and
