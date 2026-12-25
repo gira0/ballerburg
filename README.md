@@ -5,16 +5,16 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**Decompilation (P0 to P7): 373 / 388 tasks done (96%)** `█████████████████████████████░`
+**Decompilation (P0 to P7): 374 / 390 tasks done (95%)** `█████████████████████████████░`
 
-**Game functions properly explained: 362 of 1034 (35.0%), 4 of them checked by running them** `███████████░░░░░░░░░░░░░░░░░░░`
+**Game functions properly explained: 498 of 1034 (48.2%), 4 of them checked by running them** `██████████████░░░░░░░░░░░░░░░░`
 
 Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 2026-12-24 at a1662dad.
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
-| P1 Static inventory | `███████████████████░` | 84/89 |
+| P1 Static inventory | `███████████████████░` | 85/91 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `███████████████████░` | 64/66 |
 | P3 Program structure | `███████████████████░` | 28/29 |
 | P4 Game logic | `████████████████████` | 133/136 |
@@ -22,7 +22,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 | P6 Networking & side programs | `█████████████████░░░` | 19/22 |
 | P7 Dynamic verification | `███████████████████░` | 13/14 |
 
-**Port (P8): 188 / 214 tasks done (87%)** `██████████████████████████░░░░`
+**Port (P8): 190 / 215 tasks done (88%)** `███████████████████████████░░░`
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -123,8 +123,10 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 - ✅ `P1.18b` Explain the game functions 0x400000-0x41ffff properly (skill explain-game-code)
 - ✅ `P1.18c` Explain the game functions 0x420000-0x43ffff properly (skill explain-game-code)
 - ✅ `P1.18e` Explain the game functions 0x470000-0x47ffff (77 functions, rules in the explain-game-code skill)
+- ✅ `P1.18f` Explain the game functions 0x480000-0x48ffff properly (skill explain-game-code)
 - ⬜ `P1.18j` Finish the two L1 explanations of P1.18c: battle frame 0x439a70 and impact effects 0x43f790
 - ⬜ `P1.18l` Explain the two setup screen builders 0x474560 and 0x4782e0 to L2 (read the disassembly)
+- ⬜ `P1.18m` Explain 0x480e50, 0x482760, 0x483460, 0x4889e0 and 0x48ec70 to L2 (read the disassembly)
 
 </details>
 
@@ -570,7 +572,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 - ✅ `P8.4d` Port: once-a-second speech lines in the browser match (comparisons C1xx, chatter C203 and F2xx, hints H2xx; P5.6d section 1)
 - ✅ `P8.4da` Port: campaign hints K*, Genie U101, Magier M101/M107 and the campaign lines of the damage function in the browser match
 - ✅ `P8.4db` Port: D501/B101 weapon-counter lines and C103/C107 research-spending comparisons in the browser match
-- ⬜ `P8.4dc` Port: the remaining 87 speech lines (mission starts, buttons and refusals, finished buildings and research, shields, U102-U104, M102-M106)
+- ✅ `P8.4dc` Port: the remaining 87 speech lines (mission starts, buttons and refusals, finished buildings and research, shields, U102-U104, M102-M106)
 - ✅ `P8.4e` Port the camera shake: 64 x 64 shake map with its wave step (0x439350, 0x439400, P1.10)
 - ✅ `P8.4ea` Connect the camera shake (port/src/cameraShake.ts) to the match and the 3D view
 - ✅ `P8.4f` 3D battle view in the port: terrain, sky, backdrop and castles in WebGL from the user's own files, with a camera, on all 28 levels
@@ -604,6 +606,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 - ✅ `P8.4n` Compare drawing of castle buildings, weapons, attached parts, ruins and building stages with the emulated original
 - ✅ `P8.4na` Draw the lightning bolt of Blitz, Gewitter and a falling statue (0x4496a0)
 - ⬜ `P8.4nb` Place the lightning bolts in the match: spell and statue events, drawn in the 3D view
+- ✅ `P8.4o` Terrain mesh, light and trees of the port against the original in the emulator
 - ⬜ `P8.5` Single-player playable end to end; accept only with golden vectors green plus a headless smoke test that plays a full match
 - ✅ `P8.5a` Port: draw one level in the browser from the user's own converted .hmm data
 - ✅ `P8.5b` Port page: mouse or key input on the drawn level, no game art (follow-up to P8.5a)
