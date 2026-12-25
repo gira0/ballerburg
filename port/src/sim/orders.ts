@@ -19,7 +19,7 @@ import { STATE } from './queue.js';
 import { KEY_RESEARCH, cancelResearch, researchRefusal, researchTicks } from './research.js';
 import { readyFor } from './researchMenu.js';
 import {
-  CELL_BUILDING, CELL_REPAIRING, LAST_BLOCK, TILE_RESERVED, TYPE_PALACE, TYPE_POWDER_MILL, TYPE_SUPERWEAPON,
+  CELL_BUILDING, CELL_REPAIRING, LAST_BLOCK, TILE_RESERVED, TYPE_FARM, TYPE_PALACE, TYPE_POWDER_MILL, TYPE_SUPERWEAPON,
   WEAPON_STATE, barrel, clearRuins, count, enqueue, isComputer, muzzle, platformFor,
   type LaunchRecord, type OrderRecord, type Sim, type SimCastle, type SimWeapon,
 } from './state.js';
@@ -153,6 +153,8 @@ function build(sim: Sim, owner: number, o: Extract<Order, { k: 'build' }>): Refu
     && castle.liveBuildings + pending(sim, owner, countsAsBuilding) >= sim.inputs.rules.buildingLimit - 2) {
     return 'limit';
   }
+  // The Bauernhaus limit of the level (+0xfb): the list locks it, and the original refuses the order too (0x485aa6, state 3).
+  if (type === TYPE_FARM && count(castle, TYPE_FARM, true) >= castle.rules.maxFarms) return 'limit';
   if (tooLateToBuild(sim, castle)) return 'too late';
   if (type !== TYPE_ZEPPELIN && !fits(castle, type, b, c)) return 'no place';
   if (spendable(castle) < cost) return 'gold';
