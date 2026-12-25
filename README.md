@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**540 / 585 tasks done (92%)** `████████████████████████████░░`
+**546 / 588 tasks done (92%)** `████████████████████████████░░`
 
 **Game functions with an explained role: 1034 of 1034 (100.0%)** `██████████████████████████████`
 
@@ -17,11 +17,11 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 | P1 Static inventory | `███████████████████░` | 81/84 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `███████████████████░` | 63/65 |
 | P3 Program structure | `███████████████████░` | 28/29 |
-| P4 Game logic | `███████████████████░` | 128/135 |
+| P4 Game logic | `███████████████████░` | 131/136 |
 | P5 UI & content | `████████████████████` | 27/27 |
 | P6 Networking & side programs | `████████████████░░░░` | 18/22 |
 | P7 Dynamic verification | `██████████████████░░` | 12/13 |
-| P8 Port | `█████████████████░░░` | 178/205 |
+| P8 Port | `█████████████████░░░` | 181/207 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -323,9 +323,10 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P4.13c` Freie Spiel: runtime check of 0xc4 winner side and the state-0x11 writer
 - ✅ `P4.14` Research effects: what each Universalgenie research (weapon, Mauerausbau, Zielgenauigkeit, Splitterschutz, Feuerschutz) changes
 - ✅ `P4.14a` Research follow-ups: Mauerausbau wall upgrade table, weapon-count counters, aim function name
-- ⬜ `P4.14b` Trace Mauerausbau existing-wall handling and WEAPON_REMOVED start value at runtime
+- ✅ `P4.14b` Trace Mauerausbau existing-wall handling and WEAPON_REMOVED start value at runtime
+- ⬜ `P4.14c` Runtime: WEAPON_REMOVED (0x237f495) after a placement and a removal in a real match
 - ✅ `P4.15` Weapon types 0x30 and 0x33 (outside the P7.2 model) and per-weapon special behaviour (split, anti-zeppelin Ballista, Superwaffe)
-- ⬜ `P4.15a` Runtime: impact effects, Zeppelin damage write, weapon ids 39-42/53 [local]
+- 🟥 `P4.15a` Runtime: impact effects, Zeppelin damage write, weapon ids 39-42/53 [local]
 - ✅ `P4.16` Units and workers: the top-bar 30 (30) counter and what it counts
 - ✅ `P4.16a` Top-bar population counter: name DAT_02378c8a weights and the 30 (30) row label
 - ✅ `P4.16b` Find the run-time fill of the population weight table DAT_02378c8a
@@ -339,7 +340,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P4.18` Unterstützen: find the action behind the label and what it does
 - ✅ `P4.18a` Unterstützen: menu entry, page state and list draw
 - ✅ `P4.18b` Unterstützen: gold transfer click handler and fields
-- ⬜ `P4.18c` Unterstützen: runtime check of gold transfer amount and credit side
+- ✅ `P4.18c` Unterstützen: runtime check of gold transfer amount and credit side
 - ✅ `P4.18d` Unterstützen: credit side of the 1000 gold transfer (record of op 0x35 at 0x406730)
 - ✅ `P4.18e` Unterstützen: find the recipient credit of the op 0x35 spawn entry (0x237ff00)
 - ✅ `P4.19` Götterstatue (cell type 0x1c): effect on its owner and on the round end
@@ -347,7 +348,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P4.19b` Götterstatue: find the round-end reader and the owner of DAT_02378c70
 - ✅ `P4.19c` Statue owner: callers of FUN_0040a450 and DAT_02378c70 at destruction
 - ✅ `P4.19d` Statue hit: which player DAT_02378c70 is at destruction (state-6 slot vs hit record 0x23c1ea8)
-- ⬜ `P4.19e` Statue owner check: is DAT_02378c70 the struck Statue's owner at destruction (runtime capture)
+- ✅ `P4.19e` Statue owner check: is DAT_02378c70 the struck Statue's owner at destruction (runtime capture)
 - ✅ `P4.20` Computer opponent decision logic beyond statistics: planner, target and weapon choice, purchases
 - ✅ `P4.20a` Decode AI build step FUN_0041c6a0 and the candidate order in FUN_0041aaa0
 - ✅ `P4.20b` Name the build-step window score and the AI counters 0x14..0x16 (FUN_0041c6a0, FUN_0041aaa0)
@@ -578,7 +579,8 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P8.4fo` One clock for the time of day: the 3D view reads the match's (after PR 570 and 571)
 - ✅ `P8.4fp` Battle screen rest: message sound, turn clock badge, original contents of the support and options windows, zeppelin target on the second map
 - ✅ `P8.4fq` Build window: buildings, weapons, magic and research with turning 3D model, texts and hover texts
-- ⬜ `P8.4fr` Battle screen: connect the turn clock (HotSeat) and Aufgeben (network page)
+- ✅ `P8.4fr` Battle screen: connect the turn clock (HotSeat) and Aufgeben (network page)
+- ⬜ `P8.4fs` Battle screen: headless check of the HotSeat turn clock and network Aufgeben (needs game media)
 - ✅ `P8.4g` Play the intro, campaign and weapon videos in the port
 - ✅ `P8.4ga` Movie list of the Extras menu in the port (clips already converted by P8.4g)
 - ✅ `P8.4h` Show the port's menus in the original look: main menu, campaign, free play and profiles
@@ -593,7 +595,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P8.5a` Port: draw one level in the browser from the user's own converted .hmm data
 - ✅ `P8.5b` Port page: mouse or key input on the drawn level, no game art (follow-up to P8.5a)
 - ✅ `P8.5c` Port page: terrain hit test for the aim-and-fire shot (follow-up to P8.5b; needs terrain and 0x4019b0)
-- ⬜ `P8.5d` Check the browser shot's terrain hit against the original game at run time (local)
+- ✅ `P8.5d` Check the browser shot's terrain hit against the original game at run time (local)
 - ✅ `P8.5e` Browser match playable: turns, weapon fire, buy menu, round end and restart (placeholder art)
 - ✅ `P8.5ea` Place castles from the level's own layout (castle positions and cell origins from the EXE)
 - ✅ `P8.5ec` Decode the castle cell layout around each anchor, and the 10 castles not on flat ground
@@ -615,7 +617,8 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P8.5g` Port: tutorials 1 to 3 playable (step ladder, prompts and hint speech from the player's own files)
 - ✅ `P8.5ga` Port: tutorial 2 to its end card with the zeppelin on the page (after PR 540: run port/scripts/tutorial-check.cjs)
 - ✅ `P8.5h` Port: HotSeat, two people on one device (turn-change box, view, orders and speech of the side on turn)
-- ⬜ `P8.5ha` Port: the game's options page (own rules) for HotSeat, after P8.5fb
+- ✅ `P8.5ha` Port: the game's options page (own rules) for HotSeat, after P8.5fb
+- ⬜ `P8.5haa` Port: browser check of the HotSeat options box and its Own rules start (menu page)
 - ✅ `P8.5i` Port: options page (effects, music and speech volume in 8 steps, picture detail, key choice, kept in the browser)
 - ✅ `P8.5ia` Port: films follow the effect volume of the options page
 - ✅ `P8.5ib` Port: find which volume the original uses for films (effect, speech or music)
