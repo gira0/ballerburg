@@ -262,6 +262,7 @@ buttons to adjust, then tap Fire.</p>
   import { buyMenu } from '../src/ui/matchControls.js';
   import { mountMenus } from '../src/ui/matchMenus.js';
   import { mountTurnBox } from '../src/ui/turnBox.js';
+  import { turnClockOf } from '../src/ui/turnClock.js';
   import { mountGestures } from '../src/ui/viewGestures.js';
   import { BattleHud } from '../src/ui/battleHud.js';
   import { mountRepairForm } from '../src/ui/repairWindow.js';
@@ -615,6 +616,7 @@ buttons to adjust, then tap Fire.</p>
     person: (side) => (!game.names && side === HUMAN && playerName()) || sideName(game, side),
     restart: () => startMatch(),
     leave: () => location.assign('menu.html'),
+    turnClock: () => (game ? turnClockOf(game.match) : undefined),
     beep: () => sounds.clock(),
     head: (compass, disc) => heads.attach(compass, disc),
     usePanel() {
