@@ -50,12 +50,14 @@ function play(plan, stage, watch) {
   const speech = new MatchSpeech(HUMAN, () => random() % 100);
   const gate = new SpeechGate(tables, random);
   const asked = new Set(), heard = new Set();
+  const say = (line) => {
+    asked.add(line.name);
+    if (gate.request(line, sim.clock, 5) !== null) heard.add(line.name);
+  };
+  speech.start(sim).forEach(say);
   g.onEvent = (e) => speech.event(e, sim);
   g.onTick = () => {
-    for (const line of speech.tick(sim)) {
-      asked.add(line.name);
-      if (gate.request(line, sim.clock, 5) !== null) heard.add(line.name);
-    }
+    speech.tick(sim).forEach(say);
   };
   const aims = new Map();
   while (!isOver(g) && sim.clock < minutes * 60 * 16) {
@@ -91,6 +93,8 @@ for (const mission of MISSIONS.filter((_, i) => i % parts === part)) {
     const foreign = /^K/.test(n) && !n.startsWith(`K${mission.chapter}0${mission.level}`) && !(key === '1/8' && n === 'K1072');
     if (foreign) problems.push(`${key}: ${n} belongs to another mission`);
   }
+  const briefing = `K${mission.chapter}0${mission.level}0`;
+  if (!heard.has(briefing)) problems.push(`${key}: ${briefing}, the line of the mission's start, was not heard`);
   const timed = TIMED[key];
   if (timed && longest >= timed[1] && !heard.has(timed[0])) problems.push(`${key}: ${timed[0]} was not heard`);
   console.log(`${key} longest ${longest} s, asked ${special(asked).join(' ') || '-'} | heard ${special(heard).join(' ') || '-'}`);

@@ -80,7 +80,7 @@ test('chance rule: quiet time and counters', () => {
   assert.equal(speechChance(421, 9, 1), 100);
   assert.equal(speechChance(34, 0, 0), 100);
   assert.equal(speechChance(34, 1, 3), 0);
-  assert.throws(() => speechChance(13, 0, 3), RangeError);
+  assert.throws(() => speechChance(499, 0, 3), RangeError);
 });
 
 test('gate: silent for the first 160 ticks and for 160 ticks after a line', () => {

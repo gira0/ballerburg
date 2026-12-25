@@ -94,7 +94,7 @@ test('a hit burns the trees where it leaves a crater, and none under a shield or
   const effects = new MatchEffects(sim, { level: 0, recorded: [], damageStages: [], weaponModels: () => [], sinceShot: () => undefined,
     scorch: (...hit) => nature.scorch(...hit) });
   const land = (type: number, end: 'ground' | 'shield', flagged = false) =>
-    effects.event({ kind: 'landed', side: 0, type, shot: 1, trail: [], ticks: 1, end, flagged, at: [0, 0, 0], blast: [] });
+    effects.event({ kind: 'landed', side: 0, slot: 0, type, shot: 1, trail: [], ticks: 1, end, flagged, at: [0, 0, 0], blast: [] });
   const pictures = () => nature.trees.map((t) => t.picture);
   land(0x22, 'shield');
   land(0x22, 'ground', true);
@@ -126,8 +126,8 @@ test('shots in the air, launches, impacts and explosions shake the ground', () =
   const { sim } = g.match, shake = new MatchShake(sim, strengths);
   const slot = castleOf(g, HUMAN).weapons.findIndex((w) => w);
   shake.event({ kind: 'launch', side: HUMAN, type: 0x2f, slot, shot: 1 });
-  shake.event({ kind: 'landed', side: 0, type: 0x2f, shot: 1, trail: [], ticks: 1, end: 'ground', flagged: false, at: [20000, 0, 20000], blast: [] });
-  shake.event({ kind: 'landed', side: 0, type: 0x2f, shot: 1, trail: [], ticks: 1, end: 'left', flagged: false, at: [-20000, 0, 20000], blast: [] });
+  shake.event({ kind: 'landed', side: 0, slot: 0, type: 0x2f, shot: 1, trail: [], ticks: 1, end: 'ground', flagged: false, at: [20000, 0, 20000], blast: [] });
+  shake.event({ kind: 'landed', side: 0, slot: 0, type: 0x2f, shot: 1, trail: [], ticks: 1, end: 'left', flagged: false, at: [-20000, 0, 20000], blast: [] });
   shake.event({ kind: 'removal', by: 0, what: { kind: 'effect', owner: CPU, cell: 0, type: POWDER_MILL, b: 4, c: 4 } });
   shake.tick();
   assert.equal(shake.map.at(20000, 20000), 40, 'at full strength in its own tick');

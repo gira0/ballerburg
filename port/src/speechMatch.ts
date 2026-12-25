@@ -1,6 +1,8 @@
 // What the browser match asks the cannonball carriers to say (P8.4c, P8.4d, P8.4db): after hits and losses, from
 // the match's own events, and once a second the hints, comparisons and idle chatter of FUN_0042a6a0
-// (notes/P5.6d-speech-triggers-loops.md section 1). The lines of missions, Genie and Magier are in speechCampaign.ts. No DOM and no audio; the gate (speech.ts) decides what is heard.
+// (notes/P5.6d-speech-triggers-loops.md section 1). The lines of missions, Genie and Magier are in speechCampaign.ts,
+// those on what the player and the others order, finish, cast and shoot in speechOrders.ts. No DOM and no audio; the
+// gate (speech.ts) decides what is heard.
 
 import { fullDurability } from './damage.js';
 import { buildingCost } from './economy.js';
@@ -8,6 +10,10 @@ import { COUNTER_GROUP } from './removal.js';
 import { ResearchSpending } from './researchSpending.js';
 import { count, type LandedHit, type Sim, type SimCastle, type SimEvent } from './sim/state.js';
 import { CHATTER, COMPARISONS, HINTS, disarmedLine, hitSpeech, lossLine, type SpeechEvent } from './speech.js';
+import {
+  briefingLine, builtLines, landedLine, magicLines, magicianRested, nightShotLine, researchedLines, startedLine,
+  type WeaponSight,
+} from './speechOrders.js';
 import {
   adviserLines, campaignHints, campaignHit, hasUpgrade, researchOpen, weaponCount, type AdviserClock,
 } from './speechCampaign.js';
@@ -42,10 +48,26 @@ export class MatchSpeech {
   /** Gold value of the damage each side has done (0x23809f0). */
   private readonly damage: number[] = [];
   private lost: Loss[] = [];
+  /** Lines of the events, in the order of the events. */
   private hits: SpeechEvent[] = [];
+  private resting = false;
 
-  /** `me` is the side whose carriers talk. `roll` returns 0..99. */
-  constructor(private readonly me: number, private readonly roll: () => number) {}
+  /** `me` is the side whose carriers talk. `roll` returns 0..99. `sight` tells what the page looks at. */
+  constructor(
+    private readonly me: number, private readonly roll: () => number, private readonly sight: WeaponSight = () => true,
+  ) {}
+
+  /** The lines said as the match begins: those of the mission. */
+  start(sim: Sim): SpeechEvent[] {
+    const line = briefingLine(sim);
+    return line ? [line] : [];
+  }
+
+  /** The player pressed fire at night, where nobody can shoot. */
+  nightShot(sim: Sim): SpeechEvent[] {
+    const line = nightShotLine(sim);
+    return line ? [line] : [];
+  }
 
   /** Takes one event of the match. Call tick() after the events of each tick. */
   event(e: SimEvent, sim: Sim): void {
@@ -54,6 +76,8 @@ export class MatchSpeech {
     } else if (e.kind === 'landed') {
       if (e.hit) this.damaged(sim, e.side, e.hit, true);
       for (const hit of e.blast) this.damaged(sim, e.side, hit, false);
+      const line = e.side === this.me ? landedLine(sim, e, this.sight) : undefined;
+      if (line) this.hits.push(line);
     } else if (e.kind === 'explosion') {
       if (e.by !== undefined) for (const hit of e.blast) this.damaged(sim, e.by, hit, false);
     } else if (e.kind === 'removal' && (e.what.kind === 'cell' || e.what.kind === 'weapon')) {
@@ -62,14 +86,20 @@ export class MatchSpeech {
       // A weapon that goes with the damage of a fire counts as the player's work (0x405ac9, 0x405ba2).
       const by = what.kind === 'weapon' && e.fire ? this.me : e.by;
       this.lost.push({ owner, type, by, demolished, ...(what.kind === 'weapon' && { left: what.left }) });
+    } else if (e.kind === 'started') {
+      const line = startedLine(sim, this.me, e.side, e.type);
+      if (line) this.hits.push(line);
     } else if (e.kind === 'built') {
+      this.hits.push(...builtLines(sim, this.me, e.side, e.type));
       // Whoever built it (0x408818, 0x40882c).
       if (e.type === GENIE) this.adviser.genie = sim.clock;
       else if (e.type === MAGIC_TOWER) this.adviser.magic = sim.clock;
     } else if (e.kind === 'magic') {
+      this.hits.push(...magicLines(sim, this.me, e));
       if (e.what === 'start' && e.side === this.me) this.adviser.magic = sim.clock;
     } else if (e.kind === 'researched') {
       this.spending.finished(e.side, e.id);
+      this.hits.push(...researchedLines(sim, this.me, e.side, e.id));
     }
   }
 
@@ -90,6 +120,9 @@ export class MatchSpeech {
     if (researching !== this.researching && researching !== 0) this.adviser.genie = sim.clock; // 0x409ac2
     this.researching = researching;
     this.spending.tick(sim);
+    const rested = magicianRested(sim, this.me, this.resting);
+    this.resting = rested.resting;
+    if (rested.line) this.hits.push(rested.line);
     const lines = [...this.hits, ...this.losses(sim)];
     this.hits = [];
     this.lost = [];
