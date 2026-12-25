@@ -8,7 +8,7 @@
 // port/test/cpuTargets.test.ts replays decisions of the original functions (tools_src/cpu_target_vectors.py).
 import { FULL_DURABILITY } from './damage.js';
 import { direction } from './direction.js';
-import { FOOTPRINT, GRID_COLS, GRID_ROWS, type CastleCell } from './removal.js';
+import { FOOTPRINT, GRID_COLS, GRID_ROWS, cellAfter, cellRecord, nextUnused, type CastleCell } from './removal.js';
 import { T, countType, type CpuCastle, type CpuWorld } from './cpuPlannerState.js';
 import { ITEM_COST } from './cpuPlannerTables.js';
 import {
@@ -48,19 +48,26 @@ export interface AimingWeapon {
   /** Target now (+0x14) and at the last shot (+0x16). */
   target: TargetRef;
   lastTarget: TargetRef;
+  /** Where its target was when it got it (+0x18, +0x1a); undefined before the first. */
+  aimedAt?: readonly [number, number] | undefined;
   /** Only for a zeppelin: it flies to its goal, and takes no new one on its way home. */
   readonly flight?: { goal: readonly [number, number]; readonly returning: boolean };
 }
+
+/** What a removed weapon left in its record: its type and the slot after it in the list, or 0xff. */
+export interface OldWeapon { readonly type: number; readonly next: number }
 
 export interface TargetCastle extends CpuCastle {
   readonly targets: TargetMemory;
   readonly weapons: readonly (AimingWeapon | undefined)[];
   /** Slots in list order, newest first. */
   readonly weaponOrder: readonly number[];
+  /** By slot. */
+  readonly oldWeapons: readonly (OldWeapon | undefined)[];
 }
 export interface TargetWorld extends CpuWorld {
   readonly castles: readonly TargetCastle[];
-  /** Middle of a standing cell in world units, for the goal of a zeppelin. */
+  /** Middle of a cell, also of a removed one, in world units, for the goal of a zeppelin. */
   readonly centre?: (owner: number, cell: number) => readonly [number, number] | undefined;
 }
 
@@ -126,12 +133,15 @@ function enter(list: TargetEntry[], owner: number, cell: number, score: number):
   list.pop();
 }
 
-/** A cell was removed: no computer castle keeps it as a target (0x422560). */
-export function forgetTarget(memories: readonly (TargetMemory | undefined)[], owner: number, cell: number, firstLeft: number): void {
+/**
+ * A cell was removed: no computer castle keeps it as a target (0x422560). `head` is the first cell of the list just
+ * before the removal. When that is the cell itself, a cursor on it stays there.
+ */
+export function forgetTarget(memories: readonly (TargetMemory | undefined)[], owner: number, cell: number, head: number): void {
   for (const [p, memory] of memories.entries()) {
     if (memory === undefined || p === owner) continue;
     for (let i = 0; i < LIST_LENGTH; i++) if (memory.list[i]!.ref === cellRef(owner, cell)) drop(memory.list, i);
-    if (memory.cursor === cell) memory.cursor = firstLeft;
+    if (memory.cursor === cell) memory.cursor = head;
   }
 }
 
@@ -192,14 +202,22 @@ function surroundings(target: TargetCastle, cell: CastleCell, front: number, kin
 
 const percent = (cell: CastleCell): number => cdiv(cell.durability * 100, FULL_DURABILITY[cell.type]!);
 
-/** Price of all weapons of `target`. The game follows the attacker's list from the target's newest weapon on. */
-function weaponValue(target: TargetCastle, ownOrder: readonly number[]): number {
+const NO_SLOT = 0xff;
+
+/** The slot after this one in the list of a castle's weapons, or 0xff. */
+function slotAfter({ weaponOrder, oldWeapons }: TargetCastle, slot: number): number {
+  const at = weaponOrder.indexOf(slot);
+  return at < 0 ? oldWeapons[slot]?.next ?? nextUnused(slot) : weaponOrder[at + 1] ?? NO_SLOT;
+}
+
+/**
+ * Price of the weapons of `target`. The game starts at the target's newest weapon and then follows the attacker's list
+ * (0x421036), so it counts some twice or not at all, and removed ones as well.
+ */
+function weaponValue(target: TargetCastle, me: TargetCastle): number {
   let sum = 0;
-  for (let slot = target.weaponOrder[0]; slot !== undefined;) {
-    // An empty slot reads as type 0.
-    sum += ITEM_COST[target.castle.weapons[slot]?.type ?? 0]!;
-    const at = ownOrder.indexOf(slot);
-    slot = at < 0 ? undefined : ownOrder[at + 1];
+  for (let slot = target.weaponOrder[0] ?? NO_SLOT; slot !== NO_SLOT; slot = slotAfter(me, slot)) {
+    sum += ITEM_COST[target.castle.weapons[slot]?.type ?? target.oldWeapons[slot]?.type ?? 0]!;
   }
   return sum;
 }
@@ -234,7 +252,7 @@ function special(w: TargetWorld, target: TargetCastle, cell: CastleCell, score: 
 /** Scores cell `index` of castle `q` for castle `p` and enters it in the list (0x4204e0). */
 export function rateTarget(w: TargetWorld, p: number, q: number, index: number, rules: TargetRules): void {
   const me = w.castles[p]!, target = w.castles[q]!;
-  const cell = target.castle.cells[index]!;
+  const cell = cellRecord(target.castle, index);
   const { type } = cell;
   if (type > LAST_TARGET_TYPE) return;
   const kind = me.personality;
@@ -259,7 +277,7 @@ export function rateTarget(w: TargetWorld, p: number, q: number, index: number, 
     const palace = me.castle.cells[me.palaceCell];
     const palaceLoss = 100 - (palace === undefined ? 0 : percent(palace));
     score += TARGET_WEIGHT[weapon.type]![kind]! * cdiv(palaceLoss + 100, 100);
-    score += cdiv(weaponValue(target, me.weaponOrder), 10 * WEAPON_VALUE_DIVISOR[kind]!);
+    score += cdiv(weaponValue(target, me), 10 * WEAPON_VALUE_DIVISOR[kind]!);
   }
   enter(me.targets.list, q, index, Math.min(250, Math.max(0, score * sign)));
 }
@@ -270,16 +288,16 @@ const FIRST_TICK = 10;
 export function walkTargets(w: TargetWorld, p: number, rules: TargetRules): void {
   const { opponent, targets } = w.castles[p]!;
   if (w.tick < FIRST_TICK || opponent === p) return;
-  const { cellOrder } = w.castles[opponent]!.castle;
+  const { castle } = w.castles[opponent]!;
+  const { cellOrder } = castle;
   const rate = (cell: number): void => rateTarget(w, p, opponent, cell, rules);
   if (targets.cursor === 0xff) {
     for (const cell of [...cellOrder]) rate(cell);
     targets.cursor = cellOrder[0] ?? 0xff;
   } else {
-    // After a change of the opponent the cursor can name a cell that this castle does not have.
-    const at = cellOrder.indexOf(targets.cursor);
-    if (at >= 0) rate(targets.cursor);
-    targets.cursor = at < 0 ? 0xff : cellOrder[at + 1] ?? 0xff;
+    // The cursor can name a cell that is gone, or that this opponent never had. The game rates what its record says.
+    rate(targets.cursor);
+    targets.cursor = cellAfter(castle, targets.cursor);
   }
   if (ownerOf(targets.list[0]!.ref) !== opponent) drop(targets.list, 0);
   if (!cellOrder.includes(indexOf(targets.list[0]!.ref))) drop(targets.list, 0);
@@ -318,9 +336,10 @@ export function assignTargets(w: TargetWorld, p: number, rules: TargetRules): vo
   const take = (weapon: AimingWeapon, place: number): void => {
     list[place]!.count += 1;
     if (weapon.type !== ZEPPELIN) weapon.target = list[place]!.ref;
-    // The game looks the cell up in the present opponent's castle, whatever castle the list names.
-    const goal = weapon.flight && w.centre?.(opponent, indexOf(list[place]!.ref));
-    if (goal) weapon.flight!.goal = goal;
+    // The game looks the cell up in the present opponent's castle, whatever castle the list names (0x4202d0).
+    const at = w.centre?.(opponent, indexOf(list[place]!.ref));
+    if (weapon.flight === undefined) weapon.aimedAt = at;
+    else if (at !== undefined) weapon.flight.goal = at;
   };
   for (const type of ASSIGN_ORDER) {
     const mine = weaponOrder.map((slot) => weapons[slot]!).filter((weapon) => weapon.type === type && !weapon.flight?.returning);

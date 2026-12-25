@@ -51,22 +51,37 @@ function humanLoses(sim: Sim): void {
 /** The finished Superwaffe wins the round for its builder's team (0x40883d, P5.8b). */
 export const superweaponFinished = (sim: Sim, owner: number): void => teamWins(sim, sim.castles[owner]!.team);
 
+/**
+ * A computer castle without its palace counts as a person's from now on (0x418752): it gives no more orders, and its
+ * Steinmetz repairs by himself. The gold he spares is in the byte where the planner kept its stage (0x237f441).
+ */
+function retire(castle: SimCastle): void {
+  castle.level = 0;
+  castle.wealth.usesPots = false;
+  castle.autoRepair = { ...castle.autoRepair, keep: (castle.cpu.economyStage << 24) >> 24 };
+}
+
 /** A palace fell to `sim.attacker` (0x4186af..0x4187bc). In Action that loses the match for the attacker. */
 export function palaceFell(sim: Sim, owner: number): void {
   const { action, goals } = sim.inputs.rules;
+  const castle = sim.castles[owner]!;
   // In HotSeat the round check alone decides: this rule asks for chapter 7 or 8 (0x41864d).
   if (goals === undefined || goals.chapter === TURN_CHAPTER || sim.over) return;
   if (!action) {
-    if (sim.castles[owner]!.level > 0) lose(sim, owner);
+    if (castle.level > 0) {
+      retire(castle);
+      lose(sim, owner);
+    }
     return;
   }
+  if (!action || goals === undefined || sim.over) return;
   if (sim.attacker === owner) {
     // The game does not offer to tear down a palace; an order that does is a surrender here.
     lose(sim, owner);
     endRound(sim);
     return;
   }
-  teamWins(sim, sim.castles[owner]!.team);
+  teamWins(sim, castle.team);
 }
 
 /** Building types a castle has finished, among those a goal can name. */
@@ -81,7 +96,7 @@ function judgeLevel(sim: Sim): Verdict {
     for (const [i, c] of sim.castles.entries()) if (i !== human && c.liveWeapons === 0) lose(sim, i);
     return judgeAction(human, sim.castles.map((c) => ({ present: true, team: c.team, weapons: c.liveWeapons })));
   }
-  for (const [i, c] of sim.castles.entries()) if (c.level > 0 && count(c, TYPE_PALACE) === 0) lose(sim, i);
+  for (const [i, c] of sim.castles.entries()) if (c.firstLevel > 0 && count(c, TYPE_PALACE) === 0) lose(sim, i);
   const sides = [];
   for (const c of sim.castles) sides[c.side] = { palace: count(c, TYPE_PALACE) > 0, buildings: standing(c) };
   const own = sim.castles[human]!;

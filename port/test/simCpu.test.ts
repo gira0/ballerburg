@@ -53,9 +53,11 @@ test('research costs gold, takes its time and improves what stands', () => {
   const shape = wall.type;
   assert.equal(giveOrder(sim, 0, { k: 'research', id: STONE_WALLS }), undefined);
   assert.equal(spendable(castle), 1500 - RESEARCH_COST[STONE_WALLS - FIRST_RESEARCH]!);
-  assert.equal(castle.researching, STONE_WALLS);
   assert.equal(giveOrder(sim, 0, { k: 'research', id: CANNON_RESEARCH }), 'busy');
-  const events = run(sim, researchTicks(STONE_WALLS) + 1);
+  assert.equal(castle.researching, 0, 'other castles see it from the start tick on (0x409b71)');
+  const events = run(sim, 2);
+  assert.equal(castle.researching, STONE_WALLS);
+  events.push(...run(sim, researchTicks(STONE_WALLS) - 1));
   assert.deepEqual(events.filter((e) => e.kind === 'researched'), []);
   assert.deepEqual(run(sim, 1).filter((e) => e.kind === 'researched'), [{ kind: 'researched', side: 0, id: STONE_WALLS }]);
   assert.equal(castle.researching, 0);

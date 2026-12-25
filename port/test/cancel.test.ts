@@ -69,6 +69,7 @@ test('a computer castle gets the refund as income that is not shared out yet', (
   castle.wealth.gold += 1000;
   castle.wealth.pots[2] += 1000;
   assert.equal(giveOrder(sim, 0, { k: 'research', id: WALLS }), undefined);
+  run(sim, 1); // it pays at the start
   const { gold, unassigned } = castle.wealth;
   assert.equal(giveOrder(sim, 0, { k: 'stopResearch' }), undefined);
   stopResearch(sim, sim.actions.find((a) => a.state === STATE.cancelResearch) as OrderRecord);
