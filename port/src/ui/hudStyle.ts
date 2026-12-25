@@ -8,15 +8,21 @@ const STYLE = `
 .gamehud .top { left: calc(50% - 512px); }
 .gamehud .bottom { left: calc(50% - 512px); top: calc(100% - 768px); }
 .gamehud .compass { left: calc(100% - 1024px); }
-.gamehud .right { left: calc(100% - 26px); width: 207px; transition: left 0.4s; pointer-events: auto; top: calc(100% - 768px); }
-.gamehud .right:hover, .gamehud .right:focus-within { left: calc(100% - 208px); }
+.gamehud .right { left: calc(100% - 26px); width: 207px; pointer-events: auto; top: calc(100% - 768px); }
+/* The entries slide one after the other, each along a quarter of a sine (0x45b450). */
+.gamehud .right > button, .gamehud .left > button { transition: transform 256ms cubic-bezier(0.39, 0.575, 0.565, 1) var(--wait); }
+.gamehud .right:hover > button, .gamehud .right:focus-within > button { transform: translateX(-182px); }
 .gamehud .right:not(:hover, :focus-within) canvas, .gamehud .right button:disabled canvas { visibility: hidden; }
-.gamehud .left { left: -182px; top: calc(100% - 768px); transition: left 0.4s; pointer-events: auto; }
-.gamehud .left:hover, .gamehud .left:focus-within, .gamehud .left.open { left: 0; }
+.gamehud .left { left: -182px; top: calc(100% - 768px); pointer-events: auto; }
+.gamehud .left:hover > button, .gamehud .left:focus-within > button, .gamehud .left.open > button { transform: translateX(182px); }
+/* Locked entries: their picture at half brightness, which the text must not take on. */
+.gamehud .left > button.locked { background-image: none; cursor: default; }
+.gamehud .left > button.locked::before { content: ''; position: absolute; inset: 0; z-index: -1; background-image: var(--sheet); background-position: inherit; filter: brightness(0.502); }
+@media (prefers-reduced-motion: reduce) { .gamehud .right > button, .gamehud .left > button { transition: none; } }
 .gamehud .stone { left: 0; top: calc(100% - 224px); width: 100%; height: 224px; background-position: center 0; pointer-events: auto; }
 .gamehud .bottom > div, .gamehud .bottom > div > div { pointer-events: none; }
 .gamehud .line { pointer-events: none; }
-.gamehud .line.over, .gamehud button:enabled:hover:not(:active, .chosen) .line { display: none; }
+.gamehud .line.over, .gamehud button:enabled:hover:not(:active, .chosen, .locked) .line { display: none; }
 .gamehud button:enabled:hover:not(:active, .chosen) .line.over { display: block; }
 .gamehud button { margin: 0; padding: 0; border: 0; background-color: transparent; background-repeat: no-repeat; pointer-events: auto; cursor: pointer; }
 .gamehud button:hover { filter: brightness(1.2); }

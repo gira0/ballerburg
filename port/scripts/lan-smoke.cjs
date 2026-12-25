@@ -109,7 +109,7 @@ async function giveOrders({ page, touch, seat }, other) {
       await plan(at.b, at.c, at.size);
       if (touch) await press('#confirmBtn'); // a finger only chooses, a mouse click builds
     });
-    await press('#cancelBtn');
+    if (touch) await press('#cancelBtn'); // with a mouse, placing ends with the click
     await seen(`type ${type} at ${at.b},${at.c}`, (c) => c.standing.some((k) => k.type === type && k.b === at.b && k.c === at.c));
   }
   done.placed = 3;
@@ -239,6 +239,12 @@ async function giveOrders({ page, touch, seat }, other) {
       await first.click('[data-hud="taxUp"]');
       await until(second, 0, 'the tax of the battle screen', (c) => c.tax === tax + 5);
       if (shot) await first.screenshot({ path: shot.replace('.png', '-screen.png') });
+      const edge = await first.locator('[data-hud="weaponView"]').boundingBox();
+      await first.mouse.move(edge.x + 5, edge.y + edge.height / 2); // the panel slides in
+      await first.waitForTimeout(600);
+      await first.click('[data-hud="weaponView"]');
+      await first.click('[data-hud="fire"]');
+      await second.waitForFunction(() => window.ballerburgLan.game().fired[0] > 0, null, { timeout: 40000 });
       screen = await first.locator('.gamehud button').count();
       await first.click('[data-hud="options"]').catch(() => undefined);
       await first.click('#hudBtn');

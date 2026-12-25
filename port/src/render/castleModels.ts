@@ -211,7 +211,7 @@ const WEAPONS: Readonly<Record<number, { readonly body: string; readonly rx?: nu
 };
 const ZEPPELIN = 0x34;
 
-function multiply(a: Placement, b: Placement): Placement {
+export function multiply(a: Placement, b: Placement): Placement {
   const out: number[] = [];
   for (let r = 0; r < 3; r++) {
     for (let c = 0; c < 4; c++) {
@@ -224,9 +224,9 @@ function multiply(a: Placement, b: Placement): Placement {
 }
 
 const cs = (a: number): [number, number] => [Math.cos(a), Math.sin(a)];
-function place(x: number, y: number, z: number): Placement { return [1, 0, 0, x, 0, 1, 0, y, 0, 0, 1, z]; }
-function turnX(a: number): Placement { const [c, s] = cs(a); return [1, 0, 0, 0, 0, c, -s, 0, 0, s, c, 0]; }
-function turnY(a: number): Placement { const [c, s] = cs(a); return [c, 0, s, 0, 0, 1, 0, 0, -s, 0, c, 0]; }
+export function place(x: number, y: number, z: number): Placement { return [1, 0, 0, x, 0, 1, 0, y, 0, 0, 1, z]; }
+export function turnX(a: number): Placement { const [c, s] = cs(a); return [1, 0, 0, 0, 0, c, -s, 0, 0, s, c, 0]; }
+export function turnY(a: number): Placement { const [c, s] = cs(a); return [c, 0, s, 0, 0, 1, 0, 0, -s, 0, c, 0]; }
 function turnZ(a: number): Placement { const [c, s] = cs(a); return [c, -s, 0, 0, s, c, 0, 0, 0, 0, 1, 0]; }
 
 function stretch(x: number, y: number, z: number): Placement { return [x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0]; }
