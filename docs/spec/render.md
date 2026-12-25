@@ -13,7 +13,9 @@ Evidence, addresses and commands: [P8.4f](../../notes/P8.4f-battle-view-3d.md) (
 - Textures are on the media: `Graphics\*.tex` of the installed game. Table B of the level grid holds the texture's
   place in `Graphics\LevelNN.tex` (id 1000 + n). All 28 levels use each texture of their file.
 - Terrain: 127 x 127 cells of two triangles, split from corner (0,0) to (1,1); texture corners by the cell's
-  orientation from the table at 0x52a9c0.
+  orientation from the table at 0x52a9c0, sampled from 1/128 to 127/128 of the tile. Corners, texture ids, texture
+  coordinates, ground and sky colours and trees of all 28 levels equal the original's code in the emulator
+  ([P8.4o](../../notes/P8.4o-terrain-light-trees.md)).
 - Ground light: `Level\LevelNN.jpg` holds 256 times of day, 16 x 16 tiles of 128 x 128 colours, one per grid corner.
   Tile 0 is at the bottom left. Colour = texture x light x 2. `LevelNN.alp` fades the map out at its rim.
 - Sky: nine rings, coloured by `LevelNN.him` (256 times x 8 colours, zenith first).
@@ -29,7 +31,8 @@ Evidence, addresses and commands: [P8.4f](../../notes/P8.4f-battle-view-3d.md) (
 - Castles: the same frame as in [levels.md](levels.md); ground height is that of the start cell; a weapon on a wall or
   tower stands at the height from the table at 0x534f18.
 - Trees: 666 of each of three kinds, set by the density table `LevelNN.tre`, as pictures that face the viewer
-  (`Images\Trees\LevelNN_<kind>_<state>.tga`). A hit burns those within the shot's radius (state 2 or 3).
+  (`Images\Trees\LevelNN_<kind>_<state>.tga`). A hit burns those within the shot's radius (state 2 or 3). The rare
+  tree left of the world takes height and light of one fixed grid corner (a bug of the original, kept).
 - Shadows: simple hulls (`Objects\Shadows`), flattened onto the castle ground along the sun's light, black, at most
   100/256 dark, each spot darkened once. They fade with the clock and are gone at night.
 - Lit windows: `Objects\LightObjects` (alien levels: `LightObjectsAlien`) with `Images\Special\Beleuchtung.bmp`, from
