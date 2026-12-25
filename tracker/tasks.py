@@ -143,9 +143,20 @@ def coverage_lines(c):
     """The function-coverage figure as two plain sentences, strict rule first."""
     n = c["game_functions"]
     one = lambda k: f"{c[k]} of {n} ({100 * c[k] / n if n else 0:.1f}%)"
-    return (f"Game functions with an explained role: {one('explained_strict')}",
+    return (f"Game functions with at least a role line: {one('explained_strict')}",
             f"Counting any cited line with 3 or more words: {one('explained')}. "
             f"Measured {c['date']} at {c['commit']}.")
+
+
+def explained_line(c, root=ROOT):
+    """The figure that counts: functions with a full explanation (L2 or L3, .claude/skills/explain-game-code),
+    as (number, sentence). Computed from the notes, so it needs no recorded file."""
+    sys.path.insert(0, str(ROOT / "tools_src"))
+    import explain_audit
+    k = explain_audit.counts(explain_audit.load(pathlib.Path(root) / "notes")[0])
+    n, done = c["game_functions"], k["L2"] + k["L3"]
+    return done, (f"Game functions properly explained: {done} of {n} ({100 * done / n if n else 0:.1f}%), "
+                  f"{k['L3']} of them checked by running them")
 
 
 def pick_next(tasks):

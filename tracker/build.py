@@ -42,7 +42,7 @@ def done_of(phases):
 areas = [(name, ps, *done_of(ps)) for name, ps in tracker_tasks.areas(data)]
 area_html = "".join(f"<p>{html.escape(name)}: {dn} of {n} tasks done ({pct(dn, n)}%)</p>" for name, _, dn, n in areas)
 cov = tracker_tasks.load_coverage()
-cov_html = "".join(f"<p>{html.escape(s)}</p>" for s in tracker_tasks.coverage_lines(cov)) if cov else ""
+cov_html = "".join(f"<p>{html.escape(s)}</p>" for s in (tracker_tasks.explained_line(cov)[1], *tracker_tasks.coverage_lines(cov))) if cov else ""
 legend = "".join(f'<span><span class="dot" style="background:{COL[k]}"></span>{k} {tot[k]}</span>' for k in COL)
 out = f"""<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>{html.escape(data["title"])}</title>
 <style>
@@ -70,8 +70,9 @@ md = ["## Progress\n"]
 for i, (name, ps, dn, n) in enumerate(areas):
     md.append(f"**{name}: {dn} / {n} tasks done ({pct(dn, n)}%)** `{bar(dn, n, 30)}`\n")
     if i == 0 and cov:  # the function figure is about the original game, so it belongs to the decompilation
-        first, second = tracker_tasks.coverage_lines(cov)
-        md.append(f"**{first}** `{bar(cov['explained_strict'], cov['game_functions'], 30)}`\n\n{second}\n")
+        explained, line = tracker_tasks.explained_line(cov)
+        md.append(f"**{line}** `{bar(explained, cov['game_functions'], 30)}`\n\n"
+                  f"{'. '.join(tracker_tasks.coverage_lines(cov))}\n")
     if len(ps) == 1:  # the headline already is the phase
         continue
     md += ["| Phase | Progress | Done |", "|---|---|---|"]
