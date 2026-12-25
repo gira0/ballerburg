@@ -470,7 +470,9 @@ def selfcheck(functions, tools, comparing, failed):
           % (len(tools), len(comparing), everything['run'], everything['functions'], everything['compared']))
 
 
-NOTHING_TO_RUN = {'archiver_table_writer', 'sgl_lock_decode'}  # they emulate Archiver.dll and d3d_Dll.dll only
+NOTHING_TO_RUN = {'archiver_table_writer', 'sgl_lock_decode',  # they emulate Archiver.dll and d3d_Dll.dll only
+                  'last_ids',  # it reads the EXE and Main.cpr; it imports removal_callees, which imports unicorn
+                  'renderer_exports'}  # it emulates the renderer DLL (d3d_Dll.dll) only
 
 
 def main(argv):
