@@ -11,7 +11,8 @@ import { GRID_COLS, GRID_ROWS, footprint } from '../removal.js';
 import { aimAtZeppelin } from '../flightControls.js';
 import { BALLISTAS } from '../cpuTargets.js';
 import type { Colour, Mark, PickedPlace } from '../render/matchScene.js';
-import { fits, price, repairOffer, spendable } from '../sim/orders.js';
+import { countsAsBuilding, countsAsWeapon, fits, pending, price, repairOffer, spendable } from '../sim/orders.js';
+import { TYPE_WINDMILL } from '../sim/economy.js';
 import { unlocked } from '../sim/researchMenu.js';
 import type { SimCastle, SimCell } from '../sim/state.js';
 
@@ -133,14 +134,29 @@ export class MatchControls {
 
   stopPlacing(): void { this.placing = undefined; }
 
-  /** Buys the piece on the chosen place. The same piece can be placed again until stopPlacing. */
-  confirm(): OrderResult {
+  /**
+   * Buys the piece on the chosen place. Placing ends with it, unless `keep` (Shift in the game, 0x45ebdd) and another
+   * piece of the type can still be ordered.
+   */
+  confirm(keep = false): OrderResult {
     const p = this.placing;
     if (!p) return { ok: false, reason: 'Nothing to place.' };
     if (!p.at) return { ok: false, reason: 'Choose a place in your castle first.' };
     const done = place(this.game, p.type, p.at[0], p.at[1], p.turn);
-    if (done.ok) p.at = undefined;
+    if (done.ok) {
+      p.at = undefined;
+      if (!keep || !this.roomForMore(p.type)) this.placing = undefined;
+    }
     return done;
+  }
+
+  /** The game leaves placing after a Windmühle and when the type's limit is reached (0x45eaf6..0x45ebd8). */
+  private roomForMore(type: number): boolean {
+    if (type === TYPE_WINDMILL) return false;
+    const { sim } = this.game.match, { castle, side } = this;
+    if (countsAsWeapon(type)) return castle.liveWeapons + pending(sim, side, countsAsWeapon) < castle.weaponCap;
+    if (!countsAsBuilding(type)) return true;
+    return castle.liveBuildings + pending(sim, side, countsAsBuilding) < sim.inputs.rules.buildingLimit - 2;
   }
 
   // ---- chosen building ----

@@ -79,6 +79,11 @@ export interface SimWeapon extends CastleWeapon {
   wantElevation: number;
   /** 0..255. */
   power: number;
+  /**
+   * Aim and power of the last ball this weapon sent off (0x237ff10, 0x237ff0d; 0x425543), for the aim-back key and
+   * button. A new weapon holds its first heading and power, with elevation 5, which is an empty field in the game.
+   */
+  lastShot: { heading: number; elevation: number; power: number };
   demolished: boolean;
   /** Memory of a computer castle's aim between shots. */
   track: AimTrack;
@@ -408,6 +413,9 @@ function firstElevation(type: number): number {
   return Math.min(high, Math.max(low, wanted));
 }
 
+/** The elevation that an empty field of the game's aim word stands for (the field holds elevation - 5). */
+export const NO_ELEVATION = 5;
+
 /** Power a new weapon starts with (0x4088c0): its range power, except for these. */
 const FIRST_POWER: Readonly<Record<number, number>> = { 0x22: 38, 0x23: 40, 0x2b: 127, 0x2c: 127, 0x2e: 48 };
 
@@ -416,7 +424,8 @@ export function addZeppelin(castle: SimCastle, terrain: CollisionTables): number
   const slot = newIndex(castle.weapons, castle.freedWeapons, MAX_WEAPONS);
   castle.weapons[slot] = {
     type: TYPE_ZEPPELIN, b: 0, c: 0, state: WEAPON_STATE.ready, countdown: 0, heading: 0, wantHeading: 0, elevation: 0,
-    wantElevation: 0, power: 0, demolished: false, track: newTrack(), target: NO_TARGET, lastTarget: NO_TARGET,
+    wantElevation: 0, power: 0, lastShot: { heading: 0, elevation: NO_ELEVATION, power: 0 },
+    demolished: false, track: newTrack(), target: NO_TARGET, lastTarget: NO_TARGET,
     flight: newFlight(castle, terrain),
   };
   castle.weaponOrder.unshift(slot);
@@ -430,9 +439,10 @@ export function addWeapon(castle: SimCastle, type: number, b: number, c: number,
   // It looks from its place at the middle of the map (0x409133..0x409181).
   const [x, z] = weaponCentre(castle, { type, b, c });
   const heading = cdiv(((castle.start.type + 1) * 1024 + direction(x, -z)) * 16, 91) % HEADING_STEPS;
+  const power = FIRST_POWER[type] ?? rangePower();
   castle.weapons[slot] = {
     type, b, c, state: WEAPON_STATE.ready, countdown: 0, heading, wantHeading: heading, elevation, wantElevation: elevation,
-    power: FIRST_POWER[type] ?? rangePower(), demolished: false, track: newTrack(),
+    power, lastShot: { heading, elevation: NO_ELEVATION, power }, demolished: false, track: newTrack(),
     target: NO_TARGET, lastTarget: NO_TARGET,
   };
   castle.weaponOrder.unshift(slot);
