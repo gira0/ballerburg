@@ -64,6 +64,9 @@ const WAYS = {
 };
 /** Missions that this player does not win, and why. */
 const OPEN = {
+  // Won before the start states were those of the original (P8.3x); no new plan found yet (P8.3xa).
+  '4_2': 'no plan found against the true start castles',
+  '4_7': 'no plan found against the true start castles',
   '4_8': 'not settled, see notes/P8.5jb-mission-4-8.md',
 };
 
