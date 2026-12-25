@@ -771,7 +771,13 @@ buttons to adjust, then tap Fire.</p>
     draw();
   }
 
-  const ready = () => tables !== null && terrain !== null;
+  // Not while a level is being read: it ends the running match, so one started now would be lost (P8.5n).
+  let loading = 0;
+  const ready = () => loading === 0 && tables !== null && terrain !== null;
+  const setLoading = (step) => {
+    loading += step;
+    updateMatch();
+  };
 
   function fire() {
     if (game !== null) {
@@ -1099,6 +1105,20 @@ buttons to adjust, then tap Fire.</p>
   folderInput.addEventListener('change', async () => {
     const picked = [...folderInput.files];
     if (picked.length === 0) return;
+    setLoading(1);
+    let shown, problem;
+    try {
+      const found = await readFolder(picked);
+      problem = found?.problem;
+      shown = found && loadLevel(levelSelect.value); // holds Start back itself from here on
+    } finally {
+      setLoading(-1);
+    }
+    await shown;
+    if (problem) status.textContent = `The chosen level cannot start: ${problem}`;
+  });
+
+  async function readFolder(picked) {
     await addGameFiles(picked);
     files = new Map(picked.map((f) => [relativeKey(f.webkitRelativePath), f]));
     const manifests = new Map();
@@ -1113,7 +1133,7 @@ buttons to adjust, then tap Fire.</p>
       levelSelect.disabled = true;
       levelSelect.innerHTML = '';
       status.textContent = 'No level in that folder. Choose extracted_out/port/cpr (the folder npm run assets writes).';
-      return;
+      return null;
     }
     folderBase = found.base;
     castleDoc = null;
@@ -1136,9 +1156,8 @@ buttons to adjust, then tap Fire.</p>
       await tutorial.load(files, folderBase);
     } catch (e) { problem = e.message; }
     levelSelect.value = [wanted, 'Level00'].find((id) => levels.some((l) => l.id === id)) ?? levels[0].id;
-    await loadLevel(levelSelect.value);
-    if (problem) status.textContent = `The chosen level cannot start: ${problem}`;
-  });
+    return { problem };
+  }
 
   levelSelect.addEventListener('change', () => loadLevel(levelSelect.value));
 
@@ -1220,6 +1239,12 @@ buttons to adjust, then tap Fire.</p>
     sounds.matchLeft();
     $('log').innerHTML = '';
     status.textContent = `loading ${id} ...`;
+    setLoading(1);
+    let held = true;
+    const release = () => {
+      if (held) setLoading(-1);
+      held = false;
+    };
     try {
       const [gridBytes, flagBytes] = await Promise.all([readEntry(pair.grid), readEntry(pair.flags)]);
       if (token !== loadToken) return;
@@ -1233,12 +1258,15 @@ buttons to adjust, then tap Fire.</p>
       const fills = grid.textureIds.reduce((n, t, i) => n + (t === 0xcd && grid.orientations[i] === 0xcd ? 1 : 0), 0);
       status.textContent = `${id}: ${VIEW_SIZE} x ${VIEW_SIZE} cells, ${fills} fill cells, terrain loaded. `
         + (tables ? 'Shot tables read from your file.' : 'Choose your Ballerburg.exe to fire.');
+      release();
       draw();
       await loadThree();
     } catch (err) {
       if (token !== loadToken) return;
       status.textContent = `No ${id} loaded (${err.message}).`;
       draw();
+    } finally {
+      release();
     }
   }
 
