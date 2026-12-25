@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**524 / 567 tasks done (92%)** `████████████████████████████░░`
+**528 / 569 tasks done (92%)** `████████████████████████████░░`
 
 **Game functions with an explained role: 1034 of 1034 (100.0%)** `██████████████████████████████`
 
@@ -17,10 +17,10 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 | P1 Static inventory | `███████████████████░` | 80/83 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `████████████████████` | 62/63 |
 | P3 Program structure | `███████████████████░` | 28/29 |
-| P4 Game logic | `███████████████████░` | 125/135 |
+| P4 Game logic | `███████████████████░` | 128/135 |
 | P5 UI & content | `████████████████████` | 27/27 |
 | P6 Networking & side programs | `████████████████░░░░` | 18/22 |
-| P7 Dynamic verification | `████████████████████` | 11/11 |
+| P7 Dynamic verification | `██████████████████░░` | 12/13 |
 | P8 Port | `██████████████████░░` | 168/192 |
 
 <details><summary><b>P0 Setup & triage</b></summary>
@@ -288,7 +288,7 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P4.6d` Trace build-menu callbacks to the constant ids passed to the build queue
 - ✅ `P4.6e` Verify object type to cost id link for build hotspots (placement code, +8 field)
 - ✅ `P4.6f` Name each object type from the loader and resolve Schatzkammer cost
-- 🟥 `P4.6g` Name object types 14 and 23 (cost 1200)
+- ✅ `P4.6g` Name object types 14 and 23 (cost 1200)
 - ✅ `P4.6h` Find the research purchase path that reads cost ids 14 and 23 (upgrade slots 0x221efc4)
 - ✅ `P4.6i` Find the consumer of the menu queue record (FUN_004071c0, rec +0x0f/+0x14) and check it reaches the placement id
 - ✅ `P4.6j` Find which menu entry places a building: buy handler 0x45ea6f, who sets DAT_0239bd72
@@ -358,8 +358,8 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P4.21f` Runtime check: delete list drawn on screen 9 and row 11 shows LOESCHEN
 - ✅ `P4.22` Manual rules still open: damage numbers, wind, object cap 149, gold cap 2000, tax 40 percent
 - ✅ `P4.22a` Map damage hit types, gold cap field and tax constant to manual rules
-- 🟥 `P4.22b` Name weapon ids 39-42, 53-57 and the field +0x174 behind the 2000 clamp
-- ⬜ `P4.22c` Buy-check weapon ids 39-42 and 53-57 at runtime (queue id)
+- ✅ `P4.22b` Name weapon ids 39-42, 53-57 and the field +0x174 behind the 2000 clamp
+- ✅ `P4.22c` Buy-check weapon ids 39-42 and 53-57 at runtime (queue id)
 
 </details>
 
@@ -435,6 +435,8 @@ Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 20
 - ✅ `P7.5` Golden vectors for damage: hit id, cell type and durability before and after at 0x403820 and 0x405670
 - ✅ `P7.6` Golden vectors for economy: gold, cost id and amounts for purchases and income over a timed match
 - ✅ `P7.7` Golden vectors for turn order and round end: player index writes at 0x41583a and the loser flags
+- ✅ `P7.8` Tool: which game code has run in the emulator, and which has been compared with the port
+- ⬜ `P7.8a` Follow-up of P7.8: give the unreached functions with a port counterpart emulator cases
 
 </details>
 
