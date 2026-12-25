@@ -5,7 +5,7 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**Decompilation (P0 to P7): 384 / 398 tasks done (96%)** `█████████████████████████████░`
+**Decompilation (P0 to P7): 385 / 398 tasks done (96%)** `█████████████████████████████░`
 
 **Game functions properly explained: 1008 of 1034 (97.5%), 4 of them checked by running them** `█████████████████████████████░`
 
@@ -15,7 +15,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
 | P1 Static inventory | `██████████████████░░` | 89/99 |
-| P2 Data formats (extracted/Data, Sound, Videos) | `████████████████████` | 65/66 |
+| P2 Data formats (extracted/Data, Sound, Videos) | `████████████████████` | 66/66 |
 | P3 Program structure | `████████████████████` | 29/29 |
 | P4 Game logic | `████████████████████` | 136/136 |
 | P5 UI & content | `████████████████████` | 27/27 |
@@ -205,7 +205,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 - ✅ `P2.12c` sgl texture lock layout and Vto decode target for .sks frames (SKDN_RenderVideoFrame)
 - ✅ `P2.13` Every byte of the level record: meaning, reader, port use
 - ✅ `P2.13a` Port: pass the record's shared-loss word +0xc4 into the match (Lv2_7_1), rain and fog start counters too
-- ⬜ `P2.13b` Match scene: Lv2_7_1 attacker loses people when a Bauernhaus of player 3 falls
+- ✅ `P2.13b` Match scene: Lv2_7_1 attacker loses people when a Bauernhaus of player 3 falls
 
 </details>
 
