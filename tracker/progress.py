@@ -80,35 +80,52 @@ hist[today] = (tot["done"], N)
 history = [{"date": k, "done": v[0], "total": v[1]} for k, v in sorted(hist.items())]
 
 # ---- progress.svg: overall + per-phase stacked bars ----
+def area_done(ps, source=None):
+    """(done, total) of the phases of one area, from the current counts or from a baseline's rows."""
+    if source is None:
+        source = {p["id"]: p for p in phases}
+    rows = [source[p["id"]] for p in ps if p["id"] in source]
+    return sum(r["done"] for r in rows), sum(r["total"] for r in rows)
+
 def svg_progress():
     W, lab, bw, rh = 1160, 250, 480, 30
     cov = tracker_tasks.load_coverage()
-    H = 90 + rh * (len(phases) + 1) + (2 * rh if cov else 0)
+    by_id = {p["id"]: p for p in phases}
+    groups = tracker_tasks.areas(data)
+    H = 90 + rh * (len(phases) + len(groups) - sum(len(ps) == 1 for _, ps in groups)) + 10 * len(groups) + (2 * rh if cov else 0)
     s = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="system-ui,sans-serif" font-size="14">',
          f'<rect width="{W}" height="{H}" fill="#fff"/>',
-         f'<text x="20" y="32" font-size="20" font-weight="600" fill="#1d2939">Ballerburg reverse engineering: {tot["done"]}/{N} tasks ({pct(tot["done"], N):.0f}%)</text>']
+         f'<text x="20" y="32" font-size="20" font-weight="600" fill="#1d2939">Ballerburg: {", ".join(f"{name.split(" (")[0].lower()} {int(pct(*area_done(ps)))}%" for name, ps in groups)} of tasks done</text>']
     if base_data:
         bt = {"done": base_tot["done"], "total": base_N}
         s.append(f'<text x="{W-20}" y="32" text-anchor="end" font-size="14" fill="#667085">vs {html.escape(base_ref)}: {delta_text(tot["done"], N, bt)}</text>')
-    rows = [("Overall", N, tot)] + [(f'{p["id"]} {p["name"].split(" (")[0]}', p["total"], p) for p in phases]
-    for i, (name, n, c) in enumerate(rows):
-        b = (None if not base_data else (dict(done=base_tot["done"], total=base_N) if i == 0 else base_rows.get(phases[i-1]["id"])))
-        y = 55 + i * rh + (10 if i else 0)
-        s.append(f'<text x="20" y="{y+14}" fill="#1d2939"{" font-weight=\"600\"" if i == 0 else ""}>{html.escape(name)}</text>')
+    rows = []  # (label, total, counts, baseline, is area heading)
+    for name, ps in groups:
+        ids = [p["id"] for p in ps]
+        c = {k: sum(by_id[i][k] for i in ids) for k in COL}
+        b = dict(zip(("done", "total"), area_done(ps, base_rows))) if base_data else None
+        rows.append((name, sum(c.values()), c, b, True))
+        if len(ids) > 1:  # a one-phase area is its own heading row
+            rows += [(f'{i} {by_id[i]["name"].split(" (")[0]}', by_id[i]["total"], by_id[i], base_rows.get(i) if base_data else None, False) for i in ids]
+    gap = 0
+    for i, (name, n, c, b, head) in enumerate(rows):
+        gap += 10 if head and i else 0
+        y = 55 + i * rh + gap
+        s.append(f'<text x="20" y="{y+14}" fill="#1d2939"{" font-weight=\"600\"" if head else ""}>{html.escape(name)}</text>')
         x = lab
         for k in ("done", "doing", "blocked", "todo"):
             w = bw * c[k] / n if n else 0
             if w: s.append(f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="18" fill="{COL[k]}"/>'); x += w
-        s.append(f'<text x="{lab+bw+12}" y="{y+14}" fill="#667085">{c["done"]}/{n} · {pct(c["done"], n):.0f}%</text>')
+        s.append(f'<text x="{lab+bw+12}" y="{y+14}" fill="#667085">{c["done"]}/{n} · {int(pct(c["done"], n))}%</text>')
         if b is not None:
             bx = lab + bw * b["done"] / b["total"] if b["total"] else lab
             s.append(f'<rect x="{bx-1:.1f}" y="{y-3}" width="2" height="24" fill="#1d2939"/>')
         if base_data:
             d = delta_text(c["done"], n, b); changed = not d.startswith("no change")
-            s.append(f'<text x="{lab+bw+95}" y="{y+14}" font-size="13" fill="{("#b42318" if c["done"] < b["done"] else "#067647") if changed and b else "#98a2b3"}"{" font-weight=\"600\"" if changed else ""}>{html.escape(d)}</text>')
+            s.append(f'<text x="{lab+bw+135}" y="{y+14}" font-size="13" fill="{("#b42318" if c["done"] < b["done"] else "#067647") if changed and b else "#98a2b3"}"{" font-weight=\"600\"" if changed else ""}>{html.escape(d)}</text>')
     if cov:
         first, second = tracker_tasks.coverage_lines(cov)
-        y = 55 + len(rows) * rh + 20
+        y = 55 + len(rows) * rh + gap + 10
         w = bw * cov["explained_strict"] / cov["game_functions"] if cov["game_functions"] else 0
         s.append(f'<text x="20" y="{y+14}" fill="#1d2939" font-weight="600">Functions explained</text>')
         s.append(f'<rect x="{lab}" y="{y}" width="{bw}" height="18" fill="{COL["todo"]}"/><rect x="{lab}" y="{y}" width="{w:.1f}" height="18" fill="{COL["done"]}"/>')
