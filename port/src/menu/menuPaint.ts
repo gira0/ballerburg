@@ -1,19 +1,21 @@
 // What the menus draw, in the game's order (P8.4h, notes/P8.4h-original-menus.md): the list page 0x4889e0, the free-play
-// page 0x490e00 with its drop-down lists 0x467760, and the new-player page 0x497cf0. The result is a list of calls like
+// page 0x490e00 with its drop-down lists 0x467760, the new-player page 0x497cf0, and of the Extras screens the medals
+// 0x48c1b0, the records 0x48cc30, the best times 0x48dfc0 and the credits 0x48b620 (P8.4ha). The result is a list of calls like
 // the ones the original gives its renderer, so tools_src/menu_paint.py can compare the two.
 
-import { medalOf } from '../campaign/records.js';
+import { medalOf, NO_TIME, type RecordEntry } from '../campaign/records.js';
+import { VOLUME_STEPS } from '../sounds.js';
 import { TEXT_SHADOW, wrapText, type Align, type FontName } from '../render/gameFont.js';
 import { fieldFrame, SMALL_FRAME, windowFrame, type Blit } from '../render/gameFrame.js';
 import { isWon, LEVELS } from '../campaign/missions.js';
 import {
-  controlsOf, emblemOf, hasBack, isShifted, LIST_TOP, LIST_VISIBLE, MAP_PICTURES, PAGE, rowPlace, rowsOf,
-  thumbTop, type Control, type MenuView, type Row,
+  controlsOf, emblemOf, hasBack, isShifted, LIST_TOP, LIST_VISIBLE, MAP_PICTURES, medalPlace, MEDAL_CELLS, PAGE,
+  panelSlots, panelValue, rowPlace, rowsOf, TABS, thumbTop, type Control, type MenuView, type Row,
 } from './menuPages.js';
 
 export type Call =
   /** A negative width mirrors the picture; x is then its right edge. */
-  | { readonly kind: 'picture'; readonly name: string; readonly from: Blit }
+  | { readonly kind: 'picture'; readonly name: string; readonly from: Blit; readonly alpha?: number }
   | { readonly kind: 'fill'; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly colour: string }
   | { readonly kind: 'text'; readonly font: FontName; readonly text: string; readonly x: number; readonly y: number; readonly align: Align; readonly colour: string };
 
@@ -31,16 +33,29 @@ const PHRASE = {
   back: 239, quit: 241, main: 635, mode: 388, own: 392, start: 437, random: 441, queen: 109, land: 352, rank: 457,
   enemies: 483, level: 484, typeName: 508, pickEmblem: 509, freeHelp: 570, options: 636, tutorial: 638, campaigns: 639,
   multiplayer: 640, extras: 641, movies: 642, free: 645, players: 646, remove: 647, section: 657, complete: 658,
-  ok: 382, cancel: 278,
+  ok: 382, cancel: 278, medals: 643, records: 644, singleTab: 480, campaignTab: 476, categories: 442, rankLabel: 465,
+  singleplayer: 682, multiplayerHead: 683, quitQuestion: 637, gold: 126, peasants: 100, points: 482,
+  resolutions: 487, details: 493, depths: 496, resolution: 498, detail: 499, depth: 500, sound: 502,
 } as const;
 
 const HEADINGS: Record<number, number> = {
   [PAGE.main]: PHRASE.main, [PAGE.start]: PHRASE.players, [PAGE.players]: PHRASE.players, [PAGE.remove]: PHRASE.remove,
   [PAGE.confirm]: PHRASE.remove, [PAGE.extras]: PHRASE.extras, [PAGE.options]: PHRASE.options, [PAGE.tutorials]: PHRASE.tutorial,
-  [PAGE.multiplayer]: PHRASE.multiplayer, [PAGE.movies]: PHRASE.movies,
+  [PAGE.multiplayer]: PHRASE.multiplayer, [PAGE.movies]: PHRASE.movies, [PAGE.quit]: PHRASE.quitQuestion,
 };
 
 const BLACK = '#000000', WHITE = '#ffffff', PALE = '#f5f5ff', LIT = '#ffeb9b', PICKED = '#ffff69', HELD = '#73b964', DIM = 'rgba(0,0,0,0.510)';
+const SHADE = 'rgba(0,0,0,0.502)', BAR = '#f0d469';
+/** Colour of a holder's name by the team (first colour of the records at 0x51a498). */
+const TEAM_COLOURS = ['#800000', '#1e5274', '#004000', '#e0e000'] as const;
+/** Words of the nine records (0x48cc30). */
+const RECORD_LABELS = [244, 245, 246, 247, 248, 251, 253, 255, 256] as const;
+/** Help line of each medal category, after the free-play ones. */
+const MEDAL_HELP = [47, 48, 49, 50, 51, 52, 53, 54, 57, 56, 55, 58, 56, 57, 58] as const;
+/** Cell of the thumbnail sheets for each mission (0x48dfc0). */
+const TIME_PICTURES = [
+  0, 2, 5, 1, 15, 19, 0, 12, 8, 12, 9, 14, 17, 18, 21, 26, 17, 3, 15, 16, 26, 25, 21, 24, 10, 4, 15, 23, 22, 21, 26, 24,
+];
 const VERSION = { text: '(c) 2001 Ascaron, Version 1.00', colour: 'rgba(245,245,255,0.502)' };
 
 const art = (name: string): string => `Images\\MenuItems\\32Bit\\${name}.tga`;
@@ -63,7 +78,7 @@ class Sheet {
   box(text: string, x: number, y: number, width: number, line: number): void {
     const font = { length: (word: string) => this.words.length('small', word) };
     for (const p of wrapText(font, text, { x, y, width, line, gap: 5, colour: WHITE })) {
-      this.text('small', p.text, p.x + TEXT_SHADOW.offset, p.y + TEXT_SHADOW.offset, 'left', TEXT_SHADOW.colour);
+      if (!p.ends) this.text('small', p.text, p.x + TEXT_SHADOW.offset, p.y + TEXT_SHADOW.offset, 'left', TEXT_SHADOW.colour);
       this.text('small', p.text, p.x, p.y, 'left', p.colour);
     }
   }
@@ -144,16 +159,19 @@ function listPage(sheet: Sheet, view: MenuView, words: Words): void {
     sheet.picture(coin, 0, 0, 92, 92, (plain ? 148 : 240) - left, 253, plain ? 92 : -92);
     if (!shifted) sheet.picture(coin, 0, 0, 92, 92, 560, 252);
   }
-  if (own && view.page !== PAGE.start) {
+  if (own && view.page !== PAGE.start && view.page !== PAGE.quit) {
     sheet.text('normal', own.name, 10, 10, 'left', WHITE);
     sheet.picture(`Images\\Wappen\\Wappen${String(emblemOf(own) + 1).padStart(2, '0')}.tga`, 0, 0, 64, 64, 2, 34);
   }
   if (shifted && row) helpWindow(sheet, view, row, words);
+  if (view.page === PAGE.options) optionValues(sheet, view, words);
 
   const controls = controlsOf(view);
   for (const c of [...controls].reverse()) {
     const state = stateOf(view, c);
-    if (c.key === 'back') sheet.picture(BUTTONS[1], 0, 49 * (state % 3), 204, 49, c.x, c.y);
+    if (c.key.startsWith('set')) sheet.picture(BUTTONS[2], c.key.endsWith('+') ? 100 : 74, 26 * state, 23, 26, c.x, c.y);
+    else if (c.key === 'back' && !hasBack(view.page)) continue;
+    else if (c.key === 'back') sheet.picture(BUTTONS[1], 0, 49 * (state % 3), 204, 49, c.x, c.y);
     else if (c.key === 'up') sheet.picture(BUTTONS[1], 0, 199 + 33 * state, 40, 33, c.x, c.y);
     else if (c.key === 'down') sheet.picture(BUTTONS[1], 40, 199 + 33 * state, 40, 33, c.x, c.y);
     else sheet.picture(BUTTONS[0], 0, 38 * state, c.w, c.h, c.x, c.y);
@@ -170,6 +188,162 @@ function listPage(sheet: Sheet, view: MenuView, words: Words): void {
     const font = (['normal', 'small', 'tiny'] as const).find((f) => f === 'tiny' || words.length(f, label) <= 154)!;
     sheet.text(font, label, 400 - left, y + 9, 'centre', ink(stateOf(view, c)));
   }
+}
+
+/** The values beside the highlighted row of the options page. */
+function optionValues(sheet: Sheet, view: MenuView, words: Words): void {
+  for (let k = 0; k < panelSlots(view.row); k++) {
+    const y = 234 + 44 * k;
+    const { value } = panelValue(view, k);
+    sheet.picture(BUTTONS[2], 97, 0, 2, 26, 513, y, 188, 26);
+    const label = [PHRASE.resolution, PHRASE.detail, PHRASE.depth + k, PHRASE.sound + k][view.row! - 1]!;
+    sheet.text('small', words.phrase(label), 605, y - 20, 'centre', WHITE);
+    if (view.row === 4) sheet.fill(524, y + 4, Math.trunc((value * 162) / VOLUME_STEPS), 16, BAR);
+    else {
+      const shown = view.row === 1
+        ? (typeof view.screen === 'string' ? view.screen : words.phrase(PHRASE.resolutions + view.screen))
+        : words.phrase((view.row === 2 ? PHRASE.details : PHRASE.depths) + value);
+      sheet.text('small', shown, 605, y, 'centre', WHITE);
+    }
+  }
+}
+
+/** The button that leaves an Extras screen. */
+function leaveButton(sheet: Sheet, view: MenuView, words: Words): void {
+  const back = controlsOf(view).find((c) => c.key === 'back')!;
+  const state = stateOf(view, back);
+  sheet.picture(BUTTONS[4], 0, 30 * state, back.w, back.h, back.x, back.y);
+  sheet.text('small', words.phrase(PHRASE.back), 649, 543, 'centre', ink(state));
+}
+
+function medalsPage(sheet: Sheet, view: MenuView, words: Words): void {
+  const [, , small, art] = BUTTONS;
+  const word = view.profiles.list[view.profiles.active]?.medals ?? 0;
+  const bands = Array.from({ length: MEDAL_CELLS }, (_, i) => medalOf(word, i));
+  sheet.picture(page('medaillen_bck'), 0, 0, 800, 600, 0, 0);
+  sheet.text('normal', words.phrase(PHRASE.medals), 400, 7, 'centre', WHITE);
+  bands.forEach((band, i) => {
+    const { x, y } = medalPlace(i);
+    // Bronze, silver and gold lie one below the other, gold on top.
+    if (band > 0) sheet.picture(art, 111, [155, 77, 0][band - 1]!, 68, [76, 78, 77][band - 1]!, x, y);
+    sheet.text('tiny', words.phrase(PHRASE.categories + i), x + 34, y + 82, 'centre', PALE);
+  });
+  const rank = rankOf(bands);
+  const name = words.phrase(PHRASE.rank + rank);
+  const font = words.length('small', name) > 96 ? 'tiny' : 'small';
+  sheet.text('small', words.phrase(PHRASE.rankLabel), 648, 476, 'centre', BLACK);
+  sheet.text(font, name, 650, 503, 'centre', SHADE);
+  sheet.text(font, name, 648, 501, 'centre', PALE);
+  // The rank's badge, mirrored on the left of the name's place. The highest one comes from another sheet.
+  const [sheetName, sx, sy, w, h] = rank < 7 ? [art, 181, 34 * rank, 72, 34] as const : [small, 136, 104, 71, 33] as const;
+  sheet.picture(sheetName, sx, sy, w, h, 527 + w, 497, -w, h);
+  sheet.picture(sheetName, sx, sy, w, h, 696, 497);
+  sheet.fill(25, 468, 492, 108, BLACK);
+  sheet.blits(fieldFrame(SMALL_FRAME, 25, 468, 492, 108));
+  const cell = view.hover?.startsWith('medal') ? Number(view.hover.slice(6)) : null;
+  if (cell !== null) sheet.box(words.phrase(PHRASE.freeHelp + MEDAL_HELP[cell]!), 33, 470, 475, 15);
+  sheet.text('normal', words.phrase(PHRASE.singleplayer), 262, 51, 'centre', BLACK);
+  sheet.text('normal', words.phrase(PHRASE.multiplayerHead), 632, 51, 'centre', BLACK);
+  leaveButton(sheet, view, words);
+}
+
+/** The tabs of the records and the best times: the chosen one is bright, the others are shaded. */
+function tabs(sheet: Sheet, view: MenuView, words: Words, first: number, idle: string): void {
+  const xs = TABS[view.page]!;
+  const edge = (x: number): void => {
+    sheet.fill(x - 1, 41, 1, 27, '#9b9b9b');
+    sheet.fill(x, 42, 1, 27, '#4f4f4f');
+    sheet.fill(x + 1, 42, 1, 26, BLACK);
+  };
+  for (let t = 0; t < xs.length - 1; t++) {
+    const x = xs[t]!, w = xs[t + 1]! - x;
+    sheet.text('small', words.phrase(first + t), x + Math.trunc(w / 2), 43, 'centre', t === view.tab ? PALE : idle);
+    if (t !== view.tab) sheet.fill(x, 43, w - 1, 24, 'rgba(0,0,0,0.251)');
+    if (t > 0) edge(x);
+    if (t < xs.length - 2) edge(xs[t + 1]!);
+  }
+}
+
+/** A holder's name as far as it fits into its column (24 letters and 120 pixels). */
+function fitted(name: string, words: Words): string {
+  let n = 24;
+  while (n > 0 && words.length('small', name.slice(0, n)) > 120) n--;
+  return name.slice(0, n);
+}
+
+/** The winner above, and below it in brackets the others of that round. */
+function holders(sheet: Sheet, words: Words, { holders: who }: RecordEntry, y: number): void {
+  const colour = (team: number): string => TEAM_COLOURS[team] ?? BLACK;
+  const winner = who[0] ?? { name: '', team: 0 };
+  sheet.text('small', winner.name, 380, y, 'left', colour(winner.team));
+  let x = 380, last = 0;
+  const add = (text: string, ink_: string): void => {
+    sheet.text('small', text, x, y + 16, 'left', ink_);
+    x += words.length('small', text);
+  };
+  add('(', BLACK);
+  for (let k = 1; k < 4; k++) {
+    const other = who[k] ?? { name: '', team: 0 };
+    const name = fitted(other.name, words);
+    const width = words.length('small', name);
+    if (k > 1 && width <= 4) continue;
+    if (k > 1 && last > 4) add(', ', BLACK);
+    add(name, colour(other.team));
+    last = width;
+  }
+  add(')', BLACK);
+}
+
+const clock = (t: number): string => {
+  const two = (n: number): string => String(n).padStart(2, '0');
+  return `${Math.trunc(t / 3600)}h ${two(Math.trunc(t / 60) % 60)}m ${two(t % 60)}s`;
+};
+
+function recordsPage(sheet: Sheet, view: MenuView, words: Words): void {
+  sheet.picture(page('highscore_bck'), 0, 0, 800, 600, 0, 0);
+  sheet.text('normal', words.phrase(PHRASE.records), 400, 7, 'centre', WHITE);
+  const list = view.records.lists[view.tab]!;
+  list.forEach((entry, f) => {
+    sheet.text('small', words.phrase(RECORD_LABELS[f]!), 40, 72 + 41 * f, 'left', BLACK);
+    holders(sheet, words, entry, 72 + 41 * f);
+  });
+  list.forEach(({ value }, f) => {
+    const text = f < 2 ? String(value) : f === 2 ? `${value}%` : f < 7 ? `${value} ${words.phrase(PHRASE.gold)}`
+      : f === 7 ? `${value} ${words.phrase(PHRASE.peasants)}` : clock(value);
+    sheet.text('small', text, 220, 72 + 41 * f, 'left', BLACK);
+  });
+  leaveButton(sheet, view, words);
+  tabs(sheet, view, words, PHRASE.singleTab, 'rgba(0,0,0,0.784)');
+}
+
+function timesPage(sheet: Sheet, view: MenuView, words: Words): void {
+  sheet.picture(page('highscore_bck'), 0, 0, 800, 600, 0, 0);
+  sheet.text('normal', words.phrase(PHRASE.campaigns), 400, 7, 'centre', WHITE);
+  for (let i = 0; i < LEVELS; i++) {
+    const mission = view.tab * LEVELS + i;
+    const kept = view.records.missions[mission] ?? { units: NO_TIME, points: 0, name: 'Ascaron' };
+    const y = 82 + 48 * i;
+    const cell = TIME_PICTURES[mission]!;
+    sheet.text('small', `Level: ${i + 1}`, 128, y, 'left', BLACK);
+    sheet.picture(page(cell < 15 ? 'rekorde_level' : 'rekorde_level2'),
+      76 * (cell % 3), 50 * (Math.trunc(cell / 3) % 5), 76, 50, 40, y - 11);
+    sheet.text('small', kept.name, 300, y, 'left', '#000040');
+    sheet.text('small', clock(kept.units), 480, y, 'left', '#402000');
+    sheet.text('small', `(${kept.points} ${words.phrase(PHRASE.points)})`, 600, y, 'left', '#400000');
+  }
+  leaveButton(sheet, view, words);
+  tabs(sheet, view, words, PHRASE.campaignTab, BLACK);
+}
+
+/** Five pictures, one after the other; each fades over the one before in 2 pi seconds. */
+function creditsPage(sheet: Sheet, view: MenuView): void {
+  const picture = (n: number): string => page(`Credits${(n % 5) + 1}`);
+  const n = Math.floor(view.seconds / (2 * Math.PI));
+  const wave = (Math.sin((view.seconds - Math.PI) / 2) + 1) / 2; // the weight of the upper picture
+  const [upper, lower] = n % 2 === 0 ? [n, n - 1] : [n - 1, n];
+  sheet.fill(0, 0, 800, 600, BLACK);
+  if (lower >= 0) sheet.picture(picture(lower), 0, 0, 800, 600, 0, 0);
+  sheet.calls.push({ kind: 'picture', name: picture(upper), from: { sx: 0, sy: 0, sw: 800, sh: 600, x: 0, y: 0, w: 800, h: 600 }, alpha: wave });
 }
 
 function thinFrame(sheet: Sheet): void {
@@ -307,6 +481,10 @@ export function paintMenu(view: MenuView, words: Words): Call[] {
   const sheet = new Sheet(words);
   if (view.page === PAGE.freePlay) freePlayPage(sheet, view, words);
   else if (view.page === PAGE.newPlayer) newPlayerPage(sheet, view, words);
+  else if (view.page === PAGE.medals) medalsPage(sheet, view, words);
+  else if (view.page === PAGE.records) recordsPage(sheet, view, words);
+  else if (view.page === PAGE.times) timesPage(sheet, view, words);
+  else if (view.page === PAGE.credits) creditsPage(sheet, view);
   else listPage(sheet, view, words);
   return sheet.calls;
 }

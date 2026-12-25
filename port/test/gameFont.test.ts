@@ -40,7 +40,7 @@ test('wrapped text with colours and line breaks', () => {
   const box = { x: 100, y: 50, width: 60, line: 16, gap: 8, colour: 'white', player: 'Ann' };
   assert.deepEqual(wrapText(font, 'ab @Wcd@@ef@nxyz @V', box), [
     { text: 'ab', x: 100, y: 50, colour: 'white' },
-    { text: 'cdef', x: 100, y: 66, colour: 'white' },
+    { text: 'cdef', x: 100, y: 66, colour: 'white', ends: true },
     { text: 'xyz', x: 100, y: 82, colour: 'white' },
     { text: 'Ann', x: 100, y: 98, colour: 'white' },
   ]);

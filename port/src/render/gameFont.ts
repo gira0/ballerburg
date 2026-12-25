@@ -126,7 +126,11 @@ export const TEXT_COLOURS: Readonly<Record<string, string>> = {
   B: '#6eaafa', G: '#24e105', R: '#ec361e', S: '#000000', W: '#f5f5ff', Y: '#f3e115',
 };
 
-export interface TextPiece { readonly text: string; readonly x: number; readonly y: number; readonly colour: string }
+export interface TextPiece {
+  readonly text: string; readonly x: number; readonly y: number; readonly colour: string;
+  /** A "@n" follows at once: the game draws such a word without its shadow (0x458ae0). */
+  readonly ends?: boolean;
+}
 
 /** Offset and colour of the shadow under every word of a text box. */
 export const TEXT_SHADOW = { offset: 2, colour: 'rgba(0,0,0,0.769)' } as const;
@@ -145,11 +149,11 @@ export function wrapText(font: Pick<GameFont, 'length'>, text: string, box: Text
   const out: TextPiece[] = [];
   let { x, y, colour } = box;
   let word = '';
-  const put = (): void => {
+  const put = (ends = false): void => {
     if (word === '') return;
     const width = font.length(word);
     if (x + width > box.x + box.width) { x = box.x; y += box.line; }
-    out.push({ text: word, x, y, colour });
+    out.push({ text: word, x, y, colour, ...(ends && { ends }) });
     x += width;
     word = '';
   };
@@ -159,7 +163,7 @@ export function wrapText(font: Pick<GameFont, 'length'>, text: string, box: Text
       if (word !== '') { put(); x += box.gap; }
     } else if (c === '@') {
       const code = text[++i] ?? '';
-      if (code === 'n') { put(); x = box.x; y += box.line; }
+      if (code === 'n') { put(true); x = box.x; y += box.line; }
       else if (code === '@') colour = box.colour;
       else if (code === 'V') word = box.player ?? '';
       else colour = TEXT_COLOURS[code] ?? colour;

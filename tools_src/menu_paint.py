@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""What the front end paints for each menu page, in drawing order (P8.4h).
+"""What the front end paints for each menu page, in drawing order (P8.4h, P8.4ha).
 
 Usage: python3 -I tools_src/menu_paint.py [--selfcheck] [--json FILE] [--golden FILE] [EXE [MAIN_CPR [D3D_DLL]]]
 Needs `pip install unicorn` (shares the emulator of ui_layout.py and profile_screens.py).
 
 Runs the original resource loader 0x435a60, page set-up 0x483460 and frame painter 0x43d1c0 of the user's own EXE with
 the user's own text tables and made-up player profiles, and records every picture, fill and text with its picture name,
-source rectangle, font, alignment and colour.
+source rectangle, font, alignment and colour. The Extras screens (medals, records, best times) get made-up
+records, and the values of the options page are set with the page's own buttons.
 
   (default)  one line per page
   --json     all calls with their texts (write it below extracted_out/, never commit it)
@@ -23,6 +24,14 @@ import ui_layout as ui  # noqa: E402
 from cpr_lz_chain import decode_chain  # noqa: E402
 
 ui.STDCALL.update(Sleep=4)                       # the painter waits after a change of the side picture
+LINE, APPLY_VOLUMES = 0x4A1EB0, 0x4A8AE0         # the sliders of the sound panel apply their value while painting
+MISSION_TIMES, MISSION_POINTS, MISSION_NAMES = 0x239A3EC, 0x239A46C, 0x239A4AC
+STATS, STAT_NAMES, STAT_TEAMS = 0x239A6AC, 0x239A6D0, 0x239AB50
+LEFT = 0x4CFE9F                                  # CString::Left, which shortens a holder's name to its column
+MEDAL_PAGE, SCORE_PAGE, TIME_PAGE = 0x201, 0x202, 0x203          # sub-pages 1..3 of the Extras page 0x18
+QUIT_PAGE, OPTIONS_PAGE = 0x0D, 0x19
+EXTRAS_PAGES = (MEDAL_PAGE, SCORE_PAGE, TIME_PAGE)
+DEFAULT_STATS = (10, 10, 10, 500, 500, 500, 500, 50, 35999)
 LOAD_FRONT_END = 0x435A60
 STRETCH, COLOR, SET_FONT, TEXTMODE = 0x4A25C0, 0x4A23B0, 0x4A2430, 0x4A2550
 FONT_KERNING, FONT_PROPORTIONAL, STRLEN, GET_COLOR = 0x4A21E0, 0x4A21F0, 0x4A25D0, 0x4A23C0
@@ -124,9 +133,13 @@ class Front(ps.Menu):
         self.color, self.font, self.align = 0xFFFFFFFF, 0, 1
         naming = scene["page"] == NAME_PAGE
         state = {NAME_PAGE: 8, SCENARIO_PAGE: 0}.get(scene["page"], scene["page"])
+        if scene["page"] in EXTRAS_PAGES:
+            state = 0x18
         super().__init__(exe, tables, range(len(scene["names"])), scene["active"], state,
                          screen=ps.NAME_SCREEN if naming else ps.LIST_SCREEN)
         self.w32(PICTURE_BITS, 32)
+        self.u.mem_write(APPLY_VOLUMES, b"\xc3")
+        self.u.hook_add(ui.UC_HOOK_CODE, self.left, None, LEFT, LEFT)
         self.run(LOAD_FRONT_END)
         if naming:
             self.items.clear()
@@ -135,12 +148,20 @@ class Front(ps.Menu):
             self.u.mem_write(TYPED_NAME, scene["typed"].encode("latin-1") + b"\0")
         elif scene["page"] == SCENARIO_PAGE:
             self.scenario(scene)
+        elif scene["page"] in EXTRAS_PAGES:
+            self.poke(ps.SUBPAGE, scene["page"] - MEDAL_PAGE + 1)
+            self.items.clear()                   # the list page under it stays in this list, not in the game's
+            self.run(ps.FRAME)                   # builds the page
+            self.poke(ps.ROW, scene.get("tab", 0))
         else:
             self.poke(ps.ROW, scene["row"])
             for _ in range(scene["scroll"]):
                 self.u.mem_write(SCROLL_WAIT, struct.pack("<f", 1e6))
                 self.touch(3002, "press")
         if scene["page"] != SCENARIO_PAGE:
+            self.run(ps.FRAME)
+        for ident in scene.get("clicks", ()):
+            self.touch(ident, "click")
             self.run(ps.FRAME)
         for k, state in (("hover", 1), ("pressed", 2)):
             for _site, p in self.items:
@@ -183,7 +204,33 @@ class Front(ps.Menu):
                 self.w32(MASKS + 4 * i, self.scene["mask"])
                 self.w32(BEST + 0x80 * i, self.scene["best"])
                 self.w32(MEDALS + 4 * i, self.scene["medals"])
+            self.records(self.scene.get("records"))
         super().run(func, *args)
+
+    def records(self, records):
+        """Best times of the missions and the two record lists, as the game keeps them in Spieler.dat."""
+        missions = records["missions"] if records else {}
+        for m in range(32):
+            r = missions.get(str(m), {"units": 35999, "points": 0, "name": "Ascaron"})
+            self.w32(MISSION_TIMES + 4 * m, r["units"])
+            self.u.mem_write(MISSION_POINTS + 2 * m, struct.pack("<H", r["points"]))
+            self.u.mem_write(MISSION_NAMES + 16 * m, r["name"].encode("latin-1") + b"\0")
+        for t in range(2):
+            for f in range(9):
+                e = records["lists"][t][f] if records else {"value": DEFAULT_STATS[f], "holders": []}
+                self.u.mem_write(STATS + 4 * f + 2 * t, struct.pack("<H", e["value"]))
+                for k in range(4):
+                    h = e["holders"][k] if k < len(e["holders"]) else {"name": "", "team": 0}
+                    self.u.mem_write(STAT_NAMES + 0x80 * f + 0x10 * t + 0x20 * k, h["name"].encode("latin-1") + b"\0")
+                    self.poke(STAT_TEAMS + 8 * f + t + 2 * k, h["team"])
+
+    def left(self, u, addr, size, _):
+        out, n = self.arg(0), self.arg(1)
+        text = self.cstr(self.r32(u.reg_read(ui.UC_X86_REG_ECX)))[:n].encode("latin-1")
+        p = self.alloc(len(text) + 16)
+        u.mem_write(p, struct.pack("<iii", 1000, len(text), len(text)) + text + b"\0")
+        self.w32(out, p + 12)
+        self.ret(out, 8)
 
     def signed(self, n):
         return [struct.unpack("<i", struct.pack("<I", self.arg(i)))[0] for i in range(n)]
@@ -218,6 +265,10 @@ class Front(ps.Menu):
             self.note("stretch", a[2:4] + a[6:], src=a[:2] + a[4:6], name=self.picture())
         elif addr == ui.FILL_RECT:
             self.note("fill", self.signed(4))
+        elif addr == LINE:                       # only upright edges of the tabs
+            x, y, x2, y2 = (int(struct.unpack("<f", struct.pack("<I", self.arg(i)))[0]) for i in range(4))
+            assert x == x2, "a line that is not upright"
+            self.note("fill", [x, y, 1, y2 - y])
         elif addr == ui.DRAW_TEXT and self.cstr(self.arg(2)):
             font = self.fonts.get(self.font, ("?",))[0]
             self.note("text", self.signed(2), font=font, align=self.align, text=self.cstr(self.arg(2)))
@@ -247,6 +298,8 @@ def scene(name, page, row=None, **more):
     names = more.pop("names", ("Anna", "Bert", "Cora"))
     out = dict(name=name, page=page, row=row if page == SCENARIO_PAGE else row or 0, scroll=0, names=names, active=int(len(names) > 1),
                emblems=list(range(len(names))), mask=0, best=0, medals=0, hover=None, pressed=None)
+    if page in EXTRAS_PAGES:
+        out.update(tab=0)
     if page == SCENARIO_PAGE:
         out.update(mode=0, enemies=1, level=1, map=0, queen=0, open=None, tooltip=None)
     if page == NAME_PAGE:
@@ -303,6 +356,37 @@ def scenes():
         yield scene("queens open, row %d" % row, SCENARIO_PAGE, row, open="queen", queen=2)
     for row in range(29):
         yield scene("landscapes open, row %d" % row, SCENARIO_PAGE, row, open="map", map=3, scroll=min(row, 18))
+    for row in range(2):
+        yield scene("quit the game, row %d" % row, QUIT_PAGE, row)
+    # Values of the options page: the game's own + buttons, n times each.
+    for row, clicks in ((1, ()), (1, (1041,) * 5), (2, ()), (2, (1041,)), (2, (1041,) * 2), (3, ()), (3, (1041, 1043)),
+                        (4, ()), (4, (1041,) + (1043,) * 2 + (1045,) * 3), (4, (1041,) * 7 + (1043,) * 7 + (1045,) * 7),
+                        (0, ())):
+        yield scene("options, row %d after %d clicks" % (row, len(clicks)), OPTIONS_PAGE, row, clicks=list(clicks))
+    yield scene("medals, none", MEDAL_PAGE, medals=0)
+    # points of the medals: one word for each rank of the player
+    for n, medals in enumerate((0x5, 0x2A, 0x3FF, 0xFFF, 0xFFFF, 0xFFFFF, 0x3FFFFFF, 0x3FFFFFFF, 0x300040DB)):
+        yield scene("medals, set %d" % n, MEDAL_PAGE, medals=medals)
+    for cell in range(15):
+        yield scene("medals, over cell %d" % cell, MEDAL_PAGE, medals=0x300040DB, cell=cell)
+    for ident, page in ((239, MEDAL_PAGE), (239, SCORE_PAGE), (239, TIME_PAGE), (2001, TIME_PAGE), (2002, SCORE_PAGE)):
+        yield scene("sub-page %d, over %d" % (page, ident), page, hover=ident, records=made_up_records())
+        yield scene("sub-page %d, pressing %d" % (page, ident), page, pressed=ident, records=made_up_records())
+    for kind, page, tabs in (("records", SCORE_PAGE, 2), ("best times", TIME_PAGE, 4)):
+        for tab in range(tabs):
+            yield scene("%s, tab %d, nothing kept" % (kind, tab), page, tab=tab)
+            yield scene("%s, tab %d" % (kind, tab), page, tab=tab, records=made_up_records())
+
+
+def made_up_records():
+    names = ("Anna", "Bert", "", "Maximilian")
+    missions = {str(m): {"units": 61 * m + 3599 * (m % 3), "points": 137 * m, "name": names[m % 2]} for m in range(0, 32, 3)}
+    lists = [[{"value": (7 + 1234 * f + 99 * t) % 101 if f == 2 else 7 + 1234 * f + 99 * t,
+               "holders": [{"name": names[(f + k) % 4] if k else names[f % 2], "team": (f + k + t) % 4} for k in range(4)]}
+              for f in range(9)] for t in range(2)]
+    lists[0][3]["holders"] = [{"name": "MMMMMMMMMMMMMMM", "team": 1}, {"name": "", "team": 0},
+                              {"name": "WWWWWWWWWWWWWWW", "team": 2}, {"name": "iiiiiiiiiiiiiii", "team": 3}]
+    return {"missions": missions, "lists": lists}
 
 
 def measured(dll_path, data, charset):
@@ -320,6 +404,10 @@ def collect(exe, tables, metrics, charset):
             assert m.r32(p + 0x30) == sc["tooltip"]
             m.w32(TOOLTIP, sc["tooltip"])
             m.w32(p + 4, 1)
+        if sc.get("cell") is not None:          # the pointer on a medal: its help line, as the game's input sets it
+            p = [p for _s, p in m.items if m.r32(p + 0x18) == 108][sc["cell"]]
+            m.w32(TOOLTIP, m.r32(p + 0x30))
+            m.w32(p + 4, 1)
         calls = m.paint()
         # not shown: the 1x1 warm-up copy and the black sheet of the screen fade
         calls = [c for c in calls if c["box"] != [0, 0, 1, 1] and (c["kind"], c["box"]) != ("fill", [0, 0, 800, 600])
@@ -334,7 +422,9 @@ def golden(result):
     """Without texts, help words and window tiles, for the port's tests."""
     keep = ("main menu, row 0", "start, row 1", "players, row 4", "ten players, row 11", "levels of campaign 2, row 7",
             "movies, over 3001", "movies, pressing 3002", "new player", "new player, pressing 278", "free play, mode 2",
-            "free play, over the item with help 0", "free play, landscape 7", "queens open, row 3", "landscapes open, row 20")
+            "free play, over the item with help 0", "free play, landscape 7", "queens open, row 3", "landscapes open, row 20",
+            "quit the game, row 1", "options, row 2 after 1 clicks", "options, row 4 after 6 clicks", "medals, set 8",
+            "records, tab 1", "best times, tab 3")
     out = []
     for sc in result:
         if sc["name"] not in keep:
@@ -344,6 +434,8 @@ def golden(result):
                  for c in sc["calls"] if "0640karte" not in c.get("name", "").lower() and c["color"] != "c4000000"
                  and not (c.get("align") == 1 and c["box"] != [10, 10] and c["font"] == "1024Font_12.tga")]
         # an open list of landscapes repeats the parts of an open list of queens
+        if sc["page"] in EXTRAS_PAGES or sc["page"] == OPTIONS_PAGE:     # their texts follow the values
+            calls = []
         out.append(dict({k: v for k, v in sc.items() if k != "calls"}, calls=[] if sc.get("open") == "map" else calls))
     assert len(out) == len(keep)
     return out
@@ -379,9 +471,11 @@ def selfcheck(result, metrics, charset):
     by = {s["name"]: s for s in result}
     assert len(charset) == len(metrics["1024Font_12.tga"][0]) and all(len(m[0]) == len(charset) for m in metrics.values())
     shifted = {5, 6, 7, 9, 0x11, 0x12, 0x16, 0x19, 0x1A, 0x1F}
+    assert [h[0] for h in by["best times, tab 0"]["hits"]] == [239, 2000, 2001, 2002, 2003]
+    assert "rekorde_level2.jpg" in [c.get("name", "").split("/")[-1] for c in by["best times, tab 3"]["calls"]]
     for s in result:
         assert s["calls"], s["name"]
-        if s["page"] < 0x100:                    # the hit areas of ui_layout.py
+        if s["page"] < 0x100 and s["page"] != QUIT_PAGE:                    # the hit areas of ui_layout.py
             got = [tuple(h[1:5]) for h in s["hits"] if h[0] < 1000]
             assert got in [ui.list_menu(n, s["page"] in shifted) for n in range(1, 7)], s["name"]
     pictures = lambda n: [c["name"].split("/")[-1].lower() for c in by[n]["calls"] if "name" in c]
