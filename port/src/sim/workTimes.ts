@@ -13,3 +13,7 @@ export const tooLateToBuild = (sim: Sim, castle: SimCastle): boolean =>
 
 export const tooLateToRepair = (sim: Sim, castle: SimCastle): boolean =>
   !isComputer(castle) && levelNow(sim) !== undefined && past(sim, castle.rules.repairMinutes);
+
+/** After this time the building list has no walls and towers any more (0x483b19). Only the list tests it, not the order. */
+export const tooLateForWalls = (sim: Sim, castle: SimCastle): boolean =>
+  !isComputer(castle) && levelNow(sim) !== undefined && past(sim, castle.rules.wallMinutes);
