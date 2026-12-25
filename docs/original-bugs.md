@@ -68,6 +68,7 @@ The original is documented as it is. These bugs are marked, not fixed.
 | Some record values are saved with too few digits. | a value above 65,535 would be saved wrong. | seen | 0x4290b0 |
 | The debug screen prints the account line four times. | only the debug display is affected. | seen | 0x43e8c0 |
 | Particles of some shot kinds get a random transparency. | they could look wrong; not known whether such shots occur. | seen | 0x43f220 |
+| The tenth chat or message line pushes out the first one too early. | a gap or an old line shows up. | seen | 0x47d430 |
 | The start screen picture is never freed. | a little memory stays in use while the program runs. | seen | 0x47db70 |
 
 ## Details
@@ -131,4 +132,5 @@ The original is documented as it is. These bugs are marked, not fixed.
 | 0x4290b0 | `records_and_medals_update` | seen | The records for 0x23809f0, 0x2380a04, 0x23809f8 and 0x2380a00 are compared as 32-bit values but stored as 16 bits, so a value above 65535 would be stored cut off. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
 | 0x43e8c0 | `frame_draw_interface` | seen | The debug overlay writes the account line ("Girokonto") four times, at heights 300 to 360, each time with the local player's account. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
 | 0x43f220 | `shot_model_update` | seen | For shot kinds 5 to 8, 18 to 22 and above 24 the two alpha bytes of the particles (+0x1f and +0x6f) are taken from stack bytes that nothing has written. | [P1.18c](../notes/P1.18c-explain-420000-43ffff.md) |
+| 0x47d430 | `message_line_add` | seen | The list has room for ten lines, but the shift already runs when nine are used. The oldest line is then lost although there was room, and the unused tenth record (empty, or an old line left over) is moved into the ninth place. | [P1.18e](../notes/P1.18e-explain-470000-47ffff.md) |
 | 0x47db70 | `start_picture_free` | seen | The condition is the wrong way round, so the loaded start picture is not released. | [P1.18e](../notes/P1.18e-explain-470000-47ffff.md) |
