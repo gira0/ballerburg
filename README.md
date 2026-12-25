@@ -5,16 +5,16 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**Decompilation (P0 to P7): 370 / 383 tasks done (96%)** `█████████████████████████████░`
+**Decompilation (P0 to P7): 371 / 384 tasks done (96%)** `█████████████████████████████░`
 
-**Game functions properly explained: 0 of 1034 (0.0%), 0 of them checked by running them** `░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░`
+**Game functions properly explained: 135 of 1034 (13.1%), 0 of them checked by running them** `████░░░░░░░░░░░░░░░░░░░░░░░░░░`
 
 Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 2026-12-24 at a1662dad.
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
-| P1 Static inventory | `███████████████████░` | 81/84 |
+| P1 Static inventory | `███████████████████░` | 82/85 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `███████████████████░` | 64/66 |
 | P3 Program structure | `███████████████████░` | 28/29 |
 | P4 Game logic | `████████████████████` | 133/136 |
@@ -120,6 +120,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 - ✅ `P1.15ea` Find the class behind objects A (0x5611a8) and B (0x561118) and the callers of 0x4b770d
 - ✅ `P1.16` New coverage count on main and explain the largest open game groups
 - ✅ `P1.17` Renderer DLL: what each export that the game calls does
+- ✅ `P1.18b` Explain the game functions 0x400000-0x41ffff properly (skill explain-game-code)
 
 </details>
 
