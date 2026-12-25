@@ -5,16 +5,16 @@ Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to 
 <!-- TRACKER:START -->
 ## Progress
 
-**Decompilation (P0 to P7): 391 / 398 tasks done (98%)** `█████████████████████████████░`
+**Decompilation (P0 to P7): 393 / 398 tasks done (98%)** `██████████████████████████████`
 
-**Game functions properly explained: 1022 of 1034 (98.8%), 14 of them checked by running them** `██████████████████████████████`
+**Game functions properly explained: 1034 of 1034 (100.0%), 19 of them checked by running them** `██████████████████████████████`
 
 Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any cited line with 3 or more words: 1034 of 1034 (100.0%). Measured 2026-12-24 at a1662dad.
 
 | Phase | Progress | Done |
 |---|---|---|
 | P0 Setup & triage | `████████████████████` | 5/5 |
-| P1 Static inventory | `███████████████████░` | 94/99 |
+| P1 Static inventory | `███████████████████░` | 96/99 |
 | P2 Data formats (extracted/Data, Sound, Videos) | `████████████████████` | 66/66 |
 | P3 Program structure | `████████████████████` | 29/29 |
 | P4 Game logic | `████████████████████` | 136/136 |
@@ -128,8 +128,8 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 - ✅ `P1.18g` Explain the game functions 0x490000-0x49ffff properly (skill explain-game-code)
 - ✅ `P1.18h` Explain the game functions 0x4a0000-0x4a7fff properly (skill explain-game-code)
 - ✅ `P1.18i` Explain the game functions 0x4a8000-0x4affff properly (skill explain-game-code)
-- ⬜ `P1.18j` Finish the two L1 explanations of P1.18c: battle frame 0x439a70 and impact effects 0x43f790
-- ⬜ `P1.18k` Finish the ten L1 explanations of P1.18d (large screen, weapon model and effect functions)
+- ✅ `P1.18j` Finish the two L1 explanations of P1.18c: battle frame 0x439a70 and impact effects 0x43f790
+- ✅ `P1.18k` Finish the ten L1 explanations of P1.18d (large screen, weapon model and effect functions)
 - ✅ `P1.18l` Explain the two setup screen builders 0x474560 and 0x4782e0 to L2 (read the disassembly)
 - ✅ `P1.18m` Explain 0x480e50, 0x482760, 0x483460, 0x4889e0 and 0x48ec70 to L2 (read the disassembly)
 - ✅ `P1.18n` Explain the L1 functions of 0x490000-0x49ffff: screen drawers 0x490e00 and 0x4934c0, 0x49ede0, others marked L1
