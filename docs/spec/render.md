@@ -95,7 +95,8 @@ Evidence, addresses and commands: [P8.4f](../../notes/P8.4f-battle-view-3d.md) (
 - `advance` (`motion.ts`) moves flags, sails and clouds on; `burnTrees` (`scenery.ts`) gives the trees after a hit.
 - `MatchEffects` turns match events and ticks into particles, flashes and craters; `EffectLayer` draws them. It has random
   numbers of its own and never changes the match.
-- `MatchNature` turns the match into hour, wind, clouds and burnt trees; `DayClock` (`dayTime.ts`) counts the day.
+- `MatchNature` turns the match into hour, wind, clouds and burnt trees. The day is counted by the match
+  (`sim/daytime.ts`).
 - `gameCamera.ts` holds the game's camera views, `ui/gameViews.ts` chooses among them and the port's free view (`OrbitCamera`).
 - Checks: `port/scripts/camera-view-check.cjs` (views on the match page), `port/scripts/render-texture-check.mjs` (texture ids) and `port/scripts/view3d-check.cjs` (28 levels drawn),
   `port/scripts/match-day-check.cjs` (a day and a night mission in the match).
