@@ -27,7 +27,10 @@ async function exactAgainstPng(ref, bytes, type) {
   if (a.width !== b.width || a.height !== b.height) return false;
   const pix = (bmp) => { const c = new OffscreenCanvas(bmp.width, bmp.height); const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(bmp, 0, 0); return x.getImageData(0, 0, bmp.width, bmp.height).data; };
   const pa = pix(a), pb = pix(b);
-  for (let i = 0; i < pa.length; i++) if (pa[i] !== pb[i] && !(pa[i + 3 - (i % 4)] === 0 && pa[i + 3 - (i % 4)] === pb[i + 3 - (i % 4)])) return false;
+  for (let i = 0; i < pa.length; i += 4) {
+    if (pa[i + 3] === 0 && pb[i + 3] === 0) continue; // hidden in both images
+    for (let k = 0; k < 4; k++) if (pa[i + k] !== pb[i + k]) return false;
+  }
   return true;
 }
 $('img').onclick = async () => {
