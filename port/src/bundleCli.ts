@@ -1,0 +1,123 @@
+// `npm run bundle [-- --out <file>] [--layer <n>] [--override <folder>]` (P8.7e): writes ONE file with every converted
+// and copied game file the page reads (cpr records, videos, Ballerburg.exe, Graphics, Sound, Videos .sks), so the
+// page asks for one file instead of several folders. Needs `npm run assets` (cpr and videos) and the media (exe,
+// Graphics, Sound, Videos). Nothing is committed or published: the output is in extracted_out/ (gitignored).
+// --override <folder>: packs the files of that folder (paths as the page reads them, e.g. Graphics/x.tex) as a higher
+// layer, which replaces the base files of the same path when the page loads both.
+import { createHash } from 'node:crypto';
+import { closeSync, existsSync, openSync, readFileSync, renameSync, statSync, readdirSync, writeSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { encodeHeader, layoutBundle, type SourceFile } from './bundle.js';
+
+const root = fileURLToPath(new URL('../../../', import.meta.url)); // dist/src/ -> repository root
+const converted = join(root, 'extracted_out', 'port');
+const media = join(root, 'extracted');
+
+interface Source { id?: string; path: string; file: string }
+
+function walk(dir: string, keep: (name: string) => boolean): string[] {
+  if (!existsSync(dir)) return [];
+  const out: string[] = [];
+  for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const full = join(entry.parentPath ?? entry.path, entry.name);
+    if (keep(entry.name)) out.push(full);
+  }
+  return out.sort();
+}
+
+const posix = (path: string): string => path.split(sep).join('/');
+
+/** Every file of the base bundle: where it comes from and the path the page reads it under. */
+function baseSources(): Source[] {
+  const out: Source[] = [];
+  // The converted Main.cpr folder: a record's file gets the record's name as its id (the one a replacement names).
+  const cpr = join(converted, 'cpr');
+  const manifestFile = join(cpr, 'manifest.json');
+  if (!existsSync(manifestFile)) throw new Error(`no ${manifestFile} (run npm run assets first)`);
+  const records = JSON.parse(readFileSync(manifestFile, 'utf8')).records as { name: string; status: string; file: string }[];
+  const idOfFile = new Map<string, string>();
+  for (const r of records) if (r.status === 'entry' || r.status === 'raw-table') idOfFile.set(r.file, `cpr:${r.name.toLowerCase()}`);
+  for (const file of walk(cpr, () => true)) {
+    const rel = posix(relative(cpr, file));
+    out.push({ id: idOfFile.get(rel), path: `port/cpr/${rel}`, file });
+  }
+  for (const file of walk(join(converted, 'videos'), (n) => n.endsWith('.webm'))) {
+    out.push({ path: `port/videos/${posix(relative(join(converted, 'videos'), file))}`, file });
+  }
+  // The installed game's files: the program, its Graphics (*.tex), Sound (*.mp3) and the Videos' speech (*.sks).
+  const exe = join(media, 'exe', 'Ballerburg.exe');
+  if (!existsSync(exe)) throw new Error(`no ${exe} (run ./setup.sh)`);
+  out.push({ path: 'Ballerburg.exe', file: exe });
+  const app = join(media, 'installer', 'app');
+  const graphics = join(app, 'Graphics');
+  for (const file of walk(graphics, (n) => /\.tex$/i.test(n))) out.push({ path: `Graphics/${posix(relative(graphics, file))}`, file });
+  const sound = join(media, 'Sound');
+  for (const file of walk(sound, (n) => /\.mp3$/i.test(n))) out.push({ path: `Sound/${posix(relative(sound, file))}`, file });
+  const heads = join(app, 'Videos');
+  for (const file of walk(heads, (n) => /\.sks$/i.test(n))) out.push({ path: `Videos/${posix(relative(heads, file))}`, file });
+  return out;
+}
+
+/** An override folder: every file of it, under the path it has inside the folder. */
+function overrideSources(folder: string): Source[] {
+  return walk(folder, () => true).map((file) => ({ path: posix(relative(folder, file)), file }));
+}
+
+function hash(file: string): { sha256: string; size: number } {
+  const bytes = readFileSync(file);
+  return { sha256: createHash('sha256').update(bytes).digest('hex'), size: bytes.length };
+}
+
+function main(): void {
+  const args = process.argv.slice(2);
+  const value = (flag: string): string | undefined => {
+    const at = args.indexOf(flag);
+    if (at < 0) return undefined;
+    const v = args[at + 1];
+    if (!v || v.startsWith('--')) throw new Error(`${flag} needs a value`);
+    return v;
+  };
+  const override = value('--override');
+  const layer = Number(value('--layer') ?? (override ? 1 : 0));
+  if (!Number.isInteger(layer) || layer < 0) throw new Error('--layer must be a whole number, 0 or more');
+  const out = value('--out') ?? join(converted, override ? 'ballerburg-override.bbas' : 'ballerburg.bbas');
+  const started = Date.now();
+  const sources = override ? overrideSources(override) : baseSources();
+  const files: SourceFile[] = [];
+  const fileOf = new Map<string, string>();
+  for (const s of sources) {
+    const { sha256, size } = hash(s.file);
+    files.push({ id: s.id ?? s.path, path: s.path, size, sha256 });
+    fileOf.set(s.path, s.file);
+  }
+  const { header, blobs, payloadSize } = layoutBundle(files, layer);
+  const tmp = `${out}.tmp`;
+  const head = encodeHeader(header);
+  const fd = openSync(tmp, 'w');
+  try {
+    writeSync(fd, head);
+    for (const blob of blobs) {
+      const from = files[blob.from]!;
+      const data = readFileSync(fileOf.get(from.path)!);
+      if (data.length !== blob.size) throw new Error(`${from.path} changed while packing`);
+      writeSync(fd, data);
+    }
+  } finally {
+    closeSync(fd);
+  }
+  renameSync(tmp, out);
+  const written = statSync(out).size;
+  const raw = files.reduce((sum, f) => sum + f.size, 0);
+  const byKind = new Map<string, number>();
+  for (const f of files) {
+    const kind = f.path.split('/')[0] ?? '';
+    byKind.set(kind, (byKind.get(kind) ?? 0) + 1);
+  }
+  if (written !== head.length + payloadSize) throw new Error('size does not match the layout');
+  console.log(`${out}: ${files.length} files (${[...byKind].map(([k, n]) => `${k} ${n}`).join(', ')})`);
+  console.log(`  content ${raw} bytes, stored once ${payloadSize} bytes, file ${written} bytes, layer ${layer}, ${Date.now() - started} ms`);
+}
+
+main();

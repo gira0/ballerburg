@@ -24,6 +24,11 @@
 <section>
   <h2>Game files</h2>
   <p>Everything is read from your own copy, in your browser. What you choose here is kept for the battle page.</p>
+  <p><button type="button" id="bundleBtn">Choose asset bundle</button>
+  <input type="file" id="bundleFile" accept=".bbas" multiple hidden>
+  <br><small>One file, <code>ballerburg.bbas</code>, made by <code>npm run bundle</code> from your copy. It holds the converted
+  data, the program and the game's graphics and sound, so one pick is enough. Optional bundles with a higher layer
+  replace single files of the base bundle (for example better textures).</small></p>
   <p><button type="button" id="gameFolderBtn">Choose game folder</button>
   <input type="file" id="gameFolder" webkitdirectory hidden>
   <br><small>The installed game's folder, with <code>port/cpr</code> and <code>port/videos</code> copied in by
@@ -74,6 +79,7 @@
   import { relativeKey } from '../src/assetFolder.js';
   import { keepFiles } from '../src/fileShelf.js';
   import { routeGameFolder } from '../src/gameFolder.js';
+  import { bundleFiles } from '../src/bundleFiles.js'; // P8.7e
   import { mountVideos } from '../src/videoPlayer.js';
   import { INTRO, missionClip } from '../src/videos.js';
   import { mountMenuLook } from '../src/menu/menuLook.js';
@@ -234,6 +240,15 @@
   const slots = { folder: $('folder'), exe: $('exe'), graphics: $('graphics'), sound: $('sound'), videos: $('videos') };
   $('gameFolderBtn').addEventListener('click', () => $('gameFolder').click());
   $('gameFolder').addEventListener('change', (event) => routeGameFolder([...event.target.files], slots)); // one pick for all
+  // P8.7e: the one-file bundle (ballerburg.bbas) gives the same files as the game folder, read lazily from the file.
+  $('bundleBtn').addEventListener('click', () => $('bundleFile').click());
+  $('bundleFile').addEventListener('change', async (event) => {
+    try {
+      routeGameFolder(await bundleFiles([...event.target.files]), slots);
+    } catch (error) {
+      $('status').textContent = `That is not a Ballerburg bundle: ${error.message}`;
+    }
+  });
   // P8.4g: the intro, once per browser session, as soon as the clips are there.
   const videos = mountVideos($('videos'));
   async function intro() {
