@@ -102,7 +102,10 @@ only "progressive" option that changes the lossless file, and it is the one that
   Not checked on the phone: progressive display (the Chromium test only), and the lossy and progressive files.
   Firefox desktop was not tested. Search results disagreed on when Firefox turned JPEG XL on (152 built but off, 158
   reported default-on); the phone result shows 162 has it on.
-- Chrome on Android and Safari: not checked; search reports say they support it. Treat as unverified.
+- iPhone (Safari, reported by Simon 2026-12-26): **progressive JPEG XL stays blank**, the picture never appears. The
+  progressive files were not tested on Safari here (no WebKit in this container). Do not use progressive JPEG XL on
+  iPhone. The non-progressive lossless set on iPhone is not yet tested.
+- Chrome on Android: not checked; search reports say it supports JPEG XL. Treat as unverified.
 - To test the phone: `port/scripts/format-tests/serve-bench.cjs <folder>` serves a folder on the local Wi-Fi with the
   bench page. The folder holds game-derived images, so it must be built and served on Simon's own network, not
   published. Suggested folder: `jxl-tune` (2 variants, 48 images).
@@ -122,5 +125,5 @@ only "progressive" option that changes the lossless file, and it is the one that
 ## Open
 
 - Why Chromium 159 refuses 6 lossless responsive files that djxl decodes (not investigated).
-- Progressive display and the lossy files on Firefox 162 (phone). Chrome on Android and Safari.
+- iPhone: non-progressive lossless set (test needed), and why progressive stays blank on Safari. Chrome on Android.
 - Alpha in lossy JPEG XL with cjxl 0.7: no setting found.
