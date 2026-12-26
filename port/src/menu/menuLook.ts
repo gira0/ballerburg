@@ -38,7 +38,7 @@ export function mountMenuLook(page: LookPage): MenuLook {
   button.hidden = true;
   page.panel.append(button);
 
-  const wantsPlain = (): boolean => new URLSearchParams(location.search).has('plain') || localStorage.getItem(PLAIN) !== null;
+  const wantsPlain = (): boolean => new URLSearchParams(location.search).has('plain') || sessionStorage.getItem(PLAIN) !== null;
 
   function show(): void {
     const profiles = loadProfiles(page.store);
@@ -53,7 +53,7 @@ export function mountMenuLook(page: LookPage): MenuLook {
     if (effect.kind === 'movie') {
       return await page.videos.play(effect.clip) === 'missing' ? 'Choose the videos folder on the plain page to play this clip.' : undefined;
     }
-    localStorage.setItem(PLAIN, '1');
+    sessionStorage.setItem(PLAIN, '1'); // for this visit only
     menu?.hide();
     button.focus();
   }
@@ -79,7 +79,7 @@ export function mountMenuLook(page: LookPage): MenuLook {
   }
 
   button.addEventListener('click', () => {
-    localStorage.removeItem(PLAIN);
+    sessionStorage.removeItem(PLAIN);
     if (menu) show();
     else load().catch((e: Error) => { button.textContent = `Menus of the game: ${e.message}`; });
   });
