@@ -378,9 +378,13 @@ buttons to adjust, then tap Fire.</p>
   // The shot starts at the chosen weapon in a match, else at the placeholder cell.
   const origin = () => (game ? chosen()?.cell ?? (game.me === HUMAN ? game.anchors.human : game.anchors.cpu) : START_CELL);
 
+  /** The aim each weapon keeps while the player has it chosen: the game keeps the aim with the weapon (0x45c860), not only after a shot. */
+  const aims = new Map();
+
   /** Takes a new aim, in a match in the steps and limits of the chosen weapon. */
   function setAim(next) {
     aim = chosen() ? weaponAim(game, slot(), next) : clampAim(next);
+    if (game && chosen() && !zeppelin()) aims.set(slot(), aim);
     draw();
   }
 
@@ -406,12 +410,12 @@ buttons to adjust, then tap Fire.</p>
     if (!picture) return;
     ctx.drawImage(picture, 0, 0);
     if (ready()) {
-      const path = game ? preview(game, game.me, slot(), aim) : flight(tables, terrain, aim);
-      if (path) paint(path.cells, 'rgba(255, 255, 255, 0.45)');
-      if (stage) {
-        stage.path = game && chosen() && !isOver(game) ? path?.track : undefined;
-        stage.aiming = game && { slot: slot(), aim };
+      // In a match the way of a shot is not drawn: the game shows only the target mark, not where the shot comes down.
+      if (!game) {
+        const path = flight(tables, terrain, aim);
+        if (path) paint(path.cells, 'rgba(255, 255, 255, 0.45)');
       }
+      if (stage) stage.aiming = game && { slot: slot(), aim };
     }
     if (fired) paint(fired.cells, 'rgba(255, 80, 80, 0.7)');
     if (game) paintMatch();
@@ -494,7 +498,7 @@ buttons to adjust, then tap Fire.</p>
 
   /** The aim goes on from where the chosen weapon points. */
   function chooseWeapon() {
-    aim = (game && currentAim(game, slot())) ?? aim;
+    aim = (game && (aims.get(slot()) ?? currentAim(game, slot()))) ?? aim;
   }
 
   function weaponText(w) {
@@ -1271,6 +1275,7 @@ buttons to adjust, then tap Fire.</p>
     terrain = null;
     fired = null;
     if (game) aim = FREE_AIM;
+    aims.clear();
     game = null;
     turnBox.close();
     stage?.leave();

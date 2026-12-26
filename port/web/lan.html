@@ -155,7 +155,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   import { TICK_SECONDS } from '../src/sounds.js';
   import { keyName, settings } from '../src/settings.js';
   import { mountOptionsButton } from '../src/ui/optionsPanel.js';
-  import { aimAt, preview, status as matchStatusOf, weaponsOf } from '../src/play.js';
+  import { aimAt, status as matchStatusOf, weaponsOf } from '../src/play.js';
   import { mountScore } from '../src/campaign/scorePanel.js';
   import { keepRecords } from '../src/campaign/records.js';
   import { SHAPE_TRANSPORTER, airTargets } from '../src/sim/airTargets.js';
@@ -527,12 +527,6 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     const { aim } = ui, slot = ui.slot();
     const list = weaponsOf(game);
     const weapon = list.find((w) => w.slot === slot);
-    if (weapon && playing()) {
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
-      const path = preview(game, client.seat, weapon.slot, aim);
-      for (const [c, r] of path?.cells ?? []) ctx.fillRect(c, r, 1, 1);
-      if (stage) stage.path = path?.track;
-    } else if (stage) stage.path = undefined;
     const square = (x, z, size, colour) => {
       ctx.fillStyle = colour;
       ctx.fillRect(x / CELL + VIEW_CENTRE, z / CELL + VIEW_CENTRE, size / CELL, size / CELL);

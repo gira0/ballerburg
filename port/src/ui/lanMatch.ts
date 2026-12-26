@@ -103,15 +103,19 @@ export function mountLanMatch(page: LanMatchPage): LanMatch {
 
   // ---- weapons ----
 
+  /** The aim each weapon keeps while it is chosen: the game keeps it with the weapon, not only after a shot (0x45c860). */
+  const aims = new Map<number, Aim>();
+
   function chooseWeapon(at: number): void {
     weaponSelect.value = String(at);
     const game = page.game();
-    aim = (game && currentAim(game, slot())) ?? aim;
+    aim = (game && (aims.get(slot()) ?? currentAim(game, slot()))) ?? aim;
   }
 
   function setAim(next: Aim): void {
     const game = page.game();
     aim = game && chosen() ? weaponAim(game, slot(), next) : clampAim(next);
+    if (game && chosen() && !chosen()!.flight) aims.set(slot(), aim);
     page.redraw();
   }
 
