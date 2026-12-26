@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Game format bench</title>
+<style>body{font:16px system-ui,sans-serif;margin:1rem;max-width:44rem}table{border-collapse:collapse;width:100%;margin:.5rem 0}td,th{border-bottom:1px solid #ccc;padding:.3rem;text-align:right}td:first-child,th:first-child{text-align:left}button{font-size:1.1rem;padding:.6rem 1rem;margin:.3rem .3rem .3rem 0}small{color:#555}</style>
+</head><body>
+<h1>Game format bench</h1>
+<p><small id="env"></small></p>
+<p>Images: decodes the sample from <code>manifest.json</code>. Video: plays each clip in <code>videos.json</code>. Nothing leaves this device.</p>
+<button id="img">Run image test</button> <button id="vid">Run video test</button>
+<div id="out"></div>
+<script>
+const $ = (id) => document.getElementById(id);
+$('env').textContent = navigator.userAgent + ' · ' + (navigator.hardwareConcurrency || '?') + ' cores · ' + devicePixelRatio + 'x';
+const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
+const MIME = { webp: 'image/webp', avif: 'image/avif', jxl: 'image/jxl', png: 'image/png' };
+
+async function decode(bytes, type) {
+  const t = performance.now();
+  const bmp = await createImageBitmap(new Blob([bytes], { type }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  const dt = performance.now() - t;
+  bmp.close();
+  return dt;
+}
+async function exactAgainstPng(ref, bytes, type) {
+  const load = async (b, t) => createImageBitmap(new Blob([b], { type: t }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  const a = await load(ref, 'image/png'), b = await load(bytes, type);
+  if (a.width !== b.width || a.height !== b.height) return false;
+  const pix = (bmp) => { const c = new OffscreenCanvas(bmp.width, bmp.height); const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(bmp, 0, 0); return x.getImageData(0, 0, bmp.width, bmp.height).data; };
+  const pa = pix(a), pb = pix(b);
+  for (let i = 0; i < pa.length; i++) if (pa[i] !== pb[i] && !(pa[i + 3 - (i % 4)] === 0 && pa[i + 3 - (i % 4)] === pb[i + 3 - (i % 4)])) return false;
+  return true;
+}
+$('img').onclick = async () => {
+  $('out').textContent = 'running…';
+  const m = await (await fetch('manifest.json')).json();
+  const keys = Object.keys(m.items[0].formats);
+  const rows = {};
+  for (const k of keys) rows[k] = { bytes: 0, times: [], exact: 0, n: 0, fail: 0 };
+  for (const item of m.items) {
+    const ref = new Uint8Array(await (await fetch(encodeURIComponent(item.png_file.split('/').pop()))).arrayBuffer());
+    for (const k of keys) {
+      const f = item.formats[k];
+      const name = f.file.split('/').pop();
+      const bytes = new Uint8Array(await (await fetch(encodeURIComponent(name))).arrayBuffer());
+      const type = MIME[k.split('-')[0]];
+      rows[k].bytes += bytes.length;
+      try {
+        const ts = [];
+        for (let i = 0; i < 5; i++) ts.push(await decode(bytes, type));
+        rows[k].times.push(median(ts));
+        rows[k].n++;
+        if (await exactAgainstPng(ref, bytes, type)) rows[k].exact++;
+      } catch (e) { rows[k].fail++; }
+    }
+  }
+  let html = '<table><tr><th>format</th><th>MB</th><th>decode/img ms</th><th>exact</th><th>not decodable</th></tr>';
+  for (const k of keys) {
+    const r = rows[k];
+    html += `<tr><td>${k}</td><td>${(r.bytes / 1e6).toFixed(2)}</td><td>${r.times.length ? median(r.times).toFixed(1) : '-'}</td><td>${r.exact}/${r.n}</td><td>${r.fail}</td></tr>`;
+  }
+  $('out').innerHTML = html + '</table><small>exact = same pixels as the PNG of the image, decoded by this browser.</small>';
+};
+
+$('vid').onclick = async () => {
+  $('out').textContent = 'running…';
+  let list = [];
+  try { list = await (await fetch('videos.json')).json(); } catch (e) { $('out').textContent = 'no videos.json'; return; }
+  const caps = [];
+  for (const v of list) {
+    const type = `video/webm; codecs="${v.codec}"`;
+    let decodable = 'no';
+    if (navigator.mediaCapabilities) {
+      const info = await navigator.mediaCapabilities.decodingInfo({ type: 'file', video: { contentType: type, width: 640, height: 360, bitrate: 300000, framerate: 15 } });
+      decodable = `${info.supported ? 'yes' : 'no'}${info.smooth === false ? ', not smooth' : ''}${info.powerEfficient === false ? ', not power-efficient' : ''}`;
+    }
+    const video = document.createElement('video');
+    video.muted = true; video.playsInline = true; video.preload = 'auto'; video.src = v.file;
+    await new Promise((r) => { video.onloadeddata = r; video.onerror = r; setTimeout(r, 15000); });
+    let played = 'error';
+    if (!video.error) {
+      await video.play().catch(() => {});
+      await new Promise((r) => setTimeout(r, 8000));
+      const q = video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality() : null;
+      played = `${video.currentTime.toFixed(1)} s played, dropped ${q ? q.droppedVideoFrames + ' of ' + q.totalVideoFrames : 'n/a'}`;
+    }
+    caps.push(`<tr><td>${v.label}</td><td>${v.codec}</td><td>${decodable}</td><td>${played}</td></tr>`);
+    video.remove();
+  }
+  $('out').innerHTML = '<table><tr><th>clip</th><th>codec</th><th>decodingInfo</th><th>playback</th></tr>' + caps.join('') + '</table>';
+};
+</script></body></html>
