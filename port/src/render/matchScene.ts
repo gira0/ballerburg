@@ -289,7 +289,6 @@ export type Colour = readonly [number, number, number, number];
 /** A square on the ground of a castle, in grid cells. */
 export interface Mark { readonly side: number; readonly b: number; readonly c: number; readonly size: number; readonly colour: Colour }
 
-const PATH: Colour = [1, 1, 1, 0.75];
 
 const FLOATS = 7;
 const DISC_CORNERS = 14;
@@ -332,13 +331,6 @@ export class Marks {
       const from = [r, g, b, fade ? (a * (i - 1)) / points.length : a], to = [r, g, b, fade ? (a * i) / points.length : a];
       this.corners.push(...at(p, 1), ...from, ...at(p, -1), ...from, ...at(q, 1), ...to, ...at(q, 1), ...to, ...at(p, -1), ...from, ...at(q, -1), ...to);
     }
-  }
-
-  /** The way of an aimed shot, with a spot where it comes down. `track` in world units (play.ts preview). */
-  path(track: readonly Vec3[]): void {
-    const points = track.map(toUnits);
-    this.line(points, 0.5, PATH);
-    this.disc(points.at(-1)!, 3, 0.006, [1, 0.85, 0.1, 0.8]);
   }
 
   /** A square on the castle ground. `rim` lets it stand out around a building. Squares come before balls and lines. */

@@ -25,8 +25,11 @@ const BALLISTA = 0x2b, CATAPULT = 0x22;
 
 test('the arrows step half a degree and the power, or a ballista\'s elevation', () => {
   const aim = { heading: stepHeading(100, 1), elevation: 22 * 11, power: 30 };
-  assert.deepEqual(counters(aim, CATAPULT, 1), { heading: 50, value: 30 });
-  assert.deepEqual(counters(aim, BALLISTA, 1), { heading: 50, value: 22 });
+  assert.deepEqual(counters(aim, CATAPULT, 1), { heading: 50, roll: 0, value: 30 });
+  assert.deepEqual(counters(aim, BALLISTA, 1), { heading: 50, roll: 0, value: 22 });
+  // A half degree: the direction reads the next whole degree and the last digit has turned half a digit.
+  const half = counters({ ...aim, heading: stepHeading(101, 1) }, CATAPULT, 1);
+  assert.deepEqual(half, { heading: 51, roll: 0.5, value: 30 });
   assert.equal(stepWeapon(aim, CATAPULT, 1, 2, 0).heading, stepHeading(102, 1));
   assert.equal(stepWeapon(aim, CATAPULT, 1, 0, 1).power, 31);
   assert.equal(stepWeapon(aim, BALLISTA, 1, 0, -1).elevation, 21 * 11);

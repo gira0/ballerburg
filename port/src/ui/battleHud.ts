@@ -109,6 +109,11 @@ interface Row {
 }
 
 const INVENTOR = 0x1a, MAGIC_TOWER = 0x1b;
+/** The button under the work gauge of a selected inventor or magic tower: its menu, and its word when the game has none. */
+const ROOM_MENUS: Partial<Record<number, { phrase: number; name: string; screen: Screen }>> = {
+  [INVENTOR]: { phrase: 164, name: 'Forschung', screen: 'research' },
+  [MAGIC_TOWER]: { phrase: 163, name: 'Magie', screen: 'magic' },
+};
 const BUY_PAGES: readonly Screen[] = ['buildings', 'weapons', 'magic', 'research'] satisfies BuyPage[];
 const isBuyPage = (screen: Screen): screen is BuyPage => BUY_PAGES.includes(screen);
 
@@ -597,10 +602,12 @@ export class BattleHud {
       if (!aiming || !w) return;
       const view = weaponsOf(game).find((v) => v.slot === this.host.slot());
       fire.disabled = isOver(game) || game.waiting.has(this.host.slot()) || !['turning', 'night', undefined].includes(view?.refusal);
-      const { heading, value } = counters(this.host.aim(), w.type, castleOf(game, this.me).start.type);
+      const { heading, roll, value } = counters(this.host.aim(), w.type, castleOf(game, this.me).start.type);
+      // The last direction digit is a drum: it turns between digits with the half degrees (roll, in digit heights).
       [...digits(heading), ...digits(value)].forEach((d, i) => {
         const [, x, y] = L.DIGITS.part;
-        wheels[i]!.style.backgroundPosition = `${-x}px ${-(y + d * L.DIGITS.step)}px`;
+        const at = i === 2 ? roll : d;
+        wheels[i]!.style.backgroundPosition = `${-x}px ${-(y + at * L.DIGITS.step)}px`;
       });
     });
   }
@@ -656,6 +663,12 @@ export class BattleHud {
       };
     };
     const left = gauge('leftGauge', L.GAUGES.left), right = gauge('rightGauge', L.GAUGES.right);
+    // The magician's and the inventor's button below the work gauge (0x456c40, button 0x560738): off while they work.
+    let roomScreen: Screen | undefined;
+    const room = this.button(bottom, 'room', { part: L.RIGHT.part, at: [L.GAUGES.right.frame.at[0], L.GAUGES.right.frame.at[1] + 44] },
+      () => { if (roomScreen) this.show(roomScreen); });
+    room.hidden = true;
+    const roomWords = this.text([L.RIGHT.part[3] / 2 + 6, 4], room, LABEL);
     const { building, weapon } = this.art.colours;
     const building_ = (name: string, durability: number, full: number) => ({
       bar: conditionBar(condition(durability, full), building), label: `${name} (${Math.max(1, Math.trunc((100 * durability) / full))}%)`,
@@ -668,6 +681,7 @@ export class BattleHud {
       const game = this.host.game()!;
       const { sim } = game.match;
       const me = castleOf(game, this.me);
+      room.hidden = true;
       if (this.screen === 'weapon') {
         const w = this.weapon();
         if (!w) return;
@@ -698,11 +712,18 @@ export class BattleHud {
       left(cell && building_(this.word(L.PIECES + cell.type), cell.durability, fullDurability(cell.type)));
       if (cell && picked.weapon) right(weapon_(picked.name, cell.durability, fullDurability(cell.type)));
       else right(cell && this.workIn(cell));
+      const menu = cell && !picked?.weapon ? ROOM_MENUS[cell.type] : undefined;
+      if (cell && menu) {
+        roomScreen = menu.screen;
+        room.hidden = false;
+        room.disabled = !this.workIn(cell)?.ready;
+        roomWords.set(this.art.word(menu.phrase, menu.name));
+      }
     });
   }
 
   /** What the Universalgenie or the magician in a building does. */
-  private workIn(cell: SimCell): { bar: Bar; label: string } | undefined {
+  private workIn(cell: SimCell): { bar: Bar; label: string; ready?: boolean } | undefined {
     const { sim } = this.host.game()!.match;
     const work = (left: number, full: number, phrase: number) =>
       ({ bar: progressBar(left, full, RESEARCH_COLOUR), label: this.word(phrase) });
@@ -719,7 +740,7 @@ export class BattleHud {
     } else {
       return undefined;
     }
-    return { bar: { width: BAR_WIDTH, colour: READY_COLOUR }, label: this.art.word(L.PHRASES.ready, 'Bereit') };
+    return { bar: { width: BAR_WIDTH, colour: READY_COLOUR }, label: this.art.word(L.PHRASES.ready, 'Bereit'), ready: true };
   }
 
   private buildInfo(bottom: HTMLElement): void {

@@ -208,6 +208,7 @@ test('a whole match by pointer: choose a weapon, choose the palace, fire, until 
   assert.ok(flying > 0 && impacts > 0 && shown > 0 && smoke > 0 && effects.craters.list.length > 0);
   assert.deepEqual(controls.tap(cellPoint(g, HUMAN, 29), 0), { kind: 'none' }, 'no orders after the end');
   const out = new Marks(new OrbitCamera(() => 0), g.match.sim);
-  out.path([[0, 0, 0], [5000, -4000, 5000], [9000, 0, 9000]]);
-  assert.ok(out.corners.length > 0 && out.corners.length % 21 === 0 && out.corners.every(Number.isFinite));
+  out.square({ side: HUMAN, b: 3, c: 4, size: 2, colour: [1, 0, 0, 1] });
+  assert.equal(out.corners.length, 6 * 7, 'a square is two triangles of seven numbers a corner');
+  assert.ok(out.corners.every(Number.isFinite));
 });
