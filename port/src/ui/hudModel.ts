@@ -17,10 +17,16 @@ export function stepWeapon(aim: Aim, type: number, mode: number, turn: number, r
   return next;
 }
 
-/** The two counters of the weapon view: direction in degrees, and powder or angle. */
-export function counters(aim: Aim, type: number, mode: number): { heading: number; value: number } {
+/**
+ * The two counters of the weapon view: direction in degrees, and powder or angle. The direction is rounded up to whole
+ * degrees, as 0x452480 does (360 - floor(aim / 2)). Its last digit is a drum that turns with the half degrees: `roll` is
+ * how far it has turned, in digit heights from 0 (the drum's own position of the angle mod 10 degrees, 0x452480).
+ */
+export function counters(aim: Aim, type: number, mode: number): { heading: number; roll: number; value: number } {
+  const half = headingStep(aim.heading, mode);
   return {
-    heading: Math.floor(headingStep(aim.heading, mode) / 2) % 360,
+    heading: Math.ceil(half / 2) % 360,
+    roll: (half % 20) / 2,
     value: usesElevation(type) ? Math.round(aim.elevation / 11) : aim.power,
   };
 }

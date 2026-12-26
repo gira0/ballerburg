@@ -66,8 +66,6 @@ async function decodeLight(jpeg: Uint8Array): Promise<Uint8ClampedArray> {
 
 export class BattleStage {
   controls: MatchControls | undefined;
-  /** Way of the shot the player aims, in world units. */
-  path: readonly Vec3[] | undefined;
   /** The weapon the player aims and how; the weapon view follows it. */
   aiming: { readonly slot: number; readonly aim: Aim } | undefined;
   /** Cuts from view to view instead of gliding. */
@@ -162,7 +160,7 @@ export class BattleStage {
     this.running = { game, side: mine, painter, effects, nature, shake, views, seats };
     this.hits.clear();
     this.controls = new MatchControls(game, mine);
-    this.path = this.aiming = undefined;
+    this.aiming = undefined;
     views.still = true; // a match starts without a glide
     views.castle(mine);
   }
@@ -172,7 +170,7 @@ export class BattleStage {
     if (!this.running) return;
     this.running = { ...this.running, side, views: this.running.seats[side]! };
     this.controls = new MatchControls(this.running.game, side);
-    this.path = this.aiming = undefined;
+    this.aiming = undefined;
     this.running.views.still = true; // the box between the turns hides the way to the other castle
     this.lookAtCastle(side);
   }
@@ -180,7 +178,7 @@ export class BattleStage {
   leave(): void {
     this.running = undefined;
     this.controls = undefined;
-    this.path = this.aiming = undefined;
+    this.aiming = undefined;
   }
 
   /** Runs `step` for each tick, and follows the match in between. */
@@ -280,7 +278,6 @@ export class BattleStage {
     const marks = new Marks(this.view.camera, sim);
     for (const mark of damageMarks(sim, running.side)) marks.square(mark, RIM);
     for (const mark of this.controls?.marks() ?? []) marks.square(mark, this.controls?.placing ? 0 : RIM);
-    if (this.path) marks.path(this.path);
     for (const { at, owner, shape } of airTargets(sim)) {
       if (shape !== SHAPE_TRANSPORTER) continue; // a zeppelin has its model
       marks.disc(toUnits(at), 4, 0.01, owner === running.side ? OWN_FLYER : FLYER);
