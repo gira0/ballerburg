@@ -14,6 +14,8 @@ own files: 8 music and speech files from Sound/ (mp3), one converted video (Dick
 | Videos | 15 webm | 50.2 MB | VP9 + Opus (converted from the game's Bink files) |
 | Speech films (Videos/*.sks) | 112 | 11.4 MB | the game's own format |
 
+Decode times in the audio and video tables are ffmpeg process times (decoder plus start-up), not browser decode times.
+
 ## Audio (8 files, 3-7 s each, SNR against the current mp3 decode; higher is closer)
 
 | format | size vs mp3 | SNR | decode | notes |
@@ -41,23 +43,28 @@ size. Decode is fine on desktop; phones need AV1 hardware decode (recent devices
 supported by current Chrome, Edge, Firefox and Safari; older phones need VP9. A switch needs a canPlayType check in the
 page and both files (or VP9 only). Not switched yet: a decision for Simon.
 
-## Images (24 decoded game images, 8.76 MB as PNG; visible-pixel PSNR, 99 = exact)
+## Images (24 decoded game images, seed 1, 8.76 MB as PNG)
 
-| format | size vs PNG | visible PSNR (min / median) | decode, 24 files | browser support |
+Measured in headless Chromium 159 (`scripts/format-tests/img_browser_bench.cjs`, files from `img_encode.py`). Each
+decode is `createImageBitmap` with no colour or alpha conversion, the same options for the PNG reference and the encoded
+file; the median of 7 decodes per image. "exact" compares every pixel that is visible (alpha > 0) in either image.
+
+| format | size vs PNG | exact images (of 24) | visible PSNR min / median | median decode per image |
 |---|---|---|---|---|
-| PNG (current) | 1.00 | exact | - | universal |
-| WebP lossless | 0.69 | exact (99 / 99) | 2.0 s | universal |
-| AVIF lossless (4:4:4) | 0.65 | exact (99 / 99) | 2.8 s | Chrome, Edge, Firefox, Safari 16+ |
-| JPEG XL lossless | 0.66 | exact, also in hidden pixels | 5.0 s | Chrome 155 decodes it by default (Oct 2026, [Chrome blog](https://developer.chrome.com/blog/jpeg-xl-in-chrome)); Safari yes; Firefox announced support (Firefox 157), check before relying on it |
-| WebP q90 | 0.12 | 32.5 / 35.3 dB (minor loss) | 1.9 s | universal |
-| JPEG XL distance 1 | 0.11 | 26.5 / 33.5 dB (visible loss) | 2.1 s | as above |
+| PNG (current) | 1.00 | reference | - | 1.5 ms |
+| WebP lossless | 0.69 (-31%) | 24 | exact | 1.8 ms |
+| JPEG XL lossless | 0.66 (-34%) | 24 | exact | 11.4 ms |
+| WebP q90 | 0.12 (-88%) | 1 | 25.3 / 34.5 dB (minor loss) | 2.3 ms |
+| JPEG XL distance 1 | 0.11 (-89%) | 0 | 6.6 / 32.0 dB (visible loss, worst image much worse) | 3.7 ms |
+| AVIF lossless (ffmpeg, libaom) | 0.98 (default) or 0.65 (4:4:4) | 8 or 0 | 2.7 / 6.6-9.3 dB | 7-8 ms |
 
-The page does not read images/ yet, so this changes nothing in the bundle today. If images are loaded later, lossless
-AVIF or WebP (about 35% smaller) is the no-loss default; WebP q90 is a minor-loss option with 88% saving.
+- JPEG XL is decoded by Chromium 159 itself. Chrome 155 decodes it by default ([Chrome blog](https://developer.chrome.com/blog/jpeg-xl-in-chrome)); whether Chromium's decoder is the Rust `jxl-rs` library was not checked here. The encoder used is ffmpeg's libjxl. `jxl-rs` was not run natively.
+- AVIF: our ffmpeg/libaom encode does not decode to the same pixels in Chromium (the alpha channel of the RGBA source is not kept as encoded). The earlier "AVIF lossless 0.65, exact" line came from ffmpeg's own decoder on a different setting and was wrong for the browser. AVIF is not recommended until a correct encode is tested.
+- The lossy JPEG XL worst image (6.6 dB) is most likely at nearly transparent edges; not investigated.
 
 ## Recommendation for the bundle
 
 - Keep MP3 for sound and VP9 for video in the default bundle (no change in quality or support).
 - Offer AV1 (CRF 40) as the video option after a support check in the page: about 60% smaller video.
-- Images: lossless AVIF or WebP when the page starts reading them; no re-encode of the mp3 or the game's own formats.
+- Images: lossless WebP or JPEG XL when the page starts reading them (both exact in Chromium; WebP decodes faster, JPEG XL is smaller); no re-encode of the mp3 or the game's own formats.
 - The Graphics .tex (118 MB) and the cpr records (204 MB) are the big parts; both need a loader change before any format change.
