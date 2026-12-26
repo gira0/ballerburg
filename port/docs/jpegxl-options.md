@@ -105,6 +105,8 @@ only "progressive" option that changes the lossless file, and it is the one that
 - iPhone (Safari, reported by Simon 2026-12-26): **progressive JPEG XL stays blank**, the picture never appears. The
   progressive files were not tested on Safari here (no WebKit in this container). Do not use progressive JPEG XL on
   iPhone. The non-progressive lossless set on iPhone is not yet tested.
+- Firefox on PC (reported by Simon 2026-12-26, 23:06): the JPEG XL pages work, including the progressive files. Not
+  measured here, only a report from Simon's own run.
 - Chrome on Android: not checked; search reports say it supports JPEG XL. Treat as unverified.
 - To test the phone: `port/scripts/format-tests/serve-bench.cjs <folder>` serves a folder on the local Wi-Fi with the
   bench page. The folder holds game-derived images, so it must be built and served on Simon's own network, not
