@@ -64,7 +64,7 @@ file; the median of 7 decodes per image. "exact" compares every pixel that is vi
 
 ## Recommendation for the bundle
 
-- Keep MP3 for sound and VP9 for video in the default bundle (no change in quality or support).
+- Keep MP3 for sound and VP9 for video in the default bundle (no change in quality or support). Decided by Simon (2026-12-26): VP9 for now, since the AV1 comparison is one clip.
 - Offer AV1 (CRF 40) as the video option after a support check in the page: about 60% smaller video.
 - Images: lossless WebP or JPEG XL when the page starts reading them (both exact in Chromium; WebP decodes faster, JPEG XL is smaller); no re-encode of the mp3 or the game's own formats.
 - The Graphics .tex (118 MB) and the cpr records (204 MB) are the big parts; both need a loader change before any format change.
