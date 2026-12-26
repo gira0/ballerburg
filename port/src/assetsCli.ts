@@ -2,7 +2,7 @@
 // extracted_out/port/ (gitignored): images as PNG plus assets.json, and castles.json from the EXE (P8.5ea).
 // Nothing here is committed.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { buildAssetIndex } from './assetIndex.js';
 import { convertVideos } from './videoConvert.js';
@@ -30,3 +30,14 @@ const index = buildAssetIndex(read(`${out}/cpr/manifest.json`).entries, read(`${
 writeFileSync(`${out}/assets.json`, JSON.stringify(index, null, 1));
 console.log(`${out}/assets.json: ${index.assets.length} named images, ${index.unnamed.length} without a name`);
 convertVideos(`${root}extracted/Videos`, `${out}/videos`); // P8.4g
+
+// `--game <folder>`: also copy the converted data into the installed game's folder, as <folder>/port/cpr and <folder>/port/videos.
+// Then one pick of that folder on the menu page brings everything (src/gameFolder.ts). Nothing else of the game is copied.
+const flag = process.argv.indexOf('--game');
+if (flag >= 0) {
+  const game = process.argv[flag + 1];
+  if (!game) throw new Error('--game needs the folder of the installed game');
+  cpSync(`${out}/cpr`, `${game}/port/cpr`, { recursive: true });
+  cpSync(`${out}/videos`, `${game}/port/videos`, { recursive: true });
+  console.log(`copied the converted data into ${game}/port`);
+}

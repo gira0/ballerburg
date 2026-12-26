@@ -14,6 +14,10 @@
   select:disabled, button:disabled { opacity: 0.5; }
   #hud { font-weight: 600; margin: 0.5rem 0; }
   #result { color: #ffd21f; font-weight: 600; min-height: 1.2em; }
+  #end { color: #ffd21f; font-weight: 600; margin: 0.5rem 0; }
+  #end a { color: #ffd21f; }
+  details { margin: 0.5rem 0; }
+  summary { cursor: pointer; font-weight: 600; }
   #log { font-family: ui-monospace, monospace; font-size: 0.9rem; max-height: 14rem; overflow-y: auto;
     background: #22252b; border: 1px solid #333; padding: 0.4rem 0.8rem; margin: 0.5rem 0; min-height: 3rem; }
   #log div { margin: 0.1rem 0; }
@@ -115,6 +119,8 @@
 </head>
 <body>
 <h1>Ballerburg match</h1>
+<details id="setup">
+<summary>Game files, wind and sound</summary>
 <p>Plays a match on a level of your own copy of the game. No game art is on this page, and no game file is served with it.
 With the first and the last file you get a flat map in plain colours. The <code>Graphics</code> folder adds the 3D picture.</p>
 <p>1. Choose the folder your own copy produced with <code>npm run assets</code>: <code>extracted_out/port/cpr</code>.
@@ -133,9 +139,11 @@ Files are read here in your browser and never uploaded.<br>
 (<code>extracted/installer/app/Videos</code>):<br>
 <input type="file" id="heads" webkitdirectory></p>
 <p id="kept"></p>
-<div id="status">Choose the cpr folder to load a level.</div>
 <p>Wind: <label>strength <input type="number" id="windStrength" min="0" max="8" value="0"></label>
 <label>change <input type="number" id="windChange" min="0" max="5" value="0"></label> (from the next start on; a level chosen in the menu has its own)</p>
+<div class="panel" id="sound"></div>
+</details>
+<div id="status">Choose the cpr folder to load a level.</div>
 <p>
   <button id="start" disabled>Start match</button>
   <button id="restart" disabled>Restart</button>
@@ -157,6 +165,7 @@ Files are read here in your browser and never uploaded.<br>
 </div>
 <div id="hud"></div>
 <div id="result"></div>
+<div id="end" hidden><span id="endText"></span> <a href="menu.html">Back to the menu</a></div>
 <div id="readout"></div>
 <div class="panel">
   <div>Weapon: <select id="weapon" disabled></select>
@@ -177,9 +186,9 @@ Files are read here in your browser and never uploaded.<br>
 <div class="panel menu" id="magic" hidden></div>
 <div class="panel menu" id="research" hidden></div>
 <div class="panel menu" id="autoRepair" hidden></div>
-<div class="panel" id="sound"></div>
 <div id="log"></div>
-<h2>How to play</h2>
+<details id="help">
+<summary>How to play</summary>
 <p>You are the blue castle on the map, the CPU the red one, and the match runs in real time. Fire turns the chosen weapon to
 your aim and shoots once; then it reloads. Both castles are the game's own, read from your folder. Without
 <code>castle_layouts.json</code> in the folder they are small placeholders. The <a href="menu.html">menu</a> starts missions and
@@ -212,6 +221,7 @@ doubles these, its + and &minus; set the tax. The Options button below changes k
 keeps Ctrl with page keys and digits for its own tabs: use Shift there.
 Without the 3D picture, move the mouse over the map to aim and click to fire, or drag a finger on the map to aim, hold the
 buttons to adjust, then tap Fire.</p>
+</details>
 <div id="touch">
   <div id="aimPad">
     <button data-step="left" aria-label="Turn left">&#9664;&#xFE0E;</button>
@@ -315,6 +325,7 @@ buttons to adjust, then tap Fire.</p>
     setTimeout(async () => { sounds.film(true); await videos.play(clip); sounds.film(false); });
   });
   $('chosenLevel').hidden = location.search === '';
+  $('setup').open = location.search === ''; // from the menu the files are already kept (P8.5fd); by hand they are shown
   const degrees = (turns) => (((turns * 360) % 360) + 360) % 360;
   const tutorial = mountTutorial({ // P8.5g
     panel: $('tutorial'), exeInput, search: location.search, slot: () => slot(), aim: () => degrees(aim.heading / 4096),
@@ -494,6 +505,20 @@ buttons to adjust, then tap Fire.</p>
     return `${w.name}: ${game.waiting.has(w.slot) ? 'turning' : state[w.refusal === 'turning' ? undefined : w.refusal] ?? 'ready'}.`;
   }
 
+  /** At the end of a match the page says who won and where the score is; before, it only stopped (issue 662 play test). */
+  function showEnd(g) {
+    const end = $('end');
+    const over = g !== null && g !== undefined && isOver(g);
+    if (!over) {
+      end.hidden = true;
+      return;
+    }
+    if (!end.hidden) return;
+    $('endText').textContent = g.match.sim.castles[g.me]?.lost ? 'You lost. The score is below.' : 'You won. The score is below.';
+    end.hidden = false;
+    end.scrollIntoView({ block: 'center' });
+  }
+
   function updateMatch() {
     const playing = game !== null && !isOver(game);
     const s = game ? matchStatus(game) : null;
@@ -519,6 +544,7 @@ buttons to adjust, then tap Fire.</p>
         + `${playing && s.turn ? `${s.turn.name}'s turn, ${s.turn.seconds} s left. ` : ''}Palace: ${each(s.palaceHp)}. Buildings: ${each(s.cellsAlive)}. Weapons: ${each(s.weapons)}. Shots: ${each(s.fired)}. ${effectsText(game)}`
       : '';
     $('result').textContent = s?.result ?? '';
+    showEnd(game);
     chosenLevel.follow(game);
     score.follow(game?.match.sim, (castle) => sideName(game, castle));
     menus.refresh();
