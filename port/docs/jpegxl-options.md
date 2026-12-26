@@ -81,7 +81,7 @@ Test (`jxl_progressive_check.cjs`): the file is served in four chunks (15%, 40%,
 200 ms the `<img>` is drawn to a canvas and compared with the finished picture. Chromium 159 shows the size of the image
 from the header after about 210 ms, but no pixels until the last chunk arrives (about 4.6 s). This was the same for
 lossless, plain lossy and all the progressive lossy settings. So in Chromium's `<img>` path, progressive files give no
-early preview. Firefox was not tested (see below).
+early preview. Firefox was not tested for progressive display (see below).
 
 Other settings: the cjxl 0.7 options list has no decoder-speed option (`--faster_decoding` is not in this version), no
 resampling option that changes the lossless output, and no separate alpha distance. Responsive lossless (`-p`) is the
