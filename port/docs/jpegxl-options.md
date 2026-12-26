@@ -91,12 +91,18 @@ only "progressive" option that changes the lossless file, and it is the one that
 
 - Chromium 159 (headless here): decodes all JPEG XL files from this test except the 6 responsive lossless files above.
   Verified by measurement.
-- Firefox 162 (Simon's phone): **not verified**. No Firefox is installed here, and the sandbox cannot reach
-  phoronix.com. Search results disagree: one source says Firefox 152 had JPEG XL built in but off, and a later one
-  that it was turned on by default in Firefox 158 (or planned for 157). Whether 162 decodes it, and whether it draws a
-  progressive preview, has to be checked on the phone.
-- Chrome on Android and Safari: not checked here; search reports say recent Chrome ships JPEG XL and Safari has it
-  since 2023. Treat as unverified until tested.
+- Firefox 162 on Android (Pixel 10 Pro XL, 2026-12-26, Simon's phone, `serve-bench.cjs` on his Wi-Fi): **decodes
+  JPEG XL**. Both variants decode, and the pixels match the PNG exactly for 48 of 48 images:
+
+  | variant | MB | decode per image | exact | not decodable |
+  |---|---|---|---|---|
+  | `jxl-ll-e9-nopal` | 10.97 | 11.0 ms | 48/48 | 0 |
+  | `jxl-ll-e7-nopal-g3` | 11.13 | 10.0 ms | 48/48 | 0 |
+
+  Not checked on the phone: progressive display (the Chromium test only), and the lossy and progressive files.
+  Firefox desktop was not tested. Search results disagreed on when Firefox turned JPEG XL on (152 built but off, 158
+  reported default-on); the phone result shows 162 has it on.
+- Chrome on Android and Safari: not checked; search reports say they support it. Treat as unverified.
 - To test the phone: `port/scripts/format-tests/serve-bench.cjs <folder>` serves a folder on the local Wi-Fi with the
   bench page. The folder holds game-derived images, so it must be built and served on Simon's own network, not
   published. Suggested folder: `jxl-tune` (2 variants, 48 images).
@@ -111,11 +117,10 @@ only "progressive" option that changes the lossless file, and it is the one that
 4. Lazy loading is a page choice and works with any format (load each image when the screen needs it, or read from
    the bundle on demand). It is not a JPEG XL option. The bundle (PR 674) loads all files from one file, so this needs
    a loader change, not a format change.
-5. Firefox and phone check: open question for Simon (see above). It does not block the lossless choice, which
-   decodes with any JPEG XL decoder that matches libjxl (djxl decodes all 48).
+5. Firefox 162 on Android decodes the lossless choice exactly (48/48), so the recommendation holds on the phone too.
 
 ## Open
 
 - Why Chromium 159 refuses 6 lossless responsive files that djxl decodes (not investigated).
-- Firefox 162 and Chrome on Android: decode and progressive display on the phone.
+- Progressive display and the lossy files on Firefox 162 (phone). Chrome on Android and Safari.
 - Alpha in lossy JPEG XL with cjxl 0.7: no setting found.
