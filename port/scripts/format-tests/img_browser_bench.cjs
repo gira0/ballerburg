@@ -9,12 +9,16 @@ const { chromium } = require('playwright');
 
 const manifestFile = process.argv[2] ?? '/tmp/fmt/img/manifest.json';
 const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
-const root = path.dirname(manifestFile);
+const root = path.resolve(path.dirname(manifestFile));
 const server = http.createServer((req, res) => {
-  const name = decodeURIComponent(req.url.slice(1));
-  if (name.includes('/') || !fs.existsSync(path.join(root, name))) { res.writeHead(404); res.end(); return; }
+  // Only a plain file name directly inside the manifest folder is served: no separators, no dot names.
+  let name;
+  try { name = decodeURIComponent(req.url.slice(1)); } catch { res.writeHead(400); res.end(); return; }
+  if (!/^[A-Za-z0-9._-]+$/.test(name) || name.startsWith('.')) { res.writeHead(404); res.end(); return; }
+  const file = path.join(root, path.basename(name));
+  if (path.dirname(file) !== path.resolve(root) || !fs.existsSync(file)) { res.writeHead(404); res.end(); return; }
   res.writeHead(200, { 'content-type': name.endsWith('.html') ? 'text/html' : 'application/octet-stream' });
-  res.end(fs.readFileSync(path.join(root, name)));
+  res.end(fs.readFileSync(file));
 });
 
 // The page: decode, time, and pixel-compare. Runs in the browser.

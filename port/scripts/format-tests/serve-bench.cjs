@@ -10,9 +10,13 @@ const port = Number(process.argv[3] ?? 8800);
 const page = path.join(__dirname, 'bench-page.html');
 const TYPES = { '.html': 'text/html', '.json': 'application/json', '.webm': 'video/webm', '.png': 'image/png', '.webp': 'image/webp', '.avif': 'image/avif', '.jxl': 'image/jxl' };
 http.createServer((req, res) => {
-  const name = decodeURIComponent(new URL(req.url, 'http://x').pathname.slice(1));
-  const file = name === '' || name === 'index.html' ? page : path.join(folder, name);
-  if (file !== page && (!file.startsWith(folder + path.sep) || !fs.existsSync(file))) { res.writeHead(404); res.end(); return; }
+  // Only a plain file name directly inside the folder is served: no separators, no dot names.
+  let name;
+  try { name = decodeURIComponent(new URL(req.url, 'http://x').pathname.slice(1)); } catch { res.writeHead(400); res.end(); return; }
+  const isPage = name === '' || name === 'index.html';
+  if (!isPage && (!/^[A-Za-z0-9._-]+$/.test(name) || name.startsWith('.'))) { res.writeHead(404); res.end(); return; }
+  const file = isPage ? page : path.join(folder, path.basename(name));
+  if (!isPage && (path.dirname(file) !== folder || !fs.existsSync(file))) { res.writeHead(404); res.end(); return; }
   const type = TYPES[path.extname(file)] ?? 'application/octet-stream';
   res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' });
   fs.createReadStream(file).pipe(res);
