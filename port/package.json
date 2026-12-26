@@ -11,7 +11,8 @@
     "build": "tsc && node scripts/build-page.mjs",
     "test": "tsc && node --test dist/test/*.test.js",
     "assets": "tsc && node dist/src/assetsCli.js",
-    "package": "tsc && node scripts/package.mjs"
+    "package": "tsc && node scripts/package.mjs",
+    "bundle": "tsc && node dist/src/bundleCli.js"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
