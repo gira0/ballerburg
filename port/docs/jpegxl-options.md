@@ -104,7 +104,7 @@ only "progressive" option that changes the lossless file, and it is the one that
   reported default-on); the phone result shows 162 has it on.
 - iPhone (Safari, reported by Simon 2026-12-26): **progressive JPEG XL stays blank**, the picture never appears. The
   progressive files were not tested on Safari here (no WebKit in this container). Do not use progressive JPEG XL on
-  iPhone. The non-progressive lossless set on iPhone is not yet tested.
+  iPhone. The non-progressive lossless set works on iPhone (reported by Simon 2026-12-26, 23:09).
 - Firefox on PC (reported by Simon 2026-12-26, 23:06): the JPEG XL pages work, including the progressive files. Not
   measured here, only a report from Simon's own run.
 - Chrome on Android: not checked; search reports say it supports JPEG XL. Treat as unverified.
@@ -122,10 +122,11 @@ only "progressive" option that changes the lossless file, and it is the one that
 4. Lazy loading is a page choice and works with any format (load each image when the screen needs it, or read from
    the bundle on demand). It is not a JPEG XL option. The bundle (PR 674) loads all files from one file, so this needs
    a loader change, not a format change.
-5. Firefox 162 on Android decodes the lossless choice exactly (48/48), so the recommendation holds on the phone too.
+5. Firefox 162 on Android decodes the lossless choice exactly (48/48), and the non-progressive lossless set works on
+   iPhone (Simon's report), so the recommendation holds on both phones.
 
 ## Open
 
 - Why Chromium 159 refuses 6 lossless responsive files that djxl decodes (not investigated).
-- iPhone: non-progressive lossless set (test needed), and why progressive stays blank on Safari. Chrome on Android.
+- Why progressive JPEG XL stays blank on Safari (not tested here). Chrome on Android.
 - Alpha in lossy JPEG XL with cjxl 0.7: no setting found.
