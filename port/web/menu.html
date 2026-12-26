@@ -24,6 +24,11 @@
 <section>
   <h2>Game files</h2>
   <p>Everything is read from your own copy, in your browser. What you choose here is kept for the battle page.</p>
+  <p><button type="button" id="gameFolderBtn">Choose game folder</button>
+  <input type="file" id="gameFolder" webkitdirectory hidden>
+  <br><small>The installed game's folder, with <code>port/cpr</code> and <code>port/videos</code> copied in by
+  <code>npm run assets -- --game &lt;folder&gt;</code>. Its files are then taken from it. The boxes below still work for a copy
+  that is not in the game folder.</small></p>
   <p><label><code>extracted_out/port/cpr</code> (written by <code>npm run assets</code>):
   <input type="file" id="folder" webkitdirectory></label></p>
   <p id="status">No folder chosen.</p>
@@ -68,6 +73,7 @@
   import { hotSeatGoals } from '../src/campaign/hotSeat.js';
   import { relativeKey } from '../src/assetFolder.js';
   import { keepFiles } from '../src/fileShelf.js';
+  import { routeGameFolder } from '../src/gameFolder.js';
   import { mountVideos } from '../src/videoPlayer.js';
   import { INTRO, missionClip } from '../src/videos.js';
   import { mountMenuLook } from '../src/menu/menuLook.js';
@@ -225,6 +231,9 @@
     changed: () => { profiles = loadProfiles(localStorage); draw(); },
   });
   const shelf = keepFiles({ folder: $('folder'), exe: $('exe'), graphics: $('graphics'), sound: $('sound'), videos: $('videos') }, $('kept')); // P8.5fd
+  const slots = { folder: $('folder'), exe: $('exe'), graphics: $('graphics'), sound: $('sound'), videos: $('videos') };
+  $('gameFolderBtn').addEventListener('click', () => $('gameFolder').click());
+  $('gameFolder').addEventListener('change', (event) => routeGameFolder([...event.target.files], slots)); // one pick for all
   // P8.4g: the intro, once per browser session, as soon as the clips are there.
   const videos = mountVideos($('videos'));
   async function intro() {
