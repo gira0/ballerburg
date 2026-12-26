@@ -1,9 +1,10 @@
-// `npm run bundle [-- --out <file>] [--layer <n>] [--override <folder>]` (P8.7e): writes ONE file with every converted
+// `npm run bundle -- --iso <ISO file>` does everything from the disc image (P8.7e). `npm run bundle [-- --out <file>] [--layer <n>] [--override <folder>]`: writes ONE file with every converted
 // and copied game file the page reads (cpr records, videos, Ballerburg.exe, Graphics, Sound, Videos .sks), so the
 // page asks for one file instead of several folders. Needs `npm run assets` (cpr and videos) and the media (exe,
 // Graphics, Sound, Videos). Nothing is committed or published: the output is in extracted_out/ (gitignored).
 // --override <folder>: packs the files of that folder (paths as the page reads them, e.g. Graphics/x.tex) as a higher
 // layer, which replaces the base files of the same path when the page loads both.
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { closeSync, existsSync, openSync, readFileSync, renameSync, statSync, readdirSync, writeSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
@@ -70,6 +71,24 @@ function hash(file: string): { sha256: string; size: number } {
   return { sha256: createHash('sha256').update(bytes).digest('hex'), size: bytes.length };
 }
 
+/**
+ * From the ISO to the bundle in one step (`--iso <file>`): extracts the ISO into extracted/ when the game is not there,
+ * converts the archive when extracted_out/port/cpr is missing (`npm run assets`, about 5 minutes), then packs.
+ */
+function fromIso(iso: string): void {
+  if (!existsSync(join(media, 'exe', 'Ballerburg.exe'))) {
+    execFileSync('7z', ['x', '-y', `-o${media}`, '--', iso], { stdio: 'ignore' });
+    console.log(`extracted ${iso} into ${media}`);
+  }
+  // The graphics and speech files sit in the installer's payload (Setup.exe), as setup.sh unpacks them.
+  if (!existsSync(join(media, 'installer', 'app', 'd3d_Dll.dll'))) {
+    execFileSync('bash', [join(root, 'scripts', 'extract-installer.sh')], { cwd: root, stdio: 'inherit' });
+  }
+  if (!existsSync(join(converted, 'cpr', 'manifest.json')) || !existsSync(join(converted, 'videos'))) {
+    execFileSync(process.execPath, [fileURLToPath(new URL('./assetsCli.js', import.meta.url))], { stdio: 'inherit' });
+  }
+}
+
 function main(): void {
   const args = process.argv.slice(2);
   const value = (flag: string): string | undefined => {
@@ -79,6 +98,8 @@ function main(): void {
     if (!v || v.startsWith('--')) throw new Error(`${flag} needs a value`);
     return v;
   };
+  const iso = value('--iso');
+  if (iso !== undefined) fromIso(iso);
   const override = value('--override');
   const layer = Number(value('--layer') ?? (override ? 1 : 0));
   if (!Number.isInteger(layer) || layer < 0) throw new Error('--layer must be a whole number, 0 or more');

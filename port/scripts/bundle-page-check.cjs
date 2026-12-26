@@ -34,12 +34,23 @@ async function run(browser, base, label) {
   }
   await page.waitForFunction(() => document.getElementById('status').textContent === 'Game files loaded.'
     && document.getElementById('exe').files.length > 0 && document.getElementById('graphics').files.length > 0
-    && document.getElementById('sound').files.length > 0 && document.getElementById('videos').files.length > 0, null, { timeout: 900000 });
+    && document.getElementById('sound').files.length > 0 && document.getElementById('videos').files.length > 0, null, { timeout: 240000 });
   const ms = Date.now() - started;
   const counts = await page.evaluate(() => ['folder', 'exe', 'graphics', 'sound', 'videos'].map((id) => document.getElementById(id).files.length));
+  // The pick is kept for the next visit: reload and wait for the same files, without picking again.
+  let kept = null;
+  if (label === 'bundle') {
+    // wait until the copies are stored (the kept panel lists them), then reload
+    await page.waitForFunction(() => ['Ballerburg.exe', 'the cpr folder', 'the Graphics folder', 'the Sound folder', 'the videos folder'].every((t) => document.getElementById('kept').textContent.includes(t)), null, { timeout: 240000 });
+    await page.reload();
+    kept = await page.waitForFunction(() => document.getElementById('status').textContent === 'Game files loaded.'
+      && document.getElementById('exe').files.length > 0 && document.getElementById('videos').files.length > 0, null, { timeout: 240000 })
+      .then(() => true, () => false);
+    assert.ok(kept, 'bundle: not remembered after a reload');
+  }
   assert.deepEqual(errors, [], `${label}: page errors`);
   await page.close();
-  return { ms, counts };
+  return { ms, counts, kept };
 }
 
 (async () => {
@@ -50,8 +61,10 @@ async function run(browser, base, label) {
   for (const label of ['folder', 'bundle', 'folder', 'bundle']) {
     const context = await browser.newContext();
     results[label] = results[label] ?? [];
-    const { ms, counts } = await run(context, base, label);
+    console.log(`run ${label}`);
+    const { ms, counts, kept } = await run(context, base, label);
     results[label].push(ms);
+    if (kept !== null) results.remembered = kept;
     results[`${label}-counts`] = counts;
     await context.close();
   }
@@ -60,5 +73,6 @@ async function run(browser, base, label) {
   for (const label of ['folder', 'bundle']) {
     console.log(`${label} pick: ${results[label].map((ms) => `${ms} ms`).join(', ')}; files per input ${results[`${label}-counts`]}`);
   }
+  if (results.remembered !== undefined) console.log(`bundle remembered after a reload: ${results.remembered}`);
   console.log('OK both ways give the page the same files');
 })().catch((err) => { console.error(err); process.exit(1); });
