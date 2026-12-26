@@ -9,7 +9,7 @@ import { Helm } from '../flightControls.js';
 import { buy, reasonText, weaponAim, type OrderResult, type RemoteOrders } from '../play.js';
 import { fireRefusal, giveOrder, type Order, type Refusal } from '../sim/orders.js';
 import type { Sim, SimCastle } from '../sim/state.js';
-import type { AimStep } from '../touch.js';
+import type { Turn } from '../flightControls.js';
 import type { NetClient } from './client.js';
 import type { LanSim } from './lanSim.js';
 import { copySim } from './snapshot.js';
@@ -99,7 +99,7 @@ export class LanPlayer implements RemoteOrders {
   }
 
   /** Turns a zeppelin, starts or stops it (flightControls.ts), or sends it to a world point. */
-  steer(slot: number, to: AimStep | readonly [number, number]): Refusal | undefined {
+  steer(slot: number, to: Turn): Refusal | undefined {
     const castle = this.lan?.sim.castles[this.client.seat];
     const flight = castle?.weapons[slot]?.flight;
     if (!flight) return 'missing';

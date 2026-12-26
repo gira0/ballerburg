@@ -8,8 +8,8 @@ import { fullDurability } from '../damage.js';
 import { buy, castleOf, changeTax, dismissWeapon, giveGold, isOver, lastShotAim, repairCell, sideName, status, weaponList, weaponsOf,
   type Game, type OrderResult } from '../play.js';
 import { GRID_COLS, GRID_ROWS, footprint } from '../removal.js';
-import { flightText } from '../flightControls.js';
-import { HoldRepeat, type AimStep } from '../touch.js';
+import { flightText, type Turn } from '../flightControls.js';
+import { HoldRepeat } from '../touch.js';
 import { STATE } from '../sim/queue.js';
 import { reloadTicks } from '../sim/sim.js';
 import { TYPE_PALACE, TYPE_SUPERWEAPON, cellCentre, count, type SimAction, type SimCastle, type SimCell } from '../sim/state.js';
@@ -17,7 +17,7 @@ import { repairOffer, shotCost } from '../sim/orders.js';
 import { GIFT_GOLD } from '../sim/economy.js';
 import { researchTicks } from '../sim/research.js';
 import { windAt } from '../sim/wind.js';
-import { TYPE_ZEPPELIN } from '../sim/zeppelin.js';
+import { TYPE_ZEPPELIN, type Flight } from '../sim/zeppelin.js';
 import { settings } from '../settings.js';
 import { RESEARCH_SECONDS, spellInfo } from '../spells.js';
 import { asksForTarget, buyEntries, rivalsOf, type BuyEntry, type BuyPage } from './buildMenu.js';
@@ -51,7 +51,7 @@ export interface HudHost {
   aim(): Aim;
   setAim(aim: Aim): void;
   /** Steers the chosen zeppelin: a step of the aim buttons, or a world point to fly to. */
-  steer(to: AimStep | readonly [number, number]): void;
+  steer(to: Turn): void;
   fire(): void;
   answer(result: OrderResult, done: string): void;
   redraw(): void;
@@ -301,7 +301,7 @@ export class BattleHud {
   private barButton(parent: HTMLElement, id: string, at: L.At, press: () => void): { el: HTMLButtonElement; label: (text: string) => void } {
     const el = this.button(parent, id, { part: L.BAR_PART, at }, press, L.ROW_STEP);
     const line = this.text([L.BAR_PART[3] / 2, 4], el, LABEL);
-    return { el, label: (text) => line.set(text) };
+    return { el, label: (text) => { line.set(text); el.setAttribute('aria-label', text); } };
   }
 
   private canvas(parent: HTMLElement, id: string, at: L.At, width: number, height: number): CanvasRenderingContext2D {
@@ -386,13 +386,15 @@ export class BattleHud {
       const game = this.host.game()!;
       const { sim } = game.match;
       const { castles } = sim;
-      const yaw = this.host.yaw(), own = castleMiddle(castles[this.me]!);
+      const yaw = this.host.yaw();
       const seen = [...castles.keys()].filter((i) => i !== this.me && castles[i]!.cells.some((c) => c?.type === TYPE_PALACE));
       const { sky } = sim.magic.weather;
       const wind = windAt(sim, sim.clock);
       const w = this.screen === 'weapon' ? this.weapon() : undefined;
       const last = w && !w.flight && w.track.power > 0 ? w.track.wind : undefined;
-      const key = JSON.stringify([yaw, seen, sky, wind, last]);
+      // The original centres the compass on a chosen zeppelin (screen 6, the zeppelin's record at +0x0c and +0x10), else on the castle.
+      const own = w?.flight ? [w.flight.pos[0], w.flight.pos[2]] as const : castleMiddle(castles[this.me]!);
+      const key = JSON.stringify([yaw, seen, sky, wind, last, own]);
       if (key === shown) return;
       shown = key;
       to.setTransform(1, 0, 0, 1, 0, 0);
@@ -519,7 +521,8 @@ export class BattleHud {
     const repair = this.barButton(bottom, 'repair', L.BAR.repair, () => this.repair());
     const back = this.barButton(bottom, 'back', L.BAR.back, () => this.back());
     const turn = this.barButton(bottom, 'turn', L.BAR.repair, () => this.host.controls()?.turnPlacing());
-    const reset = this.barButton(bottom, 'reset', L.BAR.reset, () => this.reset());
+    // On a zeppelin this is the switch that loads its bomb (phrase 242, the original's button 1005); elsewhere it resets the aim.
+    const reset = this.barButton(bottom, 'reset', L.BAR.reset, () => this.resetOrLoad());
     const flying = (): boolean => this.weapon()?.flight !== undefined;
     const view = this.barButton(bottom, 'hitView', L.BAR.hitView, () => { if (flying()) this.host.switchWide(); });
     view.el.addEventListener('pointerdown', () => { if (!flying()) this.host.showHit(true); });
@@ -535,7 +538,10 @@ export class BattleHud {
       tear.el.hidden = repair.el.hidden = listing || open;
       back.el.hidden = !listing && !open;
       turn.el.hidden = !this.host.controls()?.placing;
+      const bomb = this.weapon()?.flight;
       reset.el.hidden = view.el.hidden = this.screen !== 'weapon';
+      reset.label(bomb ? word(L.PHRASES.loadBomb, 'Bombe laden') : word(L.PHRASES.reset, 'Zurücksetzen'));
+      reset.el.disabled = bomb !== undefined && !this.canLoad(bomb);
       tear.el.disabled = !target;
       repair.el.disabled = target?.repair === undefined;
       tear.label(this.sure ? 'Sicher?' : word(L.PHRASES.tearDown, 'Abreißen'));
@@ -1092,6 +1098,20 @@ export class BattleHud {
     const game = this.host.game()!, w = this.weapon();
     if (w?.flight) this.host.steer(turn > 0 ? 'left' : turn < 0 ? 'right' : raise > 0 ? 'up' : 'down');
     else if (w) this.host.setAim(stepWeapon(this.host.aim(), w.type, castleOf(game, this.me).start.type, turn, raise));
+  }
+
+  /** A bomb can be loaded when the zeppelin is at rest, no bomb is on board and the fire button would take the order. */
+  private canLoad(bomb: Flight): boolean {
+    const game = this.host.game()!;
+    const slot = this.host.slot();
+    const view = weaponsOf(game).find((v) => v.slot === slot);
+    return !bomb.loaded && !isOver(game) && !game.waiting.has(slot) && ['turning', 'night', undefined].includes(view?.refusal);
+  }
+
+  private resetOrLoad(): void {
+    const bomb = this.weapon()?.flight;
+    if (!bomb) this.reset();
+    else if (this.canLoad(bomb)) this.host.fire();
   }
 
   private reset(): void {
