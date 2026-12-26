@@ -186,10 +186,13 @@ async function battleScreen(browser) {
   await page.locator(entry).focus(); // slides the list in
   await page.waitForTimeout(500);
   await page.click(entry);
-  await page.click(hud('fire'));
+  // The original's switch right of the fire button (phrase 242, "Bombe laden") loads the bomb; the fire button drops it.
+  assert((await page.locator(hud('reset')).getAttribute('aria-label')) === 'Bombe laden', 'the bar shows no load switch');
+  await page.click(hud('reset'));
   await run(page, 3);
   const before = await state(page);
-  assert(before.loaded, 'the fire button loads no bomb');
+  assert(before.loaded, 'the load switch loads no bomb');
+  assert((await page.locator(hud('reset')).isDisabled()) === true, 'the switch is off while the bomb is on board');
   await page.click(hud('left'));
   await run(page, 3);
   assert((await state(page)).want === ((before.want + 64) & 0xfff), 'the left arrow does not turn it');

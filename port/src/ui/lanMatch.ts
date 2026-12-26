@@ -15,6 +15,7 @@ import { isAimKey } from '../originalKeys.js';
 import { TYPE_ZEPPELIN } from '../sim/zeppelin.js';
 import { TICK_SECONDS } from '../sounds.js';
 import { HoldRepeat, clickFires, stepAim, type AimStep } from '../touch.js';
+import type { Turn } from '../flightControls.js';
 import { BattleHud, type HudHost } from './battleHud.js';
 import type { BattleStage } from './battleStage.js';
 import { drawPlan, mountPlan } from './castlePlan.js';
@@ -119,7 +120,7 @@ export function mountLanMatch(page: LanMatchPage): LanMatch {
     page.redraw();
   }
 
-  function steer(to: AimStep | readonly [number, number]): void {
+  function steer(to: Turn): void {
     if (!running()) return;
     const why = page.player()!.steer(slot(), to);
     if (why) refused(reasonText(why));

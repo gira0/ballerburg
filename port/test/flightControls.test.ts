@@ -88,23 +88,38 @@ test('the player buys a zeppelin without a place, loads it, flies it to the enem
   assert.equal(flightText(me, flight), 'needs a bomb (225 gold)');
 });
 
-test('steps of the aim keys steer a zeppelin, and none is lost before the match takes the first', () => {
+test('a zeppelin turns for every press of its turn key, and keeps the way it points without them', () => {
   const { g, slot, flight } = withZeppelin();
   const me = castleOf(g, HUMAN), helm = new Helm();
   load(g, slot);
-  const from = flight.wantHeading, page = currentAim(g, slot)!.heading;
+  const start = flight.heading, page = currentAim(g, slot)!.heading;
+  // Presses that come before the next tick count once: the turn starts from the way it points now.
   for (let i = 0; i < 4; i++) assert.equal(steerZeppelin(g, helm.order(me, slot, 'right')!).ok, true);
   assert.equal(flight.moving, false);
+  tickGame(g, 8);
+  helm.settle(me);
+  assert.equal(flight.heading, (start - 64) & 0xfff);
+  assert.equal(currentAim(g, slot)!.heading, (page + 64) & 0xfff, 'right is right on the page');
+  // Held: a press every few ticks keeps it turning.
+  for (let i = 0; i < 8; i++) {
+    steerZeppelin(g, helm.order(me, slot, 'right')!);
+    tickGame(g, 8);
+    helm.settle(me);
+  }
+  assert.equal(flight.heading, (start - 64 * 9) & 0xfff);
+  // Let go: no more presses, so it keeps the way it points.
   tickGame(g, 40);
   helm.settle(me);
-  assert.equal(flight.heading, (from - 256) & 0xfff);
-  assert.equal(currentAim(g, slot)!.heading, (page + 256) & 0xfff, 'right is right on the page');
+  const stopped = flight.heading;
+  assert.equal(stopped, (start - 64 * 9) & 0xfff);
+  tickGame(g, 40);
+  assert.equal(flight.heading, stopped, 'without presses the turn does not go on');
   assert.equal(flight.moving, false, 'turning does not start it');
   steerZeppelin(g, helm.order(me, slot, 'up')!);
   steerZeppelin(g, helm.order(me, slot, 'left')!);
   tickGame(g, 20);
   helm.settle(me);
-  assert.deepEqual([flight.moving, flight.heading], [true, (from - 192) & 0xfff]);
+  assert.deepEqual([flight.moving, flight.heading], [true, (stopped + 64) & 0xfff]);
   steerZeppelin(g, helm.order(me, slot, 'down')!);
   tickGame(g, 2);
   assert.equal(flight.moving, false);

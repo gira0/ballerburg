@@ -145,7 +145,7 @@ export const LEFT = {
   menu: ['left', 0, 0, 207, 32] as Part, weapon: ['left', 0, 128, 207, 32] as Part,
 };
 
-export const PHRASES = { tearDown: 216, repair: 217, hitView: 170, bombView: 261, flightView: 262, reset: 171, back: 239, ready: 238, reloading: 142, gold: 126,
+export const PHRASES = { tearDown: 216, repair: 217, hitView: 170, bombView: 261, flightView: 262, reset: 171, loadBomb: 242, back: 239, ready: 238, reloading: 142, gold: 126,
   support: 161, resting: 113, learning: 114, enemy: 483, ally: 486 } as const;
 /** Names of the pieces and of the research, by their numbers. */
 export const PIECES = 8, RESEARCHES = 100;

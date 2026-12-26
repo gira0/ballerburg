@@ -14,16 +14,23 @@ import { AIM_STEPS, type AimStep } from './touch.js';
 export type SteerOrder = Extract<Order, { k: 'steer' }>;
 /** What the player last asked of a zeppelin. */
 export type Course = Pick<Flight, 'wantHeading' | 'moving'>;
+/** What a player asks of a zeppelin with the keys or buttons: a step of the aim keys, or a world point to fly to. */
+export type Turn = AimStep | readonly [number, number];
 
 /** The page counts headings from +z towards +x, a zeppelin from +x towards +z. The same step goes both ways. */
 export const pageHeading = (heading: number): number => (0x400 - heading) & 0xfff;
 
-/** Left and right turn it by one step, up lets it fly and down stops it. Power means nothing here. */
-export function stepCourse(slot: number, { wantHeading, moving }: Course, step: AimStep): SteerOrder | undefined {
+/**
+ * Left and right turn it by one step from the way it points now, so that a press repeated while the button is held
+ * keeps it turning, and presses that come before the next tick do not add up. Up lets it fly and down stops it.
+ * Power means nothing here.
+ */
+export function stepCourse(slot: number, flight: Pick<Flight, 'heading' | 'wantHeading' | 'moving'>, step: Turn): SteerOrder | undefined {
+  if (typeof step !== 'string') return undefined;
   const turn = AIM_STEPS[step].heading;
-  if (turn !== undefined) return { k: 'steer', slot, heading: (wantHeading - turn) & 0xfff, go: moving ? 1 : 0 };
-  if (step === 'up') return { k: 'steer', slot, heading: wantHeading, go: 1 };
-  return step === 'down' ? { k: 'steer', slot, heading: wantHeading, go: 0 } : undefined;
+  if (turn !== undefined) return { k: 'steer', slot, heading: (flight.heading - turn) & 0xfff, go: flight.moving ? 1 : 0 };
+  if (step === 'up') return { k: 'steer', slot, heading: flight.wantHeading, go: 1 };
+  return step === 'down' ? { k: 'steer', slot, heading: flight.wantHeading, go: 0 } : undefined;
 }
 
 /** Flies towards a world point. It goes on past it until the player stops it. */
@@ -39,10 +46,14 @@ export class Helm {
   private readonly courses = new Map<number, Course>();
 
   /** The order for one step, or for a flight to a world point. */
-  order(castle: SimCastle, slot: number, to: AimStep | readonly [number, number]): SteerOrder | undefined {
+  order(castle: SimCastle, slot: number, to: Turn): SteerOrder | undefined {
     const flight = castle.weapons[slot]?.flight;
     if (!flight) return undefined;
-    const order = typeof to === 'string' ? stepCourse(slot, this.courses.get(slot) ?? flight, to) : courseTo(slot, flight, to);
+    const queued = this.courses.get(slot);
+    let order: SteerOrder | undefined;
+    if (typeof to !== 'string') order = courseTo(slot, flight, to);
+    // The asked-for course (go or stop, heading) stays while a turn starts from the way the zeppelin points now.
+    else order = stepCourse(slot, { ...flight, ...queued }, to);
     if (order && flight.loaded) this.courses.set(slot, { wantHeading: order.heading, moving: order.go === 1 });
     return order;
   }
