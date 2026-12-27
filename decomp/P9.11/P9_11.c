@@ -22,6 +22,17 @@ void f4a1f00(uint32_t param_1, uint32_t param_2, uint32_t param_3);
 void f458d70(void);
 uint32_t f499af0(void);
 void f499b40(uint32_t param_1);
+void f4a1fb0(uint32_t param_1);
+void f4a1fc0(uint32_t param_1);
+void f467350(uint32_t param_1);
+void f47d240(void);
+void f459cc0(uint32_t param_1, uint32_t param_2, uint32_t param_3, uint32_t param_4);
+void f45a040(uint32_t param_1, uint32_t param_2, uint32_t param_3, uint32_t param_4);
+void f458ae0(uint32_t p1, uint32_t p2, uint32_t p3, uint32_t p4, uint32_t p5, uint32_t p6, uint32_t p7);
+void f4a1f50(uint32_t p1, uint32_t p2, uint32_t p3, uint32_t p4);
+void f4a1e40(uint32_t p1, uint32_t p2, uint32_t p3, uint32_t p4, uint32_t p5, uint32_t p6);
+void f4a2500(uint32_t param_1);
+void f4a25c0(uint32_t p1, uint32_t p2, uint32_t p3, uint32_t p4, uint32_t p5, uint32_t p6, uint32_t p7, uint32_t p8);
 
 /* 0x468880  Ghidra FUN_00468880  reference: functions/0x468880.c */
 void f468880(void) {
@@ -44,13 +55,82 @@ void f468e20(void) {
 }
 
 /* 0x4692f0  Ghidra FUN_004692f0  reference: functions/0x4692f0.c */
+/* dropdown_add_rows. Ghidra FUN_004692f0. Adds one row object per entry of the list at +0x2c. */
 void f4692f0(int32_t param_1, uint32_t param_2) {
-    TODO_BODY();
+    uint32_t p1 = (uint32_t)param_1;
+    uint32_t i = 0;
+    int32_t off = 0;
+    uint32_t row;
+
+    if ((int32_t)M32(M32(p1 + 0x24) + 0x1c) > 0) {
+        do {
+            row = f499af0();
+            M32(row) = 1;
+            M32(row + 0x2c) = i;
+            M32(row + 0x10) = M32(p1 + 0xc) + 3;
+            M32(row + 0x14) = M32(p1 + 0x18) + (uint32_t)off + M32(p1 + 0x10);
+            M32(row + 0x18) = (M32(p1 + 0x14) - M32(0x520160)) + M32(0x520158);
+            M32(row + 0x1c) = 0xf;
+            M32(row + 0x20) = 0;
+            M32(row + 0x24) = 0;
+            M32(row + 0x28) = 0;
+            M32(row + 4) = 3;
+            M32(row + 0x48) = 0x468f60;
+            M32(row + 0x40) = 0x4664b0;
+            M32(row + 0x30) = param_2;
+            M8(row + 0x39) = 0x4b;
+            f499b40(row);
+            off += 0xf;
+            M32(M32(p1 + 0x2c) + i * 4) = row;
+            i++;
+        } while ((int32_t)i < (int32_t)M32(M32(p1 + 0x24) + 0x1c));
+    }
 }
 
 /* 0x4693a0  Ghidra FUN_004693a0  reference: functions/0x4693a0.c */
+/* dropdown_create. Ghidra FUN_004693a0. Creates the two row-list objects of a drop down, then fills the rows. */
 void f4693a0(int32_t param_1, uint32_t param_2) {
-    TODO_BODY();
+    uint32_t p1 = (uint32_t)param_1;
+    uint32_t a;
+    uint32_t b;
+
+    a = f499af0();
+    M32(a) = 1;
+    M32(a + 0x2c) = M32(p1 + 4);
+    M32(a + 0x10) = M32(p1 + 0xc);
+    M32(a + 0x14) = M32(p1 + 0x10);
+    M32(a + 0x18) = M32(p1 + 0x14);
+    M32(a + 0x1c) = M32(0x52032c) - M32(0x520324);
+    M32(a + 0x20) = 0;
+    M32(a + 0x24) = 0;
+    M32(a + 0x28) = 0;
+    M32(a + 0x44) = 0;
+    M32(a + 0x48) = 0x4686e0;
+    M32(a + 0x40) = 0x468530;
+    M32(a + 0x30) = param_2;
+    M8(a + 0x39) = 0x4a;
+    f499b40(a);
+    M32(p1 + 0x30) = a;
+
+    b = f499af0();
+    /* UNVERIFIED: the index 0x52031c is taken as a dword (element of 0x21920e8, undefined4 array) */
+    M32(b) = (M32(p1 + 8) == 0) ? 1u : 0u;
+    M32(b + 0x2c) = M32(p1 + 4);
+    M32(b + 0x10) = (M32(p1 + 0xc) - M32(0x520328)) + M32(0x520320) + M32(p1 + 0x14);
+    M32(b + 0x14) = M32(p1 + 0x10);
+    M32(b + 0x18) = M32(0x520328) - M32(0x520320);
+    M32(b + 0x1c) = M32(0x52032c) - M32(0x520324);
+    M32(b + 0x20) = M32(0x21920e8 + M32(0x52031c) * 4);
+    M32(b + 0x24) = M32(0x520320);
+    M32(b + 0x28) = M32(0x520324);
+    M32(b + 0x44) = 0;
+    M32(b + 0x48) = 0x4686e0;
+    M32(b + 0x40) = 0x468530;
+    M32(b + 0x30) = param_2;
+    M8(b + 0x39) = 0x4a;
+    f499b40(b);
+    M32(p1 + 0x28) = b;
+    f4692f0(param_1, param_2);
 }
 
 /* 0x4694c0  Ghidra FUN_004694c0  reference: functions/0x4694c0.c */
@@ -132,8 +212,38 @@ void f471a70(void) {
 }
 
 /* 0x471af0  Ghidra FUN_00471af0 */
+/* lobby_screen_free. Ghidra FUN_00471af0. Frees the textures and drop downs, then the minimaps. */
 void f471af0(void) {
-    TODO_BODY();
+    uint32_t pb;
+    uint32_t i;
+
+    if (M32(0x2192070) != 0) { f4a1fb0(M32(0x2192070)); M32(0x2192070) = 0; }
+    if (M32(0x2192104) != 0) { f4a1fb0(M32(0x2192104)); M32(0x2192104) = 0; }
+    if (M32(0x2192108) != 0) { f4a1fb0(M32(0x2192108)); M32(0x2192108) = 0; }
+    if (M32(0x219210c) != 0) { f4a1fb0(M32(0x219210c)); M32(0x219210c) = 0; }
+    pb = M32(0x52dcb4);
+    M8(pb) = 0;
+    M8(0x2191e8c) = 0;
+    for (i = 0xe8; i < 0x144; i += 4) {
+        if (i != 0x130) {
+            f467350(M32(pb + i));
+        }
+    }
+    if (M32(pb + 4) != 0) {
+        uint32_t s = M32(pb + 4);
+        uint32_t iVar1 = M32(s + 4);
+        if (iVar1 != 0) {
+            f4b92e0(iVar1, 0x10, M32(iVar1 - 4), 0x47dc40);
+            f4d2b68(iVar1 - 4);
+        }
+        f4d2b68(M32(s + 8));
+        f4b903b(M32(pb + 4));
+        M32(pb + 4) = 0;
+    }
+    M32(0x2219b38) = 0;
+    for (i = 0x38; i < 0xac; i += 4) {
+        f4a1fc0(M32(pb + i));
+    }
 }
 
 /* 0x471c20  Ghidra FUN_00471c20 */
@@ -212,13 +322,100 @@ void f472c80(int32_t param_1, int32_t param_2) {
 }
 
 /* 0x472cf0  Ghidra FUN_00472cf0 */
+/* Ghidra FUN_00472cf0. Draws the message box of the lobby: frames, the chat list and the name bars. */
 void f472cf0(void) {
-    TODO_BODY();
+    int32_t iVar5 = (int32_t)M32(0x51a634) >> 1;
+    int32_t iVar6 = (int32_t)M32(0x51a638) >> 1;
+    uint32_t idx = M32(0x2191e74);
+    uint32_t uVar1;
+    int32_t iVar2;
+    int32_t iVar3;
+    int32_t iVar4;
+    int32_t w = (int32_t)M32(0x52c198 + idx * 4);
+
+    f4a2500(M32(0x21920e8));
+    f4a1e40(M32(0x51fcf4), M32(0x51fcf8), 0, 0, M32(0x51fcfc) - M32(0x51fcf4), M32(0x51fd00) - M32(0x51fcf8));
+    f4a2500(M32(0x21920ec));
+    f4a1e40(M32(0x51fd58), M32(0x51fd5c), M32(0x52bd18 + idx * 4), M32(0x52bd30 + idx * 4),
+            M32(0x51fd60) - M32(0x51fd58), M32(0x51fd64) - M32(0x51fd5c));
+    f4a2500(M32(0x21920f4));
+    f4a1e40(M32(0x51fd6c), M32(0x51fd70), M32(0x52bd48 + idx * 4),
+            (uint32_t)(((int32_t)(M32(0x51fd70) - M32(0x51fd78)) + (int32_t)M32(0x51a638)) / 2),
+            M32(0x51fd74) - M32(0x51fd6c), M32(0x51fd78) - M32(0x51fd70));
+    f4a2500(M32(0x21920f8));
+    f4a1e40(M32(0x51fd80), M32(0x51fd84), M32(0x52bd60 + idx * 4),
+            (uint32_t)(((int32_t)(M32(0x51fd84) - M32(0x51fd8c)) + (int32_t)M32(0x51a638)) / 2),
+            M32(0x51fd88) - M32(0x51fd80), M32(0x51fd8c) - M32(0x51fd84));
+    f4a23b0(0x82000000);
+    f4a1f50(0, 0, 800, 600);
+    f4a23b0(0xffffffff);
+    f459cc0((uint32_t)((iVar5 - ((int32_t)M32(0x51a834) >> 1)) - 0x14),
+            (uint32_t)((iVar6 - ((int32_t)M32(0x51a838) >> 1)) - 0x28),
+            M32(0x51a834) + 0x28, M32(0x51a838) + 0x50);
+    f4a23b0(0x82000000);
+    f4a1f50((uint32_t)(iVar5 - ((int32_t)M32(0x51a834) >> 1)),
+            (uint32_t)((iVar6 - ((int32_t)M32(0x51a838) >> 1)) - 0x13), M32(0x51a834), M32(0x51a838));
+    f4a23b0(0xffffffff);
+    f45a040((uint32_t)(iVar5 - ((int32_t)M32(0x51a834) >> 1)),
+            (uint32_t)((iVar6 - ((int32_t)M32(0x51a838) >> 1)) - 0x13), M32(0x51a834), M32(0x51a838));
+    f4a2430(M32(0x21e7130));
+    f4a2550(1);
+    f458ae0(M32(0x21e7148), (uint32_t)((iVar5 - ((int32_t)M32(0x51a834) >> 1)) + 10),
+            (uint32_t)((iVar6 - ((int32_t)M32(0x51a838) >> 1)) - 0x11),
+            M32(0x51a834) - 0x14, M32(0x51a838) - 4, 0x14, 6);
+    uVar1 = M32(M32(0x2191ea4) + 4) & 0xfffffff;
+    iVar3 = (int32_t)(M32(0x520098) - M32(0x520090));
+    iVar2 = (int32_t)(M32(0x520094) - M32(0x52008c));
+    f4a2500(M32(0x21920e8 + M32(0x520088) * 4));
+    iVar4 = iVar3 * (int32_t)uVar1;
+    f4a1e40(M32(0x52008c), (uint32_t)(M32(0x520090) + (uint32_t)iVar4),
+            (uint32_t)((iVar5 - (w >> 1)) - iVar2),
+            (uint32_t)(((int32_t)M32(0x51a838) >> 1) - 8 + iVar6), (uint32_t)iVar2, (uint32_t)iVar3);
+    f4a1e40(M32(0x5200a0), (uint32_t)(M32(0x5200a4) + (uint32_t)iVar4),
+            (uint32_t)((w >> 1) + iVar5),
+            (uint32_t)(((int32_t)M32(0x51a838) >> 1) - 8 + iVar6),
+            M32(0x5200a8) - M32(0x5200a0), (uint32_t)iVar3);
+    f4a25c0(M32(0x5200b4), (uint32_t)(iVar4 + (int32_t)M32(0x5200b8)),
+            (uint32_t)(iVar5 - (w >> 1)),
+            (uint32_t)(((int32_t)M32(0x51a838) >> 1) - 8 + iVar6),
+            M32(0x5200bc) - M32(0x5200b4), M32(0x5200c0) - M32(0x5200b8),
+            (uint32_t)w, M32(0x5200c0) - M32(0x5200b8));
+    f4a23b0(0xff000000);
+    f4a2550(3);
+    if (uVar1 == 1) {
+        f4a23b0(0xffffeb9b);
+    }
+    f4a1f00((uint32_t)iVar5, (uint32_t)(((int32_t)M32(0x51a838) >> 1) - 5 + iVar6), M32(0x535c5c));
+    f4a23b0(0xffffffff);
 }
 
 /* 0x473090  Ghidra FUN_00473090 */
+/* Ghidra FUN_00473090. Creates one object (dword 0x2191ea4) for the list of the message area. */
 void f473090(void) {
-    TODO_BODY();
+    int32_t iVar1 = (int32_t)M32(0x52c198 + M32(0x2191e74) * 4) + (int32_t)(M32(0x520094) - M32(0x52008c)) * 2;
+    int32_t iVar4 = (int32_t)M32(0x51a634) >> 1;
+    int32_t iVar5 = (int32_t)M32(0x51a638) >> 1;
+    int32_t iVar3 = (int32_t)(M32(0x520098) - M32(0x520090));
+    uint32_t puVar2;
+
+    M32(0x2219af8) = 0;
+    M32(0x2219af4) = 0;
+    puVar2 = f499af0();
+    M32(0x2191ea4) = puVar2;
+    M32(puVar2) = 1;
+    M32(puVar2 + 0x2c) = 9999;
+    M32(puVar2 + 0x10) = (uint32_t)(iVar4 - (iVar1 >> 1));
+    iVar4 = (int32_t)M32(0x51a838) >> 1;
+    M32(puVar2 + 0x18) = (uint32_t)iVar1;
+    M32(puVar2 + 0x1c) = (uint32_t)iVar3;
+    M32(puVar2 + 0x14) = (uint32_t)(iVar4 - 8 + iVar5);
+    M32(puVar2 + 0x20) = 0;
+    M32(puVar2 + 0x24) = 0;
+    M32(puVar2 + 0x28) = 0;
+    M32(puVar2 + 0x44) = 0;
+    M32(puVar2 + 0x48) = 0x45c060;
+    M32(puVar2 + 0x40) = 0;
+    f499b40(puVar2);
 }
 
 /* 0x473140  string_copy. Ghidra FUN_00473140. Copies the NUL-terminated string at param_1 to param_2. */
@@ -253,8 +450,27 @@ void f474560(void) {
 }
 
 /* 0x477940  Ghidra FUN_00477940 */
+/* options_screen_free_b. Ghidra FUN_00477940. Frees the textures and drop downs; clears 0x2191e90. */
 void f477940(void) {
-    TODO_BODY();
+    uint32_t pb;
+    uint32_t i;
+
+    if (M32(0x2192070) != 0) { f4a1fb0(M32(0x2192070)); M32(0x2192070) = 0; }
+    if (M32(0x2192104) != 0) { f4a1fb0(M32(0x2192104)); M32(0x2192104) = 0; }
+    if (M32(0x2192108) != 0) { f4a1fb0(M32(0x2192108)); M32(0x2192108) = 0; }
+    if (M32(0x219210c) != 0) { f4a1fb0(M32(0x219210c)); M32(0x219210c) = 0; }
+    pb = M32(0x52dcb4);
+    M8(pb) = 0;
+    M32(0x2191e90) = 0;
+    for (i = 0xe8; i < 0x144; i += 4) {
+        if (i != 0x130) {
+            f467350(M32(pb + i));
+        }
+    }
+    M32(0x2219b38) = 0;
+    for (i = 0x38; i < 0xac; i += 4) {
+        f4a1fc0(M32(pb + i));
+    }
 }
 
 /* 0x477a10  Ghidra FUN_00477a10 */
@@ -263,8 +479,32 @@ void f477a10(void) {
 }
 
 /* 0x477c90  Ghidra FUN_00477c90 */
+/* chat_list_draw. Ghidra FUN_00477c90. Draws each name of the chat list with its colour. */
 void f477c90(void) {
-    TODO_BODY();
+    uint32_t iVar1;
+    uint32_t iVar3 = 0;
+    int32_t iVar4 = 0;
+    uint32_t puVar5 = 0x218fd2c;
+    uint32_t puVar2;
+
+    iVar1 = M16(0x51a644 + M32(0x2191e70) * 2);
+    f47d240();
+    f438f80();
+    f4a2430(M32(0x21e7130));
+    f4a2550(1);
+    if ((int32_t)M32(0x2191e98) > 0) {
+        do {
+            f4a23b0(M32(0x51a48c + M32(0x218fcd4 + (uint32_t)iVar4 * 4) * 5 * 4));
+            puVar2 = 0x4ededc;
+            if (M32(puVar5) != 0) {
+                puVar2 = M32(puVar5);
+            }
+            f4a1f00(M32(0x51d300 + M32(0x2191e74) * 4), M32(0x51d318 + M32(0x2191e74) * 4) + iVar3, puVar2);
+            iVar4++;
+            puVar5 += 0x10;
+            iVar3 += (uint32_t)(iVar1 != 0x280) * 4 + 0x10;
+        } while (iVar4 < (int32_t)M32(0x2191e98));
+    }
 }
 
 /* 0x477d50  screen_click_area_add. Ghidra FUN_00477d50 */
