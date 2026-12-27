@@ -5,13 +5,20 @@
   python3 -I tools_src/decomp_check.py P9.01 --verbose        # one line per function (addresses and counts only)
   python3 -I tools_src/decomp_check.py P9.01 --record         # write the l1 / l2 lists into tracker/decomp/P9.01.json
   python3 -I tools_src/decomp_check.py P9.01 --c-dir DIR      # use another folder of C (for tests)
+  python3 -I tools_src/decomp_check.py --all                  # every module with vectors, one build, all levels
+  python3 -I tools_src/decomp_check.py --all --record         # the same, and write l1/l2 of every module
   python3 -I tools_src/decomp_check.py --selfcheck            # built-in tests: a correct and a wrong isqrt
 
 Levels (per function, docs/decompile-c.md):
   L1  the body is written (no TODO_BODY) and the module compiles with gcc.
-  L2  L1, every module function or bridge it calls is itself written and runnable (no bridge_/lib_/other-module
-      callee), at least one vector exists, and no vector mismatches. A mismatch is a return value or any byte of
-      the module's "ranges" (tracker/decomp/P9.NN.json) that differs after the call.
+  L2  L1, every function it calls is itself written and runnable (a function of any P9 module counts, once that
+      module's C is written too; bridge_/lib_ calls and unwritten code do not), at least one vector exists, and no
+      vector mismatches. A mismatch is a return value or any byte of the module's "ranges" (tracker/decomp/P9.NN.json)
+      that differs after the call. All modules are built into one library, so cross-module calls run the C of the
+      other module. The ranges compared and copied for a vector are those of its module and of every module it
+      reaches through calls.
+  Float parameters (C type float) are passed as float: the vector gives their 32-bit pattern. Functions that
+  return float are not run (L1 only).
 
 The C comes from decomp/<task>/ (committed, game-derived; decision by Simon 2026-12-27). The original runs in the emulator
 (tools_src/removal_callees.py Machine, made-up inputs from the vectors). Vectors of a module are
@@ -88,25 +95,38 @@ def body_of(src, start):
 
 
 def scan(cdir):
-    """Functions defined in the module's C: {name: body}. TODO bodies are kept with their text."""
+    """Functions defined in the module's C: {name: (body, signature)}. TODO bodies are kept with their text."""
     funcs = {}
     for fn in sorted(os.listdir(cdir)):
         if not fn.endswith(".c"):
             continue
         src = open(os.path.join(cdir, fn), encoding="utf-8").read()
         for m in DEF.finditer(src):
-            funcs[m.group(1)] = body_of(src, m.end() - 1)
+            funcs[m.group(1)] = (body_of(src, m.end() - 1), src[m.start():m.end() - 1])
     return funcs
 
 
+def returns_float(sig):
+    return re.match(r"\s*(static\s+|inline\s+|extern\s+)*float\s", sig) is not None
+
+
+def float_params(sig):
+    """One flag per C parameter: True when it is a plain float (not a pointer)."""
+    inner = sig[sig.index("(") + 1:sig.rindex(")")].strip()
+    if inner in ("", "void"):
+        return []
+    return [re.fullmatch(r"\s*(const\s+)?float(\s+\w+)?\s*", p) is not None for p in inner.split(",")]
+
+
 def ready_set(funcs):
-    """Functions that are written and call only written module functions (no bridge, lib or other module code)."""
-    ready = {n for n, b in funcs.items() if "TODO_BODY" not in b}
+    """Functions that are written, return no float, and call only ready functions (no bridge or lib code,
+    no unwritten function of any module). funcs: {name: (body, signature)} over all modules."""
+    ready = {n for n, (b, sig) in funcs.items() if "TODO_BODY" not in b and not returns_float(sig)}
     changed = True
     while changed:
         changed = False
         for n in list(ready):
-            for callee in set(CALLEE.findall(funcs[n])):
+            for callee in set(CALLEE.findall(funcs[n][0])):
                 if callee != n and callee not in ready:
                     ready.discard(n)
                     changed = True
@@ -114,17 +134,30 @@ def ready_set(funcs):
     return ready
 
 
-def build(cdir, out):
-    """Compile the module C and trap stubs for every symbol it leaves undefined. Returns the loaded library."""
-    srcs = [os.path.join(cdir, f) for f in sorted(os.listdir(cdir)) if f.endswith(".c")]
+def compile_module(cdir, out, tag):
+    """Object files of one module's C (arena.c is not taken from the module: one arena is built for all)."""
     objs = []
-    for s in srcs:
-        o = os.path.join(out, os.path.basename(s)[:-2] + ".o")
+    for f in sorted(os.listdir(cdir)):
+        if not f.endswith(".c") or f == "arena.c":
+            continue
+        o = os.path.join(out, "%s_%s.o" % (tag, f[:-2]))
         subprocess.run(["gcc", "-c", "-O1", "-std=c99", "-fno-strict-aliasing", "-fwrapv", "-fPIC", "-w",
-                        "-I", cdir, "-o", o, s], check=True)
+                        "-I", cdir, "-o", o, os.path.join(cdir, f)], check=True, capture_output=True)
         objs.append(o)
-    undefined = set()
-    defined = set()
+    return objs
+
+
+def link(objs, out):
+    """One shared library for every module; undefined symbols (bridge_, lib_, ...) become traps."""
+    arena_c = os.path.join(out, "arena_all.c")
+    with open(arena_c, "w") as f:
+        f.write(ARENA_C)
+    with open(os.path.join(out, "arena.h"), "w") as f:
+        f.write(ARENA_H)
+    arena_o = os.path.join(out, "arena_all.o")
+    subprocess.run(["gcc", "-c", "-O1", "-std=c99", "-fPIC", "-w", "-I", out, "-o", arena_o, arena_c], check=True)
+    objs = [arena_o] + objs
+    undefined, defined = set(), set()
     for o in objs:
         for line in subprocess.run(["nm", o], capture_output=True, text=True, check=True).stdout.splitlines():
             parts = line.split()
@@ -151,7 +184,6 @@ class Machine(rc.Machine):
         merged = {**rc.Machine.STUBS, **extra_stubs}
         self.STUBS = {a: n for a, n in merged.items() if n is not None}
         super().__init__(exe)
-
 
 def invoke(m, addr, args, ecx=None):
     x86 = m.x86
@@ -198,41 +230,7 @@ def read_ranges(task):
     return out, data
 
 
-def run_module(label, cdir, ranges, listed, vec_mod):
-    """Build the C, run the vectors and sort the functions into levels.
-
-    Returns (levels, failures, stats): levels = {address: 'L1' | 'L2' | ''}, failures = text lines, stats per function.
-    """
-    import unicorn
-    funcs = scan(cdir)
-    ready = ready_set(funcs)
-    out = tempfile.mkdtemp(prefix="decomp-check-")
-    try:
-        lib = build(cdir, out)
-        m = Machine(rc.Exe(EXE), getattr(vec_mod, "STUBS", {}) if vec_mod else {})
-        stats = {}
-        if vec_mod is not None:
-            arena_ptr = ctypes.addressof(ctypes.c_uint8.in_dll(lib, "arena"))
-            for case in vec_mod.cases(m):
-                run_case(m, lib, case, ranges, ready, stats, arena_ptr, unicorn)
-    finally:
-        shutil.rmtree(out, ignore_errors=True)
-    levels = {}
-    for a in listed:
-        n = "f%x" % a
-        if n not in funcs or "TODO_BODY" in funcs[n]:
-            levels[a] = ""
-            continue
-        s = stats.get(n)
-        levels[a] = "L2" if (s and s["vectors"] > 0 and s["bad"] == 0 and s["first"] is None) else "L1"
-    failures = []
-    for n, s in sorted(stats.items()):
-        if s["bad"] or s["first"]:
-            failures.append("%s: %d of %d vectors differ; first: %s" % (n, s["bad"], s["vectors"], s["first"]))
-    return levels, failures, stats
-
-
-def run_case(m, lib, case, ranges, ready, stats, arena_ptr, unicorn):
+def run_case(m, lib, case, ranges, ready, sigs, stats, arena_ptr, unicorn):
     name = case["name"]
     if name not in ready:
         return                                    # not written, or calls code that cannot run here: no L2
@@ -257,8 +255,19 @@ def run_case(m, lib, case, ranges, ready, stats, arena_ptr, unicorn):
     fn.restype = CTYPES[ret]
     # thiscall: the object goes in ECX (emulator) and is the first C parameter; args never include it
     cargs = ([case["ecx"]] if case.get("ecx") is not None else []) + list(case["args"])
-    fn.argtypes = [ctypes.c_uint32] * len(cargs)
-    got = fn(*[x & 0xFFFFFFFF for x in cargs])
+    flags = float_params(sigs[name]) + [False] * len(cargs)
+    # a float parameter gets the value of its 32-bit pattern (ctypes would pass the bits as an integer)
+    cvals, types = [], []
+    for x, is_float in zip(cargs, flags):
+        bits = x & 0xFFFFFFFF
+        if is_float:
+            cvals.append(struct.unpack("<f", struct.pack("<I", bits))[0])
+            types.append(ctypes.c_float)
+        else:
+            cvals.append(bits)
+            types.append(ctypes.c_uint32)
+    fn.argtypes = types
+    got = fn(*cvals)
     s["vectors"] += 1
     where = None
     if ret != "void" and normal(ret, got, 0) != want:
@@ -294,32 +303,137 @@ def load_vectors(task):
     return load(path, "vectors_" + task.replace(".", "_")) if os.path.isfile(path) else None
 
 
+def check(entries, run):
+    """Build every entry's C into one library, run the vectors of the tasks in run, and sort the functions
+    into levels. entries: dicts with task, cdir, ranges, listed, vec (vector module or None).
+    Returns {task: (levels, failures, stats)} for the tasks in run."""
+    import unicorn
+    out = tempfile.mkdtemp(prefix="decomp-check-")
+    results = {}
+    try:
+        objs, good, funcs = [], [], {}
+        for e in entries:
+            try:
+                objs += compile_module(e["cdir"], out, "m%d" % len(good))
+            except subprocess.CalledProcessError as exc:
+                print("%s: C does not compile (%s); its functions are L1 at most" % (
+                    e["task"], " ".join(exc.cmd[-1:])))
+                continue
+            good.append(e)
+            funcs[e["task"]] = scan(e["cdir"])
+        lib = link(objs, out)
+        arena_ptr = ctypes.addressof(ctypes.c_uint8.in_dll(lib, "arena"))
+        allf, mod_of, sigs = {}, {}, {}
+        for t, fs in funcs.items():
+            for n, (body, sig) in fs.items():
+                allf[n] = (body, sig)
+                mod_of[n] = t
+                sigs[n] = sig
+        ready = ready_set(allf)
+        by_task = {e["task"]: e for e in good}
+        for e in good:
+            if e["task"] not in run:
+                continue
+            # the modules this one reaches through calls: their ranges are copied and compared too
+            reach, todo = {e["task"]}, [e["task"]]
+            while todo:
+                t = todo.pop()
+                for n in funcs[t]:
+                    for callee in CALLEE.findall(allf[n][0]):
+                        u = mod_of.get(callee)
+                        if u and u not in reach:
+                            reach.add(u)
+                            todo.append(u)
+            ranges = []
+            for t in sorted(reach):
+                for r in by_task[t]["ranges"]:
+                    if r not in ranges:
+                        ranges.append(r)
+            m = Machine(rc.Exe(EXE), e["vec"] and getattr(e["vec"], "STUBS", {}) or {})
+            stats = {}
+            if e["vec"] is not None:
+                for case in e["vec"].cases(m):
+                    run_case(m, lib, case, ranges, ready, sigs, stats, arena_ptr, unicorn)
+            levels = {}
+            for a in e["listed"]:
+                n = "f%x" % a
+                if n not in funcs[e["task"]] or "TODO_BODY" in funcs[e["task"]][n][0]:
+                    levels[a] = ""
+                    continue
+                s = stats.get(n)
+                levels[a] = "L2" if (s and s["vectors"] > 0 and s["bad"] == 0 and s["first"] is None) else "L1"
+            failures = []
+            for n, s in sorted(stats.items()):
+                if s["bad"] or s["first"]:
+                    failures.append("%s: %d of %d vectors differ; first: %s" % (n, s["bad"], s["vectors"],
+                                                                              s["first"]))
+            results[e["task"]] = (levels, failures, stats)
+    finally:
+        shutil.rmtree(out, ignore_errors=True)
+    return results
+
+
+def run_module(label, cdir, ranges, listed, vec_mod):
+    """One module on its own (used by the selfcheck)."""
+    entry = {"task": label, "cdir": cdir, "ranges": ranges, "listed": listed, "vec": vec_mod}
+    return check([entry], {label})[label]
+
+
+def entries_all(override=None):
+    """Every P9 module with a tracker record: its C folder, ranges, functions and vectors."""
+    out = []
+    for name in sorted(os.listdir(DECOMP_ROOT)):
+        if not name.startswith("P9.") or not os.path.isfile(os.path.join(TRACKER, name + ".json")):
+            continue
+        ranges, data = read_ranges(name)
+        cdir = os.path.join(DECOMP_ROOT, name)
+        if override and override[0] == name:
+            cdir = override[1]
+        out.append({"task": name, "cdir": cdir, "ranges": ranges, "listed": [int(a, 16) for a in data["functions"]],
+                    "vec": load_vectors(name), "data": data})
+    return out
+
+
 def main(argv):
     if "--selfcheck" in argv:
         return selfcheck()
     args = [a for a in argv if not a.startswith("--")]
-    if not args:
-        sys.exit(__doc__)
-    task = args[0]
-    cdir = argv[argv.index("--c-dir") + 1] if "--c-dir" in argv else os.path.join(DECOMP_ROOT, task)
     if not os.path.isfile(EXE):
         sys.exit("missing " + EXE + ": run ./setup.sh first")
-    if not os.path.isdir(cdir):
-        sys.exit("no C folder " + cdir)
-    ranges, data = read_ranges(task)
-    listed = [int(a, 16) for a in data["functions"]]
-    vec = load_vectors(task)
-    if vec is None:
-        print("%s: no vector file tools_src/decomp_vectors/%s.py yet; L2 is 0" % (task, task.replace(".", "_")))
-    levels, failures, stats = run_module(task, cdir, ranges, listed, vec)
-    l1, l2 = report(task, levels, failures, stats, listed, "--verbose" in argv)
-    if "--record" in argv:
-        data["l1"] = ["0x%06x" % a for a in l1]
-        data["l2"] = ["0x%06x" % a for a in l2]
-        with open(os.path.join(TRACKER, task + ".json"), "w") as f:
-            f.write(json.dumps(data, indent=1) + "\n")
-        print("recorded l1 %d, l2 %d in tracker/decomp/%s.json" % (len(l1), len(l2), task))
-    return 1 if failures else 0
+    override = None
+    if "--c-dir" in argv:
+        if not args:
+            sys.exit(__doc__)
+        override = (args[0], argv[argv.index("--c-dir") + 1])
+    if "--all" not in argv and not args:
+        sys.exit(__doc__)
+    entries = entries_all(override)
+    names = {e["task"] for e in entries}
+    run = names if "--all" in argv else {args[0]}
+    if not run <= names:
+        sys.exit("unknown module %s" % sorted(run - names))
+    for e in entries:
+        if e["task"] in run and e["vec"] is None:
+            print("%s: no vector file tools_src/decomp_vectors/%s.py yet; L2 is 0" % (
+                e["task"], e["task"].replace(".", "_")))
+    results = check(entries, run)
+    status = 0
+    for e in entries:
+        if e["task"] not in results:
+            continue
+        levels, failures, stats = results[e["task"]]
+        l1, l2 = report(e["task"], levels, failures, stats, e["listed"], "--verbose" in argv)
+        status = status or (1 if failures else 0)
+        if "--record" in argv:
+            data = e["data"]
+            data["l1"] = ["0x%06x" % a for a in l1]
+            data["l2"] = ["0x%06x" % a for a in l2]
+            with open(os.path.join(TRACKER, e["task"] + ".json"), "w") as f:
+                f.write(json.dumps(data, indent=1) + "\n")
+            print("recorded l1 %d, l2 %d in tracker/decomp/%s.json" % (len(l1), len(l2), e["task"]))
+    return status
+
+
 
 
 GOOD_ISQRT = """uint32_t f401820(uint32_t n) {

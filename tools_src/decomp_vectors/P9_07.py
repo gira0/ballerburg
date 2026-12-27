@@ -58,7 +58,7 @@ def _state(rnd):
     return setup, chains, free, tick
 
 
-def cases(m):
+def _cases_base(m):
     rnd = random.Random(20261227)
     for _ in range(3):
         setup, _c, _f, _t = _state(rnd)
@@ -99,3 +99,31 @@ if __name__ == "__main__":
         names = {r["name"] for r in rows}
         assert names <= {"f4305b0", "f430600", "f4306b0", "f4306ee", "f430740", "f4307a0"}, names
         print("P9_07 vectors selfcheck OK: %d vectors for %d functions" % (len(rows), len(names)))
+
+
+# ---- float-argument procedures (the runner passes a float parameter as a float since the cross-module pass) ----
+# Inputs are made up: random floats in [-100, 100], small random integers. The kinds string gives one letter
+# per C parameter after self: f float, i integer (0..63). self, when present, is the object at FLOAT_OBJ.
+FLOAT_SPEC = [("f4390c0", False, "iiifff", "void")]
+
+
+def _float_cases(m):
+    rnd = random.Random(20261227 + 7)
+    for name, self_obj, kinds, ret in FLOAT_SPEC:
+        for i in range(24):
+            args = []
+            for k in kinds:
+                if k == "f":
+                    args.append(struct.unpack("<I", struct.pack("<f", rnd.uniform(-100, 100)))[0])
+                else:
+                    args.append(rnd.randrange(0, 64))
+            case = {"name": name, "args": args, "ret": ret, "label": "%s %d" % (name, i)}
+            if self_obj:
+                case["ecx"] = FLOAT_OBJ
+                case["setup"] = [(FLOAT_OBJ, bytes(rnd.randrange(256) for _ in range(0x80)))]
+            yield case
+
+
+def cases(m):
+    yield from _cases_base(m)
+    yield from _float_cases(m)
