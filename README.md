@@ -24,7 +24,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 
 **Port (P8): 190 / 215 tasks done (88%)** `███████████████████████████░░░`
 
-**C reconstruction (P9): 4 / 26 tasks done (15%)** `█████░░░░░░░░░░░░░░░░░░░░░░░░░`
+**C reconstruction (P9): 5 / 26 tasks done (19%)** `██████░░░░░░░░░░░░░░░░░░░░░░░░`
 
 <details><summary><b>P0 Setup & triage</b></summary>
 
@@ -709,7 +709,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 - 🟥 `P9.20` C reconstruction 0x49d9f0-0x49fa50 (40 functions): L1 compiles, L2 matches emulator
 - ✅ `P9.21` C reconstruction 0x49fa90-0x4a1d80 (40 functions): L1 compiles, L2 matches emulator
 - ✅ `P9.22` C reconstruction 0x4a1db0-0x4a22f0 (40 functions): L1 compiles, L2 matches emulator
-- ⬜ `P9.23` C reconstruction 0x4a2340-0x4a3b20 (40 functions): L1 compiles, L2 matches emulator
+- ✅ `P9.23` C reconstruction 0x4a2340-0x4a3b20 (40 functions): L1 compiles, L2 matches emulator
 - ⬜ `P9.24` C reconstruction 0x4a3b40-0x4a8c10 (40 functions): L1 compiles, L2 matches emulator
 - ⬜ `P9.25` C reconstruction 0x4a8c30-0x4aa760 (40 functions): L1 compiles, L2 matches emulator
 - ⬜ `P9.26` C reconstruction 0x4aa7d0-0x4b9fd8 (34 functions): L1 compiles, L2 matches emulator
