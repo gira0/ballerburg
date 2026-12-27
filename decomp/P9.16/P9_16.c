@@ -21,6 +21,13 @@
 #define OFF(p, o) M32((p) + (o))
 /* DAT_022196f3 is read with MOVSX (ghidra printed it unsigned): the menu index is a signed byte */
 #define SIDX ((uint32_t)(int32_t)(int8_t)M8(0x022196f3))   /* int at byte offset o of the record at arena address p */
+#define FR490(n)   (SCRATCH + 0x180u - (uint32_t)(n))   /* arena address of stack slot ebp-n */
+#define REC490(o)  MI32(0x51f700u + (uint32_t)(o))             /* int field of the record at 0x51f700 */
+#define RU490(o)   M32(0x51f700u + (uint32_t)(o))              /* undefined4 field of the record */
+#define CLS490()   M32(0x2191e74u)                             /* screen size class (dword) */
+#define SU490(b)   M32((uint32_t)(b) + 4u * CLS490())          /* per-class dword table */
+#define SI490(b)   MI32((uint32_t)(b) + 4u * CLS490())         /* per-class int table */
+uint32_t f467760();
 
 /* Callees outside this module: their prototypes, from the call sites. */
 uint32_t f471240(void);
@@ -855,7 +862,271 @@ uint32_t f492400(int32_t param_1) {
 void f4889e0(void) { TODO_BODY(); }   /* FUN_004889e0 menu page draw, 1407 Ghidra lines */
 void f48b620(void) { TODO_BODY(); }   /* FUN_0048b620 credits draw: result of FUN_004b9c40 is an x87 float */
 void f48ec70(void) { TODO_BODY(); }   /* FUN_0048ec70 scenario screen build, 684 lines */
-void f490e00(void) { TODO_BODY(); }   /* FUN_00490e00, 440 lines */
+/* 0x490e00  FUN_00490e00  menu screen draw: fills a 0x174-byte stack frame (7-byte mini records of
+   the menu tables, table values from the globals 0x529800..0x52988c) and draws the frame, the bars and the
+   two counters. Stack slots live in SCRATCH (FR490(n) is ebp-n). Widths of the globals are the ones Ghidra
+   used on each assignment; DAT_022196f8 / DAT_022196f4 are byte-wide ASSUMED. Calls to other modules and to
+   the CString helpers 0x4d0315 / 0x471250 are unprototyped uses; the function is L1 only. */
+void f490e00(void) {
+    int32_t local_174, local_94, local_98, local_8;
+    f471240();
+    M32(FR490(0x8c)) = 0x72;
+    M32(FR490(0x88)) = 1;
+    M32(FR490(0x84)) = 2;
+    M32(FR490(0x80)) = 3;
+    M32(FR490(0x7c)) = 4;
+    M32(FR490(0x78)) = 5;
+    M32(FR490(0x74)) = 6;
+    M32(FR490(0x70)) = 7;
+    M32(FR490(0x6c)) = 8;
+    M32(FR490(0x68)) = 9;
+    M32(FR490(0x64)) = 10;
+    M32(FR490(0x60)) = 0xb;
+    M32(FR490(0x5c)) = 0xc;
+    M32(FR490(0x58)) = 0xd;
+    M32(FR490(0x54)) = 0xe;
+    M32(FR490(0x50)) = 0xf;
+    M32(FR490(0x4c)) = 0x10;
+    M32(FR490(0x48)) = 0x11;
+    M32(FR490(0x44)) = 0x12;
+    M32(FR490(0x40)) = 0x13;
+    M32(FR490(0x3c)) = 0x14;
+    M32(FR490(0x38)) = 0x15;
+    M32(FR490(0x34)) = 0x16;
+    M32(FR490(0x30)) = 0x17;
+    M32(FR490(0x2c)) = 0x18;
+    M32(FR490(0x28)) = 0x19;
+    M32(FR490(0x24)) = 0x1a;
+    M32(FR490(0x20)) = 0x1b;
+    M32(FR490(0x1c)) = 0x1c;
+    M32(FR490(0x18)) = 0x1d;
+    M32(FR490(0x14)) = 0x1e;
+    M32(FR490(0x10)) = 0x1f;
+    M32(FR490(0x16c)) = M32(0x0052d7f8u);
+    M16(FR490(0x168)) = M16(0x0052d7fcu);
+    M8(FR490(0x166)) = M8(0x0052d7feu);
+    M32(FR490(0x165)) = M32(0x00529888u);
+    M8(FR490(0x161)) = M8(0x0052988cu);
+    M16(FR490(0x160)) = 0;
+    M32(FR490(0x15e)) = M32(0x00529880u);
+    M8(FR490(0x15a)) = M8(0x00529884u);
+    M16(FR490(0x159)) = 0;
+    M32(FR490(0x157)) = M32(0x00529878u);
+    M8(FR490(0x153)) = M8(0x0052987cu);
+    M16(FR490(0x152)) = 0;
+    M32(FR490(0x150)) = M32(0x00529870u);
+    M8(FR490(0x14c)) = M8(0x00529874u);
+    M16(FR490(0x14b)) = 0;
+    M32(FR490(0x149)) = M32(0x00529868u);
+    M8(FR490(0x145)) = M8(0x0052986cu);
+    M16(FR490(0x144)) = 0;
+    M32(FR490(0x142)) = M32(0x00529860u);
+    M8(FR490(0x13e)) = M8(0x00529864u);
+    M16(FR490(0x13d)) = 0;
+    M32(FR490(0x13b)) = M32(0x0052985cu);
+    M16(FR490(0x137)) = 0;
+    M8(FR490(0x135)) = 0;
+    M32(FR490(0x134)) = M32(0x00529854u);
+    M8(FR490(0x130)) = M8(0x00529858u);
+    M16(FR490(0x12f)) = 0;
+    M32(FR490(0x12d)) = M32(0x0052984cu);
+    M8(FR490(0x129)) = M8(0x00529850u);
+    M16(FR490(0x128)) = 0;
+    M32(FR490(0x126)) = M32(0x00529844u);
+    M8(FR490(0x122)) = M8(0x00529848u);
+    M16(FR490(0x121)) = 0;
+    M32(FR490(0x11f)) = M32(0x0052983cu);
+    M8(FR490(0x11b)) = M8(0x00529840u);
+    M16(FR490(0x11a)) = 0;
+    M32(FR490(0x118)) = M32(0x00529834u);
+    M8(FR490(0x114)) = M8(0x00529838u);
+    M16(FR490(0x113)) = 0;
+    M32(FR490(0x111)) = M32(0x0052982cu);
+    M8(FR490(0x10d)) = M8(0x00529830u);
+    M16(FR490(0x10c)) = 0;
+    M32(FR490(0x10a)) = M32(0x00529828u);
+    M16(FR490(0x106)) = 0;
+    M8(FR490(0x104)) = 0;
+    M32(FR490(0x103)) = M32(0x00529824u);
+    M16(FR490(0xff)) = 0;
+    M8(FR490(0xfd)) = 0;
+    M32(FR490(0xfc)) = M32(0x00529820u);
+    M16(FR490(0xf8)) = 0;
+    M8(FR490(0xf6)) = 0;
+    M32(FR490(0xf5)) = M32(0x0052981cu);
+    M16(FR490(0xf1)) = 0;
+    M8(FR490(0xef)) = 0;
+    M32(FR490(0xee)) = M32(0x00529818u);
+    M16(FR490(0xea)) = 0;
+    M8(FR490(0xe8)) = 0;
+    M32(FR490(0xe7)) = M32(0x00529814u);
+    M16(FR490(0xe3)) = 0;
+    M8(FR490(0xe1)) = 0;
+    M32(FR490(0xe0)) = M32(0x00529810u);
+    M16(FR490(0xdc)) = 0;
+    M8(FR490(0xda)) = 0;
+    M32(FR490(0xd9)) = M32(0x0052980cu);
+    M16(FR490(0xd5)) = 0;
+    M8(FR490(0xd3)) = 0;
+    M32(FR490(0xd2)) = M32(0x00529808u);
+    M16(FR490(0xce)) = 0;
+    M8(FR490(0xcc)) = 0;
+    M32(FR490(0xcb)) = M32(0x00529804u);
+    M16(FR490(0xc7)) = 0;
+    M8(FR490(0xc5)) = 0;
+    M32(FR490(0xc4)) = M32(0x00529800u);
+    M16(FR490(0xc0)) = 0;
+    M8(FR490(0xbe)) = 0;
+    M32(FR490(0xbd)) = M32(0x005297fcu);
+    M16(FR490(0xb9)) = 0;
+    M8(FR490(0xb7)) = 0;
+    M32(FR490(0xb6)) = M32(0x005297f8u);
+    M16(FR490(0xb2)) = 0;
+    M8(FR490(0xb0)) = 0;
+    M32(FR490(0xaf)) = M32(0x005297f4u);
+    M16(FR490(0xab)) = 0;
+    M8(FR490(0xa9)) = 0;
+    M32(FR490(0xa8)) = M32(0x005297f0u);
+    M16(FR490(0xa4)) = 0;
+    M8(FR490(0xa2)) = 0;
+    /* local_90 = &DAT_0051f700 (record base); it is the constant 0x51f700 below. The class index is
+       DAT_02191e74 (dword, the screen size class). Stack slots: FR490(n) is ebp-n (see the frame above). */
+    if (M8(0x00534e9au) == 1) {
+        M32(M32(0x0221966cu) + 4u) = 3;
+    } else if (MI32(M32(0x0221966cu) + 4u) == 3) {
+        M32(M32(0x0221966cu) + 4u) = 0;
+    }
+    if (M8(0x00534e9au) == 3) {
+        M32(M32(0x02219668u) + 4u) = 3;
+    } else if (MI32(M32(0x02219668u) + 4u) == 3) {
+        M32(M32(0x02219668u) + 4u) = 0;
+    }
+    if (M8(0x00534e9bu) == 1) {
+        M32(M32(0x02219664u) + 4u) = 3;
+    } else if (MI32(M32(0x02219664u) + 4u) == 3) {
+        M32(M32(0x02219664u) + 4u) = 0;
+    }
+    if (M8(0x00534e9bu) == 10) {
+        M32(M32(0x02219660u) + 4u) = 3;
+    } else if (MI32(M32(0x02219660u) + 4u) == 3) {
+        M32(M32(0x02219660u) + 4u) = 0;
+    }
+    f4a2500(M32(0x0219210cu));
+    f4a1e40(0, 0, 0, 0, 800, 600);
+    f4a2430(M32(0x021e7134u));
+    f4a2550(3);
+    f4a1f00(SU490(0x0052c210u), SU490(0x0052c228u), M32(0x0053621cu));
+    f4a2500(M32(0x02192110u));
+    f4a1e40(0, 0, 0xd0, 0x37, 0x227, 0x18b);
+    f4a2550(1);
+    f4a2430(M32(0x021e7130u));
+    /* DAT_022196f8 / DAT_022196f4: width not verified (byte assumed; read as an index into 0x534efb) */
+    if (M32(0x02219b3cu) == 0 || MI32(M32(0x02219b3cu) + 4u) != 1) {
+        M8(0x022196f8u) = (uint8_t)(M8(0x00534e9cu) + 1u);
+    }
+    if (M8(0x022196f8u) != M8(0x022196f4u)) {
+        if (M32(0x02219724u) != 0) {
+            f4a1fb0(M32(0x02219724u));
+            M32(0x02219724u) = 0;
+        }
+        if (M8(0x022196f8u) == 0) {
+            f4d0315(FR490(0x170), 0x0052d7dcu, FR490(0x16c));
+        } else {
+            f4d0315(FR490(0x170), 0x0052d7dcu,
+                    FR490(0x170) + ((uint32_t)M8(0x00534efbu + M8(0x022196f8u)) + 1u) * 7u + 4u);
+        }
+        uint32_t uVar1 = f471250(0x10u);
+        M32(0x02219724u) = f4a2100(uVar1);
+        M8(0x022196f4u) = M8(0x022196f8u);
+    }
+    f4a2500(M32(0x02219724u));
+    f4a1e40(0, 0, SU490(0x0052ce70u), SU490(0x0052ce88u), 100, 100);
+    local_94 = SI490(0x0052ce70u) - 9;
+    local_98 = SI490(0x0052ce88u) + 0x6a;
+    local_8 = 0x7c;
+    f4a2500(M32(0x021920e8u + 4u * (uint32_t)REC490(3000)));
+    for (local_174 = local_94 + 9;
+         local_174 <= (local_94 - 0x12 + local_8) - (REC490(0xbc4) - REC490(0xbbc));
+         local_174 = local_174 + (REC490(0xbc4) - REC490(0xbbc))) {
+        f4a1e40(RU490(0xbbc), RU490(0xbc0), local_174, local_98 - 7,
+                REC490(0xbc4) - REC490(0xbbc), REC490(0xbc8) - REC490(0xbc0));
+        f4a1e40(RU490(0xb94), RU490(0xb98), local_174, local_98 - 0x6b,
+                REC490(0xb9c) - REC490(0xb94), REC490(0xba0) - REC490(0xb98));
+    }
+    local_174 = 0;   /* the loop variable is dead after the loop */
+    {
+        int32_t iVar2 = (local_94 - 0x12 + local_8) - (REC490(0xbc4) - REC490(0xbbc));
+        f4a1e40(RU490(0xbbc), RU490(0xbc0), iVar2, local_98 - 7,
+                REC490(0xbc4) - REC490(0xbbc), REC490(0xbc8) - REC490(0xbc0));
+        f4a1e40(RU490(0xb94), RU490(0xb98), iVar2, local_98 - 0x6b,
+                REC490(0xb9c) - REC490(0xb94), REC490(0xba0) - REC490(0xb98));
+        f4a1e40(RU490(0xb58), RU490(0xb5c), local_94 + 7, local_98 - 8,
+                REC490(0xb60) - REC490(0xb58), REC490(0xb64) - REC490(0xb5c));
+        f4a1e40(RU490(0xb6c), RU490(0xb70), local_94 - 0x12 + local_8, local_98 - 8,
+                REC490(0xb74) - REC490(0xb6c), REC490(0xb78) - REC490(0xb70));
+        f4a1e40(RU490(0xb30), RU490(0xb34), local_94 + 7, local_98 - 0x6b,
+                REC490(0xb38) - REC490(0xb30), REC490(0xb3c) - REC490(0xb34));
+        f4a1e40(RU490(0xb44), RU490(0xb48), local_94 - 0x12 + local_8, local_98 - 0x6b,
+                REC490(0xb4c) - REC490(0xb44), REC490(0xb50) - REC490(0xb48));
+    }
+    for (local_174 = local_98 - 0x68;
+         local_174 <= ((local_98 - 7) - REC490(0xbb4)) + REC490(0xbac);
+         local_174 = local_174 + (REC490(0xbb4) - REC490(0xbac))) {
+        f4a1e40(RU490(0xb80), RU490(0xb84), local_94 + 7, local_174,
+                REC490(0xb88) - REC490(0xb80), REC490(0xb8c) - REC490(0xb84));
+        f4a1e40(RU490(0xba8), RU490(0xbac), local_94 - 0x11 + local_8, local_174,
+                REC490(0xbb0) - REC490(0xba8), REC490(0xbb4) - REC490(0xbac));
+    }
+    {
+        int32_t iVar2 = ((local_98 - 7) - REC490(0xbb4)) + REC490(0xbac);
+        f4a1e40(RU490(0xb80), RU490(0xb84), local_94 + 7, iVar2,
+                REC490(0xb88) - REC490(0xb80), REC490(0xb8c) - REC490(0xb84));
+        f4a1e40(RU490(0xba8), RU490(0xbac), local_94 - 0x11 + local_8, iVar2,
+                REC490(0xbb0) - REC490(0xba8), REC490(0xbb4) - REC490(0xbac));
+    }
+    f4a25c0(RU490(0xaa4), RU490(0xaa8),
+            (REC490(0xa9c) - REC490(0xa94)) / 2 + SI490(0x0052cd98u),
+            SU490(0x0052cd80u), 2,
+            REC490(0xab0) - REC490(0xaa8),
+            SI490(0x0052cdb0u) - SI490(0x0052cd98u),
+            REC490(0xab0) - REC490(0xaa8));
+    f4a25c0(RU490(0xaa4), RU490(0xaa8),
+            (REC490(0xa9c) - REC490(0xa94)) / 2 + SI490(0x0052cdc8u),
+            SU490(0x0052cd80u), 2,
+            REC490(0xab0) - REC490(0xaa8),
+            SI490(0x0052cde0u) - SI490(0x0052cdc8u),
+            REC490(0xab0) - REC490(0xaa8));
+    f4a2550(3);
+    f4a23b0(0xff000000u);
+    f4a1f00(((SI490(0x0052cdb0u) - 3 + SI490(0x0052cd98u) + REC490(0xa9c)) - REC490(0xa94)) / 2,
+            SU490(0x0052cdf8u), M32(0x00535f94u));
+    f4a1f00(((SI490(0x0052cde0u) - 3 + SI490(0x0052cdc8u) + REC490(0xa9c)) - REC490(0xa94)) / 2,
+            SU490(0x0052cdf8u), M32(0x00535f98u));
+    f4a23b0(0xffffffffu);
+    f4d0315(FR490(0x170), 0x005299a0u, (uint32_t)M8(0x00534e9au));
+    uint32_t uVar1 = f471250();
+    f4a1f00(((SI490(0x0052cdb0u) - 3 + SI490(0x0052cd98u) + REC490(0xa9c)) - REC490(0xa94)) / 2,
+            SU490(0x0052cd80u), uVar1);
+    f4d0315(FR490(0x170), 0x005299a0u, (uint32_t)M8(0x00534e9bu));
+    uVar1 = f471250();
+    f4a1f00(((SI490(0x0052cde0u) - 3 + SI490(0x0052cdc8u) + REC490(0xa9c)) - REC490(0xa94)) / 2,
+            SU490(0x0052cd80u), uVar1);
+    f4a23b0(0xff000000u);
+    f4a1f50(SU490(0x0052d0e0u), SU490(0x0052d0f8u), SU490(0x0052d110u), SU490(0x0052d128u));
+    f45a040(SU490(0x0052d0e0u), SU490(0x0052d0f8u), SU490(0x0052d110u), SU490(0x0052d128u));
+    if (MI32(0x0052dca8u) != -1) {
+        f458ae0(M32(M32(0x0052dca8u) * 4u + 0x005360f0u),
+                SU490(0x0052d140u), SU490(0x0052d158u), SU490(0x0052d170u), SU490(0x0052d188u), 0xf, 5);
+    }
+    f499c20();
+    f467760(M32(0x02219728u), 0);
+    f467760(M32(0x0221972cu), 0);
+    if (M32(0x02219b3cu) != 0) {
+        f467760(M32(0x02219b3cu), 1);
+    }
+    f4d2e04();
+}
+
 
 /* Ghidra FUN_0048c1b0 (game screen draw of the score bar: 15 slots, 2 bits each, from table 0x239a3c0) */
 void f48c1b0(void) {
