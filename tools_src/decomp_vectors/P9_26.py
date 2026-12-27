@@ -51,7 +51,7 @@ if __name__ == "__main__":
     if "--selfcheck" in sys.argv:
         class _M:  # cases() only reads the machine for the API; the vectors use no emulator state here
             pass
-        vs = list(cases(_M()))
+        vs = list(_cases_base(_M()))
         names = [c["name"] for c in vs]
         counts = {n: names.count(n) for n in sorted(set(names))}
         expected = {"f4aa940": 40, "f4ab510": 4, "f4abd50": 4, "f4ac1e0": 4, "f4abca0": 16, "f4ac0e0": 16}

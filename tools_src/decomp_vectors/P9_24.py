@@ -43,7 +43,7 @@ if __name__ == "__main__":
     import sys
     if "--selfcheck" in sys.argv:
         listed = {int(a, 16) for a in json.load(open("tracker/decomp/P9.24.json"))["functions"]}
-        rows = list(cases(None))
+        rows = list(_cases_base(None))
         names = {int(r["name"][1:], 16) for r in rows}
         assert names <= listed, sorted(hex(a) for a in names - listed)
         assert names == {0x4A3F20, 0x4A4D90, 0x4A7AE0}, sorted(hex(a) for a in names)
