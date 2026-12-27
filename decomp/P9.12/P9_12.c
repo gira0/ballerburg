@@ -494,8 +494,83 @@ void f4782e0(void) {
     TODO_BODY();
 }
 
+/* 0x478030  Ghidra FUN_00478030: copies the two side-state bytes and the per-slot values of the object at
+   PTR_DAT_0052dcb4 into its table (slots 0x184..0x198 and 0x1e8..0x1f8 get 0 or 3), then sets the 15
+   entries at +0x184 .. from the flags at +0x148..+0x157 (the store is skipped for entries 9, 11, 13, 14),
+   and the value is DAT_005203b0 or DAT_005203c4. Checked against the Ghidra text; the bytes read
+   from the object are the ones the Ghidra text names (undefined1 array of PTR_DAT_0052dcb4). L1 only:
+   calls f469ab0 (P9.11). */
+void f469ab0(void);
+
 void f478030(void) {
-    TODO_BODY();
+    uint32_t base = M32(0x52dcb4u);
+    uint32_t i;
+    int32_t iVar3;
+    uint8_t cVar5;
+    if (base == 0) return;
+    M32(M32(base + 0xecu) + 0x20u) = M32(base + 0xacu);
+    M32(M32(base + 0xe8u) + 0x20u) = M32(base + 0xb0u);
+    M8(0x534e90u) = M8(0x218fcc8u + (uint32_t)MI32(M32(base + 0x110u) + 0x20u));
+    iVar3 = 0xf0;
+    M8(0x534e91u) = M8(0x218fcc8u + (uint32_t)MI32(M32(base + 0x114u) + 0x20u));
+    M8(0x2219b9cu) = M8(0x534e90u);
+    M8(0x2219be4u) = M8(0x534e91u);
+    i = 0x2219b99u;
+    do {
+        uint32_t slot = M32(base + (uint32_t)iVar3);
+        iVar3 += 4;
+        MI32(M32(slot) + 0x20u) = (int32_t)(int8_t)M8(i);
+        i += 0x48u;
+    } while (iVar3 < 0x100);
+
+    if (M32(base + 0x10u) == 4) {
+        if (M8(0x2219b8cu + M32(0x221d384u) * 0x12u) == 0) {
+            iVar3 = 0x184;
+            do {
+                uint32_t slot = M32(base + (uint32_t)iVar3);
+                iVar3 += 4;
+                M32(slot) = 0;
+            } while (iVar3 < 0x198);
+            iVar3 = 0x1e8;
+            do {
+                M32(M32(base + (uint32_t)iVar3 - 0x24u)) = 3;
+                {
+                    uint32_t slot = M32(base + (uint32_t)iVar3);
+                    iVar3 += 4;
+                    M32(slot) = 3;
+                }
+            } while (iVar3 < 0x1f8);
+            f469ab0();
+        }
+        if (M32(base + 0x10u) == 4) {
+            M32(M32(M32(base + 0xe8u) + 0x28u)) = 0;
+            M32(M32(M32(base + 0xe8u) + 0x30u)) = 1;
+            M32(M32(M32(base + 0xe8u) + 0x30u) + 4u) = 0;
+            goto lab_781bb;
+        }
+    }
+    M32(M32(M32(base + 0xe8u) + 0x28u)) = 1;
+    M32(M32(M32(base + 0xe8u) + 0x30u)) = 1;
+    M32(M32(M32(base + 0xe8u) + 0x30u) + 4u) = 3;
+lab_781bb:
+    cVar5 = 0;
+    if (M32(0x21e7154u) == 1) {
+        int32_t k;
+        for (k = 0; k < 0xf; k++) {
+            /* the flag byte for entry k: Ghidra's switch, offsets 0x14d.. of the object */
+            static const uint32_t flag_off[15] = {
+                0x14d, 0x150, 0x152, 0x154, 0x156, 0x149, 0x14b, 0x14e,
+                0x151, 0x153, 0x155, 0x157, 0x148, 0x14a, 0x14c };
+            cVar5 = M8(base + flag_off[k]);
+            if (k == 9 || k == 11 || k == 13 || k == 14) continue;  /* goto LAB_00478290: no store */
+            {
+                uint32_t v = M32(0x5203b0u);
+                if (cVar5 == 0) v = M32(0x5203c4u);
+                M32(M32(base + (uint32_t)k * 4u + 0x184u) + 0x28u) = v;
+            }
+        }
+    }
+    (void)i;
 }
 
 void f47ada0(void) {
