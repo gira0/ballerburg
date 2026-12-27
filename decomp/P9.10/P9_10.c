@@ -1,0 +1,1555 @@
+/* P9.10: C skeleton. Write the bodies; keep the signatures unless the explanation says otherwise.
+   Reference: extracted_out/decomp/functions/<address>.c (Ghidra). Original bugs keep their
+   code and carry an ORIGINAL BUG comment (docs/original-bugs.md). */
+#include "arena.h"
+#include "protos.h"
+
+/* externs-begin */
+/* Other modules and library calls used by this module (prototypes only; see docs/decompile-c.md). */
+uint32_t f499af0(void);
+void f499b40(uint32_t p);
+uint32_t f4a02d0(int32_t a, int32_t b);
+void f486140(uint32_t v);
+void f49ec50(uint32_t p);
+void f4a2250(uint32_t p);
+void f4a2130(uint32_t p);
+void SKDN_CloseVideo(uint32_t handle);
+uint32_t SKDN_InitVideo(uint8_t *name, uint32_t a, uint32_t b);
+int32_t SKDN_StartVideo(uint32_t handle, uint32_t a, uint32_t b);
+int32_t SKDN_RenderVideoFrame(uint32_t handle, uint32_t buf);
+void f4a84d0(void);
+void f4a8440(void);
+void f4a83e0(uint8_t *s); /* arena string passed as a host buffer here (see notes) */
+uint32_t f4b8b92(uint8_t *obj, uint32_t fmt, ...); /* C sprintf-like formatter (host buffer) */
+void f4a23b0(uint32_t c);
+void f4a25c0(int32_t a, int32_t b, int32_t c, int32_t d, int32_t e, int32_t f, int32_t g, int32_t h);
+void f4a2550(int32_t v);
+void f4a2430(int32_t v);
+void f4a1f00(int32_t x, int32_t y, uint32_t s);
+void f4a1e40(int32_t a, int32_t b, int32_t c, int32_t d, int32_t e, int32_t f);
+void f4a2500(uint32_t bmp);
+int32_t f4a2640(uint32_t a, void *out, uint32_t n); /* out: host buffer of arena addresses (see notes) */
+void f4a2650(uint32_t a);
+uint32_t f4a1c90(uint32_t a, int32_t b, int32_t c, int32_t d, int32_t e, uint32_t f);
+void f4d2e04(void);
+void f4d2b68(uint32_t p);
+uint32_t f4b903b(uint32_t p);
+uint32_t f4b92e0(uint32_t a, uint32_t b, uint32_t c, uint32_t d);
+uint32_t f411ef0(void);
+void f49b0e0(void);
+void f49e060(void);
+void f49aff0(void);
+void f49b060(void);
+void f471af0(void);
+void f499bb0(void);
+void f481a00(int32_t v);
+void f438f80(void);
+void f44af70(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e);
+void f44a2a0(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e);
+void f4659c0(void);
+void f465ab0(void);
+
+/* Shared switch of the motion setup (0x4639f0 and 0x4640c0). Cases fall through as in the original.
+   x is the signed x offset byte, y the signed y offset byte; f1 is the precomputed term. */
+static void motion_core(uint32_t obj, uint32_t mode, int32_t x, int32_t y, float f1) {
+    switch (mode) {
+    case 0:
+        MF(obj + 0xc0u) = (float)x * 5.0f + MF(obj + 0xc0u) + f1;
+        /* falls through */
+    case 1:
+        MF(obj + 0xc0u) = MF(obj + 0xc0u) - ((float)y * 5.0f + f1);
+        y = x;
+        /* falls through */
+    case 2:
+        MF(obj + 0xc0u) = MF(obj + 0xc0u) - ((float)x * 5.0f + f1);
+        /* falls through */
+    case 3:
+        MF(obj + 0xc0u) = (float)y * 5.0f + MF(obj + 0xc0u) + f1;
+        y = x;
+        f1 = (float)y * 5.0f + MF(obj + 0xc8u) + f1;
+        /* falls through */
+    default:
+        break;
+    }
+    f1 = MF(obj + 0xc8u) - ((float)y * 5.0f + f1);
+    MF(obj + 0xc8u) = f1;
+}
+
+/* Widget record of the 0x45f8a0 / 0x460410 / 0x460730 family: a record from the pool (f499af0), fields from the
+   layout block pt at offset k (see notes). Up to three slot/handler pairs are written before f499b40. */
+static uint32_t mkw(uint32_t kind, uint32_t id, int32_t x, int32_t y, uint32_t pt, uint32_t k,
+                    uint32_t s1, uint32_t h1, uint32_t s2, uint32_t h2, uint32_t s3, uint32_t h3) {
+    uint32_t rec = f499af0();
+    M32(rec) = kind;
+    if (id != 0) {
+        M32(rec + 0x2cu) = id;
+    }
+    MI32(rec + 0x10u) = x;
+    MI32(rec + 0x14u) = y;
+    MI32(rec + 0x18u) = MI32(pt + k + 8u) - MI32(pt + k);
+    MI32(rec + 0x1cu) = MI32(pt + k + 0xcu) - MI32(pt + k + 4u);
+    M32(rec + 0x20u) = M32(0x021920e8u + 4u * M32(pt + k - 4u));
+    M32(rec + 0x24u) = M32(pt + k);
+    M32(rec + 0x28u) = M32(pt + k + 4u);
+    if (s1 != 0) M32(rec + s1) = h1;
+    if (s2 != 0) M32(rec + s2) = h2;
+    if (s3 != 0) M32(rec + s3) = h3;
+    f499b40(rec);
+    return rec;
+}
+
+uint32_t lib_malloc(uint32_t n); /* C runtime malloc: returns an arena address here (module stub) */
+void f459cc0(uint32_t a, uint32_t b, uint32_t c, uint32_t d);
+void f4a1f50(uint32_t a, uint32_t b, uint32_t c, uint32_t d);
+void f45a040(uint32_t a, uint32_t b, uint32_t c, uint32_t d);
+void f45a340(void);
+void f456c40(void);
+void f4517a0(void);
+
+void f438fd0(void);
+/* externs-end */
+
+/* 0x45f840  Ghidra FUN_0045f840  reference: functions/0x45f840.c */
+void f45f840(void) {
+    M32(0x02219af4u) = 0x0045ec20u;
+    uint32_t p = f499af0();
+    M32(p) = 1;
+    M32(p + 0x10u) = 0;
+    M32(p + 0x14u) = 0;
+    M32(p + 0x18u) = M32(0x0051a634u);
+    M32(p + 0x1cu) = M32(0x0051a638u);
+    M32(p + 0x20u) = 0;
+    M32(p + 0x24u) = 0;
+    M32(p + 0x28u) = 0;
+    M32(p + 0x40u) = 0x0045e680u;
+    M32(p + 0x44u) = 0x0045e9a0u;
+    M32(p + 0x48u) = 0x0045ea60u;
+    f499b40(p);
+}
+
+/* 0x45f8a0  Ghidra FUN_0045f8a0  reference: functions/0x45f8a0.c */
+void f45f8a0(void) {
+    uint32_t iVar3 = MI32(0x0051a638u);
+    uint32_t i74 = M32(0x02191e74u);
+    int32_t iVar1 = MI32(0x0051bfc8u + 4u * i74);
+    uint32_t pt;
+    int32_t iVar6;
+    M32(0x02219af8u) = 0x0045e7e0u;
+    M32(0x02219af4u) = 0x0045e990u;
+    if (M16(0x0051a644u + 2u * M32(0x02191e70u)) == 0x280) {
+        pt = 0x0051f700u;
+        iVar6 = 3;
+    } else {
+        pt = 0x005205b0u;
+        iVar6 = 5;
+    }
+    uint32_t r = mkw(0, 0x3f2u, MI32(0x0051c298u + 4u * i74) + iVar1, MI32(0x0051c2b0u + 4u * i74) + iVar3,
+                     pt, 0x108u, 0, 0, 0, 0, 0, 0);
+    M32(0x00560730u) = r;
+    if (M8(0x023a3838u) != 0xffu) {
+        M32(r + 4u) = ((M16(0x0237ff04u + (uint32_t)M8(0x023a3838u) * 0x24u + M8(0x02378c6cu) * 0x160cu) & 0x3ffu) == 0) ? 0u : 3u;
+    }
+    r = mkw(3, 0x3f3u, MI32(0x0051c2c8u + 4u * i74) + iVar1, MI32(0x0051c2e0u + 4u * i74) + iVar3,
+            pt, 0x11cu, 0x44u, 0x0045c860u, 0, 0, 0, 0);
+    M32(0x0056072cu) = r;
+    r = mkw(3, 0x3f4u, MI32(0x0051c2f8u + 4u * i74) + iVar1, MI32(0x0051c310u + 4u * i74) + iVar3,
+            pt, 0x130u, 0x44u, 0x0045c8f0u, 0, 0, 0, 0);
+    M32(0x00560728u) = r;
+    r = mkw(3, 0x3f5u, MI32(0x0051c328u + 4u * i74) + iVar1, MI32(0x0051c340u + 4u * i74) + iVar3,
+            pt, 0x144u, 0x44u, 0x0045cb60u, 0, 0, 0, 0);
+    M32(0x00560724u) = r;
+    r = mkw(3, 0x3f6u, MI32(0x0051c358u + 4u * i74) + iVar1, MI32(0x0051c370u + 4u * i74) + iVar3,
+            pt, 0x158u, 0x44u, 0x0045cc20u, 0, 0, 0, 0);
+    M32(0x00560720u) = r;
+    r = mkw(0, 0x3f7u, MI32(0x0051c388u + 4u * i74) + iVar1, MI32(0x0051c3a0u + 4u * i74) + iVar3,
+            pt, 0x16cu, 0x48u, 0x0045ce80u, 0, 0, 0, 0);
+    M32(0x0056071cu) = r;
+    r = mkw(0, 0x3f8u, MI32(0x0051c3b8u + 4u * i74) + iVar1, MI32(0x0051c3d0u + 4u * i74) + iVar3,
+            pt, 0x180u, 0x48u, 0x0045ceb0u, 0, 0, 0, 0);
+    M32(0x00560718u) = r;
+    r = mkw(0, 0x3edu, MI32(0x0051c4f0u + 4u * i74) + iVar1, MI32(0x0051c508u + 4u * i74) + iVar3,
+            pt, 0x1a8u, 0x3cu, 0x0045d200u, 0x48u, 0x0045d2b0u, 0, 0);
+    M32(0x00560738u) = r;
+    r = mkw(3, 0x3eeu, MI32(0x0051c520u + 4u * i74) + iVar1, MI32(0x0051c538u + 4u * i74) + iVar3,
+            pt, 0x1a8u, 0x3cu, 0x0045d370u, 0x48u, 0x0045d450u, 0x44u, 0x0045d420u);
+    M32(r + 4u) = 3;
+    M32(0x00560734u) = r;
+    /* two records without id (kind 2) with the same layout block */
+    uint32_t p4 = f499af0();
+    M32(p4) = 2;
+    MI32(p4 + 0x10u) = MI32(0x0051c5c8u + 4u * i74) + iVar1;
+    MI32(p4 + 0x14u) = MI32(0x0051c5f8u + 4u * i74) + iVar3;
+    MI32(p4 + 0x18u) = MI32(pt + 0x1ecu) - MI32(pt + 0x1e4u);
+    MI32(p4 + 0x1cu) = MI32(pt + 0x1f0u) - MI32(pt + 0x1e8u);
+    M32(p4 + 0x20u) = M32(0x021920e8u + 4u * M32(pt + 0x1e0u));
+    M32(p4 + 0x24u) = M32(pt + 0x1e4u);
+    M32(p4 + 0x28u) = M32(pt + 0x1e8u);
+    M32(p4 + 0x44u) = 0x0045c970u;
+    M32(p4 + 0x48u) = 0x0045cab0u;
+    f499b40(p4);
+    p4 = f499af0();
+    M32(p4) = 2;
+    MI32(p4 + 0x10u) = MI32(0x0051c5e0u + 4u * i74) + iVar1;
+    MI32(p4 + 0x14u) = MI32(0x0051c5f8u + 4u * i74) + iVar3;
+    MI32(p4 + 0x18u) = MI32(pt + 0x1ecu) - MI32(pt + 0x1e4u);
+    MI32(p4 + 0x1cu) = MI32(pt + 0x1f0u) - MI32(pt + 0x1e8u);
+    M32(p4 + 0x20u) = M32(0x021920e8u + 4u * M32(pt + 0x1e0u));
+    M32(p4 + 0x24u) = M32(pt + 0x1e4u);
+    M32(p4 + 0x28u) = M32(pt + 0x1e8u);
+    M32(p4 + 0x44u) = 0x0045ccd0u;
+    M32(p4 + 0x48u) = 0x0045cdd0u;
+    f499b40(p4);
+    r = mkw(0, 0x3ebu, MI32(0x0051c490u + 4u * i74) + iVar1, MI32(0x0051c4a8u + 4u * i74) + iVar3,
+            pt, 0x1a8u, 0x3cu, 0x0045d530u, 0x48u, 0x0045d5e0u, 0, 0);
+    M32(0x00560740u) = r;
+    r = mkw(0, 0x3ecu, MI32(0x0051c4c0u + 4u * i74) + iVar1, MI32(0x0051c4d8u + 4u * i74) + iVar3,
+            pt, 0x1a8u, 0x3cu, 0x0045d740u, 0x48u, 0x0045d7f0u, 0, 0);
+    M32(0x0056073cu) = r;
+    M32(r + 4u) = 3;
+    uint32_t p5 = f499af0();
+    M32(p5) = 1;
+    MI32(p5 + 0x10u) = MI32(0x0051c148u + 4u * i74) + MI32(0x0051c100u + 4u * i74) + MI32(0x0051bfc8u + 4u * i74);
+    int32_t iV5 = MI32(0x0051a638u) + (MI32(0x0051c160u + 4u * i74) - MI32(0x0051c0e8u + 4u * i74))
+                  + MI32(0x0051c130u + 4u * i74);
+    M32(p5 + 0x20u) = 0;
+    MI32(p5 + 0x14u) = iV5 + iVar6 * 4;
+    MI32(p5 + 0x18u) = iVar6 << 5;
+    MI32(p5 + 0x1cu) = iVar6 * 0x18;
+    M32(p5 + 0x24u) = 0;
+    M32(p5 + 0x28u) = 0;
+    M32(p5 + 0x48u) = 0x0045c320u;
+    f499b40(p5);
+    uint32_t p6 = f499af0();
+    M32(0x021e7194u) = p6;
+    M32(p6) = 1;
+    MI32(p6 + 0x10u) = MI32(0x0051c628u + 4u * i74) + iVar1;
+    MI32(p6 + 0x14u) = MI32(0x0051c658u + 4u * i74) + iVar3;
+    M32(p6 + 0x18u) = M32(0x0051d510u + 4u * i74);
+    M32(p6 + 0x1cu) = M32(0x0051d528u + 4u * i74);
+    M32(p6 + 0x20u) = 0;
+    M32(p6 + 0x24u) = 0;
+    M32(p6 + 0x28u) = 0;
+    M32(p6 + 0x44u) = 0x0045ddf0u;
+    M8(p6 + 0x39u) = 0x51;
+    f499b40(p6);
+}
+
+/* 0x460410  Ghidra FUN_00460410  reference: functions/0x460410.c */
+void f460410(void) {
+    uint32_t yb = MI32(0x0051a638u);
+    uint32_t i74 = M32(0x02191e74u);
+    int32_t iVar1 = MI32(0x0051bfc8u + 4u * i74);
+    uint32_t pt;
+    int32_t iVar7;
+    if (M16(0x0051a644u + 2u * M32(0x02191e70u)) == 0x280) {
+        pt = 0x0051f700u;
+        iVar7 = 3;
+    } else {
+        pt = 0x005205b0u;
+        iVar7 = 5;
+    }
+    uint32_t r = mkw(0, 0x3fcu, MI32(0x0051cdf0u + 4u * i74) + iVar1, MI32(0x0051ce08u + 4u * i74) + (int32_t)yb,
+                     pt, 0x108u, 0x48u, 0x0045d4c0u, 0, 0, 0, 0);
+    M32(0x00560714u) = r;
+    r = mkw(0, 0x3fdu, MI32(0x0051ce20u + 4u * i74) + iVar1, MI32(0x0051ce50u + 4u * i74) + (int32_t)yb,
+            pt, 0xd38u, 0x48u, 0x0045d510u, 0, 0, 0, 0);
+    M32(0x00560710u) = r;
+    r = mkw(0, 0x3feu, MI32(0x0051ce38u + 4u * i74) + iVar1, MI32(0x0051ce50u + 4u * i74) + (int32_t)yb,
+            pt, 0xd4cu, 0x48u, 0x0045d520u, 0, 0, 0, 0);
+    M32(0x0056070cu) = r;
+    uint32_t p5 = f499af0();
+    M32(p5) = 1;
+    MI32(p5 + 0x10u) = MI32(0x0051c148u + 4u * i74) + MI32(0x0051c100u + 4u * i74) + MI32(0x0051bfc8u + 4u * i74);
+    MI32(p5 + 0x14u) = MI32(0x0051a638u) + (MI32(0x0051c160u + 4u * i74) - MI32(0x0051c0e8u + 4u * i74))
+                       + MI32(0x0051c130u + 4u * i74) + iVar7 * 4;
+    MI32(p5 + 0x18u) = iVar7 << 5;
+    MI32(p5 + 0x1cu) = iVar7 * 0x18;
+    M32(p5 + 0x20u) = 0;
+    M32(p5 + 0x24u) = 0;
+    M32(p5 + 0x28u) = 0;
+    M32(p5 + 0x48u) = 0x0045c320u;
+    f499b40(p5);
+}
+
+/* 0x460730  Ghidra FUN_00460730  reference: functions/0x460730.c */
+void f460730(void) {
+    uint32_t yb = MI32(0x0051a638u);
+    uint32_t i74 = M32(0x02191e74u);
+    int32_t iVar1 = MI32(0x0051bfc8u + 4u * i74);
+    uint32_t pt;
+    int32_t local_4;
+    if (M16(0x0051a644u + 2u * M32(0x02191e70u)) == 0x280) {
+        pt = 0x0051f700u;
+        local_4 = 3;
+    } else {
+        pt = 0x005205b0u;
+        local_4 = 5;
+    }
+    uint32_t iVar2 = M8(0x023a3838u) * 0x24u + M8(0x02378c6cu) * 0x160cu;
+    M8(0x0237ff00u + iVar2 + 0x1cu) = 0;
+    uint32_t r = mkw(0, 0x406u, MI32(0x0051c298u + 4u * i74) + iVar1, MI32(0x0051c2b0u + 4u * i74) + (int32_t)yb,
+                     pt, 0x108u, 0x48u, 0x0045d480u, 0, 0, 0, 0);
+    M32(0x00560730u) = r;
+    r = mkw(3, 0x407u, MI32(0x0051c2c8u + 4u * i74) + iVar1, MI32(0x0051c2e0u + 4u * i74) + (int32_t)yb,
+            pt, 0x11cu, 0x44u, 0x0045d030u, 0, 0, 0, 0);
+    M32(0x0056072cu) = r;
+    r = mkw(3, 0x408u, MI32(0x0051c2f8u + 4u * i74) + iVar1, MI32(0x0051c310u + 4u * i74) + (int32_t)yb,
+            pt, 0x130u, 0x44u, 0x0045d0b0u, 0, 0, 0, 0);
+    M32(0x00560728u) = r;
+    r = mkw(3, 0x409u, MI32(0x0051c328u + 4u * i74) + iVar1, MI32(0x0051c340u + 4u * i74) + (int32_t)yb,
+            pt, 0x144u, 0x44u, 0x0045cf90u, 0, 0, 0, 0);
+    M32(0x00560724u) = r;
+    r = mkw(3, 0x40au, MI32(0x0051c358u + 4u * i74) + iVar1, MI32(0x0051c370u + 4u * i74) + (int32_t)yb,
+            pt, 0x158u, 0x44u, 0x0045cfe0u, 0, 0, 0, 0);
+    M32(0x00560720u) = r;
+    r = mkw(0, 0x3f7u, MI32(0x0051c388u + 4u * i74) + iVar1, MI32(0x0051c3a0u + 4u * i74) + (int32_t)yb,
+            pt, 0x16cu, 0x48u, 0x0045ce80u, 0, 0, 0, 0);
+    M32(0x0056071cu) = r;
+    r = mkw(0, 0x3f8u, MI32(0x0051c3b8u + 4u * i74) + iVar1, MI32(0x0051c3d0u + 4u * i74) + (int32_t)yb,
+            pt, 0x180u, 0x48u, 0x0045ceb0u, 0, 0, 0, 0);
+    M32(0x00560718u) = r;
+    r = mkw(0, 0x3edu, MI32(0x0051c4f0u + 4u * i74) + iVar1, MI32(0x0051c508u + 4u * i74) + (int32_t)yb,
+            pt, 0x1a8u, 0x3cu, 0x0045cf00u, 0x48u, 0x0045cee0u, 0, 0);
+    /* Ghidra sets [1] = 3 here before registering; this port sets it after f499b40 (same value, see notes) */
+    if ((M8(0x0237ff07u + iVar2) & 0xf0u) != 0) {
+        M32(r + 4u) = 3;
+    }
+    M32(0x00560738u) = r;
+    r = mkw(3, 0x3eeu, MI32(0x0051c520u + 4u * i74) + iVar1, MI32(0x0051c538u + 4u * i74) + (int32_t)yb,
+            pt, 0x1a8u, 0x3cu, 0x0045d130u, 0x48u, 0x0045d1f0u, 0, 0);
+    M32(0x00560734u) = r;
+    r = mkw(0, 0x3ebu, MI32(0x0051c490u + 4u * i74) + iVar1, MI32(0x0051c4a8u + 4u * i74) + (int32_t)yb,
+            pt, 0x1a8u, 0x3cu, 0x0045d530u, 0x48u, 0x0045d5e0u, 0, 0);
+    M32(0x00560740u) = r;
+    uint32_t p8 = f499af0();
+    M32(p8) = 1;
+    MI32(p8 + 0x10u) = MI32(0x0051c148u + 4u * i74) + MI32(0x0051c100u + 4u * i74) + MI32(0x0051bfc8u + 4u * i74);
+    M32(p8 + 0x20u) = 0;
+    M32(p8 + 0x24u) = 0;
+    M32(p8 + 0x28u) = 0;
+    M32(p8 + 0x48u) = 0x0045c320u;
+    MI32(p8 + 0x14u) = MI32(0x0051a638u) + (MI32(0x0051c160u + 4u * i74) - MI32(0x0051c0e8u + 4u * i74))
+                       + MI32(0x0051c130u + 4u * i74) + local_4 * 4;
+    MI32(p8 + 0x18u) = local_4 << 5;
+    MI32(p8 + 0x1cu) = local_4 * 0x18;
+    f499b40(p8);
+    uint32_t p9 = f499af0();
+    M32(0x021e7194u) = p9;
+    M32(p9) = 1;
+    MI32(p9 + 0x10u) = MI32(0x0051c628u + 4u * i74) + iVar1;
+    MI32(p9 + 0x14u) = MI32(0x0051c658u + 4u * i74) + (int32_t)yb;
+    M32(p9 + 0x18u) = M32(0x0051d510u + 4u * i74);
+    M32(p9 + 0x1cu) = M32(0x0051d528u + 4u * i74);
+    M32(p9 + 0x20u) = 0;
+    M32(p9 + 0x24u) = 0;
+    M32(p9 + 0x28u) = 0;
+    M32(p9 + 0x44u) = 0x0045ddf0u;
+    M8(p9 + 0x39u) = 0x51;
+    f499b40(p9);
+}
+
+/* 0x461090  Ghidra FUN_00461090  reference: functions/0x461090.c */
+void f461090(void) {
+    uint32_t pt = 0x0051f700u;
+    if (M16(0x0051a644u + 2u * M32(0x02191e70u)) != 0x280) {
+        pt = 0x005205b0u;
+    }
+    f438fd0();
+    M32(0x02219af4u) = 0x0045e660u;
+    M32(0x00561480u) = 0;
+    M32(0x02219af8u) = 0;
+    uint32_t i74 = M32(0x02191e74u);
+    uint32_t pl = M8(0x02378c6cu) * 0x160cu;
+    int32_t iVar1 = MI32(0x0051bfc8u + 4u * i74);
+    int32_t iVar2 = MI32(0x0051bfe0u + 4u * i74);
+    uint32_t r = mkw(0, 0x3e9u, MI32(0x0051c208u + 4u * i74) + iVar1, MI32(0x0051c238u + 4u * i74) + MI32(0x0051a638u),
+                     pt, 0xa4u, 0x48u, 0x0045c170u, 0, 0, 0, 0);
+    M32(0x00560708u) = r;
+    if (M8(0x0237f4b0u + pl) == 0) {
+        M32(r + 4u) = 3;
+    }
+    r = mkw(0, 0x3eau, MI32(0x0051c220u + 4u * i74) + iVar1, MI32(0x0051c238u + 4u * i74) + MI32(0x0051a638u),
+            pt, 0xb8u, 0x48u, 0x0045c180u, 0, 0, 0, 0);
+    M32(0x00560704u) = r;
+    if (M8(0x0237f4b0u + pl) > 0x4fu) {
+        M32(r + 4u) = 3;
+    }
+    /* L4, L8, Lc are set on every path of the original except one (a634 outside the listed values, see notes); 0 here */
+    int32_t L4 = 0, L8 = 0, Lc = 0;
+    int32_t a634 = MI32(0x0051a634u);
+    if (a634 > 0x500) {
+        if (a634 == 0x640) {
+            pt = 0x005205b0u; L4 = 5; L8 = 4; Lc = 0x24;
+        } else if (a634 == 0x800) {
+            pt = 0x005205b0u; L4 = 5; L8 = 4; Lc = 0x28;
+        }
+    }
+    int32_t skip = 0;
+    if (a634 != 0x500) {
+        if (a634 == 0x280 || a634 == 800) {
+            pt = 0x0051f700u; L4 = 5; L8 = 9; Lc = 0x18;
+        }
+        if (a634 != 0x400) {
+            skip = 1;
+        }
+    }
+    if (skip == 0) {
+        pt = 0x005205b0u; L4 = 4; L8 = 0x18; Lc = 0x20;
+    }
+    r = mkw(0, 0x410u, MI32(0x0051c730u + 4u * i74) + iVar1, MI32(0x0051c778u + 4u * i74) + L4 + iVar2,
+            pt, 0x2d4u, 0x48u, 0x0045ec40u, 0, 0, 0, 0);
+    r = mkw(0, 0x411u, MI32(0x0051c760u + 4u * i74) + iVar1, MI32(0x0051c778u + 4u * i74) + L4 + iVar2,
+            pt, 0x2fcu, 0x48u, 0x0045ec60u, 0, 0, 0, 0);
+    r = mkw(0, 0x412u, MI32(0x0051c730u + 4u * i74) + iVar1, MI32(0x0051c778u + 4u * i74) + Lc + L4 + iVar2,
+            pt, 0x2d4u, 0x48u, 0x0045ec80u, 0, 0, 0, 0);
+    r = mkw(0, 0x413u, MI32(0x0051c760u + 4u * i74) + iVar1, MI32(0x0051c778u + 4u * i74) + Lc + L4 + iVar2,
+            pt, 0x2fcu, 0x48u, 0x0045eca0u, 0, 0, 0, 0);
+    r = mkw(0, 0x414u, MI32(0x0051c730u + 4u * i74) + iVar1, MI32(0x0051c778u + 4u * i74) + Lc * 2 + L4 + iVar2,
+            pt, 0x2d4u, 0x48u, 0x0045ecc0u, 0, 0, 0, 0);
+    r = mkw(0, 0x415u, MI32(0x0051c760u + 4u * i74) + iVar1, MI32(0x0051c778u + 4u * i74) + Lc * 2 + L4 + iVar2,
+            pt, 0x2fcu, 0x48u, 0x0045ece0u, 0, 0, 0, 0);
+    r = mkw(0, 0x416u, MI32(0x0051c730u + 4u * i74) + iVar1, MI32(0x0051c778u + 4u * i74) + Lc * 3 + L4 + iVar2,
+            pt, 0x2d4u, 0x48u, 0x0045ed00u, 0, 0, 0, 0);
+    r = mkw(0, 0x417u, MI32(0x0051c760u + 4u * i74) + iVar1, MI32(0x0051c778u + 4u * i74) + Lc * 3 + L4 + iVar2,
+            pt, 0x2fcu, 0x48u, 0x0045ed20u, 0, 0, 0, 0);
+    r = mkw(0, 0x418u, MI32(0x0051c730u + 4u * i74) + iVar1, MI32(0x0051c778u + 4u * i74) + Lc * 4 + L4 + iVar2,
+            pt, 0x2d4u, 0x48u, 0x0045ed40u, 0, 0, 0, 0);
+    r = mkw(0, 0x419u, MI32(0x0051c760u + 4u * i74) + iVar1, MI32(0x0051c778u + 4u * i74) + Lc * 4 + L4 + iVar2,
+            pt, 0x2fcu, 0x48u, 0x0045ed60u, 0, 0, 0, 0);
+    r = mkw(3, 0x41au, MI32(0x0051c7c0u + 4u * i74) + iVar1, MI32(0x0051c808u + 4u * i74) + L8 + iVar2,
+            pt, 0x2d4u, 0x44u, 0x0045efc0u, 0, 0, 0, 0);
+    r = mkw(3, 0x41bu, MI32(0x0051c7f0u + 4u * i74) + iVar1, MI32(0x0051c808u + 4u * i74) + L8 + iVar2,
+            pt, 0x2fcu, 0x44u, 0x0045f000u, 0, 0, 0, 0);
+    (void)r;
+}
+
+/* 0x461a20  Ghidra FUN_00461a20  reference: functions/0x461a20.c */
+void f461a20(void) {
+    uint32_t pt;
+    int32_t local_4, iVar5, iVar3;
+    uint32_t i74 = M32(0x02191e74u);
+    uint32_t pl = M8(0x02378c6cu) * 0x160cu;
+    if (M16(0x0051a644u + 2u * M32(0x02191e70u)) == 0x280) {
+        pt = 0x0051f700u;
+        local_4 = 0x14;
+        iVar5 = 3;
+    } else {
+        pt = 0x005205b0u;
+        local_4 = 0x19;
+        iVar5 = 5;
+    }
+    M32(0x00561480u) = 0;
+    M32(0x02219af8u) = 0;
+    M32(0x02219af4u) = 0;
+    uint32_t r = mkw(0, 0x3e9u, MI32(0x0051c208u + 4u * i74) + MI32(0x0051bfc8u + 4u * i74),
+                     MI32(0x0051c238u + 4u * i74) + MI32(0x0051a638u), pt, 0xa4u, 0x48u, 0x0045c170u, 0, 0, 0, 0);
+    M32(0x00560708u) = r;
+    if (M8(0x0237f4b0u + pl) == 0) {
+        M32(r + 4u) = 3;
+    }
+    r = mkw(0, 0x3eau, MI32(0x0051c220u + 4u * i74) + MI32(0x0051bfc8u + 4u * i74),
+            MI32(0x0051c238u + 4u * i74) + MI32(0x0051a638u), pt, 0xb8u, 0x48u, 0x0045c180u, 0, 0, 0, 0);
+    M32(0x00560704u) = r;
+    if (M8(0x0237f4b0u + pl) > 0x4fu) {
+        M32(r + 4u) = 3;
+    }
+    uint32_t p3 = f499af0();
+    M32(p3) = 1;
+    MI32(p3 + 0x10u) = MI32(0x0051c148u + 4u * i74) + MI32(0x0051c100u + 4u * i74) + MI32(0x0051bfc8u + 4u * i74);
+    iVar3 = MI32(0x0051a638u) + (MI32(0x0051c160u + 4u * i74) - MI32(0x0051c0e8u + 4u * i74))
+            + MI32(0x0051c130u + 4u * i74);
+    M32(p3 + 0x20u) = 0;
+    M32(p3 + 0x24u) = 0;
+    M32(p3 + 0x28u) = 0;
+    MI32(p3 + 0x14u) = iVar3 + iVar5 * 4;
+    MI32(p3 + 0x18u) = iVar5 << 5;
+    MI32(p3 + 0x1cu) = iVar5 * 0x18;
+    M32(p3 + 0x48u) = 0x0045c320u;
+    f499b40(p3);
+    M32(0x00561480u) = 0;
+    M32(0x02219af8u) = 0;
+    M32(0x02219af4u) = 0x0045e660u;
+    iVar5 = MI32(0x0051bfc8u + 4u * i74);
+    iVar3 = MI32(0x0051bfe0u + 4u * i74);
+    /* the 0x2d4 family (kind 3) and the 0x2fc family use the same slot 0x44 handler */
+    r = mkw(3, 0x300u, (MI32(0x0051d4e0u + 4u * i74) - MI32(pt + 0x2dcu)) + MI32(pt + 0x2d4u) + iVar5,
+            MI32(0x0051d288u + 4u * i74) + iVar3 + local_4, pt, 0x2d4u, 0x44u, 0x0045c190u, 0, 0, 0, 0);
+    M32(0x021e7174u) = r;
+    r = mkw(3, 0x301u, MI32(0x0051d2e8u + 4u * i74) + iVar5, MI32(0x0051d288u + 4u * i74) + iVar3 + local_4,
+            pt, 0x2fcu, 0x44u, 0x0045c190u, 0, 0, 0, 0);
+    M32(0x021e7178u) = r;
+    r = mkw(3, 0x302u, (MI32(0x0051d4e0u + 4u * i74) - MI32(pt + 0x2dcu)) + MI32(pt + 0x2d4u) + iVar5,
+            MI32(0x0051d2a0u + 4u * i74) + iVar3 + local_4, pt, 0x2d4u, 0x44u, 0x0045c190u, 0, 0, 0, 0);
+    M32(0x021e717cu) = r;
+    r = mkw(3, 0x303u, MI32(0x0051d2e8u + 4u * i74) + iVar5, MI32(0x0051d2a0u + 4u * i74) + iVar3 + local_4,
+            pt, 0x2fcu, 0x44u, 0x0045c190u, 0, 0, 0, 0);
+    M32(0x021e7180u) = r;
+    r = mkw(3, 0x304u, (MI32(0x0051d4e0u + 4u * i74) - MI32(pt + 0x2dcu)) + MI32(pt + 0x2d4u) + iVar5,
+            MI32(0x0051d2b8u + 4u * i74) + iVar3 + local_4, pt, 0x2d4u, 0x44u, 0x0045c190u, 0, 0, 0, 0);
+    M32(0x021e7184u) = r;
+    r = mkw(3, 0x305u, MI32(0x0051d2e8u + 4u * i74) + iVar5, MI32(0x0051d2b8u + 4u * i74) + iVar3 + local_4,
+            pt, 0x2fcu, 0x44u, 0x0045c190u, 0, 0, 0, 0);
+    M32(0x021e7188u) = r;
+    r = mkw(3, 0x306u, (MI32(0x0051d4e0u + 4u * i74) - MI32(pt + 0x2dcu)) + MI32(pt + 0x2d4u) + iVar5,
+            MI32(0x0051d2d0u + 4u * i74) + iVar3 + local_4, pt, 0x2d4u, 0x44u, 0x0045c190u, 0, 0, 0, 0);
+    M32(0x021e718cu) = r;
+    r = mkw(3, 0x307u, MI32(0x0051d2e8u + 4u * i74) + iVar5, MI32(0x0051d2d0u + 4u * i74) + iVar3 + local_4,
+            pt, 0x2fcu, 0x44u, 0x0045c190u, 0, 0, 0, 0);
+    M32(0x021e7190u) = r;
+    uint32_t p12 = f499af0();
+    M32(0x021e7194u) = p12;
+    M32(p12) = 1;
+    MI32(p12 + 0x10u) = MI32(0x0051c628u + 4u * i74) + iVar5;
+    MI32(p12 + 0x14u) = MI32(0x0051c658u + 4u * i74) + iVar3;
+    M32(p12 + 0x18u) = M32(0x0051d510u + 4u * i74);
+    M32(p12 + 0x44u) = 0x0045ddf0u;
+    M32(p12 + 0x1cu) = M32(0x0051d528u + 4u * i74);
+    M32(p12 + 0x20u) = 0;
+    M32(p12 + 0x24u) = 0;
+    M32(p12 + 0x28u) = 0;
+    M8(p12 + 0x39u) = 0x51;
+    f499b40(p12);
+}
+
+/* 0x462260  Ghidra FUN_00462260  reference: functions/0x462260.c */
+void f462260(void) {
+    f438f80();
+    f4517a0();
+    f45a340();
+    f456c40();
+    uint32_t puVar3;
+    int32_t iVar4, local_4, local_8;
+    uint32_t i74 = M32(0x02191e74u);
+    if (M16(0x0051a644u + 2u * M32(0x02191e70u)) == 0x280) {
+        puVar3 = 0x0051f700u;
+        iVar4 = 0x14;
+        local_4 = -2;
+        local_8 = 0xc;
+    } else {
+        puVar3 = 0x005205b0u;
+        iVar4 = 0x19;
+        local_4 = 2;
+        local_8 = 0x13;
+    }
+    f438f80();
+    int32_t iVar1 = MI32(0x0051bfe0u + 4u * i74);
+    int32_t iVar2 = MI32(0x0051bfc8u + 4u * i74);
+    f459cc0((uint32_t)(MI32(0x0051d1b0u + 4u * i74) + iVar2), (uint32_t)(MI32(0x0051d1c8u + 4u * i74) + iVar1),
+            M32(0x0051d1e0u + 4u * i74), M32(0x0051d1f8u + 4u * i74));
+    f4a23b0(0x50c8c8c8u);
+    f4a1f50((uint32_t)(MI32(0x0051d228u + 4u * i74) + iVar2), (uint32_t)(MI32(0x0051d240u + 4u * i74) + iVar1),
+            M32(0x0051d258u + 4u * i74), M32(0x0051d270u + 4u * i74));
+    f45a040((uint32_t)(MI32(0x0051d228u + 4u * i74) + iVar2), (uint32_t)(MI32(0x0051d240u + 4u * i74) + iVar1),
+            M32(0x0051d258u + 4u * i74), M32(0x0051d270u + 4u * i74));
+    f4a23b0(0xffffffffu);
+    f4a2430(M32(0x021e7134u));
+    f4a2550(3);
+    f4a1f00(iVar2, MI32(0x0051d210u + 4u * i74) + iVar1, M32(0x00535a44u));
+    f4a2430(M32(0x021e7130u));
+    int32_t st = 0;
+    uint32_t pc = 0x00535fe0u;
+    do {
+        f4a1f00(iVar2, MI32(0x0051d288u + 4u * (uint32_t)(st + (int32_t)i74)) + iVar1, M8(pc));
+        f4a2500(M32(0x021920e8u + 4u * M32(puVar3 + 0x2e4u)));
+        f4a25c0(M32(puVar3 + 0x2e8u), M32(puVar3 + 0x2ecu),
+                MI32(0x0051d4e0u + 4u * i74) + iVar2,
+                MI32(0x0051d288u + 4u * (uint32_t)(st + (int32_t)i74)) + iVar1 + iVar4, 2,
+                MI32(puVar3 + 0x2f4u) - MI32(puVar3 + 0x2ecu),
+                MI32(0x0051d2e8u + 4u * i74) - MI32(0x0051d4e0u + 4u * i74),
+                MI32(puVar3 + 0x2f4u) - MI32(puVar3 + 0x2ecu));
+        pc = pc + 1u;
+        st = st + 6;
+    } while (pc < 0x00535ff0u);
+    f4a23b0(0xfff0d469u);
+    f4a1f50((uint32_t)(MI32(0x0051d4e0u + 4u * i74) + 1 + iVar2),
+            (uint32_t)(MI32(0x0051d288u + 4u * i74) + iVar1 + 3 + iVar4),
+            (uint32_t)((int32_t)(((uint32_t)(MI32(0x0051d2e8u + 4u * i74) - MI32(0x0051d4e0u + 4u * i74) - 2)) * (uint32_t)M8(0x0239ab9bu)) / 0x70),
+            (uint32_t)local_8);
+    f4a1f50((uint32_t)(MI32(0x0051d4e0u + 4u * i74) + 1 + iVar2),
+            (uint32_t)(MI32(0x0051d2a0u + 4u * i74) + iVar1 + 3 + iVar4),
+            (uint32_t)((int32_t)(((uint32_t)(MI32(0x0051d2e8u + 4u * i74) - MI32(0x0051d4e0u + 4u * i74) - 2)) * (uint32_t)M8(0x0239ab9au)) / 0x70),
+            (uint32_t)local_8);
+    f4a1f50((uint32_t)(MI32(0x0051d4e0u + 4u * i74) + 1 + iVar2),
+            (uint32_t)(MI32(0x0051d2b8u + 4u * i74) + iVar1 + 3 + iVar4),
+            (uint32_t)((int32_t)(((uint32_t)(MI32(0x0051d2e8u + 4u * i74) - MI32(0x0051d4e0u + 4u * i74) - 2)) * (uint32_t)M8(0x0239ab9cu)) / 0x70),
+            (uint32_t)local_8);
+    f4a1f50((uint32_t)(MI32(0x0051d4e0u + 4u * i74) + 1 + iVar2),
+            (uint32_t)(MI32(0x0051d2d0u + 4u * i74) + iVar1 + 3 + iVar4),
+            (uint32_t)((MI32(0x0051d2e8u + 4u * i74) - MI32(0x0051d4e0u + 4u * i74) - 2) * (int32_t)M8(0x02399e07u) / 5),
+            (uint32_t)local_8);
+    f4a23b0(0xffffffffu);
+    f4a1f00(iVar2, MI32(0x0051d2d0u + 4u * i74) + iVar1 + local_4 + iVar4, M32(0x00536254u + 4u * M8(0x02399e07u)));
+    if (M8(0x0239ab9bu) == 0) {
+        M32(M32(0x021e7174u) + 4u) = 3;
+    } else if (MI32(M32(0x021e7174u) + 4u) == 3) {
+        M32(M32(0x021e7174u) + 4u) = 0;
+    }
+    if (M8(0x0239ab9bu) == 0x70) {
+        M32(M32(0x021e7178u) + 4u) = 3;
+    } else if (MI32(M32(0x021e7178u) + 4u) == 3) {
+        M32(M32(0x021e7178u) + 4u) = 0;
+    }
+    if (M8(0x0239ab9au) == 0) {
+        M32(M32(0x021e717cu) + 4u) = 3;
+    } else if (MI32(M32(0x021e717cu) + 4u) == 3) {
+        M32(M32(0x021e717cu) + 4u) = 0;
+    }
+    if (M8(0x0239ab9au) == 0x70) {
+        M32(M32(0x021e7180u) + 4u) = 3;
+    } else if (MI32(M32(0x021e7180u) + 4u) == 3) {
+        M32(M32(0x021e7180u) + 4u) = 0;
+    }
+    if (M8(0x0239ab9cu) == 0) {
+        M32(M32(0x021e7184u) + 4u) = 3;
+    } else if (MI32(M32(0x021e7184u) + 4u) == 3) {
+        M32(M32(0x021e7184u) + 4u) = 0;
+    }
+    if (M8(0x0239ab9cu) == 0x70) {
+        M32(M32(0x021e7188u) + 4u) = 3;
+    } else if (MI32(M32(0x021e7188u) + 4u) == 3) {
+        M32(M32(0x021e7188u) + 4u) = 0;
+    }
+    if (M8(0x02399e07u) == 0) {
+        M32(M32(0x021e718cu) + 4u) = 3;
+    } else if (MI32(M32(0x021e718cu) + 4u) == 3) {
+        M32(M32(0x021e718cu) + 4u) = 0;
+    }
+    if (M8(0x02399e07u) == 5) {
+        M32(M32(0x021e7190u) + 4u) = 3;
+    }
+    if (MI32(M32(0x021e7190u) + 4u) == 3) {
+        M32(M32(0x021e7190u) + 4u) = 0;
+    }
+}
+
+/* 0x462750  Ghidra FUN_00462750  reference: functions/0x462750.c */
+void f462750(void) {
+    /* The table at 0x51a644 is read as 2-byte entries; this stride is not confirmed (see notes). */
+    uint32_t p1 = 0x0051f700u;
+    if (M16(0x0051a644u + 2u * M32(0x02191e70u)) != 0x280u) {
+        p1 = 0x005205b0u;
+    }
+    uint32_t n = f499af0();
+    M32(0x005606f8u) = n;
+    M32(n) = 0;
+    M32(n + 0x2cu) = 0x42eu;
+    M32(n + 0x10u) = M32(0x0051caa8u + 4u * M32(0x02191e74u));
+    M32(n + 0x14u) = M32(0x0051cac0u + 4u * M32(0x02191e74u));
+    M32(n + 0x18u) = M32(p1 + 0x868u) - M32(p1 + 0x860u);
+    M32(n + 0x1cu) = M32(p1 + 0x86cu) - M32(p1 + 0x864u);
+    M32(n + 0x20u) = M32(0x021920e8u + 4u * M32(p1 + 0x85cu));
+    M32(n + 0x24u) = M32(p1 + 0x860u);
+    M32(n + 0x28u) = M32(p1 + 0x864u);
+    M32(n + 0x3cu) = 0x0045bc40u;
+    M32(n + 0x48u) = 0x0045bdd0u;
+    f499b40(n);
+}
+
+/* 0x462840  Ghidra FUN_00462840  reference: functions/0x462840.c */
+void f462840(void) {
+    uint32_t pt;
+    int32_t local_4, iVar2, iVar3;
+    if (M16(0x0051a644u + 2u * M32(0x02191e70u)) == 0x280) {
+        pt = 0x0051f700u;
+        local_4 = 0x88;
+        iVar2 = 0x15;
+        iVar3 = 0xf;
+    } else {
+        pt = 0x005205b0u;
+        local_4 = 0xde;
+        iVar2 = 0x21;
+        iVar3 = 0x1a;
+    }
+    M32(0x021e7160u) = 0;
+    M32(0x021e7164u) = 0;
+    MI32(0x00560770u) = MI32(0x0051a634u) - iVar3;
+    for (int32_t i = 0; i < 10; i++) {
+        MI32(0x005608c8u + 4u * (uint32_t)i) = 1;
+    }
+    M32(0x005608c8u) = 0;
+    for (int32_t i = 0; i < 10; i++) {
+        MI32(0x005608f0u + 4u * (uint32_t)i) = MI32(0x00560770u);
+    }
+    MI32(0x00560764u) = iVar2 * 10;
+    MI32(0x0056076cu) = (MI32(0x0051a638u) + iVar2 * -10) - local_4;
+    MI32(0x00560768u) = iVar3;
+    static const uint32_t ids[10] = {0x44c, 0x44d, 0x44e, 0x44f, 0x450, 0x451, 0x452, 0x453, 0x454, 0x455};
+    static const uint32_t hs[10] = {0x0045dd00u, 0x0045dd10u, 0x0045dd20u, 0x0045dc20u, 0x0045db30u,
+                                    0x0045da40u, 0x0045dc70u, 0x0045dc60u, 0x0045dc90u, 0x0045dc80u};
+    for (int32_t i = 0; i < 10; i++) {
+        int32_t yy = MI32(0x0051a638u) + iVar2 * (i - 10) - local_4;
+        uint32_t r = mkw(0, ids[i], MI32(0x0051a634u) - iVar3, yy, pt, 0xccu, 0x48u, hs[i], 0, 0, 0, 0);
+        M32(0x005607d8u + 4u * (uint32_t)i) = r;
+        M32(r + 4u) = 3;
+    }
+}
+
+/* 0x4630e0  Ghidra FUN_004630e0  reference: functions/0x4630e0.c */
+void f4630e0(void) {
+    int32_t iVar1, iVar4, local_4, local_8;
+    uint32_t puVar5;
+    if (M16(0x0051a644u + 2u * M32(0x02191e70u)) == 0x280) {
+        iVar1 = 0x16;
+        puVar5 = 0x0051f700u;
+        iVar4 = -0x71;
+        local_8 = 0x9a;
+        local_4 = 0x16;
+    } else {
+        local_4 = 0x21;
+        puVar5 = 0x005205b0u;
+        iVar1 = 0x21;
+        iVar4 = -0xb6;
+        local_8 = 0xfe;
+    }
+    uint32_t pl = M8(0x02378c6cu) * 0x160cu;
+    int32_t cnt = (int32_t)M8(0x0237f497u + pl);
+    MI32(0x00560754u) = iVar1 * cnt;
+    MI32(0x0056075cu) = ((MI32(0x0051a638u) - (cnt - 1) * iVar1) - local_8);
+    MI32(0x00560758u) = iVar4 + 0xd0;
+    M32(0x00560760u) = 0;
+    M32(0x021e7168u) = 0;
+    M32(0x021e716cu) = 0;
+    int32_t y = 0;
+    int32_t i6 = 0;
+    do {
+        uint32_t p = f499af0();
+        M32(0x005607b0u + 4u * (uint32_t)i6) = p;
+        M32(p) = 0;
+        M32(p + 4u) = 3;
+        MI32(p + 0x2cu) = i6 + 0x47e;
+        MI32(p + 0x18u) = MI32(puVar5 + 0x534u) - MI32(puVar5 + 0x52cu);
+        MI32(p + 0x1cu) = MI32(puVar5 + 0x538u) - MI32(puVar5 + 0x530u);
+        MI32(p + 0x10u) = iVar4;
+        MI32(p + 0x14u) = (MI32(0x0051a638u) - y) - local_8;
+        M32(p + 0x20u) = M32(0x021920e8u + 4u * M32(puVar5 + 0x528u));
+        M32(p + 0x24u) = M32(puVar5 + 0x52cu);
+        M32(p + 0x28u) = M32(puVar5 + 0x530u);
+        M32(p + 0x48u) = 0x0045dca0u;
+        MI32(0x005608a0u + 4u * (uint32_t)i6) = iVar4;
+        M32(0x00560878u + 4u * (uint32_t)i6) = 1;
+        f499b40(p);
+        i6 = i6 + 1;
+        y = y + local_4;
+    } while (i6 < 8);
+    pl = M8(0x02378c6cu) * 0x160cu;
+    uint32_t uVar3 = M8(0x0237f493u + pl);
+    if (uVar3 != 0xff) {
+        uint32_t iVar4b = M8(0x02378c6cu);
+        uint32_t iOff = 0;
+        do {
+            uint32_t iVar7 = iOff;
+            if (((M16(0x0237ff02u + pl + uVar3 * 0x24u) >> 10) < 0xfeu) &&
+                ((M16(0x0237ff02u + pl + uVar3 * 0x24u) >> 10) != 0x35u)) {
+                iVar7 = iOff + 4u;
+                M32(M32(0x005607b0u + iOff) + 0x2cu) = uVar3;
+                M32(M32(0x005607b0u + iOff) + 4u) = 0;
+                iVar4b = M8(0x02378c6cu);
+                M32(0x00560878u + iOff) = 0;
+            }
+            pl = iVar4b * 0x160cu;
+            uVar3 = M8(0x0237ff01u + pl + uVar3 * 0x24u);
+            iOff = iVar7;
+        } while (uVar3 != 0xff);
+    }
+}
+
+/* 0x463330  Ghidra FUN_00463330  reference: functions/0x463330.c */
+void f463330(void) {
+    uint32_t uVar3 = M8(0x023a383au);
+    int32_t iVar1, iVar4, local_8, local_c;
+    uint32_t puVar6;
+    if (M16(0x0051a644u + 2u * M32(0x02191e70u)) == 0x280) {
+        iVar1 = 0x16;
+        puVar6 = 0x0051f700u;
+        iVar4 = -0x71;
+        local_c = 0x9a;
+        local_8 = 0x16;
+    } else {
+        local_8 = 0x21;
+        puVar6 = 0x005205b0u;
+        iVar1 = 0x21;
+        iVar4 = -0xb6;
+        local_c = 0xfe;
+    }
+    MI32(0x00560744u) = iVar1 * (int32_t)uVar3;
+    MI32(0x0056074cu) = (MI32(0x0051a638u) - ((int32_t)uVar3 - 1) * iVar1) - local_c;
+    MI32(0x00560748u) = iVar4 + 0xd0;
+    M32(0x00560750u) = 0;
+    M32(0x0051a9c0u) = 0;
+    M32(0x021e7170u) = 0;
+    if (uVar3 != 0) {
+        int32_t iVar5 = 0;
+        int32_t y = 0;
+        do {
+            uint32_t p = f499af0();
+            M32(0x00560774u + 4u * (uint32_t)iVar5) = p;
+            M32(p) = 0;
+            MI32(p + 0x2cu) = iVar5;
+            MI32(p + 0x18u) = MI32(puVar6 + 0x55cu) - MI32(puVar6 + 0x554u);
+            MI32(p + 0x1cu) = MI32(puVar6 + 0x560u) - MI32(puVar6 + 0x558u);
+            MI32(p + 0x10u) = iVar4;
+            MI32(p + 0x14u) = (MI32(0x0051a638u) - y) - local_c;
+            M32(p + 0x20u) = M32(0x021920e8u + 4u * M32(puVar6 + 0x550u));
+            M32(p + 0x24u) = M32(puVar6 + 0x554u);
+            M32(p + 0x28u) = M32(puVar6 + 0x558u);
+            M32(p + 0x48u) = 0x0045dcc0u;
+            M32(p + 4u) = 0;
+            M32(0x00560800u + 4u * (uint32_t)iVar5) = 0;
+            MI32(0x0056083cu + 4u * (uint32_t)iVar5) = iVar4;
+            f499b40(p);
+            iVar5 = iVar5 + 1;
+            y = y + local_8;
+        } while (iVar5 < (int32_t)uVar3);
+    }
+}
+
+/* 0x4634e0  Ghidra FUN_004634e0  reference: functions/0x4634e0.c */
+int32_t f4634e0(uint32_t param_1, uint32_t param_2, uint32_t param_3) {
+    TODO_BODY();
+}
+
+/* 0x4639f0  Ghidra FUN_004639f0  reference: functions/0x4639f0.c */
+void f4639f0(void) {
+    uint32_t uVar2 = M8(0x0239bd72u);
+    M32(0x021e71a8u) = 0;
+    M32(0x021e71a4u) = 0;
+    M8(0x005606c8u) = M8(0x02378c6cu);
+    uint32_t pl = M8(0x005606c8u) * 0x160cu;
+    int32_t x = (int32_t)(int8_t)M8(0x0239b378u);
+    int32_t y = (int32_t)(int8_t)M8(0x0239b379u);
+    if (0x21 < uVar2) {
+        if (M32(0x0221eb50u + 4u * uVar2) == 0) {
+            M32(0x021e71a4u) = 0;
+            M32(0x021e71a8u) = 0;
+        }
+        M32(0x021e71a0u) = f4a1c90(M32(0x0219202cu + 4u * M8(0x02378c6cu)), 0, 0, 0, 0, 0x461c4000u);
+        uint32_t obj = M32(0x021e71a0u);
+        M32(obj + 8u) = uVar2 | 0xb1ec000u;
+        M32(obj + 0x114u) = 0x40fffu;
+        MF(obj + 0xc0u) = (float)(int8_t)M8(0x0237f478u + pl) * 20.0f;
+        MF(obj + 0xc8u) = (float)(int8_t)M8(0x0237f479u + pl) * -20.0f;
+        float f1 = (float)((int32_t)(int8_t)M8(0x00536480u + uVar2) << 7) * 0.01953125f;
+        uint32_t mode = M8(0x0237f486u + pl);
+        motion_core(obj, mode, x, y, f1);
+        MF(obj + 0xc4u) = (float)(int16_t)M16(0x0237f47au + pl) * 0.01953125f;
+        M32(obj + 0x20u) = 0;
+        MF(obj + 0x30u) = (float)((int32_t)((mode + M8(0x0239b37au)) & 3u)) * 1.5707964f;
+        M32(obj + 0x40u) = 0;
+        M8(0x0051bfc0u) = 0xff;
+        uint32_t uVar5 = M8(0x02380104u + (uint32_t)(x * 0x18 + (int32_t)pl + y));
+        if (uVar5 < 0xfe && (uVar2 == 0x2b || uVar2 == 0x2c || uVar2 == 0x2e || uVar2 == 0x2f || uVar2 == 0x30 || uVar2 == 0x33) &&
+            (M16(0x0237f4eeu + uVar5 * 0xcu + pl) >> 10) < 0xf) {
+            MF(obj + 0xc4u) = MF(obj + 0xc4u) -
+                (float)(int16_t)M16(0x00534f18u + 2u * (uint32_t)(M16(0x0237f4eeu + uVar5 * 0xcu + pl) >> 10)) * 0.0009765625f * 20.0f;
+            M32(0x021e71acu) = M32(M32(0x0221efd0u + 4u * (M8(0x02378c6cu) * 0x390u + uVar5)) + 0x114u);
+            M8(0x0051bfc0u) = uVar5;
+            M32(M32(0x0221efd0u + 4u * (M8(0x02378c6cu) * 0x390u + uVar5)) + 0x114u) = 0x40fffu;
+        }
+        f44af70(uVar2, M8(0x02378c6cu), obj, 0, 0);
+    }
+    if (M32(0x0221eb50u + 4u * uVar2) == 0) {
+        M32(0x021e71a4u) = 0;
+        M32(0x021e71a8u) = 0;
+    }
+    M32(0x021e71a0u) = f4a1c90(M32(0x0219202cu + 4u * M8(0x02378c6cu)), 0, 0, 0, 0, 0x461c4000u);
+    uint32_t obj2 = M32(0x021e71a0u);
+    M32(obj2 + 8u) = uVar2 | 0xb1ec000u;
+    M32(obj2 + 0x114u) = 0x40fffu;
+    MF(obj2 + 0xc0u) = (float)(int8_t)M8(0x0237f478u + pl) * 20.0f;
+    MF(obj2 + 0xc8u) = (float)(int8_t)M8(0x0237f479u + pl) * -20.0f;
+    float f1b = (float)((int32_t)(int8_t)M8(0x00536480u + uVar2) << 7) * 0.01953125f;
+    uint32_t modeb = M8(0x0237f486u + pl);
+    motion_core(obj2, modeb, x, y, f1b);
+    MF(obj2 + 0xc4u) = (float)(int16_t)M16(0x0237f47au + pl) * 0.01953125f;
+    M32(obj2 + 0x20u) = 0;
+    MF(obj2 + 0x30u) = (float)((int32_t)((modeb + M8(0x0239b37au)) & 3u)) * 1.5707964f;
+    M32(obj2 + 0x40u) = 0;
+    f44a2a0(uVar2, M8(0x02378c6cu), obj2, 0, 0);
+}
+
+/* 0x464030  Ghidra FUN_00464030  reference: functions/0x464030.c */
+void f464030(void) {
+    M32(0x00561484u) = 0xffffffffu;
+    M32(0x021e71a4u) = 0;
+    if (M32(0x021e71a0u) != 0) {
+        if (M32(M32(0x021e71a0u) + 0x18u) != 0) {
+            f49ec50(M32(M32(0x021e71a0u) + 0x18u));
+        }
+        f4a2250(M32(0x021e71a0u));
+        f4a2130(M32(0x021e71a0u));
+        M32(0x021e71a0u) = 0;
+        if (M8(0x0051bfc0u) < 0xfe) {
+            /* (&DAT_0221efd0)[DAT_02378c6c * 0x390 + DAT_0051bfc0] + 0x114 = DAT_021e71ac */
+            uint32_t slot = M32(0x0221efd0u + 4u * ((uint32_t)M8(0x02378c6cu) * 0x390u + M8(0x0051bfc0u)));
+            M32(slot + 0x114u) = M32(0x021e71acu);
+            M8(0x0051bfc0u) = 0xff;
+        }
+    }
+}
+
+/* 0x4640c0  Ghidra FUN_004640c0  reference: functions/0x4640c0.c */
+void f4640c0(void) {
+    uint32_t obj = M32(0x021e71a0u);
+    uint32_t uVar4 = M8(0x0239bd72u);
+    uint32_t pl = M8(0x005606c8u) * 0x160cu;
+    int32_t x = (int32_t)(int8_t)M8(0x0239b378u);
+    int32_t y = (int32_t)(int8_t)M8(0x0239b379u);
+    MF(obj + 0xc0u) = (float)(int8_t)M8(0x0237f478u + pl) * 20.0f;
+    MF(obj + 0xc8u) = (float)(int8_t)M8(0x0237f479u + pl) * -20.0f;
+    float f1 = (float)((int32_t)(int8_t)M8(0x00536480u + uVar4) << 7) * 0.01953125f;
+    uint32_t mode = M8(0x0237f486u + pl);
+    motion_core(obj, mode, x, y, f1);
+    MF(obj + 0xc4u) = (float)(int16_t)M16(0x0237f47au + pl) * 0.01953125f;
+    M32(obj + 0x20u) = 0;
+    MF(obj + 0x30u) = (float)((int32_t)((mode + M8(0x0239b37au)) & 3u)) * 1.5707964f;
+    if (0x21 < uVar4) {
+        if ((int32_t)M8(0x0051bfc0u) < 0xfe) {
+            M32(M32(0x0221efd0u + 4u * ((uint32_t)M8(0x02378c6cu) * 0x390u + M8(0x0051bfc0u))) + 0x114u) = M32(0x021e71acu);
+            M8(0x0051bfc0u) = 0xff;
+        }
+        uint32_t uVar5 = M8(0x02380104u + (uint32_t)(x * 0x18 + (int32_t)pl + y));
+        if (uVar5 < 0xfe && (uVar4 == 0x2b || uVar4 == 0x2c || uVar4 == 0x2e || uVar4 == 0x2f || uVar4 == 0x30 || uVar4 == 0x33) &&
+            (M16(0x0237f4eeu + uVar5 * 0xcu + pl) >> 10) < 0xf) {
+            MF(obj + 0xc4u) = MF(obj + 0xc4u) -
+                (float)(int16_t)M16(0x00534f18u + 2u * (uint32_t)(M16(0x0237f4eeu + uVar5 * 0xcu + pl) >> 10)) * 0.0009765625f * 20.0f;
+            M32(0x021e71acu) = M32(M32(0x0221efd0u + 4u * (M8(0x02378c6cu) * 0x390u + uVar5)) + 0x114u);
+            M8(0x0051bfc0u) = uVar5;
+            M32(M32(0x0221efd0u + 4u * (M8(0x02378c6cu) * 0x390u + uVar5)) + 0x114u) = 0x40fffu;
+        }
+    }
+}
+
+/* 0x464430  Ghidra FUN_00464430  reference: functions/0x464430.c */
+void f464430(void) {
+    if (M32(0x021e71a4u) == 1) {
+        int32_t iVar1 = (int32_t)f4a02d0(MI32(0x02219b10u) - MI32(0x005606c4u),
+                                         MI32(0x02219b14u) - MI32(0x005606c0u));
+        uint32_t uVar2 = ((uint32_t)(0x600 - iVar1) >> 10) & 3u;
+        if (M32(0x021e71a8u) != uVar2) {
+            M32(0x021e71a8u) = uVar2;
+            f486140(uVar2);
+        }
+    }
+}
+
+/* 0x464490  Ghidra FUN_00464490  reference: functions/0x464490.c */
+void f464490(void) {
+    TODO_BODY();
+}
+
+/* 0x4658b0  Ghidra FUN_004658b0  reference: functions/0x4658b0.c */
+void f4658b0(int32_t param_1) {
+    uint8_t local_28[40];
+    if (param_1 > 0x276) {
+        return;
+    }
+    if (MI32(0x0051bfb8u) >= 0) {
+        f465ab0();
+        f4a84d0();
+    }
+    MI32(0x0051bfb8u) = (int32_t)(int16_t)M16(0x0051a9d0u + (uint32_t)param_1 * 8u);
+    MI32(0x0051bfbcu) = param_1;
+    f4659c0();
+    f4b8b92(local_28, 0x00529c64u,
+            M32(0x0051bda8u + 4u * (uint32_t)(int16_t)M16(0x0051a9d6u + (uint32_t)param_1 * 2u)));
+    f4a83e0(local_28);
+    f4a8440();
+}
+
+/* 0x465930  Ghidra FUN_00465930  reference: functions/0x465930.c */
+void f465930(int32_t param_1, int32_t param_2, uint32_t param_3) {
+    uint8_t local_28[40];
+    int32_t iVar1 = param_1 + 0x84 + param_2;
+    if (iVar1 < 0x277) {
+        if (MI32(0x0051bfb8u) >= 0) {
+            f465ab0();
+            f4a84d0();
+        }
+        MI32(0x0051bfb8u) = (int32_t)(int16_t)M16(0x0051a9d0u + (uint32_t)iVar1 * 8u);
+        MI32(0x0051bfbcu) = iVar1;
+        f4659c0();
+        f4b8b92(local_28, 0x00529c78u, param_3, (uint32_t)(param_2 + 1));
+        f4a83e0(local_28);
+        f4a8440();
+        M32(0x0239aba0u) = M32(0x02378c54u) + (uint32_t)MI32(0x0051bfb8u);
+    }
+}
+
+/* 0x4659c0  Ghidra FUN_004659c0  reference: functions/0x4659c0.c */
+void f4659c0(void) {
+    uint8_t local_100[256];
+    int32_t iVar1;
+    if (M32(0x021e719cu) != 0) {
+        SKDN_CloseVideo(M32(0x021e719cu));
+        M32(0x021e719cu) = 0;
+    }
+    if ((int16_t)M16(0x51a9d4u + (uint32_t)MI32(0x0051bfbcu) * 8u) == 0) {
+        iVar1 = (int32_t)(f411ef0() % 3u) + 1;
+    } else {
+        uint32_t uVar2 = f411ef0();
+        iVar1 = (int32_t)(uVar2 & 1u) + 6;
+    }
+    f4b8b92(local_100, 0x00529c90u,
+            M16(0x0051a644u + 2u * M32(0x02191e70u)),
+            M32(0x0051bd88u + 4u * (uint32_t)(int16_t)M16(0x51a9d2u + (uint32_t)MI32(0x0051bfbcu) * 8u)),
+            (uint32_t)iVar1);
+    M32(0x021e719cu) = SKDN_InitVideo(local_100, 0u, 0x41au);
+    M8(0x02378ca1u) = 1;
+    if (M32(0x021e719cu) != 0) {
+        if (SKDN_StartVideo(M32(0x021e719cu), 6u, 0u) == 0) {
+            f4d2e04();
+            return;
+        }
+    }
+    f465ab0();
+    M8(0x02378ca1u) = 0;
+    f4d2e04();
+}
+
+/* 0x465ab0  Ghidra FUN_00465ab0  reference: functions/0x465ab0.c */
+void f465ab0(void) {
+    if (M32(0x021e719cu) != 0) {
+        SKDN_CloseVideo(M32(0x021e719cu));
+        M32(0x021e719cu) = 0;
+    }
+    M32(0x0051bfb8u) = 0xffffffffu;
+}
+
+/* 0x465ae0  Ghidra FUN_00465ae0  reference: functions/0x465ae0.c */
+void f465ae0(void) {
+    int32_t iVar1, iVar3;
+    int32_t local_34, local_2c, iStack_30;
+    int32_t iStack_18 = 0, iStack_4 = 0; /* not assigned in the original body; see notes */
+    uint32_t puVar2, puVar4;
+    uint32_t aiStack_28[4], aiStack_14[4];
+    uint32_t i74 = M32(0x02191e74u);
+    if (M16(0x0051a644u + 2u * M32(0x02191e70u)) == 0x280) {
+        puVar4 = 0x0051f700u;
+        local_34 = 0x50;
+        local_2c = 3;
+    } else {
+        puVar4 = 0x005205b0u;
+        local_34 = 0x80;
+        local_2c = 4;
+    }
+    if (MI32(0x0051bfb8u) < 0) {
+        f465ab0();
+        f4a84d0();
+        M8(0x02378ca1u) = 0;
+        return;
+    }
+    MI32(0x0051bfb8u) = MI32(0x0051bfb8u) - MI32(0x0053c380u);
+    iVar1 = SKDN_RenderVideoFrame(M32(0x021e719cu), M32(0x021e7198u));
+    if (iVar1 == 100) {
+        f4659c0();
+    }
+    uint32_t b = M8(0x0239b377u);
+    if (!(b == 1 || b == 2 || b == 4 || b == 6 || b == 0x0a || b == 0x11 || b == 0x12 || b == 7)) {
+        return;
+    }
+    f438f80();
+    f4a2500(M32(0x021920e8u + 4u * MI32(puVar4 + 0xdcu)));
+    f4a23b0(0xffffffffu);
+    iVar1 = MI32(puVar4 + 0xecu) - MI32(puVar4 + 0xe4u);
+    iVar3 = MI32(puVar4 + 0xe8u) - MI32(puVar4 + 0xe0u);
+    f4a1e40(MI32(puVar4 + 0xe0u), MI32(puVar4 + 0xe4u),
+            MI32(0x0051c268u + 4u * i74) - (iVar3 >> 1),
+            MI32(0x0051c280u + 4u * i74) - (iVar1 >> 1), iVar3, iVar1);
+    iVar1 = f4a2640(M32(0x021e7198u), aiStack_14, 3);
+    if (iVar1 == 1) {
+        iVar1 = f4a2640(M32(0x021920c4u), aiStack_28, 1);
+        if (iVar1 == 1) {
+            if (local_34 != 0) {
+                iStack_30 = local_34;
+                do {
+                    puVar2 = aiStack_14[0] + 3u;
+                    iVar1 = local_34;
+                    do {
+                        M8(puVar2) = M8(puVar2 + aiStack_28[0] - aiStack_14[0]);
+                        puVar2 = puVar2 + 4u;
+                        iVar1 = iVar1 - 1;
+                    } while (iVar1 != 0);
+                    aiStack_28[0] = aiStack_28[0] + (uint32_t)iStack_18;
+                    aiStack_14[0] = aiStack_14[0] + (uint32_t)iStack_4;
+                    iStack_30 = iStack_30 - 1;
+                } while (iStack_30 != 0);
+            }
+            f4a2650(M32(0x021920c4u));
+        }
+        f4a2650(M32(0x021e7198u));
+    }
+    f4a2500(M32(0x021e7198u));
+    f4a1e40(0, 0,
+            (MI32(0x0051c268u + 4u * i74) - ((MI32(puVar4 + 0xe8u) - MI32(puVar4 + 0xe0u)) >> 1)) + local_2c,
+            (MI32(0x0051c280u + 4u * i74) - ((MI32(puVar4 + 0xecu) - MI32(puVar4 + 0xe4u)) >> 1)) + 3,
+            local_34, local_34);
+}
+
+/* 0x465d00  Ghidra FUN_00465d00  reference: functions/0x465d00.c */
+int32_t f465d00(void) {
+    int32_t iVar1 = MI32(M32(0x0052dcb4u) + 0x10u);
+    if (iVar1 == 4) {
+        iVar1 = MI32(M32(0x0052dcb4u) + 0xb0u) + 2;
+    }
+    return iVar1;
+}
+
+/* 0x465d40  Ghidra FUN_00465d40  reference: functions/0x465d40.c */
+uint32_t f465d40(uint32_t param_1) {
+    uint32_t base = M32(0x0052dcb4u);
+    switch (param_1) {
+    case 0x12:
+        return M32(base + 0x168u);
+    case 0x14:
+        return M8(base + 0x150u);
+    case 0x16:
+        return M8(base + 0x152u);
+    case 0x18:
+        return M8(base + 0x14du);
+    case 0x1a:
+        return M8(base + 0x154u);
+    case 0x1b:
+        return M8(base + 0x156u);
+    case 0x22:
+        return M32(base + 0x160u);
+    case 0x2e:
+        return M32(base + 0x164u);
+    default:
+        return param_1;
+    }
+}
+
+/* 0x465e20  Ghidra FUN_00465e20  reference: functions/0x465e20.c */
+void f465e20(int32_t param_1, int32_t param_2, int32_t param_3, int32_t param_4) {
+    f4a2500(M32(0x021920e8u + 4u * M32(0x005200c4u)));
+    f4a1e40(MI32(0x005200c8u), MI32(0x005200ccu), param_1, param_2,
+            MI32(0x005200d0u) - MI32(0x005200c8u), MI32(0x005200d4u) - MI32(0x005200ccu));
+    f4a1e40(MI32(0x005200dcu), MI32(0x005200e0u), param_1,
+            (MI32(0x005200ccu) - MI32(0x005200d4u)) + param_2 + param_4,
+            MI32(0x005200d0u) - MI32(0x005200c8u), MI32(0x005200d4u) - MI32(0x005200ccu));
+    int32_t lim = (MI32(0x005200ccu) - MI32(0x005200d4u)) + param_2 + param_4;
+    int32_t iVar1 = (MI32(0x005200d4u) - MI32(0x005200ccu)) + param_2;
+    if (iVar1 <= lim) {
+        do {
+            f4a1e40(MI32(0x005200f0u), MI32(0x005200f4u), param_1, iVar1,
+                    MI32(0x005200f8u) - MI32(0x005200f0u), MI32(0x005200fcu) - MI32(0x005200f4u));
+            iVar1 = iVar1 + (MI32(0x005200fcu) - MI32(0x005200f4u));
+        } while (iVar1 <= lim);
+    }
+    lim = (MI32(0x005200c8u) - MI32(0x005200d0u)) + param_1 + param_3;
+    iVar1 = (MI32(0x005200d0u) - MI32(0x005200c8u)) + param_1;
+    if (iVar1 <= lim) {
+        do {
+            f4a1e40(MI32(0x00520104u), MI32(0x00520108u), iVar1, param_2,
+                    MI32(0x0052010cu) - MI32(0x00520104u), MI32(0x00520110u) - MI32(0x00520108u));
+            iVar1 = iVar1 + (MI32(0x0052010cu) - MI32(0x00520104u));
+        } while (iVar1 <= lim);
+    }
+    lim = (MI32(0x005200c8u) - MI32(0x005200d0u)) + param_1 + param_3;
+    iVar1 = (MI32(0x005200d0u) - MI32(0x005200c8u)) + param_1;
+    if (iVar1 <= lim) {
+        do {
+            f4a1e40(MI32(0x00520118u), MI32(0x0052011cu), iVar1,
+                    (MI32(0x005200ccu) - MI32(0x005200d4u)) + param_2 + param_4,
+                    MI32(0x00520120u) - MI32(0x00520118u), MI32(0x00520124u) - MI32(0x0052011cu));
+            iVar1 = iVar1 + (MI32(0x0052010cu) - MI32(0x00520104u));
+        } while (iVar1 <= lim);
+    }
+    f4a25c0(MI32(0x0052012cu), MI32(0x00520130u),
+            (MI32(0x005200d0u) - MI32(0x005200c8u)) + param_1,
+            (MI32(0x005200d4u) - MI32(0x005200ccu)) + param_2,
+            MI32(0x00520134u) - MI32(0x0052012cu), MI32(0x00520138u) - MI32(0x00520130u),
+            param_3 + (MI32(0x005200c8u) - MI32(0x005200d0u)) * 2,
+            param_4 + (MI32(0x005200c8u) - MI32(0x005200d0u)) * 2);
+}
+
+/* 0x466090  Ghidra FUN_00466090  reference: functions/0x466090.c */
+void f466090(uint32_t param_1, int32_t param_2, int32_t param_3, int8_t param_4) {
+    uint32_t iVar1;
+    if (param_4 == 0) {
+        /* Ghidra has an empty 'if (DAT_02219b3c == 0) {}' here: the field read below then uses address 0x24 (see notes) */
+        iVar1 = M32(M32(0x02219b3cu) + 0x24u);
+    } else {
+        iVar1 = M32(0x02219b38u);
+    }
+    if (iVar1 != 0) {
+        f4a2500(M32(0x021920e8u + 4u * M32(0x00520150u)));
+        f4a1e40(MI32(0x00520140u),
+                (int32_t)((M32(M32(iVar1 + 0x28u) + 4u) & 0xfffffffu) * (uint32_t)(MI32(0x0052014cu) - MI32(0x00520144u))
+                          + (uint32_t)MI32(0x00520144u)),
+                param_1, param_2,
+                MI32(0x00520148u) - MI32(0x00520140u), MI32(0x0052014cu) - MI32(0x00520144u));
+        f4a1e40(MI32(0x00520154u),
+                (int32_t)((M32(M32(iVar1 + 0x24u) + 4u) & 0xfffffffu) * (uint32_t)(MI32(0x00520160u) - MI32(0x00520158u))
+                          + (uint32_t)MI32(0x00520158u)),
+                param_1, (MI32(0x00520158u) - MI32(0x00520160u)) + param_2 + 1 + param_3,
+                MI32(0x0052015cu) - MI32(0x00520154u), MI32(0x00520160u) - MI32(0x00520158u));
+        int32_t lim = (MI32(0x00520158u) - MI32(0x00520160u)) + param_2 + 1 + param_3;
+        int32_t iV = (MI32(0x0052014cu) - MI32(0x00520144u)) + param_2;
+        if (iV <= lim) {
+            do {
+                f4a1e40(MI32(0x00520168u), MI32(0x0052016cu), param_1, iV,
+                        MI32(0x00520170u) - MI32(0x00520168u), MI32(0x00520174u) - MI32(0x0052016cu));
+                iV = iV + (MI32(0x00520174u) - MI32(0x0052016cu));
+            } while (iV <= lim);
+        }
+    }
+}
+
+/* 0x4663a0: no body in the dump (external or thunk); not written here. */
+
+/* 0x466430  Ghidra FUN_00466430  reference: functions/0x466430.c */
+uint32_t f466430(void) {
+    if (M8(0x02378c7cu) == 1) {
+        if (M8(0x02191e80u) == 2) {
+            M32(0x0053c374u) = 1;
+            M32(0x0221d38cu) = 1;
+        }
+        f49b0e0();
+        f49e060();
+        f49aff0();
+    } else {
+        if (M8(0x02191e80u) == 2) {
+            M32(0x0053c374u) = 1;
+            M32(0x0221d38cu) = 1;
+        }
+        f49e060();
+        f49b060();
+    }
+    f471af0();
+    f499bb0();
+    M8(0x0239b377u) = 9;
+    M8(0x023a383fu) = 0x1e;
+    M8(0x00534e99u) = 1;
+    f481a00(1);
+    return 0; /* Ghidra shows no return value; EAX is not set here, 0 is the stand-in */
+}
+
+/* 0x466560  Ghidra FUN_00466560  reference: functions/0x466560.c */
+void f466560(void) {
+    uint32_t base = M32(0x0052dcb4u);
+    if (base != 0 && (M32(0x021e7154u) == 1 || M32(0x02191e94u) == 1 || M32(0x02191e90u) == 1)) {
+        int32_t iVar1 = 0x184;
+        do {
+            if (M32(0x02191e94u) == 0 ||
+                (iVar1 != 0x1a8 && iVar1 != 0x1b0 && iVar1 != 0x1b8 && iVar1 != 0x1bc)) {
+                M32(M32(base + (uint32_t)iVar1)) = 0;
+                M32(M32(base + (uint32_t)iVar1) + 4u) = 0;
+            }
+            iVar1 = iVar1 + 4;
+        } while (iVar1 < 0x1c0);
+        iVar1 = 0x1c4;
+        do {
+            if (M32(0x02191e94u) == 0 || (iVar1 != 0x1d8 && iVar1 != 0x1dc)) {
+                M32(M32(base + (uint32_t)iVar1 + 0x24u)) = 3;
+                M32(M32(base + (uint32_t)iVar1 + 0x24u) + 4u) = 0;
+                M32(M32(base + (uint32_t)iVar1)) = 3;
+                M32(M32(base + (uint32_t)iVar1) + 4u) = 0;
+            }
+            iVar1 = iVar1 + 4;
+        } while (iVar1 < 0x1e8);
+    }
+}
+
+/* 0x466640  Ghidra FUN_00466640  reference: functions/0x466640.c */
+void f466640(void) {
+    uint32_t base = M32(0x0052dcb4u);
+    if (base != 0 && (M32(0x021e7154u) == 1 || M32(0x02191e94u) == 1 || M32(0x02191e90u) == 1)) {
+        int32_t iVar1 = 0x184;
+        do {
+            if (M32(0x02191e94u) == 0 ||
+                (iVar1 != 0x1a8 && iVar1 != 0x1b0 && iVar1 != 0x1b8 && iVar1 != 0x1bc)) {
+                M32(M32(base + (uint32_t)iVar1)) = 1;
+                M32(M32(base + (uint32_t)iVar1) + 4u) = 3;
+            }
+            iVar1 = iVar1 + 4;
+        } while (iVar1 < 0x1c0);
+        iVar1 = 0x1c4;
+        do {
+            if (M32(0x02191e94u) == 0 || (iVar1 != 0x1d8 && iVar1 != 0x1dc)) {
+                M32(M32(base + (uint32_t)iVar1 + 0x24u)) = 1;
+                M32(M32(base + (uint32_t)iVar1 + 0x24u) + 4u) = 3;
+                M32(M32(base + (uint32_t)iVar1)) = 1;
+                M32(M32(base + (uint32_t)iVar1) + 4u) = 3;
+            }
+            iVar1 = iVar1 + 4;
+        } while (iVar1 < 0x1e8);
+    }
+}
+
+/* 0x466720  Ghidra FUN_00466720  reference: functions/0x466720.c */
+void f466720(int8_t param_1) {
+    uint32_t b = M32(0x0052dcb4u);
+    if (b != 0) {
+        static const uint8_t flags[16] = {0,0,0,0,0,0,0,1,1,0,1,0,0,1,0,0};
+        for (uint32_t i = 0; i < 16; i++) M8(b + 0x148u + i) = flags[i];
+        int32_t iVar1 = (int32_t)(param_1 == 0 ? 2 : 0) + 1;
+        MI32(b + 0x160u) = iVar1;
+        MI32(b + 0x164u) = iVar1;
+        M32(b + 0x168u) = 9;
+        M32(b + 0x16cu) = 10;
+        M32(b + 0x170u) = 0;
+        M32(b + 0x174u) = 0;
+        M32(b + 0x178u) = 0;
+        M32(b + 0x17cu) = 0;
+        M32(b + 0x180u) = 0x14u;
+        if (M32(0x02191e94u) == 1) {
+            M32(b + 0x180u) = 0x28u;
+        }
+        M8(b + 1u) = 1;
+    }
+}
+
+/* 0x4668a0  Ghidra FUN_004668a0  reference: functions/0x4668a0.c */
+void f4668a0(int8_t param_1) {
+    uint32_t b = M32(0x0052dcb4u);
+    if (b != 0) {
+        static const uint8_t flags[16] = {1,1,0,1,0,1,1,0,1,1,1,1,1,1,1,0};
+        for (uint32_t i = 0; i < 16; i++) M8(b + 0x148u + i) = flags[i];
+        int32_t iVar1 = (int32_t)(param_1 == 0 ? 2 : 0) + 1;
+        MI32(b + 0x160u) = iVar1;
+        MI32(b + 0x164u) = iVar1;
+        M32(b + 0x168u) = 9;
+        M32(b + 0x16cu) = 10;
+        M32(b + 0x170u) = 0;
+        M32(b + 0x174u) = 2000;
+        M32(b + 0x178u) = 0;
+        M32(b + 0x17cu) = 0;
+        M32(b + 0x180u) = 0xf0u;
+        if (M32(0x02191e94u) == 1) {
+            M32(b + 0x180u) = 0xf0u;
+        }
+        M8(b + 1u) = 1;
+    }
+}
+
+/* 0x466a20  Ghidra FUN_00466a20  reference: functions/0x466a20.c */
+void f466a20(void) {
+    uint32_t b = M32(0x0052dcb4u);
+    if (b != 0) {
+        static const uint8_t flags[16] = {1,1,0,1,0,1,1,0,1,1,1,1,0,1,0,1};
+        for (uint32_t i = 0; i < 16; i++) M8(b + 0x148u + i) = flags[i];
+        M32(b + 0x160u) = 0;
+        M32(b + 0x164u) = 1;
+        M32(b + 0x168u) = 6;
+        M32(b + 0x16cu) = 5;
+        M32(b + 0x170u) = 0;
+        M32(b + 0x174u) = 0x5dcu;
+        M32(b + 0x178u) = 0;
+        M32(b + 0x17cu) = 0;
+        M32(b + 0x180u) = 0xf0u;
+        if (M32(0x02191e94u) == 1) {
+            M8(b + 0x153u) = 0;
+            M8(b + 0x157u) = 0;
+            M32(b + 0x180u) = 0xf0u;
+        }
+        M8(b + 1u) = 1;
+    }
+}
+
+/* 0x466bb0  Ghidra FUN_00466bb0  reference: functions/0x466bb0.c */
+void f466bb0(void) {
+    uint32_t b = M32(0x0052dcb4u);
+    if (b != 0) {
+        static const uint8_t flags[16] = {1,1,0,1,0,0,1,0,1,1,0,1,0,1,0,1};
+        for (uint32_t i = 0; i < 16; i++) M8(b + 0x148u + i) = flags[i];
+        M32(b + 0x160u) = 1;
+        M32(b + 0x164u) = 0;
+        M32(b + 0x168u) = 3;
+        M32(b + 0x16cu) = 5;
+        M32(b + 0x170u) = 0;
+        M32(b + 0x174u) = 500;
+        M32(b + 0x178u) = 0;
+        M32(b + 0x17cu) = 0;
+        M32(b + 0x180u) = 0xf0u;
+        if (M32(0x02191e94u) == 1) {
+            M8(b + 0x153u) = 0;
+            M8(b + 0x157u) = 0;
+            M32(b + 0x180u) = 0xf0u;
+        }
+        M8(b + 1u) = 1;
+    }
+}
+
+/* 0x466d40  Ghidra FUN_00466d40  reference: functions/0x466d40.c */
+void f466d40(void) {
+    uint32_t b = M32(0x0052dcb4u);
+    if (b != 0) {
+        static const uint8_t flags[16] = {1,1,0,1,0,1,1,0,1,1,1,1,0,1,0,1};
+        for (uint32_t i = 0; i < 16; i++) M8(b + 0x148u + i) = flags[i];
+        M32(b + 0x160u) = 0;
+        M32(b + 0x164u) = 1;
+        M32(b + 0x168u) = 6;
+        M32(b + 0x16cu) = 5;
+        M32(b + 0x170u) = 0;
+        M32(b + 0x174u) = 0x5dcu;
+        M32(b + 0x178u) = 0;
+        M32(b + 0x17cu) = 0;
+        M32(b + 0x180u) = 0xf0u;
+        if (M32(0x02191e94u) == 1) {
+            M8(b + 0x153u) = 0;
+            M8(b + 0x157u) = 0;
+            M32(b + 0x180u) = 0xf0u;
+        }
+        M8(b + 3u) = 0;
+        M32(b + 0x10u) = 4;
+        M8(b + 0x14u) = 0;
+        M32(b + 0xacu) = 0;
+        M32(b + 0xb0u) = 0;
+        M8(b + 1u) = 1;
+    }
+}
+
+/* 0x467350  Ghidra FUN_00467350  reference: functions/0x467350.c */
+void f467350(int32_t param_1) {
+    uint32_t p24 = M32(param_1 + 0x24u);
+    if (M32(p24 + 0x10u) != 0 && M32(p24 + 4u) != 0) {
+        uint32_t iVar1 = M32(p24 + 4u);
+        f4b92e0(iVar1, 0x10u, M32(iVar1 - 4u), 0x0047dc40u);
+        f4d2b68(iVar1 - 4u);
+    }
+    f4b903b(M32(param_1 + 0x24u));
+    if (MI32(param_1 + 0x2cu) != 0) {
+        f4b903b(M32(param_1 + 0x2cu));
+    }
+    f4b903b((uint32_t)param_1);
+}
+
+/* 0x4674b0  Ghidra FUN_004674b0  reference: functions/0x4674b0.c */
+void f4674b0(uint32_t param_1, uint32_t param_2) {
+    uint32_t p24 = M32(param_1 + 0x24u);
+    MI32(p24 + 0x18u) = ((MI32(param_1 + 0x1cu) - MI32(0x00520160u)) - MI32(0x0052014cu)) + MI32(0x00520158u) - 8
+                        + MI32(0x00520144u);
+    M32(p24 + 0x14u) = 0;
+    MI32(param_1 + 0x18u) = MI32(0x00520340u) - MI32(0x00520338u);
+    M32(p24 + 0x0cu) = 0;
+    MI32(p24 + 0x1cu) = (MI32(param_1 + 0x1cu) - 4) / 0xf;
+    if (MI32(p24 + 0x10u) < MI32(p24 + 0x1cu)) {
+        MI32(p24 + 0x1cu) = MI32(p24 + 0x10u);
+        MI32(param_1 + 0x1cu) = MI32(p24 + 0x1cu) * 0xf + 6;
+    }
+    M32(param_1 + 0x2cu) = lib_malloc((uint32_t)MI32(p24 + 0x1cu) << 2);
+    if (MI32(p24 + 0x1cu) < MI32(p24 + 0x10u)) {
+        M8(param_1) = 1;
+        uint32_t p5 = f499af0();
+        M32(p5) = 1;
+        M32(p5 + 0x2cu) = M32(param_1 + 4u);
+        M32(p5 + 4u) = 3;
+        MI32(p5 + 0x10u) = (MI32(param_1 + 0x14u) - MI32(0x00520148u)) + MI32(param_1 + 0x0cu) + 3 + MI32(0x00520140u);
+        int32_t iVar1 = (MI32(param_1 + 0x10u) - MI32(0x00520144u)) + MI32(param_1 + 0x18u) - 2 + MI32(0x0052014cu);
+        MI32(p5 + 0x14u) = iVar1;
+        MI32(M32(param_1 + 0x24u) + 0x30u) = iVar1;
+        MI32(p5 + 0x18u) = MI32(0x00520080u) - MI32(0x00520078u);
+        MI32(p5 + 0x1cu) = MI32(0x00520084u) - MI32(0x0052007cu);
+        M32(p5 + 0x20u) = M32(0x021920e8u + 4u * M32(0x00520074u));
+        M32(p5 + 0x24u) = M32(0x00520078u);
+        M32(p5 + 0x28u) = M32(0x0052007cu);
+        M32(p5 + 0x44u) = 0x00468460u;
+        M32(p5 + 0x48u) = 0x00468540u;
+        M32(p5 + 0x40u) = 0;
+        M32(p5 + 0x30u) = param_2;
+        M32(M32(param_1 + 0x24u) + 0x20u) = p5;
+        M32(M32(M32(param_1 + 0x24u) + 0x20u) + 4u) = 3;
+        f499b40(p5);
+        p5 = f499af0();
+        M32(p5) = 1;
+        M32(p5 + 0x2cu) = M32(param_1 + 4u);
+        MI32(p5 + 0x10u) = (MI32(param_1 + 0x14u) - MI32(0x00520148u)) + MI32(param_1 + 0x0cu) + MI32(0x00520140u);
+        MI32(p5 + 0x14u) = MI32(param_1 + 0x10u) + MI32(param_1 + 0x18u);
+        MI32(p5 + 0x18u) = MI32(0x00520148u) - MI32(0x00520140u);
+        MI32(p5 + 0x1cu) = MI32(0x0052014cu) - MI32(0x00520144u);
+        M32(p5 + 0x20u) = 0;
+        M32(p5 + 0x24u) = 0;
+        M32(p5 + 0x28u) = 0;
+        M32(p5 + 0x44u) = 0;
+        M32(p5 + 0x48u) = 0x00467430u;
+        M32(p5 + 0x40u) = 0;
+        M32(p5 + 0x30u) = param_2;
+        f499b40(p5);
+        M32(M32(param_1 + 0x24u) + 0x28u) = p5;
+        M32(p5 + 4u) = 3;
+        p5 = f499af0();
+        M32(p5) = 1;
+        M32(p5 + 0x2cu) = M32(param_1 + 4u);
+        MI32(p5 + 0x10u) = (MI32(param_1 + 0x14u) - MI32(0x00520148u)) + MI32(param_1 + 0x0cu) + MI32(0x00520140u);
+        MI32(p5 + 0x14u) = (MI32(param_1 + 0x1cu) - MI32(0x0052014cu)) + MI32(param_1 + 0x10u) + MI32(param_1 + 0x18u)
+                           + MI32(0x00520144u);
+        MI32(p5 + 0x18u) = MI32(0x00520148u) - MI32(0x00520140u);
+        MI32(p5 + 0x1cu) = MI32(0x0052014cu) - MI32(0x00520144u);
+        M32(p5 + 0x20u) = 0;
+        M32(p5 + 0x24u) = 0;
+        M32(p5 + 0x28u) = 0;
+        M32(p5 + 0x44u) = 0;
+        M32(p5 + 0x48u) = 0x00467470u;
+        M32(p5 + 0x40u) = 0;
+        M32(p5 + 0x30u) = param_2;
+        f499b40(p5);
+        M32(M32(param_1 + 0x24u) + 0x24u) = p5;
+        M32(p5 + 4u) = 3;
+    }
+    M8(param_1) = 0;
+}
+
+/* 0x467760  Ghidra FUN_00467760  reference: functions/0x467760.c */
+void f467760(uint32_t param_1, int32_t param_2) {
+    TODO_BODY();
+}
+
+/* 0x4663a0  Ghidra FUN_004663a0  reference: functions/0x4663a0.c
+   Not in the skeleton (tracker list has it): written by hand. Fills a 0x20-by-0x18 frame in the 0x520370..0x5203a4 box. */
+void f4663a0(int32_t param_1, int32_t param_2, int32_t param_3, uint32_t param_4, uint32_t param_5, int32_t param_6) {
+    uint32_t uVar1 = (param_6 == 1) ? 0xffffffffu : 0xff8c8c8cu;
+    f4a23b0(uVar1);
+    f4a25c0(MI32(0x00520398u), MI32(0x0052039cu), (MI32(0x00520378u) - MI32(0x00520370u)) + param_1, param_2,
+            MI32(0x005203a0u) - MI32(0x00520398u), MI32(0x005203a4u) - MI32(0x0052039cu),
+            param_3 + (MI32(0x00520370u) - MI32(0x00520378u)) * 2, MI32(0x005203a4u) - MI32(0x0052039cu));
+    f4a2550(3);
+    f4a2430((int32_t)param_5);
+    f4a1f00((param_3 >> 1) + param_1, param_2 + 1, param_4);
+}
+
+/* 0x468600  Ghidra FUN_00468600  reference: functions/0x468600.c */
+void f468600(uint32_t param_1) {
+    int32_t iVar1 = 0;
+    uint32_t p24 = M32(param_1 + 0x24u);
+    if (M8(param_1) != 0) {
+        if (M32(M32(p24 + 0x20u) + 4u) == 3) {
+            M32(M32(p24 + 0x20u) + 4u) = 0;
+        }
+        M32(M32(p24 + 0x20u)) = 2;
+        if (M32(M32(p24 + 0x24u) + 4u) == 3) {
+            M32(M32(p24 + 0x24u) + 4u) = 0;
+        }
+        if (M32(M32(p24 + 0x28u) + 4u) == 3) {
+            M32(M32(p24 + 0x28u) + 4u) = 0;
+        }
+    }
+    if (MI32(p24 + 0x1cu) > 0) {
+        do {
+            iVar1 = iVar1 + 1;
+            M32(M32(M32(param_1 + 0x2cu) - 4u + 4u * (uint32_t)iVar1) + 4u) = 1;
+        } while (iVar1 < MI32(p24 + 0x1cu));
+    }
+}
+
+/* 0x468670  Ghidra FUN_00468670  reference: functions/0x468670.c */
+void f468670(uint32_t param_1) {
+    if (param_1 != 0) {
+        uint32_t p24 = M32(param_1 + 0x24u);
+        M32(p24 + 0x2cu) = M32(param_1 + 0x20u);
+        if (M8(param_1) != 0) {
+            M32(M32(p24 + 0x20u)) = 1;
+            M32(M32(p24 + 0x20u) + 4u) = 3;
+            M32(M32(p24 + 0x24u) + 4u) = 3;
+            M32(M32(p24 + 0x28u) + 4u) = 3;
+        }
+        int32_t iVar1 = 0;
+        if (MI32(p24 + 0x1cu) > 0) {
+            do {
+                iVar1 = iVar1 + 1;
+                M32(M32(M32(param_1 + 0x2cu) - 4u + 4u * (uint32_t)iVar1) + 4u) = 3;
+            } while (iVar1 < MI32(p24 + 0x1cu));
+        }
+    }
+}
+
