@@ -4,6 +4,7 @@
    return path or the MSVC runtime in ways not yet settled (see notes/P9.25-c-reconstruction.md).
    Reference: extracted_out/decomp/functions/<address>.c (Ghidra), explanations notes/P1.18i-*.md.
    Memory is the flat arena (arena.h). Thiscall: the object (ECX) is the first C argument. */
+#include <math.h>
 #include "arena.h"
 #include "protos.h"
 
@@ -406,7 +407,23 @@ long double f4aa5d0(uint32_t param_1, float param_2, float param_3, float param_
 /* 0x4a9010 FUN_004a9010 particle and sprite update step: float math, __ftol, calls FUN_00401540 and FUN_004a8e60/80 */
 void f4a9010(void) { TODO_BODY(); }
 /* 0x4a9530 FUN_004a9530 sine table at 0x2378fd8: fsin recurrence (float10 path not settled) */
-void f4a9530(void) { TODO_BODY(); }
+/* Fills 5120 words once (flag byte 0x237b7d8). Angle c starts at 0.0 and grows by step = pi * 2^-11
+   (0x4ee1f4 * 0x4ee200, both float constants); entry = (int16)(int64)(sin(c) * 32767.0). Operands read from
+   objdump 0x4a9530..0x4a9574: the stack holds [c, step] and `fadd st,st(1)` adds the step after each store. */
+void f4a9530(void) {
+    if (M8(0x237b7d8) == 0) {
+        /* constants of the EXE image: 0x4ee1f4 = pi as float, 0x4ee200 = 2^-11, 0x4edaa0 = 0.0 */
+        double step = (double)3.1415927410125732f * (double)0.00048828125f;
+        double c = 0.0;
+        uint32_t p = 0x2378fd8u;
+        do {
+            M16(p) = (uint16_t)(int64_t)(sin(c) * 32767.0);
+            p += 2;
+            c = c + step;
+        } while (p < 0x237b7d8u);
+        M8(0x237b7d8) = 1;
+    }
+}
 /* 0x4a95a0 FUN_004a95a0 returns its input in EAX (register passthrough, no C form yet) */
 uint32_t f4a95a0(void) { TODO_BODY(); return 0; }
 /* 0x4a9680 FUN_004a9680 loads a resource file, parses chunks via FUN_00401xxx and FUN_004a9a90 */
