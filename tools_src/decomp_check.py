@@ -248,8 +248,10 @@ def run_case(m, lib, case, ranges, ready, stats, arena_ptr, unicorn):
         ctypes.memmove(arena_ptr + a, data, len(data))
     fn = getattr(lib, name)
     fn.restype = CTYPES[ret]
-    fn.argtypes = [ctypes.c_uint32] * len(case["args"])
-    got = fn(*[x & 0xFFFFFFFF for x in case["args"]])
+    # thiscall: the object goes in ECX (emulator) and is the first C parameter; args never include it
+    cargs = ([case["ecx"]] if case.get("ecx") is not None else []) + list(case["args"])
+    fn.argtypes = [ctypes.c_uint32] * len(cargs)
+    got = fn(*[x & 0xFFFFFFFF for x in cargs])
     s["vectors"] += 1
     where = None
     if ret != "void" and normal(ret, got, 0) != want:
