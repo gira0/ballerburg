@@ -232,12 +232,94 @@ uint32_t f41eef0(int32_t param_1, int8_t param_2, int8_t param_3, int8_t param_4
 
 /* 0x41efb0  Ghidra FUN_0041efb0  reference: functions/0x41efb0.c */
 uint16_t f41efb0(int32_t param_1, uint32_t param_2, uint32_t param_3) {
-    TODO_BODY();
+    uint32_t P = PL(param_1);
+    uint32_t S = param_2 & 0xff;
+    uint16_t W = M16(0x237ff02 + S * 0x24 + P);
+    uint16_t local_a = 0;
+    uint16_t local_10 = 0;
+    uint16_t local_e;
+    int16_t sVar1;
+    uint8_t ch = M8(param_3);
+    uint32_t mode = M8(0x237f486 + P);
+
+    local_e = M16(0x237f47a + P);
+    sVar1 = (int16_t)((int32_t)(int8_t)M8(0x536480 + ((uint32_t)W >> 10)) * 0x80);
+    if (ch == 'y' || ch == 'Y') {
+        uint32_t cell;
+        local_a = W & 0x1f;
+        local_10 = (uint16_t)((W & 0x3e0) >> 5);
+        cell = M8(0x2380104 + (uint32_t)(int32_t)((int16_t)local_10 + (int16_t)local_a * 0x18) + P);
+        if (cell < 0xfe && ((M16(0x237f4ee + cell * 0xc + P) >> 10) < 0xf)) {
+            local_e = (uint16_t)(local_e - (uint16_t)M16(0x534f18 + (uint32_t)(M16(0x237f4ee + cell * 0xc + P) >> 10) * 2));
+        }
+        local_e = (uint16_t)(local_e + (uint16_t)M16(0x534eb0 + ((uint32_t)W >> 10) * 4));
+    }
+    if (ch == 'x' || ch == 'X') {
+        local_a = (uint16_t)((int32_t)(int8_t)M8(0x237f478 + P) * 0x400);
+        switch (mode) {
+        case 0: local_a = (uint16_t)(local_a + (W & 0x1f) * 0x100 + sVar1); break;
+        case 1: local_a = (uint16_t)(local_a - (int16_t)(((W & 0x3e0) >> 5) * 0x100 + sVar1)); break;
+        case 2: local_a = (uint16_t)(local_a - ((W & 0x1f) * 0x100 + sVar1)); break;
+        case 3: local_a = (uint16_t)(local_a + (int16_t)(((W & 0x3e0) >> 5) * 0x100 + sVar1)); break;
+        }
+    } else if (ch == 'z' || ch == 'Z') {
+        local_10 = (uint16_t)((int32_t)(int8_t)M8(0x237f479 + P) * -0x400);
+        switch (mode) {
+        case 0: local_10 = (uint16_t)(local_10 - (int16_t)(((W & 0x3e0) >> 5) * 0x100 + sVar1)); break;
+        case 1: local_10 = (uint16_t)(local_10 - ((W & 0x1f) * 0x100 + sVar1)); break;
+        case 2: local_10 = (uint16_t)(local_10 + (int16_t)(((W & 0x3e0) >> 5) * 0x100 + sVar1)); break;
+        case 3: local_10 = (uint16_t)(local_10 + ((W & 0x1f) * 0x100 + sVar1)); break;
+        }
+    }
+    if (ch != 'x' && ch != 'X') {
+        if (ch == 'y' || ch == 'Y') {
+            local_a = local_e;
+        } else if (ch == 'z' || ch == 'Z') {
+            local_a = local_10;
+        } else {
+            local_a = 0;
+        }
+    }
+    return local_a;
 }
 
 /* 0x41f420  Ghidra FUN_0041f420  reference: functions/0x41f420.c */
 int16_t f41f420(int32_t param_1, uint32_t param_2, uint32_t param_3) {
-    TODO_BODY();
+    uint32_t P = PL(param_1);
+    uint32_t S = param_2 & 0xff;
+    uint16_t C = M16(0x237f4ee + S * 0xc + P);
+    int16_t local_8 = (int16_t)((int32_t)(int8_t)M8(0x237f478 + P) * 0x400);
+    int16_t sVar1 = (int16_t)M16(0x237f47a + P);
+    int16_t local_e = (int16_t)((int32_t)(int8_t)M8(0x237f479 + P) * -0x400);
+    int16_t sVar2 = (int16_t)((int32_t)(int8_t)M8(0x536480 + (uint32_t)(int32_t)(int16_t)(C >> 10)) * 0x80);
+    uint8_t ch = M8(param_3);
+    uint32_t mode = M8(0x237f486 + P);
+
+    if (ch == 'x' || ch == 'X') {
+        switch (mode) {
+        case 0: local_8 = (int16_t)(local_8 + (C & 0x1f) * 0x100 + sVar2); break;
+        case 1: local_8 = (int16_t)(local_8 - (int16_t)(((C & 0x3e0) >> 5) * 0x100 + sVar2)); break;
+        case 2: local_8 = (int16_t)(local_8 - ((C & 0x1f) * 0x100 + sVar2)); break;
+        case 3: local_8 = (int16_t)(local_8 + (int16_t)(((C & 0x3e0) >> 5) * 0x100 + sVar2)); break;
+        }
+    } else if (ch == 'z' || ch == 'Z') {
+        switch (mode) {
+        case 0: local_e = (int16_t)(local_e - (int16_t)(((C & 0x3e0) >> 5) * 0x100 + sVar2)); break;
+        case 1: local_e = (int16_t)(local_e - ((C & 0x1f) * 0x100 + sVar2)); break;
+        case 2: local_e = (int16_t)(local_e + (int16_t)(((C & 0x3e0) >> 5) * 0x100 + sVar2)); break;
+        case 3: local_e = (int16_t)(local_e + ((C & 0x1f) * 0x100 + sVar2)); break;
+        }
+    }
+    if (ch == 'x' || ch == 'X') {
+        sVar1 = local_8;
+    } else if (ch != 'y' && ch != 'Y') {
+        if (ch == 'z' || ch == 'Z') {
+            sVar1 = local_e;
+        } else {
+            sVar1 = 0;
+        }
+    }
+    return sVar1;
 }
 
 /* 0x41f780  Ghidra FUN_0041f780  reference: functions/0x41f780.c */
