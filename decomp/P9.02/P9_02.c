@@ -59,6 +59,35 @@ int32_t f4b8183(uint32_t, uint32_t);
 void f4b8019(uint32_t, int32_t, uint32_t, int32_t);
 void f4b7f9c(int32_t);
 void f4d2e04(uint32_t);
+
+/* 0x40d060 callees (other modules, archive API, host timer). Signatures from the call sites. */
+void host_timeBeginPeriod(uint32_t);
+uint32_t f4a18b0(uint32_t);
+uint32_t arc_CreateContainerEx(uint32_t, uint32_t);
+void arc_AppendArchive(uint32_t, uint32_t);
+uint32_t arc_CreateFile(uint32_t, uint32_t);
+void arc_Read(uint32_t, uint32_t, uint32_t);
+void arc_ReleaseFile(uint32_t);
+void arc_ReleaseContainer(uint32_t);
+void f4a22d0(uint32_t);
+void f4a3b40(void);
+void f4a1600(void);
+void f411af0(void);
+void f411ee0(uint32_t);
+void f4a21a0(uint32_t);
+void f47eef0(void);
+int32_t f4a20b0(void);
+int32_t f4a2000(uint32_t *);
+void f411ce0(uint32_t);
+void f411de0(void);
+int32_t f42da40(uint32_t, uint32_t);
+int32_t f4a20d0(uint32_t, uint32_t, uint32_t, uint32_t);
+void f47db50(void);
+void f47db90(void);
+void f49a2a0(void);
+void f4a8510(void);
+void f435730(void);
+void f4a1990(void);
 void f49c310(int32_t, uint32_t, uint32_t);
 uint32_t f411ef0(void);
 void f449510(int32_t);
@@ -900,8 +929,141 @@ void f40cfd0(void) {
     f4d2e04(0);   /* Ghidra shows no argument here: UNVERIFIED */
 }
 
+/* 0x40d060: program start-up. Opens the archives, reads the message tables (phrases, pointers, tooltips)
+   and fixes their pointers to arena addresses, reads the resolution list, and starts the game through
+   f40d413. Returns 0 when the start-up fails. Exception unwinding is not modelled. */
 uint32_t f40d060(void) {
-    TODO_BODY();
+    uint32_t dv, local_1c = 0, local_18 = 0, ppuVar3, ppuVar4;   /* local_18 is never set in Ghidra output: UNVERIFIED */
+    int32_t iVar2, iVar7, iVar8, local_24;
+    uint32_t piVar5;
+    host_timeBeginPeriod(0);
+    f40cb10();
+    MI32(0x2191e64u) = (int32_t)f4a18b0(0x519040u);
+    if (MI32(0x2191e64u) != 0) {
+        MI32(0x2191e50u) = (int32_t)arc_CreateContainerEx(0x519038u, 1);
+        if (MI32(0x2191e50u) != 0) {
+            arc_AppendArchive(M32(0x2191e50u), 0x519028u);
+        }
+        f4a22d0(M32(0x2191e50u));
+        f4a3b40();
+        f4a1600();
+        f40cfd0();
+        f411af0();
+        dv = host_timeGetTime();
+        MI32(0x2378c40u) = (int32_t)(dv & 0xffff);
+        f411ee0(M32(0x2378c40u));
+        f4a21a0(M32(0x518e34u));
+        f47eef0();
+        iVar2 = (int32_t)arc_CreateFile(M32(0x2191e50u), 0x519014u);
+        if (iVar2 != 0) {
+            arc_Read((uint32_t)iVar2, 0x23854c0u, 0x1244fu);
+            arc_ReleaseFile((uint32_t)iVar2);
+        }
+        iVar2 = (int32_t)arc_CreateFile(M32(0x2191e50u), 0x518ff8u);
+        if (iVar2 != 0) {
+            arc_Read((uint32_t)iVar2, 0x535808u, 0xab0u);
+            arc_ReleaseFile((uint32_t)iVar2);
+        }
+        /* pointer table: each entry becomes an arena address (base 0x23854c0) */
+        ppuVar3 = 0x535808u;
+        do {
+            ppuVar4 = ppuVar3 + 4;
+            M32(ppuVar3) = 0x23854c0u + M32(ppuVar3);
+            ppuVar3 = ppuVar4;
+        } while (ppuVar4 < 0x5362bcu);
+        iVar2 = (int32_t)arc_CreateFile(M32(0x2191e50u), 0x518fe0u);
+        if (iVar2 != 0) {
+            arc_Read((uint32_t)iVar2, 0x239be00u, 0x79eau);
+            arc_ReleaseFile((uint32_t)iVar2);
+        }
+        iVar2 = (int32_t)arc_CreateFile(M32(0x2191e50u), 0x518fc4u);
+        if (iVar2 != 0) {
+            arc_Read((uint32_t)iVar2, 0x239b380u, 0x9f0u);
+            arc_ReleaseFile((uint32_t)iVar2);
+        }
+        piVar5 = 0x239b384u;
+        do {
+            M32(piVar5 - 4) = 0x239be00u + M32(piVar5 - 4);
+            M32(piVar5) = 0x239be00u + M32(piVar5);
+            piVar5 += 8;
+        } while (piVar5 < 0x239bd74u);
+        iVar2 = f4a20b0();
+        if (iVar2 != 0) {
+            for (iVar2 = 0; iVar2 < 0xc; iVar2++) {
+                M32(0x218fdccu + 4u * (uint32_t)iVar2) = 0;
+            }
+            iVar2 = f4a2000(&local_1c);
+            iVar8 = 0;
+            if (iVar2 == 0) {
+                MI32(0x218fdccu) = 1;
+            } else {
+                local_24 = 0;
+                if (0 < MI32(local_1c + 0x1000u)) {
+                    do {
+                        uint32_t a = (uint32_t)(MI32(local_1c + 0x1004u) + iVar8);
+                        iVar2 = 0;
+                        do {
+                            if (MI32(0x51a644u + 4u * (uint32_t)iVar2) == MI32(a)) {
+                                iVar7 = 0;
+                                do {
+                                    if (MI32(0x51a65cu + 4u * (uint32_t)iVar7) == MI32(a + 4) && iVar2 == iVar7) {
+                                        if (MI32(a + 8) == 0x10) {
+                                            MI32(0x218fdccu + 8u * (uint32_t)iVar2) = 1;
+                                        } else if (MI32(a + 8) == 0x20) {
+                                            MI32(0x218fdd0u + 8u * (uint32_t)iVar2) = 1;
+                                        }
+                                    }
+                                    iVar7++;
+                                } while (iVar7 < 6);
+                            }
+                            iVar2++;
+                        } while (iVar2 < 6);
+                        local_24++;
+                        iVar8 += 0x14;
+                    } while (local_24 < MI32(local_1c + 0x1000u));
+                }
+            }
+            f411ce0(M32(0x51a640u));
+            if (MI32(0x518e2cu) == 0x10) {
+                iVar2 = MI32(0x218fdccu + 8u * (uint32_t)MI32(0x2191e74u));
+            } else {
+                iVar2 = MI32(0x218fdd0u + 8u * (uint32_t)MI32(0x2191e74u));
+            }
+            if (iVar2 == 0) {
+                f411de0();
+            }
+            f411ce0(800);
+            iVar2 = f42da40(M32(0x51a634u), M32(0x51a638u));
+            if (iVar2 != 0) {
+                MI32(0x53be54u) = (int32_t)M32(0x51a634u);
+                MI32(0x53be58u) = (int32_t)M32(0x51a638u);
+                MI32(0x53be5cu) = MI32(0x518e2cu);
+                MI32(0x53be60u) = 0x55;
+                iVar2 = f4a20d0(M32(local_18 + 0x1cu), M32(0x518e28u), 0, 0x53be54u);
+                if (iVar2 != 0) {
+                    f47db50();
+                    f47db90();
+                    f411ce0(0x280);
+                    return f40d413();
+                }
+            }
+        }
+        f49a2a0();
+        f4a8510();
+        f435730();
+        f4a1990();
+        if (MI32(0x2191e50u) != 0) {
+            arc_ReleaseContainer(M32(0x2191e50u));
+        }
+        if (MI32(0x53c3acu) != 0) {
+            f4d2b68(M32(0x53c3acu));
+        }
+        if (MI32(0x518e38u) == 0) {
+            f4d2b68(M32(0x2399870u));
+        }
+    }
+    f4d2e04(0);   /* Ghidra shows no argument here: UNVERIFIED */
+    return 0;
 }
 
 uint32_t f40d413(void) {
