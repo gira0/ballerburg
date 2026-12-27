@@ -1,0 +1,357 @@
+#!/usr/bin/env python3
+"""L2 check of a P9 module's C reconstruction against the emulated original. Shared by all P9 modules.
+
+  python3 -I tools_src/decomp_check.py P9.01                  # build the module's C, run its vectors, print the levels
+  python3 -I tools_src/decomp_check.py P9.01 --verbose        # one line per function (addresses and counts only)
+  python3 -I tools_src/decomp_check.py P9.01 --record         # write the l1 / l2 lists into tracker/decomp/P9.01.json
+  python3 -I tools_src/decomp_check.py P9.01 --c-dir DIR      # use another folder of C (for tests)
+  python3 -I tools_src/decomp_check.py --selfcheck            # built-in tests: a correct and a wrong isqrt
+
+Levels (per function, docs/decompile-c.md):
+  L1  the body is written (no TODO_BODY) and the module compiles with gcc.
+  L2  L1, every module function or bridge it calls is itself written and runnable (no bridge_/lib_/other-module
+      callee), at least one vector exists, and no vector mismatches. A mismatch is a return value or any byte of
+      the module's "ranges" (tracker/decomp/P9.NN.json) that differs after the call.
+
+The C comes from /mnt/project-files/decomp/<task>/ (never committed). The original runs in the emulator
+(tools_src/removal_callees.py Machine, made-up inputs from the vectors). Vectors of a module are
+tools_src/decomp_vectors/P9_NN.py, with:
+  STUBS = {address: argc}          optional: leaf calls the emulator stubs (their return value is not set)
+  def cases(m): yield dicts, one per vector:
+      {"name": "f401820", "args": [...], "ecx": None, "ret": "u32", "setup": [(addr, bytes), ...]}
+      name: the C function (its address is the hex in the name). args: integers (thiscall: self first, and
+      "ecx": self). ret: u32 | i32 | u8 | bool | u64 | void. setup: memory written before the call (emulator).
+Only the module's "ranges" are compared and copied to the C arena, so a read outside them is a mismatch by design.
+Counts and addresses only; no game bytes are printed or stored.
+"""
+import ctypes
+import importlib.util
+import json
+import os
+import random
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+DECOMP_ROOT = "/mnt/project-files/decomp"
+TRACKER = os.path.join(ROOT, "tracker", "decomp")
+VECTORS = os.path.join(HERE, "decomp_vectors")
+EXE = os.path.join(ROOT, "extracted", "exe", "Ballerburg.exe")
+ARENA_H = """#ifndef ARENA_H
+#define ARENA_H
+#include <stdint.h>
+#include <stdbool.h>
+#define ARENA_SIZE 0x2700000
+extern uint8_t arena[ARENA_SIZE];
+#define M8(a)   (*(uint8_t  *)(arena + (a)))
+#define M16(a)  (*(uint16_t *)(arena + (a)))
+#define M32(a)  (*(uint32_t *)(arena + (a)))
+#define MI32(a) (*(int32_t  *)(arena + (a)))
+#define MF(a)   (*(float    *)(arena + (a)))
+#define TODO_BODY() __builtin_trap()
+#endif
+"""
+ARENA_C = '#include "arena.h"\nuint8_t arena[ARENA_SIZE];\n'
+ARENA_SIZE = 0x2700000
+CALLEE = re.compile(r"\b(lib_\w+|bridge_\w+|f[0-9a-f]{6})\s*\(")
+DEF = re.compile(r"^[A-Za-z_][\w \*]*?\b(f[0-9a-f]{6})\s*\([^;]*?\)\s*\{", re.M)
+
+
+def load(path, name):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+rc = load(os.path.join(HERE, "removal_callees.py"), "removal_callees")
+
+
+def body_of(src, start):
+    """Text of the braces block that opens at the first '{' at or after start."""
+    i = src.index("{", start)
+    depth = 0
+    for j in range(i, len(src)):
+        if src[j] == "{":
+            depth += 1
+        elif src[j] == "}":
+            depth -= 1
+            if depth == 0:
+                return src[i:j + 1]
+    raise ValueError("unbalanced braces")
+
+
+def scan(cdir):
+    """Functions defined in the module's C: {name: body}. TODO bodies are kept with their text."""
+    funcs = {}
+    for fn in sorted(os.listdir(cdir)):
+        if not fn.endswith(".c"):
+            continue
+        src = open(os.path.join(cdir, fn), encoding="utf-8").read()
+        for m in DEF.finditer(src):
+            funcs[m.group(1)] = body_of(src, m.end() - 1)
+    return funcs
+
+
+def ready_set(funcs):
+    """Functions that are written and call only written module functions (no bridge, lib or other module code)."""
+    ready = {n for n, b in funcs.items() if "TODO_BODY" not in b}
+    changed = True
+    while changed:
+        changed = False
+        for n in list(ready):
+            for callee in set(CALLEE.findall(funcs[n])):
+                if callee != n and callee not in ready:
+                    ready.discard(n)
+                    changed = True
+                    break
+    return ready
+
+
+def build(cdir, out):
+    """Compile the module C and trap stubs for every symbol it leaves undefined. Returns the loaded library."""
+    srcs = [os.path.join(cdir, f) for f in sorted(os.listdir(cdir)) if f.endswith(".c")]
+    objs = []
+    for s in srcs:
+        o = os.path.join(out, os.path.basename(s)[:-2] + ".o")
+        subprocess.run(["gcc", "-c", "-O1", "-std=c99", "-fno-strict-aliasing", "-fwrapv", "-fPIC", "-w",
+                        "-I", cdir, "-o", o, s], check=True)
+        objs.append(o)
+    undefined = set()
+    defined = set()
+    for o in objs:
+        for line in subprocess.run(["nm", o], capture_output=True, text=True, check=True).stdout.splitlines():
+            parts = line.split()
+            if len(parts) == 2 and parts[0] == "U":
+                undefined.add(parts[1])
+            elif len(parts) == 3 and parts[1] in "TDBRC":
+                defined.add(parts[2])
+    stubs = os.path.join(out, "stubs.c")
+    with open(stubs, "w") as f:
+        for name in sorted(undefined - defined):
+            if name.startswith("_") or name in ("arena",):
+                continue
+            f.write("void %s(void) { __builtin_trap(); }\n" % name)
+    so = os.path.join(out, "libmodule.so")
+    subprocess.run(["gcc", "-shared", "-fPIC", "-w", "-o", so] + objs + [stubs], check=True)
+    return ctypes.CDLL(so)
+
+
+class Machine(rc.Machine):
+    def __init__(self, exe, extra_stubs):
+        self.STUBS = {**rc.Machine.STUBS, **extra_stubs}
+        super().__init__(exe)
+
+
+def invoke(m, addr, args, ecx=None):
+    x86 = m.x86
+    esp = m.STOP + 0x10000
+    m.w(esp, struct.pack("<%dI" % (len(args) + 1), m.STOP, *[a & 0xFFFFFFFF for a in args]))
+    m.uc.reg_write(x86.UC_X86_REG_ESP, esp)
+    if ecx is not None:
+        m.uc.reg_write(x86.UC_X86_REG_ECX, ecx & 0xFFFFFFFF)
+    m.uc.emu_start(addr, m.STOP, count=m.MOST)
+    if m.uc.reg_read(x86.UC_X86_REG_EIP) != m.STOP:
+        raise RuntimeError("did not return from %#x" % addr)
+    return m.uc.reg_read(x86.UC_X86_REG_EAX), m.uc.reg_read(x86.UC_X86_REG_EDX)
+
+
+def normal(ret, eax, edx):
+    if ret in ("u32", "i32"):
+        return eax & 0xFFFFFFFF
+    if ret in ("u8", "bool"):
+        return 1 if (eax & 0xFF) else 0 if ret == "bool" else eax & 0xFF
+    if ret == "u64":
+        return ((edx & 0xFFFFFFFF) << 32) | (eax & 0xFFFFFFFF)
+    return None
+
+
+CTYPES = {"u32": ctypes.c_uint32, "i32": ctypes.c_uint32, "u8": ctypes.c_uint8, "bool": ctypes.c_uint8,
+          "u64": ctypes.c_uint64, "void": None}
+
+
+def read_ranges(task):
+    data = json.load(open(os.path.join(TRACKER, task + ".json")))
+    out = []
+    for item in data.get("ranges", []):
+        start, length = item.split("+")
+        out.append((int(start, 16), int(length, 16)))
+    return out, data
+
+
+def run_module(label, cdir, ranges, listed, vec_mod):
+    """Build the C, run the vectors and sort the functions into levels.
+
+    Returns (levels, failures, stats): levels = {address: 'L1' | 'L2' | ''}, failures = text lines, stats per function.
+    """
+    import unicorn
+    funcs = scan(cdir)
+    ready = ready_set(funcs)
+    out = tempfile.mkdtemp(prefix="decomp-check-")
+    try:
+        lib = build(cdir, out)
+        m = Machine(rc.Exe(EXE), getattr(vec_mod, "STUBS", {}) if vec_mod else {})
+        stats = {}
+        if vec_mod is not None:
+            arena_ptr = ctypes.addressof(ctypes.c_uint8.in_dll(lib, "arena"))
+            for case in vec_mod.cases(m):
+                run_case(m, lib, case, ranges, ready, stats, arena_ptr, unicorn)
+    finally:
+        shutil.rmtree(out, ignore_errors=True)
+    levels = {}
+    for a in listed:
+        n = "f%x" % a
+        if n not in funcs or "TODO_BODY" in funcs[n]:
+            levels[a] = ""
+            continue
+        s = stats.get(n)
+        levels[a] = "L2" if (s and s["vectors"] > 0 and s["bad"] == 0 and s["first"] is None) else "L1"
+    failures = []
+    for n, s in sorted(stats.items()):
+        if s["bad"] or s["first"]:
+            failures.append("%s: %d of %d vectors differ; first: %s" % (n, s["bad"], s["vectors"], s["first"]))
+    return levels, failures, stats
+
+
+def run_case(m, lib, case, ranges, ready, stats, arena_ptr, unicorn):
+    name = case["name"]
+    if name not in ready:
+        return                                    # not written, or calls code that cannot run here: no L2
+    s = stats.setdefault(name, {"vectors": 0, "bad": 0, "first": None})
+    ret = case.get("ret", "u32")
+    addr = int(name[1:], 16)
+    m.reset()
+    for a, data in case.get("setup", []):
+        m.w(a, data)
+    before = {a: bytes(m.uc.mem_read(a, n)) for a, n in ranges}
+    try:
+        eax, edx = invoke(m, addr, case["args"], case.get("ecx"))
+    except (RuntimeError, unicorn.UcError) as exc:
+        s["first"] = s["first"] or ("emulator: %s" % exc)
+        return
+    after = {a: bytes(m.uc.mem_read(a, n)) for a, n in ranges}
+    want = normal(ret, eax, edx)
+    for a, data in before.items():
+        ctypes.memmove(arena_ptr + a, data, len(data))
+    fn = getattr(lib, name)
+    fn.restype = CTYPES[ret]
+    fn.argtypes = [ctypes.c_uint32] * len(case["args"])
+    got = fn(*[x & 0xFFFFFFFF for x in case["args"]])
+    s["vectors"] += 1
+    where = None
+    if ret != "void" and normal(ret, got, 0) != want:
+        where = "return %r != %r" % (got, want)
+    for a, n in ranges:
+        c = ctypes.string_at(arena_ptr + a, n)
+        if c != after[a]:
+            i = next(i for i in range(n) if c[i] != after[a][i])
+            where = where or "byte 0x%x: C %d, original %d" % (a + i, c[i], after[a][i])
+            break
+    if where:
+        s["bad"] += 1
+        s["first"] = s["first"] or (case.get("label", "vector %d" % s["vectors"]), where)
+
+
+def report(task, levels, failures, stats, listed, verbose):
+    l1 = [a for a in listed if levels[a] in ("L1", "L2")]
+    l2 = [a for a in listed if levels[a] == "L2"]
+    vecs = sum(s["vectors"] for s in stats.values())
+    print("%s: L1 %d of %d, L2 %d of %d (vectors %d)" % (task or "module", len(l1), len(listed), len(l2),
+                                                        len(listed), vecs))
+    if verbose:
+        for a in listed:
+            s = stats.get("f%x" % a, {"vectors": 0})
+            print("  0x%06x %s vectors %d" % (a, levels[a] or "-", s["vectors"]))
+    for line in failures:
+        print("  FAIL " + line)
+    return l1, l2
+
+
+def load_vectors(task):
+    path = os.path.join(VECTORS, task.replace(".", "_") + ".py")
+    return load(path, "vectors_" + task.replace(".", "_")) if os.path.isfile(path) else None
+
+
+def main(argv):
+    if "--selfcheck" in argv:
+        return selfcheck()
+    args = [a for a in argv if not a.startswith("--")]
+    if not args:
+        sys.exit(__doc__)
+    task = args[0]
+    cdir = argv[argv.index("--c-dir") + 1] if "--c-dir" in argv else os.path.join(DECOMP_ROOT, task)
+    if not os.path.isfile(EXE):
+        sys.exit("missing " + EXE + ": run ./setup.sh first")
+    if not os.path.isdir(cdir):
+        sys.exit("no C folder " + cdir)
+    ranges, data = read_ranges(task)
+    listed = [int(a, 16) for a in data["functions"]]
+    vec = load_vectors(task)
+    if vec is None:
+        print("%s: no vector file tools_src/decomp_vectors/%s.py yet; L2 is 0" % (task, task.replace(".", "_")))
+    levels, failures, stats = run_module(task, cdir, ranges, listed, vec)
+    l1, l2 = report(task, levels, failures, stats, listed, "--verbose" in argv)
+    if "--record" in argv:
+        data["l1"] = ["0x%06x" % a for a in l1]
+        data["l2"] = ["0x%06x" % a for a in l2]
+        with open(os.path.join(TRACKER, task + ".json"), "w") as f:
+            f.write(json.dumps(data, indent=1) + "\n")
+        print("recorded l1 %d, l2 %d in tracker/decomp/%s.json" % (len(l1), len(l2), task))
+    return 1 if failures else 0
+
+
+GOOD_ISQRT = """uint32_t f401820(uint32_t n) {
+    uint32_t rem = 0, root = 0, t; int i;
+    for (i = 0; i < 16; i++) { rem = (rem << 2) | (n >> 30); n <<= 2; t = root * 4 + 1; root <<= 1;
+        if (t <= rem) { rem -= t; root += 1; } }
+    return root;
+}
+void f402970(void) { TODO_BODY(); }
+"""
+
+
+def selfcheck():
+    """A correct isqrt must match the original on every vector and be L2; a wrong one must be caught.
+    The TODO function must stay out of the levels."""
+    import types
+    if not os.path.isfile(EXE):
+        print("selfcheck skipped: no " + EXE)
+        return 0
+    vec = types.ModuleType("selfcheck_vectors")
+    vec.STUBS = {}
+
+    def cases(m):
+        for n in (0, 1, 2, 3, 4, 5, 15, 16, 17, 0xFFFF, 0x10000, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF):
+            yield {"name": "f401820", "args": [n], "ret": "u32"}
+        rnd = random.Random(7)
+        for _ in range(200):
+            yield {"name": "f401820", "args": [rnd.getrandbits(32)], "ret": "u32"}
+    vec.cases = cases
+    ok_all = True
+    wrong = GOOD_ISQRT.replace("root += 1; }", "root += 2; }")
+    for label, body, expect_bad in (("correct", GOOD_ISQRT, False), ("wrong", wrong, True)):
+        d = tempfile.mkdtemp(prefix="decomp-selftest-")
+        try:
+            open(os.path.join(d, "arena.h"), "w").write(ARENA_H)
+            open(os.path.join(d, "arena.c"), "w").write(ARENA_C)
+            open(os.path.join(d, "selftest.c"), "w").write('#include "arena.h"\n' + body)
+            levels, failures, stats = run_module("selftest", d, [], [0x401820, 0x402970], vec)
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+        bad = sum(s["bad"] for s in stats.values())
+        vectors = sum(s["vectors"] for s in stats.values())
+        ok = (bad > 0) == expect_bad and levels[0x402970] == "" and \
+            levels[0x401820] == ("L1" if expect_bad else "L2")
+        print("selftest %s isqrt: %d of %d vectors differ; level %s %s" % (
+            label, bad, vectors, levels[0x401820], "ok" if ok else "FAILED"))
+        ok_all = ok_all and ok
+    return 0 if ok_all else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

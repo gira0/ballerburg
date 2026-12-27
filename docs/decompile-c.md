@@ -42,6 +42,10 @@ described in AGENTS.md, and then:
    `Machine`), run the C on the arena, compare the return value and every byte of `RANGES`. The shared runner for
    module vectors is not written yet: the first module worker that needs it adds `tools_src/decomp_check.py`
    (in its own PR, and says so). Until then, the pilot harness is the model. Target: L2 vectors with 0 mismatches.
+   **Written (2026-12-27):** `tools_src/decomp_check.py P9.NN` is the shared runner. It reads the C from
+   `/mnt/project-files/decomp/P9.NN/`, the vectors from `tools_src/decomp_vectors/P9_NN.py` (`cases(m)`, `STUBS`) and
+   the ranges from `tracker/decomp/P9.NN.json`. `--record` writes the l1/l2 lists. `--selfcheck` checks a correct and a
+   wrong isqrt against the emulator. Functions that call bridge_/lib_ code or other modules stay at L1.
 6. **Notes and PR**: `notes/P9.NN-<slug>.md` with the level reached per function (L1 compiles, L2 matches),
    which functions are only run inside a caller's vectors, and every bug marked. Then:
    `python3 tracker/tasks.py set P9.NN done` (or `blocked` with the reason), `python3 tracker/pr_text.py` for the
