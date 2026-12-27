@@ -203,16 +203,8 @@ def cases3(m):
                     buf = region(rng)
                     yield {"name": "f4222c0", "args": [p, p2 & 0xFFFFFFFF, p3, p4], "ecx": None, "ret": "u32",
                            "setup": [(PLAYER, bytes(buf))], "label": "p=%d p2=%d p3=%d p4=%d" % (p, p2, p3, p4)}
-    # 0x422560: remove a slot in the other players' lists (count of players at 0x534e80)
-    for n in (1, 2, 4, 8):
-        for p in range(8):
-            for p2 in (0, 3, 0xFF):
-                buf = region(rng)
-                for c in range(8):
-                    put(buf, 0x237F498 + c * PL, bytes([rng.randrange(2)]))
-                yield {"name": "f422560", "args": [p, p2], "ecx": None, "ret": "void",
-                       "setup": [(PLAYER, bytes(buf)), (HEAD, n.to_bytes(4, "little", signed=True))],
-                       "label": "n=%d p=%d p2=%d" % (n, p, p2)}
+    # 0x422560: no vectors. tools_src/removal_callees.py stubs 0x422560 in the emulator (returns at once),
+    # so the original side would not run the real code. Needs a runner option to run it (L2 blocked until then).
     # 0x41eef0: cell class test on the 0x2380104 grid
     for p in range(8):
         for p2 in (-1, 0, 5, 31, 32):
