@@ -1,0 +1,43 @@
+/* prototypes of the game functions of the P9 modules, generated; thiscall functions take `self` first */
+#include <stdint.h>
+#include <stdbool.h>
+void f477f30(void);
+void f478030(void);
+void f4782e0(void);
+void f47acd0(void);
+void f47ada0(void);
+void f47b750(int32_t param_1);
+void f47c600(uint32_t param_1, uint32_t param_2, uint32_t param_3, int32_t param_4);
+void f47c6c0(void);
+void f47c770(void);
+void f47c9f0(uint32_t param_1, uint8_t param_2);
+void f47cc20(int32_t param_1, uint32_t param_2);
+void f47d140(void);
+void f47d240(void);
+void f47d430(uint32_t param_1, uint32_t param_2);
+void f47d630(int32_t param_1, uint32_t param_2);
+void f47db50(void);
+void f47db70(void);
+void f47db90(void);
+void f47dc20(uint32_t self, uint32_t param_1);
+void f47dc40(uint32_t self);
+void f47dc80(uint32_t self, uint32_t src);
+void f47ddc0(uint32_t self, uint32_t param_1);
+void f47de70(uint32_t self, uint32_t param_1);
+void f47df40(uint32_t self, uint32_t param_1, uint32_t param_2);
+uint32_t f47e060(uint32_t self, uint32_t out, uint32_t first, uint32_t count);
+void f47e1f0(int32_t param_1, uint32_t param_2, uint32_t param_3);
+uint32_t f47e3f0(uint32_t param_1, uint32_t param_2, uint32_t param_3);
+void f47e4a0(uint32_t self, uint32_t n);
+uint32_t f47e4c0(uint32_t self, uint32_t n, int8_t flag);
+void f47e5e0(uint32_t self);
+void f47e6c0(uint32_t self, int8_t flag);
+void f47e710(int32_t param_1, uint32_t param_2, uint32_t param_3);
+void f47e7f0(uint32_t self, uint32_t src, uint32_t n);
+uint32_t f47e890(uint32_t self);
+void f47e8a0(uint32_t self, uint32_t n);
+void f47e920(void);
+void f47e9e0(uint32_t param_1);
+void f47ea60(uint8_t param_1);
+void f47ea80(void);
+void f47ec10(void);
