@@ -1,0 +1,43 @@
+/* prototypes of the game functions of the P9 modules, generated */
+#include <stdint.h>
+#include <stdbool.h>
+void f4182f0(uint32_t param_1);
+uint8_t f4185a0(int32_t param_1);
+void f4185d0(uint32_t param_1, int32_t param_2);
+uint8_t f418c20(int32_t param_1, int32_t param_2, uint32_t param_3);
+uint8_t f418d50(int32_t param_1, int32_t param_2, uint32_t param_3);
+uint32_t f418e80(int32_t param_1);
+void f418fc0(int32_t param_1);
+void f419af0(int32_t param_1);
+uint32_t f41a300(int32_t param_1);
+int8_t f41aaa0(int32_t param_1);
+uint32_t f41aff0(uint32_t param_1);
+uint32_t f41c6a0(uint32_t param_1);
+uint32_t f41eef0(int32_t param_1, int8_t param_2, int8_t param_3, int8_t param_4);
+uint16_t f41efb0(int32_t param_1, uint32_t param_2, uint32_t param_3);
+int16_t f41f420(int32_t param_1, uint32_t param_2, uint32_t param_3);
+void f41f780(uint32_t param_1);
+void f41f9d0(uint32_t param_1);
+void f41fde0(int32_t param_1);
+void f4202d0(int32_t param_1, int8_t param_2, int32_t param_3, int32_t param_4);
+void f4204e0(int32_t param_1, uint32_t param_2, uint32_t param_3);
+int8_t f4210e0(int32_t param_1, uint32_t param_2, int32_t param_3);
+int8_t f4212d0(int32_t param_1, int8_t param_2);
+void f421380(void);
+uint32_t f421ca0(int32_t param_1, uint8_t param_2, uint32_t param_3);
+int32_t f421d00(int32_t param_1, uint32_t param_2, uint32_t param_3);
+int32_t f421ec0(int32_t param_1, uint32_t param_2, uint32_t param_3);
+int32_t f4220b0(int32_t param_1);
+uint32_t f4222c0(int32_t param_1, int8_t param_2, uint16_t param_3, uint8_t param_4);
+void f422560(int32_t param_1, uint8_t param_2);
+int32_t f422720(int32_t param_1, uint32_t param_2);
+uint32_t f4227a0(int32_t param_1, uint32_t param_2);
+void f422960(int32_t param_1, uint8_t param_2);
+void f423f10(int32_t param_1, uint8_t param_2);
+void f4241f0(int32_t param_1, uint8_t param_2);
+int32_t f425160(int32_t param_1, int16_t param_2, int16_t param_3);
+int32_t f425200(int32_t param_1, int16_t param_2, int16_t param_3);
+void f4252c0(int32_t param_1);
+void f4256b0(int32_t param_1);
+void f426630(int32_t param_1, uint8_t param_2);
+void f426fa0(int32_t param_1);
