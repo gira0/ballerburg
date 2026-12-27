@@ -115,7 +115,7 @@ def _cases_base(m):
 def _selfcheck():
     """Counts the vectors per function (the numbers the notes report); no game bytes are read or printed."""
     counts = {}
-    for c in cases(None):
+    for c in _cases_base(None):
         counts[c["name"]] = counts.get(c["name"], 0) + 1
     assert len(counts) == 12, counts  # 11 pass at L2; f4a8f70 is in the file but fails (see notes)
     assert sum(counts.values()) == 69, sum(counts.values())

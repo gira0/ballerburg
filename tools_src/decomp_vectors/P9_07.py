@@ -95,7 +95,7 @@ if __name__ == "__main__":
     import sys
     if "--selfcheck" in sys.argv:
         import json
-        rows = list(cases(None))
+        rows = list(_cases_base(None))
         names = {r["name"] for r in rows}
         assert names <= {"f4305b0", "f430600", "f4306b0", "f4306ee", "f430740", "f4307a0"}, names
         print("P9_07 vectors selfcheck OK: %d vectors for %d functions" % (len(rows), len(names)))
