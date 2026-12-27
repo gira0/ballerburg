@@ -112,6 +112,7 @@ void f4d2e72(uint32_t);
 
 /* 0x407660: pop the first free record. The compiled code leaves its index in eax, so the
    callers below use the index as a return value. UNVERIFIED: checked by reading, not by vectors. */
+/* ORIGINAL BUG (docs/original-bugs.md, 0x407660, seen): no test for an empty free list; with all 1,024 records in use the head is -1 and the code reads outside the pool. */
 static int32_t alloc_slot(void) {
     int32_t old = MI16(QFREE);
     MI16(QFREE) = MI16(E(old) + 0x10);
@@ -296,6 +297,7 @@ void f4075a0(uint8_t param_1, uint8_t param_2, uint16_t param_3) {
 
 /* 0x407900: first record in list order with flags&7 == param_1 and kind == param_2; -1 if none.
    Reads record -1 when the list is empty (the loop tests the head before the -1 check). */
+/* ORIGINAL BUG (docs/original-bugs.md, 0x407900, seen): the empty list is not tested before the first read; with head -1 it reads the record in front of the pool (0x23a42c0). */
 int32_t f407900(uint8_t param_1, int8_t param_2) {
     int32_t cur = MI16(QHEAD);
     while ((M8(E(cur) + 0x0e) & 7) != param_1 || (int8_t)M8(E(cur) + 0x0c) != param_2) {
@@ -308,6 +310,7 @@ int32_t f407900(uint8_t param_1, int8_t param_2) {
 }
 
 /* 0x407950: as f407900, comparing the byte at +0x0f instead of +0x0c. */
+/* ORIGINAL BUG (docs/original-bugs.md, 0x407950, seen): same as 0x407900 on an empty list. */
 int32_t f407950(uint8_t param_1, int8_t param_2) {
     int32_t cur = MI16(QHEAD);
     while ((M8(E(cur) + 0x0e) & 7) != param_1 || (int8_t)M8(E(cur) + 0x0f) != param_2) {
@@ -370,6 +373,7 @@ void f409b90(int32_t param_1) {
 }
 
 /* 0x40a040: pay out up to the record's amount (+0x14) from the player's gold (block +0x00). */
+/* ORIGINAL BUG (docs/original-bugs.md, 0x40a040, proven): the delivery is queued with the full amount before it is cut to the sender's gold, so more may arrive than was paid. */
 void f40a040(int32_t param_1) {
     uint32_t e = E(param_1);
     int32_t iVar1;
@@ -448,6 +452,7 @@ uint32_t f4071e8(int32_t param_1, uint8_t param_2, int32_t param_3, int32_t para
 }
 
 /* 0x407400: queue a record of kind 0x0c for player param_1 unless its byte at +0x87 is 1. */
+/* ORIGINAL BUG (docs/original-bugs.md, 0x407400, proven): the test reads byte +0x87, set only when the first gift starts, so two gifts ordered on the same tick are both accepted. */
 void f407400(int32_t param_1, uint32_t param_2, uint32_t param_3) {
     int32_t slot, tick;
     uint32_t e;
@@ -932,6 +937,7 @@ void f40cfd0(void) {
 /* 0x40d060: program start-up. Opens the archives, reads the message tables (phrases, pointers, tooltips)
    and fixes their pointers to arena addresses, reads the resolution list, and starts the game through
    f40d413. Returns 0 when the start-up fails. Exception unwinding is not modelled. */
+/* ORIGINAL BUG (docs/original-bugs.md, 0x40d060, seen): the phrase pointer loop runs to 0x5362bc, one entry past the 0xab0 bytes read, so the dword at 0x5362b8 also gets the buffer address added. */
 uint32_t f40d060(void) {
     uint32_t dv, local_1c = 0, local_18 = 0, ppuVar3, ppuVar4;   /* local_18 is never set in Ghidra output: UNVERIFIED */
     int32_t iVar2, iVar7, iVar8, local_24;
@@ -1066,6 +1072,7 @@ uint32_t f40d060(void) {
     return 0;
 }
 
+/* BLOCKED (not written): see notes/P9.02-c-reconstruction.md */
 uint32_t f40d413(void) {
     TODO_BODY();
 }
@@ -1088,6 +1095,7 @@ void f40e900(int32_t param_1) {
     MF(0x53be6cu) = (float)((double)(float)MI32(0x53c378u) * 0.001);
 }
 
+/* BLOCKED (not written): see notes/P9.02-c-reconstruction.md */
 void f40e970(void) {
     TODO_BODY();
 }
@@ -1193,6 +1201,7 @@ void f4b8019(uint32_t text, int32_t mode, uint32_t len, int32_t handle);
 /* 0x411860: write settings.dat (resolution, depth, texture detail, volumes, music). The Y resolution is
    taken from a table keyed by the X resolution; for other X values the original uses a pointer to a host
    object here, which this version does not model (UNVERIFIED). */
+/* ORIGINAL BUG (docs/original-bugs.md, 0x411860, seen): for a screen width other than the listed ones, ResolutionY is written from an empty CString (a meaningless number); this version writes 0 instead (UNVERIFIED). */
 void f411860(void) {
     uint8_t local_64[8], local_5d[8], local_56[10], local_4c[64];
     uint32_t local_6c, local_68 = M32(0x53736cu), res, yres;
