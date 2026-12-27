@@ -109,3 +109,21 @@ def cases(m):
         yield {"name": "f4aa450", "args": [], "ecx": self_addr, "ret": "void", "setup": setup, "label": "vt228 %d" % k}
         yield {"name": "f4aa480", "args": [], "ecx": self_addr, "ret": "void", "setup": setup, "label": "vt228b %d" % k}
         yield {"name": "f4aa700", "args": [], "ecx": self_addr, "ret": "void", "setup": setup, "label": "vt238 %d" % k}
+
+
+def _selfcheck():
+    """Counts the vectors per function (the numbers the notes report); no game bytes are read or printed."""
+    counts = {}
+    for c in cases(None):
+        counts[c["name"]] = counts.get(c["name"], 0) + 1
+    assert len(counts) == 11, counts
+    assert sum(counts.values()) == 69, sum(counts.values())
+    print("P9_25 vectors selfcheck OK: %d functions, %d vectors" % (len(counts), sum(counts.values())))
+
+
+if __name__ == "__main__":
+    import sys
+    if "--selfcheck" in sys.argv:
+        _selfcheck()
+    else:
+        print(__doc__.strip().split("\n")[0])
