@@ -6,12 +6,14 @@ names a data address where the code starts reading, not how far it reads. A work
 the table size from the explanation (notes/P1.18*) before the vectors trust it. The known gap of the pilot
 was a read beyond the first 0x100 bytes of a table.
 
-  python3 -I tools_src/decomp_refs.py P9.03              # print the suggested RANGES
-  python3 -I tools_src/decomp_refs.py P9.03 --write      # create tools_src/decomp_vectors/P9.03.py if absent
+  python3 -I tools_src/decomp_refs.py P9.03              # print the suggested ranges
+  python3 -I tools_src/decomp_refs.py P9.03 --write      # store them as "ranges" ("0xSTART+0xLEN" per line) in tracker/decomp/P9.03.json
   python3 -I tools_src/decomp_refs.py --selfcheck
 
-The vector file of a module keeps its ranges in one place: the RANGES list. Vectors then use only RANGES.
+A module keeps its snapshot ranges in one place: the "ranges" key of its own tracker/decomp/P9.NN.json
+(owned by the module's PR, as its function list). The module's vectors use only those ranges.
 """
+import json
 import os
 import re
 import sys
@@ -25,18 +27,6 @@ CODE = (0x400000, 0x4c0000)   # the EXE text section (approximate): code address
 GAP = 0x40
 WIDTH = 4
 REF = re.compile(r"\b(?:DAT_0*|0x0*)([0-9a-f]{6,8})\b")
-VECTOR_DIR = os.path.join(ds.ROOT, "tools_src", "decomp_vectors")
-
-TEMPLATE = '''"""Snapshot ranges and L2 vectors of module {module} (C reconstruction, see docs/decompile-c.md).
-
-RANGES are the memory the module's functions may read or write (start, length). Suggested by
-tools_src/decomp_refs.py, not checked yet: widen each one to the table size from the explanation.
-Vectors are added by the module worker. Made-up inputs only; no game bytes in this file.
-"""
-RANGES = [
-{ranges}
-]
-'''
 
 
 def references(module):
@@ -63,18 +53,14 @@ def ranges(addresses):
     return out
 
 
-def render(module, rs):
-    lines = ["    (0x%07x, 0x%x)," % (s, n) for s, n in rs]
-    return TEMPLATE.format(module=module, ranges="\n".join(lines))
-
-
 def write(module, rs):
-    path = os.path.join(VECTOR_DIR, module.replace(".", "_") + ".py")
-    if os.path.exists(path):
-        raise SystemExit("exists, not overwritten: " + path)
-    os.makedirs(VECTOR_DIR, exist_ok=True)
+    path = os.path.join(ds.TRACKER, module + ".json")
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    data["ranges"] = ["0x%07x+0x%x" % (s, n) for s, n in rs]
     with open(path, "w", encoding="utf-8") as f:
-        f.write(render(module, rs))
+        json.dump(data, f, indent=1)
+        f.write("\n")
     return path
 
 
@@ -93,7 +79,7 @@ if __name__ == "__main__":
     if "--selfcheck" in argv:
         selfcheck()
     else:
-        mods = [a for a in argv if a.startswith("P9.")]
+        mods = [a for a in argv if re.match(r"^P9\.\d\d$", a)]
         if len(mods) != 1:
             raise SystemExit(__doc__)
         rs = ranges(references(mods[0]))
