@@ -6,6 +6,20 @@
 
 /* Procedures outside this module, declared for L1 (not game code of P9.09). */
 void f4a5170(void);   /* FUN_004a5170, called by f44e360 */
+void f438f80(void);   /* FUN_00438f80 */
+void f40ceb0(void);   /* FUN_0040ceb0 */
+void f481a00(int32_t);/* FUN_00481a00 */
+void f4a1e40(int32_t, int32_t, int32_t, int32_t, int32_t, int32_t);  /* FUN_004a1e40, draw rect */
+void f4a2500(uint32_t);  /* FUN_004a2500 */
+uint32_t f499af0(void);  /* FUN_00499af0, allocates an event record */
+void f499b40(uint32_t); /* FUN_00499b40 */
+void f4a25c0(int32_t, int32_t, int32_t, int32_t, int32_t, int32_t, int32_t, int32_t); /* FUN_004a25c0 */
+
+/* Element width of table 0x51a644 (screen width per mode) is not settled (16 or 32 bits, see the explanation
+   notes). Read as 16 bits here; a flag for the vectors. */
+static uint32_t screen_entry(void) { return M16(0x51a644u + 2u * M32(0x2191e70u)); }
+/* Block of the local screen layout: 0x51f700 when the entry is 640, else 0x5205b0 (Ghidra puVar). */
+static uint32_t sel_block(void) { return screen_entry() == 0x280 ? 0x51f700u : 0x5205b0u; }
 
 /* 0x44d3a0  Ghidra FUN_0044d3a0  reference: functions/0x44d3a0.c */
 float f44d3a0(int32_t param_1, int32_t param_2, int32_t param_3, int32_t param_4) {
@@ -169,6 +183,13 @@ void f4580b0(void) {
 
 /* 0x458ae0: no body in the dump (external or thunk); not written here. */
 
+/* 0x458ae0  Ghidra FUN_00458ae0  reference: functions/0x458ae0.c
+   Added by hand: the skeleton generator did not emit this function (123 lines, text drawing). */
+void f458ae0(uint32_t param_1, int32_t param_2, int32_t param_3, int32_t param_4, uint32_t param_5,
+             int32_t param_6, int32_t param_7) {
+    TODO_BODY();
+}
+
 /* 0x458d70  Ghidra FUN_00458d70  reference: functions/0x458d70.c */
 void f458d70(void) {
     TODO_BODY();
@@ -186,7 +207,44 @@ void f459cc0(int32_t param_1, int32_t param_2, int32_t param_3, int32_t param_4)
 
 /* 0x45a040  Ghidra FUN_0045a040  reference: functions/0x45a040.c */
 void f45a040(int32_t param_1, int32_t param_2, int32_t param_3, int32_t param_4) {
-    TODO_BODY();
+    uint32_t s = sel_block();
+    f438f80();
+    f4a2500(M32(0x21920e8u + 4u * (uint32_t)MI32(s + 0x3c0)));
+    f4a1e40(MI32(s + 0x3c4), MI32(s + 0x3c8), param_1, param_2,
+            MI32(s + 0x3cc) - MI32(s + 0x3c4), MI32(s + 0x3d0) - MI32(s + 0x3c8));
+    int32_t iVar1 = MI32(s + 0x3d8);
+    f4a1e40(iVar1, MI32(s + 0x3dc), (iVar1 - MI32(s + 0x3e0)) + param_1 + param_3, param_2,
+            MI32(s + 0x3e0) - iVar1, MI32(s + 0x3e4) - MI32(s + 0x3dc));
+    iVar1 = MI32(s + 0x3f0);
+    f4a1e40(MI32(s + 0x3ec), iVar1, param_1, (iVar1 - MI32(s + 0x3f8)) + param_2 + param_4,
+            MI32(s + 0x3f4) - MI32(s + 0x3ec), MI32(s + 0x3f8) - iVar1);
+    iVar1 = MI32(s + 0x404);
+    f4a1e40(MI32(s + 0x400), iVar1,
+            (MI32(s + 0x400) - MI32(s + 0x408)) + param_1 + param_3,
+            (iVar1 - MI32(s + 0x40c)) + param_2 + param_4,
+            MI32(s + 0x408) - MI32(s + 0x400), MI32(s + 0x40c) - iVar1);
+    f4a25c0(MI32(s + 0x414), MI32(s + 0x418),
+            (MI32(s + 0x3cc) - MI32(s + 0x3c4)) + param_1, param_2,
+            MI32(s + 0x41c) - MI32(s + 0x414), MI32(s + 0x420) - MI32(s + 0x418),
+            ((MI32(s + 0x3c4) - MI32(s + 0x3cc)) - MI32(s + 0x3e0)) + MI32(s + 0x3d8) + param_3,
+            MI32(s + 0x420) - MI32(s + 0x418));
+    f4a25c0(MI32(s + 0x414), MI32(s + 0x418),
+            (MI32(s + 0x3cc) - MI32(s + 0x3c4)) + param_1,
+            (MI32(s + 0x418) - MI32(s + 0x420)) + param_2 + param_4,
+            MI32(s + 0x41c) - MI32(s + 0x414), MI32(s + 0x420) - MI32(s + 0x418),
+            ((MI32(s + 0x3c4) - MI32(s + 0x3cc)) - MI32(s + 0x3e0)) + MI32(s + 0x3d8) + param_3,
+            MI32(s + 0x420) - MI32(s + 0x418));
+    f4a25c0(MI32(s + 0x428), MI32(s + 0x42c), param_1,
+            (MI32(s + 0x3d0) - MI32(s + 0x3c8)) + param_2,
+            MI32(s + 0x430) - MI32(s + 0x428), MI32(s + 0x434) - MI32(s + 0x42c),
+            MI32(s + 0x430) - MI32(s + 0x428),
+            ((MI32(s + 0x3c8) - MI32(s + 0x3f8)) - MI32(s + 0x3d0)) + param_4 + MI32(s + 0x3f0));
+    iVar1 = MI32(s + 0x430) - MI32(s + 0x428);
+    f4a25c0(MI32(s + 0x428), MI32(s + 0x42c),
+            (MI32(s + 0x3d8) - MI32(s + 0x3e0)) + param_1 + param_3,
+            (MI32(s + 0x3d0) - MI32(s + 0x3c8)) + param_2, iVar1,
+            MI32(s + 0x434) - MI32(s + 0x42c), iVar1,
+            ((MI32(s + 0x3c8) - MI32(s + 0x3f8)) - MI32(s + 0x3d0)) + param_4 + MI32(s + 0x3f0));
 }
 
 /* 0x45a330  Ghidra FUN_0045a330  reference: functions/0x45a330.c */
@@ -226,7 +284,9 @@ void f45b5f0(void) {
 
 /* 0x45b880  Ghidra FUN_0045b880  reference: functions/0x45b880.c */
 void f45b880(void) {
-    TODO_BODY();
+    uint32_t i = M32(0x2191e74u) * 4u;   /* DAT_02191e74 * 4 */
+    int32_t x0 = MI32(0x51cad8u + i), y0 = MI32(0x51caf0u + i);
+    f459cc0(x0, y0, MI32(0x51cb08u + i) - x0, MI32(0x51cb20u + i) - y0);
 }
 
 /* 0x45b8c0  Ghidra FUN_0045b8c0  reference: functions/0x45b8c0.c */
@@ -241,7 +301,13 @@ uint32_t f45bac0(void) {
 
 /* 0x45dcc0  Ghidra FUN_0045dcc0  reference: functions/0x45dcc0.c */
 uint32_t f45dcc0(int32_t param_1) {
-    TODO_BODY();
+    /* Returns 0 when the flag of control param_1 is already 1, else calls f40ceb0, stores the byte at
+       param_1+0x2c in DAT_0239bd71 and calls f481a00(2). */
+    if (M8(0x560800u + (uint32_t)M32((uint32_t)param_1 + 0x2c)) == 1) return 0;
+    f40ceb0();
+    M8(0x239bd71u) = M8((uint32_t)param_1 + 0x2c);
+    f481a00(2);
+    return 1;
 }
 
 /* 0x45f060  Ghidra FUN_0045f060  reference: functions/0x45f060.c */
@@ -251,6 +317,24 @@ void f45f060(void) {
 
 /* 0x45f760  Ghidra FUN_0045f760  reference: functions/0x45f760.c */
 void f45f760(void) {
-    TODO_BODY();
+    uint32_t s = sel_block();
+    int32_t iVar2 = MI32(0x51a638u);
+    M32(0x2219af8u) = 0;
+    M32(0x2219af4u) = 0x45e660u;          /* &LAB_0045e660 (code address stored as data) */
+    uint32_t idx = M32(0x2191e74u) * 4u;
+    int32_t iVar1 = MI32(0x51bfc8u + idx);
+    uint32_t p = f499af0();
+    M32(p) = 0;
+    M32(p + 44) = 0x3ef;
+    M32(p + 16) = (uint32_t)(MI32(0x51c490u + idx) + iVar1);
+    M32(p + 20) = (uint32_t)(MI32(0x51c4a8u + idx) + iVar2);
+    M32(p + 24) = (uint32_t)(MI32(s + 0x1b0) - MI32(s + 0x1a8));
+    M32(p + 28) = (uint32_t)(MI32(s + 0x1b4) - MI32(s + 0x1ac));
+    M32(p + 32) = M32(0x21920e8u + 4u * (uint32_t)MI32(s + 0x1a4));
+    M32(p + 36) = M32(s + 0x1a8);
+    M32(p + 40) = M32(s + 0x1ac);
+    M32(p + 60) = 0x45d670u;              /* &LAB_0045d670 */
+    M32(p + 72) = 0x45d720u;              /* &LAB_0045d720 */
+    f499b40(p);
 }
 
