@@ -158,6 +158,12 @@ def invoke(m, addr, args, ecx=None):
     esp = m.STOP + 0x10000
     m.w(esp, struct.pack("<%dI" % (len(args) + 1), m.STOP, *[a & 0xFFFFFFFF for a in args]))
     m.uc.reg_write(x86.UC_X86_REG_ESP, esp)
+    # the x87 state is not reset by Machine.reset(): a stale tag word or status word changes the results
+    # of the next call (found by P9.23: 51 of 64 rotations differed by one float ulp). Start every call empty,
+    # with the CRT's control word (53-bit precision, 0x27f, as the EXE sets it at start-up).
+    m.uc.reg_write(x86.UC_X86_REG_FPCW, 0x27F)
+    m.uc.reg_write(x86.UC_X86_REG_FPSW, 0)
+    m.uc.reg_write(x86.UC_X86_REG_FPTAG, 0xFFFF)
     if ecx is not None:
         m.uc.reg_write(x86.UC_X86_REG_ECX, ecx & 0xFFFFFFFF)
     m.uc.emu_start(addr, m.STOP, count=m.MOST)
