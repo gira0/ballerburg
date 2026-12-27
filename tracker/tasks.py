@@ -39,6 +39,9 @@ WHERE = ("local",)
 PRIORITIES = (1, 2, 3, 4, 5)
 DEFAULT_PRIORITY = 3
 PORT_PHASES = ("P8",)  # the port is counted apart from the decompilation; every other phase is decompilation
+C_PHASES = ("P9",)  # the C reconstruction (source of the game functions) is counted apart too
+DECOMP_DIR = "tracker/decomp"  # one file per C module task (P9.nn): its functions and L1/L2 lists
+NOTES_GLOB = "notes/P1.18*.md"  # the explanation files: their "### 0x..." headings are the 1034 game functions
 ID_RE = re.compile(r"^P\d+\.[0-9A-Za-z.]+$")
 
 
@@ -103,6 +106,58 @@ def flat(data):
     return {t["id"]: t for p in data["phases"] for t in p["tasks"]}
 
 
+def load_decomp(root=ROOT):
+    """{task id: {"range", "functions", "l1", "l2"}} from tracker/decomp/<id>.json (one file per module)."""
+    out = {}
+    for f in sorted((pathlib.Path(root) / DECOMP_DIR).glob("*.json")):
+        out[f.stem] = json.loads(f.read_text())
+    return out
+
+
+def game_functions(root=ROOT):
+    """All game function addresses (hex strings), from the explanation files' headings."""
+    found = set()
+    for f in sorted((pathlib.Path(root)).glob(NOTES_GLOB)):
+        found |= set(re.findall(r"^### (0x[0-9a-fA-F]+)", f.read_text(), re.M))
+    return {a.lower() for a in found}
+
+
+def decomp_summary(root=ROOT):
+    """(functions, L1, L2) over every C module: L1 = compiles, L2 = matches the emulator."""
+    mods = load_decomp(root)
+    n = len({f for m in mods.values() for f in m["functions"]})
+    return n, sum(len(m["l1"]) for m in mods.values()), sum(len(m["l2"]) for m in mods.values())
+
+
+def decomp_errors(data, root=ROOT):
+    """Every game function in exactly one C module; L1/L2 lists only name its functions; a module per task."""
+    bad = []
+    mods = load_decomp(root)
+    ids = {t["id"] for p in data["phases"] if p["id"] in C_PHASES for t in p["tasks"]}
+    for tid in sorted(ids - set(mods)):
+        bad.append(f"{tid}: no {DECOMP_DIR}/{tid}.json with its functions")
+    for tid in sorted(set(mods) - ids):
+        bad.append(f"{tid}: {DECOMP_DIR}/{tid}.json has no task in a C phase")
+    seen = {}
+    for tid, m in mods.items():
+        fs = [a.lower() for a in m["functions"]]
+        for a in fs:
+            if a in seen:
+                bad.append(f"{a}: in {seen[a]} and {tid}")
+            seen[a] = tid
+        if len(set(fs)) != len(fs):
+            bad.append(f"{tid}: a function is listed twice")
+        if not set(m["l1"]) <= set(fs):
+            bad.append(f"{tid}: l1 names a function that is not in this module")
+        if not set(m["l2"]) <= set(m["l1"]):
+            bad.append(f"{tid}: l2 must be a subset of l1 (L2 needs L1)")
+    want = game_functions(root)
+    if want and set(seen) != want:
+        bad.append(f"C modules cover {len(seen)} functions; the explanation files list {len(want)} "
+                   f"(missing {len(want - set(seen))}, extra {len(set(seen) - want)})")
+    return bad
+
+
 def validate(data, root=ROOT):
     bad = []
     sv = data["status_values"]
@@ -122,15 +177,19 @@ def validate(data, root=ROOT):
                 bad.append(f"{t['id']}: status {t.get('s')!r} not in {sv}")
             if not str(t.get("t", "")).strip():
                 bad.append(f"{t['id']}: empty title")
+    bad += decomp_errors(data, root)
     return bad
 
 
 def areas(data):
-    """[(name, [phases])]: the decompilation (every phase but the port) and the port, each counted on its own."""
+    """[(name, [phases])]: the decompilation (every phase but the port and the C reconstruction), the port and
+    the C reconstruction, each counted on its own."""
     port = [p for p in data["phases"] if p["id"] in PORT_PHASES]
-    decomp = [p for p in data["phases"] if p["id"] not in PORT_PHASES]
+    cdec = [p for p in data["phases"] if p["id"] in C_PHASES]
+    decomp = [p for p in data["phases"] if p["id"] not in PORT_PHASES + C_PHASES]
     ids = lambda ps: ps[0]["id"] if len(ps) == 1 else f'{ps[0]["id"]} to {ps[-1]["id"]}'
-    return [(f"{name} ({ids(ps)})", ps) for name, ps in (("Decompilation", decomp), ("Port", port)) if ps]
+    return [(f"{name} ({ids(ps)})", ps) for name, ps in
+            (("Decompilation", decomp), ("Port", port), ("C reconstruction", cdec)) if ps]
 
 
 def load_coverage(root=ROOT):

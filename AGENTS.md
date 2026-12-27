@@ -37,8 +37,8 @@ file therefore has one owner. A task PR only adds or edits files it owns:
 |---|---|---|
 | `notes/<task-id>-<slug>.md` | the PR of that task | New file per task (or per PR, named after its first task id). Findings, addresses, reproduce command. |
 | `tracker/tasks/<id>.json` | the PR that moves that task | Change with `tracker/tasks.py set`; new follow-up tasks with `tracker/tasks.py add` (new file). |
+| `tracker/decomp/P9.<nn>.json` | the PR of that C module task | Functions of one C module and its `l1`/`l2` lists (addresses only, no code). Each game function is in exactly one module; `tasks.py check` enforces it. |
 | `tools_src/<tool>.py` | the PR that adds it | New tools get new files; editing another tool is fine but say so in the PR. |
-| `docs/pr/<task-id>-progress.png` | the PR | Always a new file. Never overwrite another PR's image. If that name already exists on `origin/main` or in an open PR, use `<task-id>-<slug>-progress.png` (`git ls-tree origin/main docs/pr/`). |
 | `NOTES.md`, `AGENTS.md`, `CLAUDE.md`, `CONTINUE.md`, `tracker/phases.json`, `tracker/coverage.json`, `tracker/*.py`, `scripts/`, `.github/` | shared | Only in tooling/process PRs, never in a task PR. |
 | `README.md` progress section | generated on main | Never edit or commit it. The `tracker-readme` workflow rewrites it after each merge. |
 | `tracker/tracker.html`, `site/` | generated locally | Gitignored. `python3 tracker/build.py` and `tracker/progress.py` write them. |
@@ -71,7 +71,7 @@ Run `python3 scripts/claims.py` to see every claim and blocker (`--task <id>` fo
 4. **Blocked.** Open an issue titled `[blocked] <id>: <what is needed>`, or `[local] <id>: <need>` when it
    needs the owner's PC (see "When to ask" in CONTINUE.md). Set the task to `blocked` in your PR. The issue
    is listed by `claims.py`; no @mentions.
-5. **Finish.** Retitle the PR to `<id>: <what was found/built>` (the 4b rules), add the progress image, and
+5. **Finish.** Retitle the PR to `<id>: <what was found/built>` (the 4b rules), and
    mark it ready: `gh api -X POST repos/gira0/ballerburg/pulls/<n>/ccr/ready_for_review`. The same PR
    carries the task; do not open a second one.
 
@@ -80,7 +80,7 @@ may be taken over; say so in the new PR.
 
 ## Before opening a PR
 1. `git fetch origin && scripts/check-pr.sh` and fix every FAIL (game media, secrets, image metadata,
-   tracker validity, generated/shared files untouched, new progress image, notes evidence for every
+   tracker validity, generated/shared files untouched, notes evidence for every
    task newly `done`/`blocked`, `--selfcheck` of changed tools).
 2. Open the PR with `gh api repos/gira0/ballerburg/pulls -f title=... -f head=<branch> -f base=main -f body=...`.
    Requesting the PR author as reviewer is refused (422); skip it. Use the exact pushed branch name in blob links (`git branch --show-current`).
@@ -92,7 +92,6 @@ PR body requirements (task PRs):
   (`<!-- claude-projects-attribution: ... -->` and `_Requested by ..._`).
 - Tasks moved, a short findings summary that links the `notes/<task-id>-<slug>.md` file.
 - The line `base: X/Y done -> this PR: X'/Y' done` (check-pr prints it) and the P-phase line.
-- The progress image `docs/pr/<task-id>-progress.png` with a one-line caption, plus an optional
-  findings image. No original game content in any image.
+- No images in the PR: the repo keeps none (see CONTINUE.md 4b). The PR text states the numbers.
 - End with the attribution line from the session's system reminder.
 
