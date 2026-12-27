@@ -39,6 +39,8 @@ void f411780(int32_t a, uint32_t b, uint32_t c);
 
 /* 0x411af0  Ghidra FUN_00411af0  reference: functions/0x411af0.c */
 void f411af0(void) {
+    /* ORIGINAL BUG (docs/original-bugs.md, 0x411af0 settings_load): a word longer than the 1000-byte buffer
+       is not limited. The arena model has no stack, so this is not reproduced. Kept as a note. */
     /* read the settings file (settings.dat) line by line into the options (P1.18b, 0x411af0).
        The original's 1000-byte stack buffer local_3e8 is an arena scratch area here (0x26fe000, unused). */
     uint32_t buf = 0x26fe000;
@@ -555,6 +557,8 @@ void f412dd0(int32_t param_1) {
 
 /* 0x412e50  Ghidra FUN_00412e50  reference: functions/0x412e50.c */
 void f412e50(void) {
+    /* ORIGINAL BUG (docs/original-bugs.md, 0x412e50 fires_tick): local_c (spread) is never set back to 0
+       inside the loop, so later fires in the same tick may spread too. Kept. */
     /* walk the active list (head 0x534e9e); each entry's timer is the 16-bit word at +4. */
     uint32_t local_c = 0;
     uint32_t local_8;
@@ -648,6 +652,8 @@ uint32_t f413140(int32_t param_1) {
 
 /* 0x413200  Ghidra FUN_00413200  reference: functions/0x413200.c */
 void f413200(int32_t param_1, uint32_t param_2) {
+    /* ORIGINAL BUG (docs/original-bugs.md, 0x413200 castle_unlink_building): the selection byte 0x23a3836 is
+       cleared for any player's cell index, not only the local player's. Kept. */
     uint32_t g = (uint32_t)param_1 * 0x160c;
     uint32_t s = param_2 * 0xc + g;
     uint32_t uVar1 = (uint32_t)M16(0x237f4ee + s) >> 10;
@@ -866,6 +872,8 @@ void f414010(void) {
 
 /* 0x415880  Ghidra FUN_00415880  reference: functions/0x415880.c */
 void f415880(int32_t param_1) {
+    /* ORIGINAL BUG (docs/original-bugs.md, 0x415880 ai_spend): the research draw loop has no exit when every
+       allowed spell is learned and the learned bits still differ. Kept (not reached in the vectors). */
     /* choice of the next build item for player param_1 (P1.18c). The 4-byte counter that Ghidra splits over
        uStack_24/22/21 is an ordinary int i; the 4-byte running best is best (starts at -500000); local_c is the
        chosen case. Table 0x535064 is taken as 16-bit (stride 2), 0x535274 and 0x535210 as bytes. */
