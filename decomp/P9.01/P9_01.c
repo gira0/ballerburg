@@ -47,6 +47,24 @@ void f403820(uint32_t id);
 uint32_t f4012a0(uint32_t self);
 uint64_t f401280(uint32_t self);
 int32_t f401080(uint32_t self, uint32_t buf, uint32_t count);
+void f405c20(uint32_t owner, uint32_t cell, int32_t quiet);     /* castle building removal (0x405c20, this module) */
+void f406220(int32_t owner, uint32_t slot);                     /* castle weapon removal (0x406220, this module) */
+void f411ee0(uint32_t seed);                                    /* random seed, other module */
+void f42c220(uint32_t a, uint32_t b, uint32_t c);              /* speech line (args: player, castle, value), other module */
+void f4491d0(int32_t x, int32_t z, uint32_t kind);             /* fire start, other module */
+void f483320(uint32_t id, uint32_t a, uint32_t b, uint32_t c); /* message, other module */
+void f406560(uint32_t owner, uint32_t type, uint32_t index);   /* building effect record, this module (0x406560) */
+uint32_t f41f420(uint32_t owner, uint32_t cell, uint32_t addr); /* table value at addr for the building, other module */
+void f439350(uint32_t x, uint32_t z, uint32_t value);          /* effect/sound queue, other module */
+uint64_t f418c20(uint32_t owner, uint32_t index, uint32_t mask); /* random building pick, other module */
+void f4496a0(uint32_t owner, uint32_t cell);                   /* lightning/effect on a building, other module */
+void f44a490(uint32_t owner, uint32_t cell);                   /* release the cell's models, other module */
+void f413200(uint32_t owner, uint32_t cell);                   /* unlink the building record, other module */
+void f42cff0(uint32_t owner, uint32_t x, uint32_t y, uint32_t mode); /* wall pieces, other module */
+void f4857c0(void);                                            /* cursor refresh, other module */
+void f485ba0(void);                                            /* cursor refresh, other module */
+uint32_t f4135e0(uint32_t owner);                              /* ruin record index, other module */
+void f413920(uint32_t owner, uint32_t index);                  /* ruin record, other module */
 
 #define CPR_VTABLE 0x4ed9bc
 #define OFF_PTR 0x04      /* embedded CFile */
@@ -286,6 +304,8 @@ uint32_t f411ef0(void);
 #define TICK M32(0x2378c54)
 #define EV_SEQ M32(0x2378c68)
 #define PLAYER_STRIDE 0x160cu
+#define MI16(a) (*(int16_t *)(arena + (a)))
+#define CASTLE_BLOCK(i) (0x237f47cu + (uint32_t)(i) * 0x160cu)
 
 /* 0x406720  noop  ghidra FUN_00406720 (body is a single ret) */
 void f406720(void) {
@@ -448,7 +468,7 @@ void f401850(void) {
 }
 
 /* 0x4018b0  cell_list_insert(cell)  ghidra FUN_004018b0 */
-void f4018b0(uint32_t cell) {
+uint32_t f4018b0(uint32_t cell) {
     uint32_t node;
     uint16_t old_head;
     if (M32(0x23c1ea4) == 0xffffffffu) {
@@ -459,6 +479,7 @@ void f4018b0(uint32_t cell) {
     M32(0x23c1ea4) = (uint32_t)(int32_t)(int16_t)M16(0x23b83c0 + node * 16);
     M16(0x23b43a0 + cell * 4) = (uint16_t)node;
     M16(0x23b83c0 + node * 16) = old_head;
+    return node;   /* the node index is returned in eax (ghidra FUN_004018b0; callers read it) */
 }
 
 /* 0x4018f0  cell_list_remove(cell, id)  ghidra FUN_004018f0 */
@@ -604,8 +625,193 @@ uint32_t f402970(void) {
         }
     }
 }
-/* 0x402b40 */ uint32_t f402b40(void) { TODO_BODY(); return 0; }
-/* 0x402f30 */ void f402f30(int32_t x, int32_t y, int32_t z, uint32_t type, uint32_t rotation, uint32_t id) { (void)x; (void)y; (void)z; (void)type; (void)rotation; (void)id; TODO_BODY(); }
+/* 0x402b40  shot_building_faces_test()  ghidra FUN_00402b40
+ * Explanation: notes/P1.18b-explain-400000-41ffff.md. A leaf: no calls. The shot record is the pointer in 0x23c1ea8
+ * (its hit flag at +0x24, hit point at +0x1e, +0x20, +0x22). The cell heads are signed words at a stride of 4. */
+uint32_t f402b40(void) {
+    int32_t d = (int32_t)(M32(0x23c1eb4) - 0x1020u);
+    uint32_t cellIdx = (((uint32_t)(d >> 1)) & 0xfc0u) | ((uint32_t)d & 0x3fu);
+    int32_t hgt = (int16_t)M16(0x23b43a2 + cellIdx * 4u);
+
+    if (MI32(0x23b83a0) - hgt < MI32(0x23b4360) || MI32(0x23c1ec0) - hgt < MI32(0x23c1ea0)) {
+        int32_t iVar9 = MI32(0x23c1eb8) - MI32(0x23b4364);
+        int32_t iVar10 = MI32(0x23c1ea0) - MI32(0x23b4360);
+        int32_t iVar11 = MI32(0x23c1e9c) - MI32(0x23b4368);
+        int32_t iVar5;
+        int16_t sVar2 = (int16_t)M16(0x23b43a0 + cellIdx * 4u);
+
+        while ((iVar5 = (int32_t)sVar2) != -1) {
+            uint32_t n16 = (uint32_t)iVar5 * 0x10u;
+            uint8_t typ = M8(0x23b83c8 + n16);
+            uint32_t id = M32(0x23b83cc + n16);
+
+            if (typ < 0x22 && id != M32(0x4fe164)) {
+                uint32_t castle = M8(0x23b83cc + n16 + 2) & 3u;
+                uint32_t cellNo = id & 0xffffu;
+                uint8_t dur = M8(0x237f4f2 + castle * 0x160cu + cellNo * 0xcu);
+                uint8_t bVar1;
+                uint32_t face;
+                int32_t iVar21, iVar23, iVar24, iVar26, iVar7, iVar8;
+                uint32_t rec;
+
+                if (dur < M8(0x518214 + typ)) bVar1 = M8(0x5181d1 + typ * 2u);
+                else bVar1 = M8(0x5181d0 + typ * 2u);
+
+                if (bVar1 == 0xff) face = 0;
+                else face = M32(0x517f30 + 4u * ((M8(0x23b83c9 + n16) & 3u) + (uint32_t)bVar1 * 4u));
+
+                iVar21 = MI32(0x23b4360) - MI16(0x23b83c4 + n16);
+                iVar23 = MI32(0x23b4368) - MI16(0x23b83c6 + n16);
+                iVar24 = MI32(0x23c1eb8) - MI16(0x23b83c2 + n16);
+                iVar26 = MI32(0x23b4364) - MI16(0x23b83c2 + n16);
+                iVar7 = MI32(0x23c1ea0) - MI16(0x23b83c4 + n16);
+                iVar8 = MI32(0x23c1e9c) - MI16(0x23b83c6 + n16);
+
+                for (; face != 0; face = M32(face + 4)) {
+                    int32_t nx = MI16(face + 8), ny = MI16(face + 0xa), nz = MI16(face + 0xc);
+                    int32_t dc = MI32(face + 0x10);
+                    int32_t a = nz * iVar23 + ny * iVar21 + dc + nx * iVar26;   /* uVar12 */
+                    int32_t b = nz * iVar8 + ny * iVar7 + dc + nx * iVar24;     /* uVar6 */
+
+                    if (((b ^ a) >> 14) < 0) {
+                        int32_t iVar13 = a >> 14;
+                        int32_t iVar22 = iVar13 - (b >> 14);
+                        int32_t iVar25 = (iVar13 * iVar9) / iVar22 + iVar26;
+                        int32_t iVar27 = (iVar13 * iVar10) / iVar22 + iVar21;
+                        int hitOutside = 0;
+                        iVar13 = (iVar13 * iVar11) / iVar22 + iVar23;
+
+                        if (MI16(face) == 3) {
+                            uint32_t pSh = face + 0x1a;
+                            uint32_t pSum = face + 0x28;
+                            int32_t k = 0;
+                            do {
+                                int32_t v = MI16(pSh + 6) * iVar13 + MI16(pSh - 6) * iVar25 +
+                                            MI16(pSh) * iVar27 + MI32(pSum);
+                                if (0 < v) { hitOutside = 1; break; }
+                                pSh += 2; pSum += 4; k++;
+                            } while (k < 3);
+                        } else {
+                            uint32_t pSh = face + 0x1c;
+                            uint32_t pSum = face + 0x2c;
+                            int32_t k = 0;
+                            do {
+                                int32_t v = MI16(pSh + 8) * iVar13 + MI16(pSh - 8) * iVar25 +
+                                            MI16(pSh) * iVar27 + MI32(pSum);
+                                if (0 < v) { hitOutside = 1; break; }
+                                pSh += 2; pSum += 4; k++;
+                            } while (k < 4);
+                        }
+
+                        if (!hitOutside) {
+                            int32_t sx = MI16(0x23b83c2 + n16);
+                            int32_t sy = MI16(0x23b83c4 + n16);
+                            int32_t sz = MI16(0x23b83c6 + n16);
+                            int32_t hx = (iVar25 + sx) - MI32(0x23b4364);
+                            int32_t hy = (iVar27 + sy) - MI32(0x23b4360);
+                            int32_t hz = (iVar13 + sz) - MI32(0x23b4368);
+                            rec = M32(0x23c1ea8);
+                            if (M32(rec + 0x24) == 0 ||
+                                (hz * hz + hy * hy + hx * hx) <
+                                ((MI16(rec + 0x22) - MI32(0x23b4368)) * (MI16(rec + 0x22) - MI32(0x23b4368)) +
+                                 (MI16(rec + 0x20) - MI32(0x23b4360)) * (MI16(rec + 0x20) - MI32(0x23b4360)) +
+                                 (MI16(rec + 0x1e) - MI32(0x23b4364)) * (MI16(rec + 0x1e) - MI32(0x23b4364)))) {
+                                M32(rec + 0x24) = M32(0x23b83cc + n16) | 0x20000000u;
+                                M16(rec + 0x1e) = (uint16_t)(iVar25 + sx);
+                                M16(rec + 0x20) = (uint16_t)(iVar27 + sy);
+                                M16(rec + 0x22) = (uint16_t)(iVar13 + sz);
+                            }
+                        }
+                    }
+                }
+            }
+            sVar2 = (int16_t)M16(0x23b83c0 + (uint32_t)iVar5 * 0x10u);
+        }
+    }
+    return 0;
+}
+/* 0x402f30  grid_add_object(x, y, z, type, rotation, id)  ghidra FUN_00402f30
+ * Explanation: notes/P1.18b-explain-400000-41ffff.md. Enters the object into the home cell and into the neighbour
+ * cells its footprint reaches. Every target cell c gets a node and its height word at 0x23b43a2 + c * 4 (the
+ * switch of ghidra only chooses the target cells). ORIGINAL BUG (kept, docs/original-bugs.md): only one neighbour per
+ * axis is entered, so a large object can miss a hit at its edge. */
+static void grid_enter(uint32_t cell, int32_t x, int32_t y, int32_t z, uint32_t type, uint32_t rot,
+                       uint32_t id, int32_t h) {
+    uint32_t n = f4018b0(cell);
+    uint32_t b = 0x23b83c0u + n * 16u;
+    M16(b + 2) = (uint16_t)x;
+    M16(b + 4) = (uint16_t)y;
+    M16(b + 6) = (uint16_t)z;
+    M8(b + 8) = (uint8_t)type;
+    M8(b + 9) = (uint8_t)rot;
+    M32(b + 0xc) = id;
+    if ((int32_t)(int16_t)M16(0x23b43a2 + cell * 4u) < h) {
+        M16(0x23b43a2 + cell * 4u) = (uint16_t)h;
+    }
+}
+
+void f402f30(int32_t x, int32_t y, int32_t z, uint32_t type, uint32_t rotation, uint32_t id) {
+    int32_t h = (int16_t)M16(0x518238 + type * 0x12u);
+    uint32_t t3 = (rotation & 3u) + type * 9u;
+    int32_t hx = (int16_t)M16(0x51823a + t3 * 2u);
+    int32_t hz = (int16_t)M16(0x518242 + t3 * 2u);
+    int32_t A = (int32_t)(((uint32_t)z + 0x8000u) & 0xfffffc0fu);
+    int32_t B = (x + 0x8000) >> 6;
+    int32_t home = (A | B) >> 4;
+    int32_t flags = 0;
+    int32_t xl = x & 0x3ff, zl = z & 0x3ff;
+
+    /* x axis: 1 = a left neighbour is used, 2 = a right one; z axis: 3 = the cell 64 before, 6 = the cell 64 after */
+    if ((xl - hx) < 0) {
+        if (-0x8001 < x - hx) flags = 1;
+    } else if (0x3ff < hx + xl && hx + x < 0x7c00) {
+        flags = 2;
+    }
+    if ((zl - hz) < 0) {
+        if (-0x8001 < z - hz) flags += 3;
+    } else if (0x3ff < hz + zl && hz + z < 0x7c00) {
+        flags += 6;
+    }
+
+    grid_enter((uint32_t)home, x, y, z, type, rotation, id, h);
+    switch (flags) {
+    case 1:
+        grid_enter((uint32_t)(home - 1), x, y, z, type, rotation, id, h);
+        break;
+    case 2:
+        grid_enter((uint32_t)(home + 1), x, y, z, type, rotation, id, h);
+        break;
+    case 3:
+        grid_enter((uint32_t)(home - 0x40), x, y, z, type, rotation, id, h);
+        break;
+    case 4:
+        grid_enter((uint32_t)(home - 1), x, y, z, type, rotation, id, h);
+        grid_enter((uint32_t)(home - 0x40), x, y, z, type, rotation, id, h);
+        grid_enter((uint32_t)(home - 0x41), x, y, z, type, rotation, id, h);
+        break;
+    case 5:
+        grid_enter((uint32_t)(home + 1), x, y, z, type, rotation, id, h);
+        grid_enter((uint32_t)(home - 0x40), x, y, z, type, rotation, id, h);
+        grid_enter((uint32_t)(home - 0x3f), x, y, z, type, rotation, id, h);
+        break;
+    case 6:
+        grid_enter((uint32_t)(home + 0x40), x, y, z, type, rotation, id, h);
+        break;
+    case 7:
+        grid_enter((uint32_t)(home - 1), x, y, z, type, rotation, id, h);
+        grid_enter((uint32_t)(home + 0x40), x, y, z, type, rotation, id, h);
+        grid_enter((uint32_t)(home + 0x3f), x, y, z, type, rotation, id, h);
+        break;
+    case 8:
+        grid_enter((uint32_t)(home + 1), x, y, z, type, rotation, id, h);
+        grid_enter((uint32_t)(home + 0x40), x, y, z, type, rotation, id, h);
+        grid_enter((uint32_t)(home + 0x41), x, y, z, type, rotation, id, h);
+        break;
+    default:
+        break;
+    }
+    (void)y;
+}
 /* 0x403630  grid_remove_object(x, y, z, type, rotation, id)  ghidra FUN_00403630
  * y is not used. Removes the object from its home cell and the neighbour cells its footprint touches. */
 void f403630(uint32_t x, uint32_t y, uint32_t z, int32_t type, uint32_t rotation, uint32_t id) {
@@ -655,9 +861,571 @@ void f403630(uint32_t x, uint32_t y, uint32_t z, int32_t type, uint32_t rotation
     }
 }
 /* 0x403820 */ void f403820(uint32_t id) { (void)id; TODO_BODY(); }
-/* 0x4048f0 */ uint32_t f4048f0(void) { TODO_BODY(); return 0; }
-/* 0x405670 */ void f405670(int32_t x, int32_t z, int32_t spread, uint32_t kind) { (void)x; (void)z; (void)spread; (void)kind; TODO_BODY(); }
-/* 0x405c20 */ void f405c20(uint32_t owner, uint32_t cell, int32_t quiet) { (void)owner; (void)cell; (void)quiet; TODO_BODY(); }
+/* 0x4048f0  wall_in_the_way()  ghidra FUN_004048f0
+ * Explanation: notes/P1.18b-explain-400000-41ffff.md. Leaf function. The walk is a literal transcription of the
+ * eight octant branches of ghidra (the early returns are kept as they are). It reads the cell grid at
+ * 0x2380104 + castle*0x160c + row*0x18 + col. Reads outside the 32 x 24 grid are not bounded (ORIGINAL BUG, kept,
+ * docs/original-bugs.md). */
+static int blk_ok(uint32_t B, uint32_t g) {
+    return g < 0xfeu && (M16(0x237f4ee + g * 0xcu + B) >> 10) < 0xf;
+}
+static int hit_at(uint32_t B, int32_t off) {
+    return blk_ok(B, M8(0x2380104 + (uint32_t)off));
+}
+
+uint32_t f4048f0(void) {
+    int32_t c = M8(0x23b4372) & 3;
+    int32_t iVar8, iVar2, iVar3, iVar5, iVar6, iVar7, iVar9, iVar11, iVar12;
+    uint32_t uVar4 = 0, uVar10 = 0, local_8 = 0;
+    int16_t sVar1;
+    int32_t s478, s479;
+
+    M32(0x23c1e84) = (uint32_t)c;
+    iVar8 = c * 0x160c;
+    if (MI32(0x23b4378) < MI16(0x237f47c + iVar8)) {
+        if (MI32(0x23b4378) == MI32(0x23b4384)) {
+            M32(0x23b4378) = (uint32_t)(int32_t)MI16(0x237f47c + iVar8);
+        } else {
+            int32_t d1 = MI16(0x237f47c + iVar8) - MI32(0x23b4378);
+            int32_t d2 = MI32(0x23b4384) - MI32(0x23b4378);
+            M32(0x23b4378) = (uint32_t)(int32_t)MI16(0x237f47c + iVar8);
+            M32(0x23b4374) = (uint32_t)(MI32(0x23b4374) + (d1 * (MI32(0x23b4380) - MI32(0x23b4374))) / d2);
+        }
+    } else if (MI16(0x237f47e + iVar8) < MI32(0x23b4378)) {
+        if (MI32(0x23b4378) != MI32(0x23b4384)) {
+            M32(0x23b4374) = (uint32_t)(MI32(0x23b4374) +
+                ((MI16(0x237f47e + iVar8) - MI32(0x23b4378)) * (MI32(0x23b4380) - MI32(0x23b4374))) /
+                (MI32(0x23b4384) - MI32(0x23b4378)));
+        }
+        M32(0x23b4378) = (uint32_t)(int32_t)MI16(0x237f47e + iVar8);
+    }
+    if (MI32(0x23b4374) < MI16(0x237f480 + iVar8)) {
+        if (MI32(0x23b4374) != MI32(0x23b4380)) {
+            M32(0x23b4378) = (uint32_t)(MI32(0x23b4378) +
+                ((MI16(0x237f480 + iVar8) - MI32(0x23b4374)) * (MI32(0x23b4384) - MI32(0x23b4378))) /
+                (MI32(0x23b4380) - MI32(0x23b4374)));
+        }
+        sVar1 = MI16(0x237f480 + iVar8);
+    } else {
+        if (MI32(0x23b4374) <= MI16(0x237f482 + iVar8)) goto LAB_00404a67;
+        if (MI32(0x23b4374) != MI32(0x23b4380)) {
+            M32(0x23b4378) = (uint32_t)(MI32(0x23b4378) +
+                ((MI16(0x237f482 + iVar8) - MI32(0x23b4374)) * (MI32(0x23b4384) - MI32(0x23b4378))) /
+                (MI32(0x23b4380) - MI32(0x23b4374)));
+        }
+        sVar1 = MI16(0x237f482 + iVar8);
+    }
+    M32(0x23b4374) = (uint32_t)(int32_t)sVar1;
+LAB_00404a67:
+    iVar2 = 0;
+    s478 = (int8_t)M8(0x237f478 + iVar8);
+    s479 = (int8_t)M8(0x237f479 + iVar8);
+    switch (M8(0x237f486 + iVar8)) {
+    case 0:
+        uVar4 = (uint32_t)(MI32(0x23b4378) + s478 * -0x400);
+        iVar2 = MI32(0x23b4384) + s478 * -0x400;
+        uVar10 = (uint32_t)-(MI32(0x23b4374) + s479 * 0x400);
+        iVar5 = -(s479 * 0x400 + MI32(0x23b4380));
+        break;
+    case 1:
+        uVar10 = (uint32_t)(s478 * 0x400 - MI32(0x23b4378));
+        uVar4 = (uint32_t)-(MI32(0x23b4374) + s479 * 0x400);
+        iVar2 = -(s479 * 0x400 + MI32(0x23b4380));
+        iVar5 = s478 * 0x400 - MI32(0x23b4384);
+        break;
+    case 2:
+        uVar4 = (uint32_t)(s478 * 0x400 - MI32(0x23b4378));
+        uVar10 = (uint32_t)(MI32(0x23b4374) + s479 * 0x400);
+        iVar2 = s478 * 0x400 - MI32(0x23b4384);
+        iVar5 = s479 * 0x400 + MI32(0x23b4380);
+        break;
+    case 3:
+        uVar4 = (uint32_t)(s479 * 0x400 + MI32(0x23b4374));
+        uVar10 = (uint32_t)(MI32(0x23b4378) + s478 * -0x400);
+        iVar2 = s479 * 0x400 + MI32(0x23b4380);
+        iVar5 = MI32(0x23b4384) + s478 * -0x400;
+        break;
+    default:
+        iVar5 = 0;
+        break;
+    }
+    iVar3 = iVar2 - (int32_t)uVar4;
+    iVar2 = iVar2 >> 8;
+    iVar9 = iVar5 >> 8;
+    iVar6 = (int32_t)uVar4 >> 8;
+    iVar12 = (int32_t)uVar10 >> 8;
+    iVar5 = iVar5 - (int32_t)uVar10;
+
+    if (iVar3 < 0) {
+        if (iVar5 < 0) {
+            if (-iVar3 < -iVar5) {
+                /* branch A */
+                if (0x80 < (uVar10 & 0xff) && hit_at(iVar8, iVar12 + iVar8 + iVar6 * 0x18)) return 1;
+                uVar4 = (uint32_t)(((0x100 - (int32_t)(uVar10 & 0xff)) * iVar3) / iVar5) + (uVar4 & 0xff);
+                if (iVar9 <= iVar12) {
+                    iVar7 = iVar8 + iVar6 * 0x18;
+                    do {
+                        if (iVar6 < iVar2) return 0;
+                        uVar4 = uVar4 - (uint32_t)((iVar3 * 0x100) / iVar5);
+                        iVar11 = iVar7;
+                        if ((int32_t)uVar4 < 0) {
+                            iVar6 = iVar6 - 1;
+                            iVar11 = iVar7 - 0x18;
+                            if (iVar6 == iVar2 && iVar12 == iVar9) return 0;
+                            uVar10 = M8(0x23800ec + iVar7 + iVar12);
+                            if (blk_ok(iVar8, uVar10)) return 1;
+                            uVar4 = uVar4 & 0xff;
+                        }
+                        iVar12 = iVar12 - 1;
+                        if (iVar6 == iVar2 && iVar12 == iVar9) return 0;
+                        if (hit_at(iVar8, iVar12 + iVar11)) return 1;
+                        iVar7 = iVar11;
+                    } while (iVar9 <= iVar12);
+                }
+            } else {
+                /* branch B */
+                if (0x80 < (uVar4 & 0xff) && hit_at(iVar8, iVar12 + iVar8 + iVar6 * 0x18)) return 1;
+                uVar4 = (uint32_t)(((0x100 - (int32_t)(uVar4 & 0xff)) * iVar5) / iVar3) + (uVar10 & 0xff);
+                if (iVar2 <= iVar6) {
+                    iVar7 = iVar8 + iVar6 * 0x18;
+                    while (iVar9 <= iVar12) {
+                        uVar4 = uVar4 - (uint32_t)((iVar5 * 0x100) / iVar3);
+                        if ((int32_t)uVar4 < 0) {
+                            iVar12 = iVar12 - 1;
+                            if (iVar6 == iVar2 && iVar12 == iVar9) return 0;
+                            if (hit_at(iVar8, iVar12 + iVar7)) return 1;
+                            uVar4 = uVar4 & 0xff;
+                        }
+                        iVar6 = iVar6 - 1;
+                        if (iVar6 == iVar2 && iVar12 == iVar9) return 0;
+                        uVar10 = M8(0x23800ec + iVar7 + iVar12);
+                        if (blk_ok(iVar8, uVar10)) return 1;
+                        iVar7 = iVar7 - 0x18;
+                        if (iVar6 < iVar2) return 0;
+                    }
+                }
+            }
+        } else if (-iVar3 < iVar5) {
+            /* branch C */
+            if ((uVar10 & 0xff) < 0x80 && hit_at(iVar8, iVar12 + iVar8 + iVar6 * 0x18)) return 1;
+            if (iVar5 != 0) {
+                local_8 = (uVar4 & 0xff) - (uint32_t)((int32_t)((uVar10 & 0xff) * iVar3) / iVar5);
+                if (iVar12 <= iVar9) {
+                    iVar7 = iVar8 + iVar6 * 0x18;
+                    while (iVar2 <= iVar6) {
+                        local_8 = local_8 + (uint32_t)((iVar3 * 0x100) / iVar5);
+                        iVar11 = iVar7;
+                        if ((int32_t)local_8 < 0) {
+                            iVar6 = iVar6 - 1;
+                            iVar11 = iVar7 - 0x18;
+                            if (iVar6 == iVar2 && iVar12 == iVar9) return 0;
+                            uVar4 = M8(0x23800ec + iVar7 + iVar12);
+                            if (blk_ok(iVar8, uVar4)) return 1;
+                            local_8 = local_8 & 0xff;
+                        }
+                        iVar12 = iVar12 + 1;
+                        if (iVar6 == iVar2 && iVar12 == iVar9) return 0;
+                        if (hit_at(iVar8, iVar12 + iVar11)) return 1;
+                        iVar7 = iVar11;
+                        if (iVar9 < iVar12) return 0;
+                    }
+                }
+            }
+        } else {
+            /* branch D */
+            if (0x80 < (uVar4 & 0xff) && hit_at(iVar8, iVar12 + iVar8 + iVar6 * 0x18)) return 1;
+            uVar4 = (uint32_t)(((0x100 - (int32_t)(uVar4 & 0xff)) * iVar5) / iVar3) + (uVar10 & 0xff);
+            if (iVar2 <= iVar6) {
+                iVar7 = iVar8 + iVar6 * 0x18;
+                while (iVar12 <= iVar9) {
+                    uVar4 = uVar4 - (uint32_t)((iVar5 * 0x100) / iVar3);
+                    if (0xff < (int32_t)uVar4) {
+                        iVar12 = iVar12 + 1;
+                        if (iVar6 == iVar2 && iVar12 == iVar9) return 0;
+                        if (hit_at(iVar8, iVar12 + iVar7)) return 1;
+                        uVar4 = uVar4 & 0xff;
+                    }
+                    iVar6 = iVar6 - 1;
+                    if (iVar6 == iVar2 && iVar12 == iVar9) return 0;
+                    uVar10 = M8(0x23800ec + iVar7 + iVar12);
+                    if (blk_ok(iVar8, uVar10)) return 1;
+                    iVar7 = iVar7 - 0x18;
+                    if (iVar6 < iVar2) return 0;
+                }
+            }
+        }
+    } else if (iVar5 < 0) {
+        if (iVar3 < -iVar5) {
+            /* branch E */
+            if (0x80 < (uVar10 & 0xff) && hit_at(iVar8, iVar12 + iVar8 + iVar6 * 0x18)) return 1;
+            uVar4 = (uint32_t)(((0x100 - (int32_t)(uVar10 & 0xff)) * iVar3) / iVar5) + (uVar4 & 0xff);
+            if (iVar9 <= iVar12) {
+                iVar7 = iVar8 + iVar6 * 0x18;
+                while (iVar6 <= iVar2) {
+                    uVar4 = uVar4 - (uint32_t)((iVar3 * 0x100) / iVar5);
+                    iVar11 = iVar7;
+                    if (0xff < (int32_t)uVar4) {
+                        iVar6 = iVar6 + 1;
+                        iVar11 = iVar7 + 0x18;
+                        if (iVar6 == iVar2 && iVar12 == iVar9) return 0;
+                        if (hit_at(iVar8, iVar12 + iVar7 + 0x18)) return 1;
+                        uVar4 = uVar4 & 0xff;
+                    }
+                    iVar12 = iVar12 - 1;
+                    if (iVar6 == iVar2 && iVar12 == iVar9) return 0;
+                    if (hit_at(iVar8, iVar12 + iVar11)) return 1;
+                    iVar7 = iVar11;
+                    if (iVar12 < iVar9) return 0;
+                }
+            }
+        } else {
+            /* branch F */
+            if ((uVar4 & 0xff) < 0x80 && hit_at(iVar8, iVar12 + iVar8 + iVar6 * 0x18)) return 1;
+            if (iVar3 != 0) {
+                local_8 = (uVar10 & 0xff) - (uint32_t)((int32_t)((uVar4 & 0xff) * iVar5) / iVar3);
+                if (iVar6 <= iVar2) {
+                    iVar7 = iVar8 + iVar6 * 0x18;
+                    while (iVar9 <= iVar12) {
+                        local_8 = local_8 + (uint32_t)((iVar5 * 0x100) / iVar3);
+                        if ((int32_t)local_8 < 0) {
+                            iVar12 = iVar12 - 1;
+                            if (iVar6 == iVar2 && iVar12 == iVar9) return 0;
+                            if (hit_at(iVar8, iVar12 + iVar7)) return 1;
+                            local_8 = local_8 & 0xff;
+                        }
+                        iVar6 = iVar6 + 1;
+                        if (iVar6 == iVar2 && iVar12 == iVar9) return 0;
+                        if (hit_at(iVar8, iVar12 + iVar7 + 0x18)) return 1;
+                        iVar7 = iVar7 + 0x18;
+                        if (iVar2 < iVar6) return 0;
+                    }
+                }
+            }
+        }
+    } else if (iVar3 < iVar5) {
+        /* branch G */
+        if ((uVar10 & 0xff) < 0x80 && hit_at(iVar8, iVar12 + iVar8 + iVar6 * 0x18)) return 1;
+        if (iVar5 != 0) {
+            uVar4 = (uVar4 & 0xff) - (uint32_t)((int32_t)((uVar10 & 0xff) * iVar3) / iVar5);
+            if (iVar12 <= iVar9) {
+                iVar7 = iVar8 + iVar6 * 0x18;
+                while (iVar6 <= iVar2) {
+                    uVar4 = uVar4 + (uint32_t)((iVar3 * 0x100) / iVar5);
+                    iVar11 = iVar7;
+                    if (0xff < (int32_t)uVar4) {
+                        iVar6 = iVar6 + 1;
+                        iVar11 = iVar7 + 0x18;
+                        if (iVar6 == iVar2 && iVar12 == iVar9) return 0;
+                        if (hit_at(iVar8, iVar12 + iVar7 + 0x18)) return 1;
+                        uVar4 = uVar4 & 0xff;
+                    }
+                    iVar12 = iVar12 + 1;
+                    if (iVar6 == iVar2 && iVar12 == iVar9) return 0;
+                    if (hit_at(iVar8, iVar12 + iVar11)) return 1;
+                    iVar7 = iVar11;
+                    if (iVar9 < iVar12) return 0;
+                }
+            }
+        }
+    } else {
+        /* branch H */
+        if ((uVar4 & 0xff) < 0x80 && hit_at(iVar8, iVar12 + iVar8 + iVar6 * 0x18)) return 1;
+        if (iVar3 != 0) {
+            local_8 = (uVar10 & 0xff) - (uint32_t)((int32_t)((uVar4 & 0xff) * iVar5) / iVar3);
+            if (iVar6 <= iVar2) {
+                iVar7 = iVar8 + iVar6 * 0x18;
+                while (iVar12 <= iVar9) {
+                    local_8 = local_8 + (uint32_t)((iVar5 * 0x100) / iVar3);
+                    if (0xff < (int32_t)local_8) {
+                        iVar12 = iVar12 + 1;
+                        if (iVar6 == iVar2 && iVar12 == iVar9) return 0;
+                        if (hit_at(iVar8, iVar12 + iVar7)) return 1;
+                        local_8 = local_8 & 0xff;
+                    }
+                    iVar6 = iVar6 + 1;
+                    if (iVar6 == iVar2 && iVar12 == iVar9) return 0;
+                    if (hit_at(iVar8, iVar12 + iVar7 + 0x18)) return 1;
+                    iVar7 = iVar7 + 0x18;
+                    if (iVar2 < iVar6) return 0;
+                }
+            }
+        }
+    }
+    return 0;
+}
+/* 0x405670  area_damage_fire(x, z, spread, kind)  ghidra FUN_00405670
+ * Explanation: notes/P1.18b-explain-400000-41ffff.md. Only the first castle block whose rectangle (widened by 520)
+ * holds the point is used. The walk counter 0x53be4a is a 16-bit word (inc WORD in the EXE, objdump 0x40567e).
+ * ORIGINAL BUG (kept, docs/original-bugs.md): the weapon named by the speech line is read from the weapon grid at
+ * the place plus the walk offset, not at the building. ORIGINAL BUG (kept): after 65536 walks the counter wraps
+ * and buildings stamped higher are skipped. */
+static int32_t outside_castle_rect(uint32_t blk, int32_t x, int32_t z) {
+    return x < MI16(blk) - 0x208 || MI16(blk + 2) + 0x208 < x ||
+           z < MI16(blk + 4) - 0x208 || MI16(blk + 6) + 0x208 < z;
+}
+
+/* the damaged cells of a building walk: the cells of the building (bytes at 0x2380404) that are below 0xd are
+ * handed to the speech line and to 0x406220. */
+static void area_fire_cells(int32_t castle, uint32_t base, uint32_t px, uint32_t pz,
+                            int32_t row, int32_t col, int32_t cnt) {
+    uint32_t p = 0x2380404u + px + base + pz * 0x18u;
+    uint32_t cellIdx = (uint32_t)row + base + ((uint32_t)col + pz) * 0x18u + px;
+    int32_t kk, jj;
+    for (kk = 0; kk < cnt; kk++) {
+        for (jj = 0; jj < cnt; jj++) {
+            uint32_t cell = p + (uint32_t)kk * 0x18u + (uint32_t)jj;
+            if (M8(cell) < 0xd) {
+                f42c220(M32(0x2378c6c), (uint32_t)castle,
+                        (uint32_t)(M16(0x237ff02 + (uint32_t)M8(0x2380404 + cellIdx) * 0x24u + base) >> 10));
+                f406220(castle, M8(cell));
+            }
+        }
+    }
+}
+
+void f405670(int32_t x, int32_t z, int32_t spread, uint32_t kind) {
+    int32_t castle, base, row, col, rowFirst, rowLast, colFirst, colEnd;
+    int32_t x0, x1, z0, z1, wx0, wx1, wz0, wz1;
+    uint32_t blk;
+
+    M16(0x53be4a) = (uint16_t)(M16(0x53be4a) + 1);
+    if (!outside_castle_rect(CASTLE_BLOCK(0), x, z)) castle = 0;
+    else if (!outside_castle_rect(CASTLE_BLOCK(1), x, z)) castle = 1;
+    else if (!outside_castle_rect(CASTLE_BLOCK(2), x, z)) castle = 2;
+    else if (!outside_castle_rect(CASTLE_BLOCK(3), x, z)) castle = 3;
+    else return;
+
+    base = castle * 0x160c;
+    blk = CASTLE_BLOCK(castle);
+    x0 = MI16(blk);
+    x1 = MI16(blk + 2);
+    z0 = MI16(blk + 4);
+    z1 = MI16(blk + 6);
+    wx0 = x - 0x208; if (wx0 < x0) wx0 = x0;
+    wx1 = x + 0x208; if (x1 < wx1) wx1 = x1;
+    wz0 = z - 0x208; if (wz0 < z0) wz0 = z0;
+    wz1 = z + 0x208; if (z1 < wz1) wz1 = z1;
+    colFirst = (wx0 + 0x8000) >> 10;
+    colEnd = ((wx1 + 0x8000) >> 10) + 1;
+    rowFirst = (wz0 + 0x8000) >> 10;
+    rowLast = ((wz1 + 0x8000) >> 10) + 1;
+
+    for (col = colFirst; col < colEnd; col++) {
+        for (row = rowFirst; row < rowLast; row++) {
+            int32_t node = MI16(0x23b43a0 + ((((uint32_t)row << 6) | (uint32_t)col) * 2u));
+            while (node != -1) {
+                uint32_t r = (uint32_t)node * 0x10u;
+                int32_t next = MI16(0x23b83c0 + r);
+                uint8_t type = M8(0x23b83c8 + r);
+                if (type < 0x22 && M16(0x23b83ca + r) < M16(0x53be4a) &&
+                    (M32(0x23b83cc + r) & 0xf00000u) == 0x100000u) {
+                    int32_t dx = x - MI16(0x23b83c2 + r);
+                    int32_t dz = z - MI16(0x23b83c6 + r);
+                    int32_t d2 = dx * dx + dz * dz;
+                    if (d2 < 0x42040) {
+                        uint32_t bid = M32(0x23b83cc + r) & 0xffffu;
+                        uint32_t damage;
+                        uint32_t rec;
+                        M16(0x23b83ca + r) = M16(0x53be4a);
+                        damage = M8(0x535190 + type);
+                        if (damage > 1 && (M8(0x237f42c + base) & 0x40) != 0) damage--;
+                        if (damage != 0) {
+                            if (spread == 1) {
+                                f411ee0((((uint32_t)dz * 0x80u) | (uint32_t)dx) ^ TICK);
+                                if ((f411ef0() & 3) == 0 && (dx != 0 || dz != 0)) {
+                                    f4491d0(MI16(0x23b83c2 + r), MI16(0x23b83c6 + r), kind);
+                                    if (castle == (int32_t)M32(0x2378c6c)) f483320(0xad, 0, type, 0);
+                                }
+                            }
+                            if (d2 < 0x33a90) {
+                                rec = base + bid * 0xcu;
+                                if (damage < M8(0x237f4f2 + rec)) {
+                                    uint8_t left = (uint8_t)(M8(0x237f4f2 + rec) - damage);
+                                    uint8_t half = (uint8_t)(M8(0x53516c + type) >> 1);
+                                    M8(0x237f4f2 + rec) = left;
+                                    if (left < half && type < 0x22) {
+                                        uint32_t px = (M16(0x237f4ee + rec) >> 5) & 0x1f;
+                                        uint32_t pz = M16(0x237f4ee + rec) & 0x1f;
+                                        int32_t cnt = (int8_t)M8(0x536480 + type);
+                                        if (type > 0x1e) f405c20((uint32_t)castle, bid, 0);
+                                        if (cnt > 0) area_fire_cells(castle, base, px, pz, row, col, cnt);
+                                    }
+                                } else {
+                                    uint32_t px, pz;
+                                    int32_t cnt;
+                                    f405c20((uint32_t)castle, bid, 0);
+                                    if (type < 0x22) {
+                                        px = (M16(0x237f4ee + rec) >> 5) & 0x1f;
+                                        pz = M16(0x237f4ee + rec) & 0x1f;
+                                        cnt = (int8_t)M8(0x536480 + type);
+                                        if (cnt > 0) area_fire_cells(castle, base, px, pz, row, col, cnt);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                node = next;
+            }
+        }
+    }
+}
+/* 0x405c20  castle_remove_building(owner, cell, quiet)  ghidra FUN_00405c20
+ * Explanation: notes/P1.18b-explain-400000-41ffff.md. quiet 0: destroyed (type effects, ruin); not 0: removed.
+ * ORIGINAL BUG (kept, docs/original-bugs.md): a building destroyed while under construction is subtracted twice
+ * from the live count 0x237f48e (here by 0x4077d0 and by 0x413200). ORIGINAL BUG (kept): the cancel key
+ * (owner | 8) and the cell also match a queued weapon order in slot = cell (0x4077d0). */
+
+/* the event record of 0x405c20's effect branches (0x10 and 0x15): kind word at +0x14, values from 0x41f420 */
+static void castle_effect_record(uint32_t owner, uint32_t cell, uint32_t kindWord, uint32_t sndValue) {
+    uint32_t slot = f407660();
+    uint32_t e = EV(slot);
+    uint32_t tick = TICK;
+    uint32_t vz;
+    M32(e) = tick + 1;
+    M32(e + 4) = tick + 2;
+    M32(e + 8) = EV_SEQ;
+    M32(0x2378c68) = EV_SEQ + 1;
+    M8(e + 0x0e) = 0x14;
+    M8(e + 0x0f) = 0xff;
+    M8(e + 0x0c) = 7;
+    M8(e + 0x0d) = 0;
+    M16(e + 0x14) = (uint16_t)kindWord;
+    M32(e + 0x18) = (owner | 0x1000u) << 16;
+    M16(e + 0x1c) = (uint16_t)f41f420(owner, cell, 0x4fe288);
+    M16(e + 0x1e) = (uint16_t)f41f420(owner, cell, 0x4fe284);
+    vz = f41f420(owner, cell, 0x4fe280);
+    M16(e + 0x20) = (uint16_t)vz;
+    /* ghidra: FUN_00439350(CONCAT22(extraout_var, word at +0x1c), uVar9, value); the high half of the first argument is undefined */
+    f439350((uint32_t)M16(e + 0x1c), vz, sndValue);
+    f407680(slot);
+}
+
+void f405c20(uint32_t owner, uint32_t cell, int32_t quiet) {
+    uint32_t base = owner * 0x160cu;
+    uint32_t rec = base + cell * 0xcu;
+    uint32_t type = M16(0x237f4ee + rec) >> 10;
+    uint32_t xc, yc, ax, az, sh;
+    uint32_t saved;
+    int32_t cnt;
+    uint8_t dirByte = M8(0x23b4300);
+
+    /* step 1: the per-type counter of class 0x536520[type] (word 0x237f4b7 or 0x237f4b6 per class) */
+    if ((M16(0x237f4f0 + rec) & 0xc000) == 0x4000) {
+        M8(0x237f4b7 + ((uint32_t)M8(0x536520 + type) + owner * 0xb06u) * 2u) -= 1;
+    } else {
+        M8(0x237f4b6 + ((uint32_t)M8(0x536520 + type) + owner * 0xb06u) * 2u) -= 1;
+    }
+    saved = M32(0x23c1ea8);
+
+    /* step 2: effects of a destruction (quiet 0) */
+    if (quiet == 0) {
+        if (type == 0x10) {
+            castle_effect_record(owner, cell, 0x14, 100);
+            M32(0x23c1ea8) = saved;
+        } else if (type == 0x15) {
+            castle_effect_record(owner, cell, 0x16, 0xd4);
+            M32(0x23c1ea8) = saved;
+        } else if (type == 0x1c && (int32_t)M32(0x2378c70) >= 0 && (int32_t)M32(0x2378c70) < 4) {
+            int32_t a = (int32_t)M32(0x2378c70);
+            int32_t n;
+            M16(0x2380a1a + (uint32_t)a * 0x160cu) = 4;
+            f411ee0(TICK);
+            for (n = 5; n != 0; n--) {
+                uint8_t live = M8(0x237f48e + (uint32_t)a * 0x160cu);
+                int32_t t = 0;
+                if (live != 0) {
+                    int32_t rnd = (int32_t)f411ef0();
+                    uint64_t pick64 = f418c20((uint32_t)a, (uint32_t)(rnd % (int32_t)live), 0xf7c0000u);
+                    uint32_t pick = (uint32_t)pick64 & 0xff;
+                    if (pick != 0xff) {
+                        uint32_t rec2 = pick * 0xcu + (uint32_t)a * 0x160cu;
+                        t = (int32_t)M8(0x237f4f2 + rec2) - 10;
+                        f406560((uint32_t)a, M16(0x237f4ee + rec2) >> 10, pick);
+                        f4496a0((uint32_t)a, pick);
+                        if (t > 0) {
+                            M8(0x237f4f2 + (uint32_t)a * 0x160cu + pick * 0xcu) = (uint8_t)t;
+                            continue;
+                        }
+                        f405c20((uint32_t)a, pick, 0);
+                    }
+                }
+            }
+        }
+    }
+
+    /* the common tail (ghidra LAB_00405fd2): cancel orders, object map, footprint, weapons, records */
+    cnt = (int8_t)M8(0x536480 + type);
+    xc = M16(0x237f4ee + rec) & 0x1f;
+    yc = (M16(0x237f4ee + rec) >> 5) & 0x1f;
+    f4077d0(owner | 8, 0x3f, cell, 0xff);
+    f44a490(owner, cell);
+
+    ax = (uint32_t)((int32_t)(int8_t)M8(0x237f478 + base) * 0x400);
+    az = (uint32_t)((int32_t)(int8_t)M8(0x237f479 + base) * -0x400);
+    sh = (uint32_t)cnt * 0x80u;
+    switch (M8(0x237f486 + base)) {
+    case 0:
+        ax = ax + xc * 0x100u + sh;
+        az = az - (yc * 0x100u + sh);
+        break;
+    case 1:
+        ax = ax - (yc * 0x100u + sh);
+        az = az - (xc * 0x100u + sh);
+        break;
+    case 2:
+        ax = ax - (xc * 0x100u + sh);
+        az = az + yc * 0x100u + sh;
+        break;
+    case 3:
+        ax = ax + (yc * 0x100u + sh);
+        az = az + xc * 0x100u + sh;
+        break;
+    default:
+        break;
+    }
+    f403630(ax, (uint32_t)(int32_t)(int16_t)M16(0x237f47a + owner * 0x160cu), az, type, 0,
+            ((owner | 0x10u) << 16) | cell);
+
+    if (cnt > 0) {
+        uint32_t p = 0x2380404u + yc + base + xc * 0x18u;
+        int32_t rows = cnt;
+        do {
+            int32_t i = 0;
+            do {
+                M8(p + (uint32_t)i - 0x300) = 0xff;
+                if (M8(p + (uint32_t)i) < 0xd) {
+                    f42c220(dirByte & 7, owner,
+                            (uint32_t)(M16(0x237ff02 + (uint32_t)M8(p + (uint32_t)i) * 0x24u + base) >> 10));
+                    f406220(owner, M8(p + (uint32_t)i));
+                }
+                i++;
+            } while (i < cnt);
+            p += 0x18;
+            rows--;
+        } while (rows != 0);
+    }
+
+    f413200(owner, cell);
+    if (type < 0xf) {
+        f42cff0(owner, xc, yc, 0);
+        if (owner == M32(0x2378c6c) && xc == (uint32_t)(int8_t)M8(0x239b378) && yc == (uint32_t)(int8_t)M8(0x239b379)) {
+            if (M8(0x239b377) == 3) f4857c0();
+            else f485ba0();
+        }
+    }
+
+    if (quiet == 0 && type != 0x10) {
+        uint32_t idx = f4135e0(owner);
+        uint32_t t7 = base + idx * 6u;
+        M16(0x237fe4e + t7) = (uint16_t)((((type << 5) | yc) << 5) | xc);
+        M16(0x237fe50 + t7) = M16(0x237f4f0 + rec);
+        f413920(owner, idx);
+    }
+    if (type == 0x19) {
+        M8(0x237f48b + base) = 0xff;
+    }
+}
 /* 0x406220  castle_remove_weapon(owner, slot)  ghidra FUN_00406220 */
 void f406220(int32_t owner, uint32_t slot) {
     uint32_t base = (uint32_t)owner * 0x160cu;

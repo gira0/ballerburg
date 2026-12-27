@@ -781,9 +781,33 @@ int32_t f422720(int32_t param_1, uint32_t param_2) {
     return -1;
 }
 
-/* 0x4227a0  Ghidra FUN_004227a0  reference: functions/0x4227a0.c */
+/* 0x4227a0  target_list_pick(owner, weapon)  ghidra FUN_004227a0
+ * Explanation: notes/P1.18c-explain-420000-43ffff.md. Returns the first of the 12 target entries whose count is below
+ * the limit for its place in the list; for a weapon whose byte 0x535236 + type is 50 or more, the entry must also be
+ * a building with fire damage (byte 0x535190 + type). Returns the index 0..11, or 0xffffffff. */
 uint32_t f4227a0(int32_t param_1, uint32_t param_2) {
-    TODO_BODY();
+    uint32_t B = PL(param_1);
+    uint32_t p = M8(0x5354d8u + (uint32_t)((int32_t)(int8_t)M8(0x237f487u + B) * 0x14)) & 0xfu;
+    int32_t limit = (int32_t)M8(0x5353cfu + p) * 0x10000 + 0x8000;
+    int32_t step = (((int32_t)M8(0x5353cfu + p) - (int32_t)M8(0x5353d2u + p)) * 0x10000) / 11;
+    int32_t idx;
+
+    if (M8(0x535236u + (param_2 & 0xffu)) < 0x32) {
+        for (idx = 0; idx < 12; idx++) {
+            if ((int32_t)M8(0x23800d7u + B + (uint32_t)idx * 4u) < (limit >> 16)) return (uint32_t)idx;
+            limit -= step;
+        }
+    } else {
+        for (idx = 0; idx < 12; idx++) {
+            uint16_t w = M16(0x23800d4u + B + (uint32_t)idx * 4u);
+            uint32_t typ = M16(0x237f4eeu + (uint32_t)(w & 0xffu) * 0xcu +
+                               (uint32_t)(((int32_t)(w & 0xc000u)) >> 14) * 0x160cu) >> 10;
+            if (M8(0x535190u + typ) != 0 && (int32_t)M8(0x23800d7u + B + (uint32_t)idx * 4u) < (limit >> 16))
+                return (uint32_t)idx;
+            limit -= step;
+        }
+    }
+    return 0xffffffffu;
 }
 
 /* 0x422960  Ghidra FUN_00422960  reference: functions/0x422960.c */
