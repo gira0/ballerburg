@@ -11,6 +11,35 @@ int16_t f41f420(int32_t param_1, uint32_t param_2, uint32_t param_3);
 uint32_t f4a02d0(int32_t param_1, int32_t param_2);
 uint32_t f449a90(uint32_t param_1, uint32_t param_2);
 void f4d2b68(uint32_t param_1);
+/* Library and Win32 calls (not in the arena; the module build stubs them) */
+void f4d2e72(uint32_t param_1);
+uint32_t f4b7f5b(uint32_t param_1);
+void f499d30(void);
+void f49a1f0(void);
+void f4d394b(void);
+uint32_t SetCursor(uint32_t param_1);
+void ReleaseCapture(void);
+void f42ef00(uint32_t param_1); /* 0x42ef00, not written here (other module) */
+int32_t GetSystemMetrics(int32_t i);
+uint32_t GetSysColor(int32_t i);
+void SetSysColors(int32_t n, uint32_t elems, uint32_t colors);
+void MoveWindow(uint32_t hwnd, int32_t x, int32_t y, uint32_t w, uint32_t h, int32_t repaint);
+uint32_t LoadCursorA(uint32_t inst, uint32_t name);
+int32_t GetVersionExA(uint32_t info);
+int32_t GetKeyboardState(uint32_t buf);
+int32_t SetKeyboardState(uint32_t buf);
+void keybd_event(uint32_t vk, uint32_t scan, uint32_t flags, uint32_t extra);
+uint32_t f4d476e(uint32_t a, uint32_t b, uint32_t c, uint32_t d);
+uint32_t f4d3f6c(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e, uint32_t f, uint32_t g, uint32_t h, uint32_t i, uint32_t j, uint32_t k);
+uint32_t PeekMessageA(uint32_t lpMsg, uint32_t hwnd, uint32_t min, uint32_t max, uint32_t remove);
+uint32_t DispatchMessageA(uint32_t lpMsg);
+void f4b8eaa(uint32_t a, uint32_t b);
+uint32_t SystemParametersInfoA(uint32_t action, uint32_t param, uint32_t pv, uint32_t win);
+void mouse_event(uint32_t flags, uint32_t dx, uint32_t dy, uint32_t data, uint32_t extra);
+void f4d35c3(void);
+uint32_t CreateBrushIndirect(uint32_t param_1);
+uint32_t DeleteObject(uint32_t param_1);
+void CWnd_dtor(uint32_t param_1); /* MFC CWnd destructor (address to confirm) */
 /* C library formatter (sprintf-like, 0x4b8b92), not in the arena */
 uint32_t f4b8b92(uint32_t param_1, uint32_t param_2, uint8_t param_3);
 /* Byte, word and signed views of the arena (the Ghidra types are undefined1/2). */
@@ -569,52 +598,162 @@ void f42d790(uint32_t param_1, uint32_t param_2) {
 
 /* 0x42d800  Ghidra FUN_0042d800  reference: functions/0x42d800.c */
 void f42d800(void) {
-    TODO_BODY();
+    /* string constant 0x518f4c passed to the library routine at 0x4d2e72 */
+    f4d2e72(0x00518f4cu);
 }
 
 /* 0x42d810  Ghidra FUN_0042d810  reference: functions/0x42d810.c */
 void f42d810(void) {
-    TODO_BODY();
+    /* registers the code label 0x42d820 with the library routine at 0x4b7f5b */
+    f4b7f5b(0x0042d820u);
 }
 
 /* 0x42d840  Ghidra FUN_0042d840  reference: functions/0x42d840.c */
 void f42d840(void) {
-    TODO_BODY();
+    /* the callee writes a byte into a local; the local lives in the scratch area 0x2600040 */
+    f42ef00(0x02600040u);
 }
 
 /* 0x42d860  Ghidra FUN_0042d860  reference: functions/0x42d860.c */
 void f42d860(void) {
-    TODO_BODY();
+    f4b7f5b(0x0042d870u);
 }
 
 /* 0x42d880  Ghidra FUN_0042d880  reference: functions/0x42d880.c */
-void f42d880(void) {
-    TODO_BODY();
+void f42d880(uint32_t self) {
+    /* queue of 0x1000-byte blocks at self: pops entries and frees finished blocks (library free) */
+    int32_t iVar1 = (int32_t)M32(self + 0x2cu);
+    while (iVar1 != 0) {
+        int32_t iVar3 = (int32_t)M32(self + 0xcu) + 1;
+        M32(self + 0xcu) = (uint32_t)iVar3;
+        M32(self + 0x2cu) = (uint32_t)(iVar1 - 1);
+        if (iVar1 - 1 == 0 || iVar3 == (int32_t)M32(self + 8u)) {
+            uint32_t puVar2 = M32(self + 0x10u);
+            M32(self + 0x10u) = puVar2 + 4u;
+            f4d2b68(M32(puVar2));
+            if (M32(self + 0x2cu) == 0) {
+                M32(self + 4u) = 0;
+                M32(self + 8u) = 0;
+                M32(self + 0xcu) = 0;
+                M32(self + 0x10u) = 0;
+                M32(self + 0x14u) = 0;
+                M32(self + 0x18u) = 0;
+                M32(self + 0x1cu) = 0;
+                M32(self + 0x20u) = 0;
+                f4d2b68(M32(self + 0x24u));
+            } else {
+                iVar1 = (int32_t)M32(M32(self + 0x10u));
+                M32(self + 4u) = (uint32_t)iVar1;
+                M32(self + 8u) = (uint32_t)iVar1 + 0x1000u;
+                M32(self + 0xcu) = (uint32_t)iVar1;
+            }
+        }
+        iVar1 = (int32_t)M32(self + 0x2cu);
+    }
 }
 
 /* 0x42d920  Ghidra FUN_0042d920  reference: functions/0x42d920.c */
-void f42d920(void) {
-    TODO_BODY();
+void f42d920(uint32_t self) {
+    /* constructor of the window helper at self: vtable, two flags and the brush (library calls) */
+    f4d35c3();
+    M32(self) = 0x004edc28u;
+    M32(0x0053c374u) = 0;
+    M32(self + 0x3cu) = 0;
+    M32(0x0053c3c4u) = 0;
+    M32(0x0053c3c8u) = 0;
+    M32(0x0053c510u) = CreateBrushIndirect(0x0053c3c4u);
 }
 
 /* 0x42d960  Ghidra FUN_0042d960  reference: functions/0x42d960.c */
-void f42d960(uint8_t param_1) {
-    TODO_BODY();
+void f42d960(uint32_t self, uint8_t param_1) {
+    f42d980(self);
+    if ((param_1 & 1) != 0) {
+        f4d2b68(self);
+    }
 }
 
 /* 0x42d980  Ghidra FUN_0042d980  reference: functions/0x42d980.c */
-void f42d980(void) {
-    TODO_BODY();
+void f42d980(uint32_t self) {
+    M32(self) = 0x004edc28u;
+    DeleteObject(M32(0x0053c510u));
+    CWnd_dtor(self);
 }
 
 /* 0x42d9b0  Ghidra FUN_0042d9b0  reference: functions/0x42d9b0.c */
 uint32_t f42d9b0(void) {
-    TODO_BODY();
+    /* message pump: drains the queue; WM_QUIT (0x12) ends it. Scratch MSG at arena 0x2600000
+       (not game memory: the host structure of PeekMessageA). */
+    int32_t iv = PeekMessageA(0x02600000u, 0, 0, 0, 1);
+    for (;;) {
+        if (iv == 0) {
+            f4b8eaa(0x300, 0x300);
+            return 1;
+        }
+        if (M32(0x02600004u) == 0x12) {
+            break;
+        }
+        if (M32(0x02600004u) == 0x1c) {
+            M32(0x0051a62cu) = M32(0x02600008u);
+        }
+        DispatchMessageA(0x02600000u);
+        iv = PeekMessageA(0x02600000u, 0, 0, 0, 1);
+    }
+    M32(0x0053c374u) = 1;
+    return 0;
 }
 
 /* 0x42da40  Ghidra FUN_0042da40  reference: functions/0x42da40.c */
-uint32_t f42da40(int32_t param_1, int32_t param_2) {
-    TODO_BODY();
+uint32_t f42da40(uint32_t self, int32_t param_1, int32_t param_2) {
+    /* creates (once) the game window and sets up cursor, system colours and keyboard state.
+       Scratch host structures: 0x2600050 colours, 0x2600100 OSVERSIONINFO, 0x2600200 keyboard state. */
+    int32_t iv1 = GetSystemMetrics(0);
+    int32_t iv2 = GetSystemMetrics(1);
+    int32_t local19c = iv2;
+    int32_t local198;
+    if (param_1 == 0 && param_2 == 0) {
+        param_1 = iv1;
+    } else {
+        iv2 = GetSystemMetrics(7);
+        param_1 = param_1 + iv2 * 2;
+        local198 = GetSystemMetrics(8);
+        iv2 = GetSystemMetrics(4);
+        iv2 = iv2 + param_2 + local198 * 2;
+    }
+    if (M32(self + 0x1cu) == 0) {
+        uint32_t uVar3 = f4d476e(3, 0, M32(0x0053c510u), 0);
+        iv1 = (int32_t)f4d3f6c(0, uVar3, 0x00519fbcu, 0x90000000u, (uint32_t)((iv1 - param_1) / 2),
+                               (uint32_t)((local19c - iv2) / 2), (uint32_t)param_1, (uint32_t)iv2, 0, 0, 0);
+        if (iv1 == 0) {
+            return 0;
+        }
+    }
+    M32(0x02600058u) = GetSysColor(5);
+    M32(0x02600050u) = 5;
+    M32(0x02600054u) = 0;
+    SetSysColors(1, 0x02600050u, 0x02600054u);
+    MoveWindow(M32(self + 0x1cu), 0, 0, (uint32_t)param_1, (uint32_t)iv2, 1);
+    SetSysColors(1, 0x02600050u, 0x02600058u);
+    SystemParametersInfoA(0x11, 0, 0, 0);
+    M32(0x0053c50cu) = M32(self + 0x1cu);
+    M32(0x0053c3c0u) = LoadCursorA(0, 0x7f00);
+    SetCursor(M32(0x0053c3c0u));
+    M32(0x02600100u) = 0x94;
+    if (GetVersionExA(0x02600100u) == 1) {
+        uint32_t platform = M32(0x02600110u);
+        if (platform == 1) {
+            if (GetKeyboardState(0x02600200u) == 1) {
+                M8(0x02600290u) |= 1;
+                SetKeyboardState(0x02600200u);
+                return 1;
+            }
+        } else if (platform == 2) {
+            if (GetKeyboardState(0x02600200u) == 1 && M8(0x02600290u) != 1) {
+                keybd_event(0x90, 'E', 1, 0);
+                keybd_event(0x90, 'E', 3, 0);
+            }
+        }
+    }
+    return 1;
 }
 
 /* 0x42e000  Ghidra FUN_0042e000  reference: functions/0x42e000.c */
@@ -656,21 +795,53 @@ void f42e100(void) {
 
 /* 0x42e710  Ghidra FUN_0042e710  reference: functions/0x42e710.c */
 void f42e710(uint32_t param_1, uint32_t param_2, uint32_t param_3) {
-    TODO_BODY();
+    if (M32(0x00519fb8u) == 0xffffffffu) {
+        M32(0x0053c514u) = 1;
+    }
+    M32(0x02219b10u) = param_2;
+    M32(0x02219b0cu) |= 1u;
+    M32(0x02219b14u) = param_3;
+    f499d30();
+    M8(0x0053c409u) |= 3;
+    f4d394b();
 }
 
 /* 0x42e850  Ghidra FUN_0042e850  reference: functions/0x42e850.c */
 void f42e850(uint32_t param_1, uint32_t param_2, uint32_t param_3) {
-    TODO_BODY();
+    if (M32(0x02219b04u) != 2 && (M32(0x02219b0cu) & 2u) != 0) {
+        M32(0x02219b14u) = param_3;
+        M32(0x02219b0cu) &= 0xfffffffdu;
+        M32(0x02219b10u) = param_2;
+        f49a1f0();
+        M8(0x0053c40au) &= 0xfd;
+        M32(0x02219b04u) = 0;
+        M32(0x02219b18u) = 0;
+        M32(0x02219b1cu) = 0;
+        f42ea50();
+        ReleaseCapture();
+    }
+    f4d394b();
 }
 
 /* 0x42e9b0  Ghidra FUN_0042e9b0  reference: functions/0x42e9b0.c */
 void f42e9b0(uint32_t param_1, uint32_t param_2) {
-    TODO_BODY();
+    /* moves the mouse to (param_1, param_2) by a relative event after switching the mouse acceleration off.
+       Scratch structures live at arena 0x2600010.. (host memory of SystemParametersInfoA). */
+    M32(0x02600020u) = 0;
+    M32(0x02600024u) = 0;
+    M32(0x02600028u) = 0;
+    SystemParametersInfoA(3, 0, 0x02600010u, 0);
+    SystemParametersInfoA(4, 0, 0x02600020u, 2);
+    mouse_event(0x8000, 0, 0, 0, 0);
+    mouse_event(1, param_1, param_2, 0, 0);
+    SystemParametersInfoA(4, 0, 0x02600010u, 2);
 }
 
 /* 0x42ea50  Ghidra FUN_0042ea50  reference: functions/0x42ea50.c */
 void f42ea50(void) {
-    TODO_BODY();
+    /* restores the cursor saved in 0x53c508 (SetCursor is a Win32 call, see the declaration) */
+    if (M32(0x0053c508u) != 0) {
+        M32(0x0053c508u) = SetCursor(M32(0x0053c508u));
+    }
 }
 
