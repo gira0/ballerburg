@@ -50,6 +50,11 @@ void f44ce60(void);
 void f49ec50(uint32_t);  /* FUN_0049ec50, destroys a model node tree */
 void f45a340(void);
 void f456c40(void);
+void f4a2510(int32_t, int32_t, int32_t, int32_t, uint32_t, uint32_t);  /* viewport */
+void f4a2590(uint32_t, uint32_t, uint32_t);  /* float bits */
+void f4a2490(uint32_t);
+uint32_t f4a1e00(uint32_t);
+void f4a1ee0(int32_t);
 void f4a1d10(void);
 void f4a1b90(uint32_t);
 void f4a2570(int32_t);
@@ -2290,9 +2295,168 @@ void f458ae0(uint32_t param_1, int32_t param_2, int32_t param_3, int32_t param_4
     }
 }
 
-/* 0x458d70  Ghidra FUN_00458d70  reference: functions/0x458d70.c */
+/* compass needle: two triangles from the direction `ang`, radii a (inner), b and c (tips) */
+static void needle(float ang, long double first_cos, float a, float b, float c, int32_t cx, int32_t cy) {
+    uint32_t v = 0x026ffc00u;
+    long double co = first_cos, sn = __builtin_sinl((long double)ang);
+    long double ax = a * co + cx, ay = cy - a * sn, bx = co * b + cx, by = cy - sn * b;
+    int i;
+    for (i = 8; i < 36; i += 12) MF(v + i) = 300.0f;
+    MF(v + 0) = (float)ax; MF(v + 4) = (float)ay;
+    MF(v + 12) = (float)bx; MF(v + 16) = (float)by;
+    MF(v + 24) = (float)(__builtin_cosl((long double)ang + 0.15f) * c + cx);
+    MF(v + 28) = (float)(cy - __builtin_sinl((long double)ang + 0.15f) * c);
+    f4a1b10(v, 3);
+    MF(v + 0) = (float)(__builtin_cosl((long double)ang - 0.15f) * c + cx);
+    MF(v + 4) = (float)(cy - __builtin_sinl((long double)ang - 0.15f) * c);
+    MF(v + 12) = (float)bx; MF(v + 16) = (float)by;
+    MF(v + 24) = (float)ax; MF(v + 28) = (float)ay;
+    f4a1b10(v, 3);
+}
+
+/* direction (radians, relative to the camera heading) of the point (-x, y) seen from the compass */
+static float needle_angle(long double dy, long double dx, long double *extended) {
+    long double a = (long double)3.1415927f - __builtin_atan2l(dy, dx)
+                    - (long double)MF(M32(0x02192068u) + 0x40);
+    *extended = a;
+    return (float)a;
+}
+
+/* 0x458d70  Ghidra FUN_00458d70  reference: functions/0x458d70.c
+   The compass: an arrow for each visible opponent, needles for the aim and the wind, the fuse count
+   and the four direction letters. */
 void f458d70(void) {
-    TODO_BODY();
+    uint32_t g, r, buf = 0x026ff500u, pl, old, t;
+    float ra, rb, rc, rarrow, rletter;
+    int32_t cx, cy, i, small;
+    f438f80();
+    if (screen_entry() == 0x280) {
+        r = 0x0051f700u; ra = 29.0f; rb = 39.0f; rc = 44.0f; rarrow = 60.0f; rletter = 60.0f;
+    } else {
+        r = 0x005205b0u; ra = 48.0f; rb = 63.0f; rc = 70.0f; rarrow = 90.0f; rletter = 96.0f;
+    }
+    g = M32(0x02191e74u) * 4;
+    cx = MI32(0x0051c268u + g);
+    cy = MI32(0x0051c280u + g);
+    f4a2500(M32(0x021920e8u + M32(r + 0xdc) * 4));
+    f4a23b0(0xffffffffu);
+    {
+        int32_t h = MI32(r + 0xec) - MI32(r + 0xe4), w = MI32(r + 0xe8) - MI32(r + 0xe0);
+        f4a1e40(MI32(r + 0xe0), MI32(r + 0xe4), cx - (w >> 1), cy - (h >> 1), w, h);
+    }
+    f4a2500(M32(0x021920f4u));
+
+    for (i = 0, pl = 0x0237f47eu; pl < 0x02384caeu; pl += 0x160c, i++) {
+        int32_t skip = M8(0x0239b377u) == 0x10 ? MI32(0x02191ee0u) : (int32_t)M8(0x02378c6cu);
+        int32_t mx = (MI16(pl - 2) + MI16(pl)) >> 1, mz = (MI16(pl + 4) + MI16(pl + 2)) >> 1;
+        int32_t dx, dz, x, y, w, h;
+        uint32_t own, rect;
+        float ang;
+        uint8_t screen, mode;
+        if (i == skip || f4210e0(i, 0x1d, 0) == 0) continue;
+        mode = M8(0x02378c75u);
+        if (!((mode != 7 && mode != 8) || M8(0x02378ca2u) != 0 || M8(pl + 0x17) != 0)) continue;
+        screen = M8(0x0239b377u);
+        if (screen == 6) {
+            uint32_t q = M8(0x023a3838u) * 0x24u + M8(0x02378c6cu) * 0x160cu;
+            dx = MI16(0x0237ff00u + q + 0xc) - mx;
+            dz = MI16(0x0237ff00u + q + 0x10) - mz;
+        } else if (screen == 4) {
+            uint32_t c = M8(0x02378c6cu) * 0x160cu;
+            int32_t wx = (int8_t)M8(0x0237f478u + c) * 0x400, wz = (int8_t)M8(0x0237f479u + c) * -0x400;
+            uint32_t hh = M16(0x0237ff02u + M8(0x023a3838u) * 0x24u + c);
+            int32_t u = hh & 0x1f, v = hh >> 5 & 0x1f;
+            switch (M8(0x0237f486u + c)) {
+            case 0: wx += u * 0x100; wz += v * -0x100; break;
+            case 1: wx += v * -0x100; wz += u * -0x100; break;
+            case 2: wx += u * -0x100; wz += v * 0x100; break;
+            case 3: wx += v * 0x100; wz += u * 0x100; break;
+            }
+            dx = wx - mx;
+            dz = wz - mz;
+        } else {
+            uint32_t c = (screen == 0x10 ? M32(0x02191ee0u) : M8(0x02378c6cu)) * 0x160cu;
+            dx = ((MI16(0x0237f47eu + c) + MI16(0x0237f47cu + c)) >> 1) - mx;
+            dz = ((MI16(0x0237f482u + c) + MI16(0x0237f480u + c)) >> 1) - mz;
+        }
+        ang = (float)(__builtin_atan2l((long double)dz, (long double)dx)
+                      - (long double)MF(M32(0x02192068u) + 0x40));
+        f4a23b0(M32(0x0051a48cu + (uint32_t)M8(0x02399948u + (uint32_t)((int8_t)M8(0x02378c77u) * 0x144 + i)) * 20));
+        own = M8(0x02380a1cu + M8(0x02378c6cu) * 0x160cu);
+        rect = r + (M8(pl + 0x159e) == own ? 0xd74u : 0xf4u);
+        w = MI32(rect + 8) - MI32(rect);
+        h = MI32(rect + 12) - MI32(rect + 4);
+        y = cy - (int32_t)(__builtin_sinl((long double)ang) * rarrow) - (h >> 1);
+        x = (int32_t)(__builtin_cosl((long double)ang) * rarrow) - (w >> 1) + cx;
+        f4a1e40(MI32(rect), MI32(rect + 4), x, y, w, h);
+    }
+
+    if (MI32(0x0051bfb8u) < 0 && M8(0x02399970u + (uint32_t)((int8_t)M8(0x02378c77u) * 0x144)) != 0) {
+        long double ext;
+        float ang;
+        uint32_t q = M8(0x02378c6cu) * 0x160cu + M8(0x023a3838u) * 0x24u;
+        if (M8(0x0239b377u) == 4 && (MI16(0x0237ff18u + q) != 0x7fff || MI16(0x0237ff1au + q) != 0x7fff)) {
+            f4a23b0(0xc83db5f2u);
+            q = M8(0x02378c6cu) * 0x160cu + M8(0x023a3838u) * 0x24u;
+            ang = needle_angle((long double)MI16(0x0237ff20u + q), (long double)-MI16(0x0237ff1eu + q), &ext);
+            needle(ang, __builtin_cosl(ext), ra, rb, rc, cx, cy);
+        }
+        f4a23b0(0xc8e73d3du);
+        t = (uint32_t)(MI32(0x02378c54u) >> 5) & 0xff;
+        ang = needle_angle((long double)MI32(0x02384c64u + t * 8) + (long double)MI32(0x0239986cu),
+                           (long double)MI32(0x02399868u) - (long double)MI32(0x02384c60u + t * 8), &ext);
+        needle(ang, __builtin_cosl(ext), ra, rb, rc, cx, cy);
+    }
+
+    f4a2510(0, 0, 0x280, 0x1e0, M32(0x0051a830u), M32(0x0051a82cu));
+    f4a2590(0x45800000u, 0x45800000u, 0x3f800000u);
+    {
+        long double f = (long double)(float)MI32(0x0051a634u);
+        uint32_t cam = M32(0x02192068u);
+        f = (float)(MI32(0x0051a634u)) < 1024.0f ? f * 1.3f : f * 0.8f;
+        MF(cam + 0xc0) = (float)(f * 248.125f * (1.0f / 4096.0f));
+        MF(cam + 0xc4) = (float)(f * -170.625f * (1.0f / 4096.0f));
+        MF(cam + 200) = (float)f;
+    }
+    M32(M32(0x02191eb8u) + 8) |= 1;
+    M32(M32(0x02191ec8u) + 8) &= 0xfffffffeu;
+    M32(M32(0x02191eccu) + 8) &= 0xfffffffeu;
+    f4a2490(0xff464646u);
+    old = f4a1e00(M32(0x02192008u));
+    f4a1d10();
+    if (MI32(0x0051bfb8u) < 0) f4a1ee0(0);
+    f4a1f60();
+    f4a1e00(old);
+    f4a2590(M32(0x0051a824u), M32(0x0051a824u), 0x3f800000u);
+    M32(M32(0x02191ec8u) + 8) |= 1;
+    f4a2510(0, 0, MI32(0x0051a634u), MI32(0x0051a638u), M32(0x0051a830u), M32(0x0051a82cu));
+
+    small = screen_entry() == 0x280;
+    f4a2500(M32(0x021920e8u + M32(r + 0x564) * 4));
+    f4a23b0(0xffffffffu);
+    if (MI32(0x0051bfb8u) < 0) {
+        int32_t h = MI32(r + 0x574) - MI32(r + 0x56c), w = MI32(r + 0x570) - MI32(r + 0x568);
+        f4a1e40(MI32(r + 0x568), MI32(r + 0x56c), cx - (w >> 1), cy - (h >> 1), w, h);
+        lib_sprintf_arena(buf, 0x005299a0u,
+                          (uint32_t)M8(0x02399970u + (uint32_t)((int8_t)M8(0x02378c77u) * 0x144)));
+        f4a2550(3);
+        f4a1f00(small + cx, cy - 0xb, buf);
+    }
+    f4a23b0(0xffffffffu);
+    {
+        float ang = -MF(M32(0x02192068u) + 0x40);
+        static const struct { uint32_t text; float turn; } dir[4] = {
+            { 0x00535c40u, 0.0f }, { 0x00535c3cu, 1.5707964f },
+            { 0x00535c48u, 3.1415927f }, { 0x00535c44u, 4.712389f } };
+        f4a2550(3);
+        for (i = 0; i < 4; i++) {
+            long double a = (long double)ang + dir[i].turn;
+            uint32_t text = M32(dir[i].text);
+            int32_t y = (int32_t)((float)cy - __builtin_sinl(a) * rletter - 11.0f);
+            int32_t x = (int32_t)(__builtin_cosl(a) * rletter + (float)cx);
+            f4a1f00(x, y, text);
+        }
+    }
 }
 
 /* 0x4598c0  Ghidra FUN_004598c0  reference: functions/0x4598c0.c */
