@@ -17,7 +17,7 @@
 #include "protos.h"
 #include "cstring_model.h"
 
-#define SCRATCH 0x026fff00u   /* arena scratch for stack temporaries whose address a callee receives */
+#define SCRATCH 0x02650000u   /* arena scratch for stack temporaries (frame slots ebp-n at SCRATCH+0x180-n, all inside the arena) */
 #define FLD(p, n) M32((p) + 4u * (n))   /* undefined4 * element n of a record at arena address p */
 #define OFF(p, o) M32((p) + (o))
 /* DAT_022196f3 is read with MOVSX (ghidra printed it unsigned): the menu index is a signed byte */
