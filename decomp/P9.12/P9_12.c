@@ -31,6 +31,11 @@ extern void     f438f80(void);
 extern void     f4d0315(uint32_t dst, uint32_t src); /* CString assign (0x4d0315) */
 extern void     f4d2e04(void);                       /* (0x4d2e04) */
 extern void     f4d2b68(uint32_t p);                 /* game free (0x4d2b68) */
+extern void     lib_004d7bab(uint32_t self, uint32_t id, uint32_t parent);  /* MFC CDialog ctor */
+extern void     lib_004d35c3(uint32_t self);         /* MFC control ctor */
+extern void     lib_004e03b2(uint32_t self);         /* MFC control dtor */
+extern void     lib_004d2e04(uint32_t self);         /* MFC CString dtor */
+extern void     lib_004d77e1(uint32_t self);         /* MFC CDialog dtor */
 extern uint32_t f4d2b3f(uint32_t size);              /* game allocator (0x4d2b3f) */
 extern void     f467350(uint32_t p);                 /* (0x467350) */
 extern void     f4b9630(uint32_t dst, uint32_t src, uint32_t n);   /* memmove (0x4b9630) */
@@ -75,6 +80,37 @@ static uint32_t astrlen(uint32_t p) {
 static void acopy(uint32_t dst, uint32_t src, uint32_t n) {
     uint32_t i;
     for (i = 0; i < n; i++) M8(dst + i) = M8(src + i);
+}
+
+/* keep only [pos, pos+n) of the string itself (the aliased case of assign and substr) */
+static void s_substr_in_place(uint32_t s, uint32_t pos, uint32_t n) {
+    uint32_t end = n + pos, rest, cut, newlen, p;
+    if (S_LEN(s) < end) f4cbd3c();
+    f47e5e0(s);
+    rest = S_LEN(s) - end;
+    cut = (rest >= 0xffffffffu) ? 0xffffffffu : rest;
+    if (rest >= 0xffffffffu || cut != 0) {
+        p = S_DATA(s) + end;
+        f4b9630(p, p + cut, rest - cut);
+        newlen = S_LEN(s) - cut;
+        if (f47e4c0(s, newlen, 0) != 0) f47e4a0(s, newlen);
+    }
+    f47e5e0(s);
+    if (S_LEN(s) < pos) pos = S_LEN(s);
+    if (pos == 0) return;
+    f4b9630(S_DATA(s), S_DATA(s) + pos, S_LEN(s) - pos);
+    newlen = S_LEN(s) - pos;
+    if (f47e4c0(s, newlen, 0) != 0) f47e4a0(s, newlen);
+}
+
+/* take another reference to the buffer of src */
+static void s_share(uint32_t s, uint32_t src) {
+    uint32_t sd = S_DATA(src);
+    if (sd == 0) sd = EMPTY_STR;
+    S_DATA(s) = sd;
+    S_LEN(s) = S_LEN(src);
+    S_CAP(s) = S_CAP(src);
+    M8(sd - 1u) = (uint8_t)(M8(sd - 1u) + 1);
 }
 
 /* "assign n bytes from src" as in 0x47ddc0 / 0x47e7f0 (the two are the same code) */
@@ -462,11 +498,15 @@ uint32_t f47e890(uint32_t self) {
     return 0xfffffffdu;
 }
 
-/* 0x47e8a0  Ghidra FUN_0047e8a0 : allocate for n characters. NOT RECONSTRUCTED YET: the original
-   falls into 0x47e920, which takes its operands from registers (see its note). */
+/* 0x47e8a0  CString allocate buffer for n characters: capacity n|0x1f, then 0x47e920 (the original's
+   catch handler that retries with exactly n is not reconstructed) */
 void f47e8a0(uint32_t self, uint32_t n) {
-    (void)self; (void)n;
-    TODO_BODY();
+    uint32_t cap = n | 0x1f;
+    int32_t size;
+    if (cap > 0xfffffffdu) cap = n;
+    size = (int32_t)(cap + 2);
+    if (size < 0) size = 0;
+    f47e920(self, cap, f4d2b3f((uint32_t)size));
 }
 
 /* 0x47ec10  Ghidra FUN_0047ec10 : initialises the table at 0x23a3aa2 (words, 0xffff and 0 in
@@ -609,37 +649,188 @@ void f47d630(int32_t param_1, uint32_t param_2) {
     TODO_BODY();
 }
 
-void f47e1f0(int32_t param_1, uint32_t param_2, uint32_t param_3) {
-    TODO_BODY();
+/* 0x47e1f0  CString::assign(src, pos, n), thiscall, returns self (objdump 0x47e1f0..0x47e3eb). Aliased
+   source (self == src): the text is cut down to [pos, pos+n) in place. Else a whole, sharable source
+   buffer (reference count < 0xfe) is shared; otherwise the characters are copied. */
+uint32_t f47e1f0(uint32_t self, uint32_t src, uint32_t pos, uint32_t count) {
+    uint32_t avail, n, d, sd;
+    uint8_t c = 0;
+    if (S_LEN(src) < pos) f4cbd3c();
+    avail = S_LEN(src) - pos;
+    n = (count < avail) ? count : avail;
+    if (self == src) {
+        s_substr_in_place(self, pos, n);
+        return self;
+    }
+    if (n != 0 && n == S_LEN(src)) {
+        sd = S_DATA(src);
+        if (sd == 0) sd = EMPTY_STR;
+        if (M8(sd - 1u) < 0xfe) {
+            d = S_DATA(self);
+            if (d != 0) s_unref(d);
+            s_clear(self);
+            s_share(self, src);
+            return self;
+        }
+    }
+    if (f47e890(self) < n) f4cbb10();
+    d = S_DATA(self);
+    if (d != 0) c = M8(d - 1u);
+    if (d == 0 || c == 0 || c == 0xff) {
+        if (n == 0) { f47e6c0(self, 1); return self; }
+        if (S_CAP(self) <= 0x1f && S_CAP(self) >= n) goto copy;
+        f47e6c0(self, 1);
+    } else if (n == 0) {
+        M8(d - 1u) = (uint8_t)(c - 1);
+        f47e6c0(self, 0);
+        return self;
+    }
+    f47e8a0(self, n);
+copy:
+    sd = S_DATA(src);
+    if (sd == 0) sd = EMPTY_STR;
+    acopy(S_DATA(self), sd + pos, n);
+    S_LEN(self) = n;
+    M8(S_DATA(self) + n) = 0;
+    return self;
 }
 
-uint32_t f47e3f0(uint32_t param_1, uint32_t param_2, uint32_t param_3) {
-    TODO_BODY();
+/* 0x47e3f0  CString::find(pattern, pos, n), thiscall: the first position >= pos where the n bytes of
+   `pattern` occur, else -1. With n == 0 it returns pos while pos <= length. */
+uint32_t f47e3f0(uint32_t self, uint32_t pattern, uint32_t pos, uint32_t n) {
+    uint32_t len, p, i, left, rest;
+    if (n == 0 && pos <= S_LEN(self)) return pos;
+    len = S_LEN(self);
+    if (pos >= len) return 0xffffffffu;
+    rest = len - pos;
+    if (n > rest) return 0xffffffffu;
+    p = S_DATA(self) + pos;
+    left = rest - n + 1;
+    for (;;) {
+        uint32_t found = 0, start = p;
+        for (i = 0; i < left; i++) {                     /* memchr */
+            if (M8(start + i) == M8(pattern)) { found = start + i; break; }
+        }
+        if (found == 0) return 0xffffffffu;
+        for (i = 0; i < n; i++) if (M8(found + i) != M8(pattern + i)) break;
+        if (i == n) return found - S_DATA(self);
+        left = left + start - found - 1;
+        p = found + 1;
+    }
 }
 
-void f47e710(int32_t param_1, uint32_t param_2, uint32_t param_3) {
-    TODO_BODY();
+/* 0x47e710  CString::append(src, pos, n), thiscall, returns self */
+uint32_t f47e710(uint32_t self, uint32_t src, uint32_t pos, uint32_t count) {
+    uint32_t avail, n, newlen, d, sd;
+    uint8_t c = 0;
+    if (S_LEN(src) < pos) f4cbd3c();
+    avail = S_LEN(src) - pos;
+    n = (avail < count) ? avail : count;
+    if (0xffffffffu - S_LEN(self) <= n) f4cbb10();
+    if (n == 0) return self;
+    newlen = S_LEN(self) + n;
+    if (newlen > 0xfffffffdu) f4cbb10();
+    d = S_DATA(self);
+    if (d != 0) c = M8(d - 1u);
+    if (d == 0 || c == 0 || c == 0xff) {
+        if (newlen == 0) {
+            if (d == 0) return self;
+            S_LEN(self) = newlen;
+            M8(d) = 0;
+            return self;
+        }
+        if (S_CAP(self) >= newlen) goto copy;
+    } else if (newlen == 0) {
+        M8(d - 1u) = (uint8_t)(c - 1);
+        f47e6c0(self, 0);
+        return self;
+    }
+    f47e8a0(self, newlen);
+copy:
+    sd = S_DATA(src);
+    if (sd == 0) sd = EMPTY_STR;
+    acopy(S_DATA(self) + S_LEN(self), sd + pos, n);
+    S_LEN(self) = newlen;
+    M8(S_DATA(self) + newlen) = 0;
+    return self;
 }
 
-/* 0x47e060  Ghidra FUN_0047e060 : Mid-like copy into a returned CString. Not reconstructed yet:
-   the first store into the return slot (*param_1 = nFirst) does not match a return by value. */
+/* 0x47e060  CString::substr(return slot, pos, n), thiscall: builds a new string in `out` and returns it.
+   out+0 gets the low byte of pos (the empty allocator object of the return value). */
 uint32_t f47e060(uint32_t self, uint32_t out, uint32_t first, uint32_t count) {
-    (void)self; (void)out; (void)first; (void)count;
-    TODO_BODY();
+    uint32_t avail, n, sd;
+    M8(out) = (uint8_t)first;
+    s_clear(out);
+    if (S_LEN(self) < first) f4cbd3c();
+    avail = S_LEN(self) - first;
+    n = (count < avail) ? count : avail;
+    if (out == self) {
+        s_substr_in_place(out, first, n);
+        return out;
+    }
+    if (n != 0 && n == S_LEN(self)) {
+        sd = S_DATA(self);
+        if (sd == 0) sd = EMPTY_STR;
+        if (M8(sd - 1u) < 0xfe) {
+            f47e6c0(out, 1);
+            s_share(out, self);
+            return out;
+        }
+    }
+    if (f47e4c0(out, n, 1) != 0) {
+        sd = S_DATA(self);
+        if (sd == 0) sd = EMPTY_STR;
+        acopy(S_DATA(out), sd + first, n);
+        S_LEN(out) = n;
+        M8(S_DATA(out) + n) = 0;
+    }
+    return out;
 }
 
-void f47e920(void) {
-    TODO_BODY();
+/* 0x47e920  second half of the buffer allocation: moves the text into the new buffer `buf` of capacity
+   `cap` (the original takes self in EBX, cap in ESI and buf in the frame of 0x47e8a0, which it is entered
+   from by fall-through). buf[0] is the reference count byte. */
+void f47e920(uint32_t self, uint32_t cap, uint32_t buf) {
+    uint32_t len = S_LEN(self), d;
+    if (len != 0) {
+        uint32_t k = (len <= cap) ? len : cap;
+        acopy(buf + 1u, S_DATA(self), k);
+    }
+    d = S_DATA(self);
+    len = S_LEN(self);
+    if (d != 0) s_unref(d);
+    S_LEN(self) = 0;
+    S_DATA(self) = buf + 1u;
+    M8(buf) = 0;
+    S_CAP(self) = cap;
+    if (len > cap) len = cap;
+    S_LEN(self) = len;
+    M8(S_DATA(self) + len) = 0;
 }
 
-void f47e9e0(uint32_t param_1) {
-    TODO_BODY();
+/* 0x47e9e0  dialog constructor (CDialog with resource 0x67), thiscall, returns self. The two CString
+   members at +0x5c/+0x60 start as the shared empty string; +0x64 is an MFC control. */
+uint32_t f47e9e0(uint32_t self, uint32_t parent) {
+    lib_004d7bab(self, 0x67, parent);
+    M32(self + 0x5c) = M32(0x53736c);
+    M32(self + 0x60) = M32(0x53736c);
+    lib_004d35c3(self + 0x64);
+    M32(self + 0x64) = 0x4ef5ec;
+    M32(self) = 0x4edf80;
+    return self;
 }
 
-void f47ea60(uint8_t param_1) {
-    TODO_BODY();
+/* 0x47ea60  scalar deleting destructor of the dialog */
+uint32_t f47ea60(uint32_t self, uint8_t param_1) {
+    f47ea80(self);
+    if ((param_1 & 1) != 0) f4d2b68(self);
+    return self;
 }
 
-void f47ea80(void) {
-    TODO_BODY();
+/* 0x47ea80  dialog destructor */
+void f47ea80(uint32_t self) {
+    lib_004e03b2(self + 0x64);
+    lib_004d2e04(self + 0x60);
+    lib_004d2e04(self + 0x5c);
+    lib_004d77e1(self);
 }

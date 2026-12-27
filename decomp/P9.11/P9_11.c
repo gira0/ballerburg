@@ -28,8 +28,8 @@ void f467350(uint32_t param_1);
 void f47d240(void);
 void f47c6c0(void);
 uint32_t f47e890(void);
-void f47e6c0(uint32_t p1);
-void f47e8a0(uint32_t p1);
+void f47e6c0(uint32_t self, int8_t flag);
+void f47e8a0(uint32_t self, uint32_t n);
 uint8_t f47e4c0(uint32_t p1, uint32_t p2);
 void f4cbb10(void);
 void f459cc0(uint32_t param_1, uint32_t param_2, uint32_t param_3, uint32_t param_4);
@@ -100,18 +100,18 @@ static void str_assign(uint32_t obj, uint32_t src) {
         if (iVar2 == 0 || (cVar4 = M8(iVar2 - 1)) == 0 || cVar4 == 0xff) {
             if (uVar6 != 0) {
                 if (0x1f < M32(obj + 0xc) || M32(obj + 0xc) < uVar6) {
-                    f47e6c0(1);
+                    f47e6c0(obj, 1);
                     goto L_reallocate;
                 }
                 goto L_copy;
             }
-            f47e6c0(1);
+            f47e6c0(obj, 1);
         } else if (uVar6 == 0) {
             M8(iVar2 - 1) = (uint8_t)(cVar4 - 1);
-            f47e6c0(0);
+            f47e6c0(obj, 0);
         } else {
 L_reallocate:
-            f47e8a0(uVar6);
+            f47e8a0(obj, uVar6);
 L_copy:
             {
                 uint32_t dst = M32(obj + 4);
@@ -1349,7 +1349,7 @@ static void str_assign_r(uint32_t obj, uint32_t src) {
         M32(obj + 0xc) = 0;
     } else {
 L_realloc:
-        f47e8a0(uVar5);
+        f47e8a0(obj, uVar5);
 L_copy:
         uVar6 = 0;
         {
@@ -2202,18 +2202,18 @@ static void str_assign_k(uint32_t obj, uint32_t src) {
         if (iVar2 == 0 || (cVar4 = M8(iVar2 - 1)) == 0 || cVar4 == 0xff) {
             if (uVar6 != 0) {
                 if (0x1f < M32(obj + 0xc) || M32(obj + 0xc) < uVar6) {
-                    f47e6c0(1);
+                    f47e6c0(obj, 1);
                     goto L_realloc;
                 }
                 goto L_copy;
             }
-            f47e6c0(1);
+            f47e6c0(obj, 1);
         } else if (uVar6 == 0) {
             M8(iVar2 - 1) = (uint8_t)(cVar4 - 1);
-            f47e6c0(0);
+            f47e6c0(obj, 0);
         } else {
 L_realloc:
-            f47e8a0(uVar6);
+            f47e8a0(obj, uVar6);
 L_copy:
             {
                 uint32_t dst = M32(obj + 4);

@@ -23,11 +23,20 @@ def cases(m):
         obj = struct.pack("<IIII", 0, BUF, 7, 256)
         yield {"name": "f47e4a0", "ecx": SELF, "args": [n], "ret": "void",
                "setup": [(SELF, obj), (BUF, buf)], "label": "set length %d" % n}
+    # 0x47e3f0 find: text and pattern over a two-letter alphabet, so that matches happen
+    for k in range(60):
+        n = rnd.randrange(0, 40)
+        text = bytes(rnd.choice(b"ab") for _ in range(n)) + b"\x00"
+        pn = rnd.randrange(0, 4)
+        pat = bytes(rnd.choice(b"ab") for _ in range(pn)) + b"\x00"
+        obj = struct.pack("<IIII", 0, BUF, n, 63)
+        yield {"name": "f47e3f0", "ecx": SELF, "args": [BUF + 0x80, rnd.randrange(0, n + 3), pn], "ret": "u32",
+               "setup": [(SELF, obj), (BUF, text), (BUF + 0x80, pat)], "label": "find %d" % k}
 
 
 if __name__ == "__main__":
     import sys
     if "--selfcheck" in sys.argv:
         rows = list(cases(None))
-        assert len(rows) == 1 + 1 + 5, len(rows)
+        assert len(rows) == 1 + 1 + 5 + 60, len(rows)
         print("P9_12 vectors selfcheck OK: %d vectors" % len(rows))
