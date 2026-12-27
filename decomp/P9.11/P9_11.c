@@ -267,8 +267,48 @@ void f4696e0(void) {
 }
 
 /* 0x469ab0  Ghidra FUN_00469ab0  reference: functions/0x469ab0.c */
+/* lobby_option_marks_update (name from the explanation: option buttons). Ghidra FUN_00469ab0. For each pair of
+   setting and marker object: the marker's state (+4) becomes 3 while the setting has its trigger value, and goes
+   back from 3 to 0 otherwise. Objects are read from the options block (pb). */
+static void mark3(uint32_t obj, int cond) {
+    if (cond) {
+        M32(obj + 4) = 3;
+    } else if (M32(obj + 4) == 3) {
+        M32(obj + 4) = 0;
+    }
+}
+
 void f469ab0(void) {
-    TODO_BODY();
+    uint32_t pb = M32(0x52dcb4);
+
+    mark3(M32(pb + 0x1c4), M32(pb + 0x160) == 0);
+    mark3(M32(pb + 0x1e8), (S(M32(pb + 0x164)) + S(M32(pb + 0x160)) == 8) || S(M32(pb + 0x160)) == 5);
+    mark3(M32(pb + 0x1c8), M32(pb + 0x164) == 0);
+    mark3(M32(pb + 0x1ec), (S(M32(pb + 0x160)) + S(M32(pb + 0x164)) == 8) || S(M32(pb + 0x164)) == 5);
+    mark3(M32(pb + 0x1cc), M32(pb + 0x168) == 0);
+    mark3(M32(pb + 0x1f0), M32(pb + 0x168) == 0xc);
+    mark3(M32(pb + 0x1d0), M32(pb + 0x16c) == 0);
+    mark3(M32(pb + 0x1f4), M32(pb + 0x16c) == 10);
+    mark3(M32(pb + 0x1d4), M32(pb + 0x174) == 0);
+    mark3(M32(pb + 0x1f8), M32(pb + 0x174) == 20000);
+    if (M32(0x2191e94) == 0) {
+        mark3(M32(pb + 0x1d8), M32(pb + 0x178) == 0);
+        mark3(M32(pb + 0x1fc), M32(pb + 0x178) == 5);
+        if (M32(0x2191e94) == 0) {
+            mark3(M32(pb + 0x1dc), M32(pb + 0x180) == 5);
+            mark3(M32(pb + 0x200), M32(pb + 0x180) == 0xf0);
+        }
+    }
+    mark3(M32(pb + 0x1e0), M32(pb + 0x170) == 0);
+    mark3(M32(pb + 0x204), M32(pb + 0x170) == 8);
+    mark3(M32(pb + 0x1e4), M32(pb + 0x17c) == 0);
+    if (M32(pb + 0x17c) == 5) {
+        M32(M32(pb + 0x208) + 4) = 3;
+        return;
+    }
+    if (M32(M32(pb + 0x208) + 4) == 3) {
+        M32(M32(pb + 0x208) + 4) = 0;
+    }
 }
 
 /* 0x469da0  Ghidra FUN_00469da0  reference: functions/0x469da0.c */
