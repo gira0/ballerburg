@@ -1,0 +1,43 @@
+/* prototypes of the game functions of the P9 modules, generated */
+#include <stdint.h>
+#include <stdbool.h>
+void f49fa90(int32_t param_1);
+void f49faf0(int32_t param_1);
+void f49fba0(void);
+void f49fe10(void);
+void f4a0010(void);
+uint32_t f4a0090(uint32_t param_1, int32_t param_2);
+uint32_t f4a02d0(int32_t param_1, int32_t param_2);
+uint32_t f4a0510(void);
+uint32_t f4a1600(void);
+uint32_t f4a18b0(uint32_t param_1);
+uint32_t f4a18f0(uint32_t param_1);
+void f4a1990(void);
+void f4a19d0(void);
+void f4a19e0(void);
+void f4a19f0(void);
+void f4a1a00(void);
+void f4a1a20(void);
+void f4a1a50(void);
+void f4a1a60(void);
+void f4a1a90(void);
+void f4a1aa0(void);
+void f4a1ab0(void);
+void f4a1ac0(void);
+void f4a1b10(void);
+void f4a1b20(void);
+void f4a1b40(void);
+void f4a1b80(void);
+void f4a1b90(void);
+void f4a1ba0(void);
+void f4a1bc0(void);
+void f4a1be0(void);
+void f4a1c00(void);
+void f4a1c10(void);
+void f4a1c60(void);
+void f4a1c90(void);
+void f4a1d10(void);
+void f4a1d30(void);
+void f4a1d50(void);
+void f4a1d70(void);
+void f4a1d80(void);
