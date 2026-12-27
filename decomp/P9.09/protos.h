@@ -14,7 +14,7 @@ void f4517a0(void);
 void f451e70(void);
 void f452480(void);
 uint32_t f453f90(int32_t param_1);
-uint32_t f453fb7(void);
+uint32_t f453fb7(int32_t p);
 void f454880(void);
 void f454b50(void);
 void f4554a0(void);
