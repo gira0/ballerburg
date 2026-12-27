@@ -139,9 +139,105 @@ void f439400(void) {
 }
 
 /* 0x4395a0  Ghidra FUN_004395a0  reference: functions/0x4395a0.c
-   NOT WRITTEN YET: needs the operands of its __ftol() calls from procedure_assembly. */
+   Per-frame camera step: when DAT_02191e68 == 1 the progress T (0x2191e6c, clamped to 1.0) moves the
+   view from the old to the new camera (three angles wrapped to [-pi, pi]); otherwise the new values are
+   copied. Then the view is written into the camera object at [DAT_02191ff8]. Unless the cell at the view
+   centre is 0 in the table 0x218fe50 (a per-cell tile value), the height is pushed up and each of the three
+   coordinates gets a random jitter (idiv of the random value by 2*tile). Last: the height is raised to the
+   ground (f401540) when it is below the centre, and the orientation angle is wrapped to [0, 2*pi).
+   Checked against procedure_assembly: the __ftol operands are c0*51.2 and c8*51.2 (0x4edd0c = 51.2), and
+   the table index is the sum of the two byte indexes; constants 0x4edac8 (60), 0x4edaac (10), 0x4edab0 (1),
+   0x4edad0 (2*pi), 0x4edd00 (pi), 0x4edd10 (-pi), 0x4edaa0 (0), 0x4edce4 (1/51.2). Float ops are done in
+   float; the original runs x87 extended (a last-bit difference is possible, not checked by vectors).
+   L1 only: calls f411ef0 and f401540 (other modules). */
+static float wrap_pi_395(float a) {
+    if (a <= 3.1415927f) {
+        if (a < -3.1415927f) a = a + 6.2831855f;
+    } else {
+        a = a - 6.2831855f;
+    }
+    return a;
+}
+
+static int32_t ftol_395(float v) { return (int32_t)v; }   /* __ftol: truncation toward zero */
+
 void f4395a0(void) {
-    TODO_BODY();
+    if (M32(0x2191e68u) == 1) {
+        float t = MF(0x53be6cu) + MF(0x2191e6cu);
+        if (1.0f < t) t = 1.0f;
+        MF(0x2191e6cu) = t;
+        float x0 = wrap_pi_395(MF(0x218fe14u) - MF(0x218fe2cu));
+        float y0 = wrap_pi_395(MF(0x218fe18u) - MF(0x218fe30u));
+        float z0 = wrap_pi_395(MF(0x218fe1cu) - MF(0x218fe34u));
+        float F = MF(0x218fe20u) - MF(0x218fe38u);
+        float G = MF(0x218fe24u) - MF(0x218fe3cu);
+        float H = MF(0x218fe28u) - MF(0x218fe40u);
+        float e = 1.0f - t;
+        e = e * e * e;
+        e = 1.0f - e * e;
+        MF(0x218fe08u) = e * F + MF(0x218fe38u);
+        MF(0x218fe0cu) = G * e + MF(0x218fe3cu);
+        MF(0x218fe10u) = H * e + MF(0x218fe40u);
+        MF(0x218fdfcu) = e * x0 + MF(0x218fe2cu);
+        MF(0x218fe00u) = e * y0 + MF(0x218fe30u);
+        MF(0x218fe04u) = e * z0 + MF(0x218fe34u);
+    } else {
+        M32(0x218fe08u) = M32(0x218fe20u);
+        M32(0x218fe0cu) = M32(0x218fe24u);
+        M32(0x218fe10u) = M32(0x218fe28u);
+        M32(0x218fdfcu) = M32(0x218fe14u);
+        M32(0x218fe00u) = M32(0x218fe18u);
+        M32(0x218fe04u) = M32(0x218fe1cu);
+    }
+    uint32_t P = M32(0x2191ff8u);
+    MF(P + 0xc0u) = MF(0x218fe08u);
+    MF(P + 0xc4u) = MF(0x218fe0cu);
+    MF(P + 0xc8u) = MF(0x218fe10u);
+    MF(P + 0x20u) = MF(0x218fdfcu);
+    MF(P + 0x30u) = MF(0x218fe00u);
+    MF(P + 0x40u) = MF(0x218fe04u);
+
+    if (M8(0x239b377u) != 3) {
+        int32_t a = ftol_395(MF(P + 0xc0u) * 51.2f);
+        int32_t b = ftol_395(MF(P + 0xc8u) * 51.2f);
+        uint32_t idx = (uint32_t)(((uint8_t)((a >> 10) - 0x20) & 0x3f) * 0x40
+                                  + ((uint8_t)((b >> 10) - 0x20) & 0x3f));
+        uint8_t tv = M8(0x218fe50u + (M32(0x2191e58u) & 0xffu) + idx * 2u);
+        if (tv != 0) {
+            float inv = 1.0f / (M8(0x239b377u) == 4 ? 60.0f : 10.0f);
+            int32_t m = (int32_t)tv * 2;
+            uint32_t c;
+            for (c = 0xc0u; c <= 0xc8u; c += 4u) {
+                int32_t r = ((int32_t)f411ef0() % m) - (int32_t)tv;
+                MF(P + c) = (float)r * inv + MF(P + c);
+            }
+        }
+    }
+
+    {
+        uint8_t cv = M8(0x239b377u);
+        int32_t x = ftol_395(MF(P + 0xc0u) * 51.2f);
+        int32_t y = ftol_395(MF(P + 0xc4u) * 51.2f);
+        int32_t z = ftol_395(MF(P + 0xc8u) * 51.2f);
+        int32_t base = (cv != 0 ? -100 : 0) + 0x96;
+        int32_t h = f401540(x, z, M32(0x2398518u));
+        if (h < base + y) {
+            int32_t h2 = f401540(x, z, M32(0x2398518u));
+            MF(P + 0xc4u) = (float)(h2 - base) * 0.01953125f;
+        }
+    }
+    {
+        float a30 = MF(P + 0x30u);
+        if (a30 <= 6.2831855f) {
+            if (!(0.0f <= a30)) a30 = a30 + 6.2831855f;
+        } else {
+            a30 = a30 - 6.2831855f;
+        }
+        MF(P + 0x30u) = a30;
+    }
+    M32(P + 0xccu) = M32(P + 0xc0u);
+    M32(P + 0xd0u) = M32(P + 0xc4u);
+    M32(P + 0xd4u) = M32(P + 0xc8u);
 }
 
 /* 0x439a10  Ghidra FUN_00439a10  reference: functions/0x439a10.c */
@@ -451,9 +547,66 @@ uint32_t f43f790(int32_t param_1) {
 }
 
 /* 0x4491d0  Ghidra FUN_004491d0  reference: functions/0x4491d0.c
-   NOT WRITTEN YET: the __ftol() operand is the sqrt value at [ESP+0x24] (procedure_assembly); to do. */
+   Spawns 20 objects around the centre (param_1, param_2): each random point is (rand&0x1ff)-0xff offset
+   from the centre; its distance d0 = sqrt(dx*dx+dy*dy)*0.27624309f sets the time (truncated d0) and the
+   height. Then the group record of f412cd0 (0xff = none) gets the centre and a time (0x258 or 0x4b0).
+   Checked against procedure_assembly: the __ftol() operand is d0 ([ESP+0x24] before the scale by 0.01),
+   and the 4th float written at +0x0c uses the scaled d (0.01f). Float ops are done in float (the original
+   runs x87 extended; a last-bit difference is possible, not yet checked by vectors).
+   L1 only: calls f401540, f411ef0, f4a8f10, f4a8f30, f412cd0, f412dd0 in other modules/helpers. */
 uint32_t f4491d0(int32_t param_1, int32_t param_2, int32_t param_3) {
-    TODO_BODY();
+    int32_t n = 20;
+    do {
+        int32_t x = (int32_t)(f411ef0() & 0x1ffu) - 0xff + param_1;
+        int32_t y = (int32_t)(f411ef0() & 0x1ffu) - 0xff + param_2;
+        int32_t h = f401540(x, y, M32(0x2398518u));
+        uint32_t r = f4a8f10();
+        if (r != 0) {
+            int32_t dx = x - param_1;
+            int32_t dy = y - param_2;
+            int32_t dist2 = dy * dy + dx * dx;
+            float d0 = (float)(sqrt((double)dist2) * (double)0.27624309f);
+            int32_t t = (int32_t)d0;                       /* __ftol: truncation */
+            float d;
+            uint32_t rnd;
+            if (param_3 == 0) {
+                MI32(r + 0x48u) = (int32_t)M32(0x2378c54u) - t + 0x258;
+            } else {
+                MI32(r + 0x48u) = (int32_t)M32(0x2378c54u) - t + 0x4b0;
+            }
+            MF(r + 0x08u) = (float)x * 0.01953125f;
+            d = d0 * 0.01f;
+            MF(r + 0x0cu) = ((float)h * 0.01953125f - 3.0f) + d;
+            MF(r + 0x10u) = (float)y * 0.01953125f;
+            rnd = f411ef0();
+            M32(r + 0x14u) = 0x3fc00000u;                   /* 1.5f */
+            M32(r + 0x20u) = rnd & 7u;
+            M8(r + 0x1fu) = 0xff;
+            MF(r + 0x18u) = 3.0f - d;
+            M8(r + 0x1eu) = 0xff;
+            M8(r + 0x1du) = 0xff;
+            M8(r + 0x1cu) = 0xff;
+            M32(r + 0x70u) = (param_3 == 0) ? 0x10u : 0x11u;
+            f4a8f30(r);
+        }
+        n = n - 1;
+    } while (n != 0);
+    {
+        uint32_t idx = f412cd0();
+        if (idx != 0xffu) {
+            uint32_t o = idx * 10u;
+            M16(0x2399b22u + o) = (uint16_t)param_3;
+            M16(0x2399b26u + o) = (uint16_t)param_1;
+            M16(0x2399b28u + o) = (uint16_t)param_2;
+            if (param_3 == 0) {
+                M16(0x2399b24u + o) = 0x258;
+            } else {
+                M16(0x2399b24u + o) = 0x4b0;
+            }
+            f412dd0((int32_t)idx);
+        }
+    }
+    return 0;
 }
 
 /* 0x449390  Ghidra FUN_00449390  reference: functions/0x449390.c */

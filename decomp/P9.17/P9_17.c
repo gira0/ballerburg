@@ -107,11 +107,49 @@ uint32_t f492470(int32_t param_1) {
     return 0;
 }
 
-/* 0x4924e0  FUN_004924e0  drop_list_scroll_drag: NOT WRITTEN (blocked).
-   Ghidra shows the proportional top line as __ftol(a, b) of a float expression that the decompiler did
-   not recover; the disassembly of that expression is not followed yet (notes/P9.17). */
+/* 0x4924e0  FUN_004924e0  drop_list_scroll_drag: moves the proportional top line of the open drop list.
+   The float part (Ghidra: __ftol(a, b) of an expression it did not recover) is x87 code (disassembly
+   0x4925b4..0x4925d1): fild A, fild B, fild C; fdivp (B / C); fdivp (A / (B / C)); call __ftol (0x4b8c44,
+   truncation). A = (line top + DAT_02219b1c) - record +0x30, B = record +0x18, C = record +0x10 - record +0x1c.
+   Computed in double: Windows keeps the x87 control word at 53-bit precision (assumed, not checked in the
+   EXE). Only reached when C != 0 and B != 0. Not run against the emulator (callee 0x4b8c44 is a library
+   procedure), so L1 only. */
 uint32_t f4924e0(int32_t param_1) {
-    TODO_BODY();
+    uint32_t r = M32(0x22195f8u + 4u * FLD(param_1, 0xb));   /* iVar1: record of the open list */
+    uint32_t q = FLD(r, 8);                                   /* record +0x20: the line record */
+    int32_t local_c;
+    if (MI32(r + 0x30) < MI32(q + 0x14) + MI32(0x2219b1cu)) {
+        if (MI32(q + 0x14) + MI32(0x2219b1cu) < MI32(r + 0x30) + MI32(r + 0x18)) {
+            if (MI32(r + 0x10) != MI32(r + 0x1c) && MI32(r + 0x18) != 0) {
+                double a = (double)(MI32(q + 0x14) + MI32(0x2219b1cu) - MI32(r + 0x30));
+                double b = (double)MI32(r + 0x18);
+                double c = (double)(MI32(r + 0x10) - MI32(r + 0x1c));
+                double v = a / (b / c);
+                if (v >= 2147483648.0 || v < -2147483648.0) {
+                    local_c = (int32_t)0x80000000u;    /* __ftol of an out-of-range value: indefinite integer */
+                } else {
+                    local_c = (int32_t)v;             /* truncation toward zero, as __ftol */
+                }
+                if (MI32(r + 0x10) < MI32(r + 0x1c)) {
+                    local_c = 0;
+                }
+                if (local_c < 0) {
+                    local_c = 0;
+                } else if (MI32(r + 0x10) - MI32(r + 0x1c) < local_c) {
+                    local_c = MI32(r + 0x10) - MI32(r + 0x1c);
+                }
+                M32(r + 0x14) = (uint32_t)local_c;
+                M32(q + 0x14) = (uint32_t)(MI32(q + 0x14) + MI32(0x2219b1cu));
+            }
+        } else {
+            M32(r + 0x14) = (uint32_t)(MI32(r + 0x10) - MI32(r + 0x1c));
+            M32(q + 0x14) = (uint32_t)(MI32(r + 0x30) + MI32(r + 0x18));
+        }
+    } else {
+        M32(r + 0x14) = 0;
+        M32(q + 0x14) = FLD(r, 0xc);
+    }
+    return 0;
 }
 
 /* 0x492650  FUN_00492650  drop_box_row_choose: takes the clicked row of the open drop box. */
@@ -1022,30 +1060,105 @@ void f498cc0(uint32_t param_1) {
 void f499270(void) {
 }
 
-/* 0x497500  FUN_00497500  button_draw_small: NOT WRITTEN (blocked).
-   For states 0..3 the draw is a jump through the table at 0x4975bd of the EXE; the targets are not recovered
-   (indirect calls, notes/P9.17). */
+/* 0x497500  FUN_00497500  button_draw_small: switch on the state (low bits of +0x04) through the table at
+   0x4975bd: state 1 pushes 0xffffeb9b, states 0, 2 and 3 push 0xff000000 (the table is in the EXE; it was not
+   recovered by Ghidra, read with objdump). */
 void f497500(int32_t param_1) {
-    (void)param_1;
-    TODO_BODY();
+    uint32_t local_4 = 3;
+    uint32_t local_8;
+    f438f80();
+    f4a2550(3);
+    f4a2430(M32(0x21e7130u));
+    local_8 = FLD(param_1, 1) & 0x7fffffffu;
+    if (local_8 <= 3) {
+        if (local_8 == 1) {
+            f4a23b0(0xffffeb9bu);
+        } else {
+            f4a23b0(0xff000000u);
+        }
+    }
+    f4a1f00((uint32_t)(((int32_t)FLD(param_1, 6)) >> 1) + FLD(param_1, 4),
+            FLD(param_1, 5) + local_4,
+            M32(0x535808u + 4u * FLD(param_1, 0xb)));
+    f4a23b0(0xffffffffu);
 }
 
-/* 0x4975d0  FUN_004975d0  button_draw_choice: NOT WRITTEN (blocked): indirect call through the table at 0x497736. */
+/* 0x4975d0  FUN_004975d0  button_draw_choice: when the mode byte (0x2378ca2) matches the record's kind
+   (+0x2c = 0x184 + mode), one call of f4a1e40 with the record's rectangle; otherwise the switch of
+   button_draw_small (table 0x497736: state 1 pushes 0xffffeb9b, the others 0xff000000). */
 void f4975d0(int32_t param_1) {
-    (void)param_1;
-    TODO_BODY();
+    uint32_t local_4 = 3;
+    uint32_t local_8;
+    int32_t mode;
+    uint32_t kind;
+    f438f80();
+    mode = MS8(0x2378ca2u);
+    kind = FLD(param_1, 0xb);
+    if ((mode == 0 && kind == 0x184u) || (mode == 1 && kind == 0x185u) ||
+        (mode == 2 && kind == 0x186u) || (mode == 3 && kind == 0x187u)) {
+        f4a1e40(FLD(param_1, 9), FLD(param_1, 0xa) + 2u * FLD(param_1, 7),
+                FLD(param_1, 4), FLD(param_1, 5), FLD(param_1, 6), FLD(param_1, 7));
+        f4a23b0(0xff000000u);
+    } else {
+        local_8 = FLD(param_1, 1) & 0x7fffffffu;
+        if (local_8 <= 3) {
+            if (local_8 == 1) {
+                f4a23b0(0xffffeb9bu);
+            } else {
+                f4a23b0(0xff000000u);
+            }
+        }
+    }
+    f4a2550(3);
+    f4a2430(M32(0x21e7130u));
+    f4a1f00((uint32_t)(((int32_t)FLD(param_1, 6)) >> 1) + FLD(param_1, 4),
+            FLD(param_1, 5) + local_4,
+            M32(0x535808u + 4u * FLD(param_1, 0xb)));
+    f4a23b0(0xffffffffu);
 }
 
-/* 0x497750  FUN_00497750  button_draw_large: NOT WRITTEN (blocked): indirect call through the table at 0x497819. */
+/* 0x497750  FUN_00497750  button_draw_large: as button_draw_small with local_4 = 20 and the device word at
+   0x21e7134; the switch table 0x497819 gives state 0 and 3 -> 0xffffffff, 1 -> 0xffffeb9b, 2 -> 0xff73b964. */
 void f497750(int32_t param_1) {
-    (void)param_1;
-    TODO_BODY();
+    uint32_t local_4 = 0x14u;
+    uint32_t local_8;
+    f438f80();
+    f4a2550(3);
+    f4a2430(M32(0x21e7134u));
+    local_8 = FLD(param_1, 1) & 0x7fffffffu;
+    if (local_8 <= 3) {
+        switch (local_8) {
+        case 1: f4a23b0(0xffffeb9bu); break;
+        case 2: f4a23b0(0xff73b964u); break;
+        default: f4a23b0(0xffffffffu); break;
+        }
+    }
+    f4a1f00((uint32_t)(((int32_t)FLD(param_1, 6)) >> 1) + FLD(param_1, 4),
+            FLD(param_1, 5) + local_4,
+            M32(0x535808u + 4u * FLD(param_1, 0xb)));
+    f4a23b0(0xffffffffu);
 }
 
-/* 0x498610  FUN_00498610  button_draw_small_b: NOT WRITTEN (blocked): indirect call through the table at 0x4986b2. */
+/* 0x498610  FUN_00498610  button_draw_small_b: as button_draw_small with local_4 = 3, no size-class test;
+   switch table 0x4986b2: state 1 pushes 0xffffeb9b, the others 0xff000000. */
 void f498610(int32_t param_1) {
-    (void)param_1;
-    TODO_BODY();
+    uint32_t local_4 = 3;
+    uint32_t local_8;
+    f438f80();
+    f4a2550(3);
+    f4a2430(M32(0x21e7130u));
+    local_8 = FLD(param_1, 1) & 0x7fffffffu;
+    if (local_8 <= 3) {
+        if (local_8 == 1) {
+            f4a23b0(0xffffeb9bu);
+        } else {
+            f4a23b0(0xff000000u);
+        }
+    }
+    f4a1f00((uint32_t)(((int32_t)FLD(param_1, 6)) >> 1) + FLD(param_1, 4),
+            FLD(param_1, 5) + local_4,
+            M32(0x535808u + 4u * FLD(param_1, 0xb)));
+    f4a23b0(0xffffffffu);
 }
 
 /* 0x4934c0  FUN_004934c0  stats_screen_draw: the statistics table of a finished match and six history graphs. */
