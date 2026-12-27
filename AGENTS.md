@@ -37,6 +37,7 @@ file therefore has one owner. A task PR only adds or edits files it owns:
 |---|---|---|
 | `notes/<task-id>-<slug>.md` | the PR of that task | New file per task (or per PR, named after its first task id). Findings, addresses, reproduce command. |
 | `tracker/tasks/<id>.json` | the PR that moves that task | Change with `tracker/tasks.py set`; new follow-up tasks with `tracker/tasks.py add` (new file). |
+| `tracker/decomp/P9.<nn>.json` | the PR of that C module task | Functions of one C module and its `l1`/`l2` lists (addresses only, no code). Each game function is in exactly one module; `tasks.py check` enforces it. |
 | `tools_src/<tool>.py` | the PR that adds it | New tools get new files; editing another tool is fine but say so in the PR. |
 | `docs/pr/<task-id>-progress.png` | the PR | Always a new file. Never overwrite another PR's image. If that name already exists on `origin/main` or in an open PR, use `<task-id>-<slug>-progress.png` (`git ls-tree origin/main docs/pr/`). |
 | `NOTES.md`, `AGENTS.md`, `CLAUDE.md`, `CONTINUE.md`, `tracker/phases.json`, `tracker/coverage.json`, `tracker/*.py`, `scripts/`, `.github/` | shared | Only in tooling/process PRs, never in a task PR. |
