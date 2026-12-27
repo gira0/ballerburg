@@ -6,6 +6,7 @@
 // layer, which replaces the base files of the same path when the page loads both.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { deflateSync } from 'node:zlib';
 import { closeSync, existsSync, openSync, readFileSync, renameSync, statSync, readdirSync, writeSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -110,7 +111,10 @@ function main(): void {
   const fileOf = new Map<string, string>();
   for (const s of sources) {
     const { sha256, size } = hash(s.file);
-    files.push({ id: s.id ?? s.path, path: s.path, size, sha256 });
+    // Stored deflated (zlib, read back by DecompressionStream) when that saves at least a tenth; else as it is.
+    const packed = deflateSync(readFileSync(s.file), { level: 9 }).length;
+    const codec = packed <= size * 0.9 ? { name: 'deflate' as const, len: packed } : undefined;
+    files.push({ id: s.id ?? s.path, path: s.path, size, sha256, codec });
     fileOf.set(s.path, s.file);
   }
   const { header, blobs, payloadSize } = layoutBundle(files, layer);
@@ -121,8 +125,9 @@ function main(): void {
     writeSync(fd, head);
     for (const blob of blobs) {
       const from = files[blob.from]!;
-      const data = readFileSync(fileOf.get(from.path)!);
-      if (data.length !== blob.size) throw new Error(`${from.path} changed while packing`);
+      const raw = readFileSync(fileOf.get(from.path)!);
+      const data = from.codec ? deflateSync(raw, { level: 9 }) : raw;
+      if (data.length !== blob.size || raw.length !== from.size) throw new Error(`${from.path} changed while packing`);
       writeSync(fd, data);
     }
   } finally {

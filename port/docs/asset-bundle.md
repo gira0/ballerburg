@@ -51,5 +51,21 @@ the game-folder pick handles them (`src/gameFolder.ts`).
 | Chromium, headless, pick to "Game files loaded" with all inputs set (3 runs, 2 per way) | 1.22 s, 1.53 s | 1.06 s, 1.06 s |
 | `bundle-check.mjs` (Node): open the header | - | 7 ms (median) |
 
-Not done yet: compressing the payload. Deflate would save about 46 MB of the Main.cpr records (175 MB unique, 128 MB
+## Compression (deflate, added 2026-12-26)
+
+An asset whose zlib (deflate) form is at most 90% of its size is stored compressed: `codec: "deflate"`, `len` = stored
+bytes, `size` = content bytes. The reader decompresses it with `DecompressionStream("deflate")` when the file is handed to
+the page, so the page gets the same bytes as from the folder. Round trip checked for every asset (`bundle-check.mjs`).
+
+| | before | after |
+|---|---|---|
+| bundle file | 470.1 MB | 392.8 MB |
+| headless Chromium pick to loaded (2 runs) | 1.1 s (folder pick 1.1 s) | 2.4 s |
+
+Where the saving is: the 428 TGA records (73 MB, deflate to 26%), the Graphics textures (118 MB, about 75%), and the
+other records. The 231 JPEG records (101 MB) do not compress further. Lossless WebP of the TGA pixels would be about 16%
+of the TGA size (sample of 20), against 26% for deflate; not done, because the TGA bytes have to be rebuilt exactly.
+
+Not done yet: a format change for the images (JPEG XL or WebP), which needs the page to decode them and rebuild the
+original bytes. Deflate would save about 46 MB of the Main.cpr records (175 MB unique, 128 MB
 deflated), but the page would then inflate each file when it is read, so it is a later codec (`codec` in the header).

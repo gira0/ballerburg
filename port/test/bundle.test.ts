@@ -63,3 +63,19 @@ test('bad files are refused', async () => {
   assert.throws(() => layoutBundle([{ id: 'x', path: '/x', size: 0, sha256: '' }], 0), BundleError);
   assert.throws(() => layoutBundle([{ id: 'x', path: 'a', size: 0, sha256: '' }, { id: 'x', path: 'b', size: 0, sha256: '' }], 0), BundleError);
 });
+
+test('a deflated asset reads back as its original bytes', async () => {
+  const { deflateSync } = await import('node:zlib');
+  const text = 'abcabcabc'.repeat(200);
+  const packed = deflateSync(Buffer.from(text), { level: 9 });
+  const sources: SourceFile[] = [{ id: 'cpr:z', path: 'port/cpr/z.bin', size: text.length, sha256: sha(text), codec: { name: 'deflate', len: packed.length } }];
+  const { header, blobs } = layoutBundle(sources, 0);
+  assert.equal(header.assets[0]!.codec, 'deflate');
+  assert.equal(blobs[0]!.size, packed.length);
+  const parts: BlobPart[] = [encodeHeader(header) as BlobPart, packed as unknown as BlobPart];
+  const blob = new Blob(parts);
+  const bundle = await openBundle({ size: blob.size, slice: (a, b) => blob.slice(a, b) });
+  const [asset] = resolveBundles([bundle]);
+  assert.equal(new TextDecoder().decode(await asset!.read()), text);
+  assert.equal(asset!.size, text.length);
+});

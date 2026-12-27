@@ -25,6 +25,10 @@ export interface BundleAsset {
   size: number;
   /** Hex SHA-256 of the content; the writer uses it to store equal files once. */
   sha256: string;
+  /** Bytes stored in the payload, when they differ from `size` (compressed). */
+  len?: number;
+  /** How the stored bytes become the content: "deflate" is zlib, read with DecompressionStream("deflate"). */
+  codec?: 'deflate';
 }
 
 export interface BundleHeader {
@@ -55,7 +59,8 @@ export interface ResolvedAsset {
   layer: number;
   size: number;
   sha256: string;
-  blob(): Blob;
+  /** The content, decompressed when the payload holds it compressed. */
+  load(): Promise<Blob>;
   read(): Promise<Uint8Array>;
 }
 
@@ -87,8 +92,10 @@ export async function openBundle(source: BlobSource): Promise<Bundle> {
     if (typeof a.id !== 'string' || a.id === '' || ids.has(a.id)) throw new BundleError(`bad or repeated id ${String(a.id)}`);
     ids.add(a.id);
     if (typeof a.path !== 'string' || !isSafePath(a.path)) throw new BundleError(`unsafe path in ${a.id}`);
-    if (!Number.isSafeInteger(a.off) || !Number.isSafeInteger(a.size) || a.off < 0 || a.size < 0
-      || a.off + a.size > source.size - payload) throw new BundleError(`asset ${a.id} lies outside the file`);
+    const stored = a.len ?? a.size;
+    if (!Number.isSafeInteger(a.off) || !Number.isSafeInteger(a.size) || !Number.isSafeInteger(stored) || a.off < 0 || a.size < 0
+      || stored < 0 || a.off + stored > source.size - payload) throw new BundleError(`asset ${a.id} lies outside the file`);
+    if (a.codec !== undefined && a.codec !== 'deflate') throw new BundleError(`unknown codec ${String(a.codec)} in ${a.id}`);
   }
   return { header, source, payload };
 }
@@ -110,14 +117,23 @@ export function resolveBundles(bundles: readonly Bundle[]): ResolvedAsset[] {
       const same = byId.get(a.id);
       if (same !== undefined) { byId.delete(a.id); idOfPath.delete(same.path); }
       const from = payload + a.off;
+      const stored = a.len ?? a.size;
+      const load = async (): Promise<Blob> => {
+        const bytes = source.slice(from, from + stored);
+        if (a.codec === undefined) return bytes;
+        // zlib stream: the content is the decompressed bytes, checked against the size the header declares
+        const out = await new Response(bytes.stream().pipeThrough(new DecompressionStream('deflate'))).blob();
+        if (out.size !== a.size) throw new BundleError(`${a.id}: ${out.size} bytes after decompression, expected ${a.size}`);
+        return out;
+      };
       byId.set(a.id, {
         id: a.id,
         path: a.path,
         layer: header.layer,
         size: a.size,
         sha256: a.sha256,
-        blob: () => source.slice(from, from + a.size),
-        read: async () => new Uint8Array(await source.slice(from, from + a.size).arrayBuffer()),
+        load,
+        read: async () => new Uint8Array(await (await load()).arrayBuffer()),
       });
       idOfPath.set(a.path, a.id);
     }
@@ -125,18 +141,20 @@ export function resolveBundles(bundles: readonly Bundle[]): ResolvedAsset[] {
   return [...byId.values()].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 }
 
-/** A file to put into a bundle: its id, path, size and content hash. */
+/** A file to put into a bundle: its id, path, size and content hash. `codec` says how it is stored, if not as is. */
 export interface SourceFile {
   id: string;
   path: string;
   size: number;
   sha256: string;
+  codec?: { name: 'deflate'; len: number };
 }
 
 /** Where one unique content sits in the payload: the first source file with that hash is the one to read from. */
 export interface PayloadBlob {
   sha256: string;
   off: number;
+  /** Bytes in the payload (the compressed length when the file is stored compressed). */
   size: number;
   from: number;
 }
@@ -158,13 +176,16 @@ export function layoutBundle(files: readonly SourceFile[], layer: number): { hea
     ids.add(f.id);
     paths.add(f.path);
     let blob = place.get(f.sha256);
+    const len = f.codec?.len ?? f.size;
     if (blob === undefined) {
-      blob = { sha256: f.sha256, off: payloadSize, size: f.size, from: index };
+      blob = { sha256: f.sha256, off: payloadSize, size: len, from: index };
       place.set(f.sha256, blob);
       blobs.push(blob);
-      payloadSize += f.size;
+      payloadSize += len;
     }
-    return { id: f.id, path: f.path, off: blob.off, size: f.size, sha256: f.sha256 };
+    const asset: BundleAsset = { id: f.id, path: f.path, off: blob.off, size: f.size, sha256: f.sha256 };
+    if (f.codec !== undefined) { asset.len = f.codec.len; asset.codec = f.codec.name; }
+    return asset;
   });
   const header: BundleHeader = { format: 'ballerburg-bundle', version: BUNDLE_VERSION, layer, assets };
   return { header, blobs, payloadSize };
