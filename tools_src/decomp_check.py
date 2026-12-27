@@ -16,7 +16,8 @@ Levels (per function, docs/decompile-c.md):
 The C comes from decomp/<task>/ (committed, game-derived; decision by Simon 2026-12-27). The original runs in the emulator
 (tools_src/removal_callees.py Machine, made-up inputs from the vectors). Vectors of a module are
 tools_src/decomp_vectors/P9_NN.py, with:
-  STUBS = {address: argc}          optional: leaf calls the emulator stubs (their return value is not set)
+  STUBS = {address: argc}          optional: leaf calls the emulator stubs (their return value is not set).
+                                   A value of None runs the real code at that address instead of the base stub.
   def cases(m): yield dicts, one per vector:
       {"name": "f401820", "args": [...], "ecx": None, "ret": "u32", "setup": [(addr, bytes), ...]}
       name: the C function (its address is the hex in the name). args: integers (thiscall: self first, and
@@ -143,8 +144,12 @@ def build(cdir, out):
 
 
 class Machine(rc.Machine):
+    """The emulator of removal_callees with the vector module's stubs. A value of None in the module's STUBS
+    removes a base stub, so the real code at that address runs (the base class writes a ret only at stubs)."""
+
     def __init__(self, exe, extra_stubs):
-        self.STUBS = {**rc.Machine.STUBS, **extra_stubs}
+        merged = {**rc.Machine.STUBS, **extra_stubs}
+        self.STUBS = {a: n for a, n in merged.items() if n is not None}
         super().__init__(exe)
 
 
@@ -332,6 +337,12 @@ def selfcheck():
         for _ in range(200):
             yield {"name": "f401820", "args": [rnd.getrandbits(32)], "ret": "u32"}
     vec.cases = cases
+    # an unstubbed address keeps the real code (not the ret the base class writes at stubs)
+    unstub = Machine(rc.Exe(EXE), {0x4B7E9C: None})
+    image = rc.Exe(EXE).read(0x4B7E9C, 1)
+    if unstub.uc.mem_read(0x4B7E9C, 1) != image or 0x4B7E9C in unstub.STUBS:
+        print("selfcheck FAILED: an unstubbed address does not keep its real code")
+        return 1
     ok_all = True
     wrong = GOOD_ISQRT.replace("root += 1; }", "root += 2; }")
     for label, body, expect_bad in (("correct", GOOD_ISQRT, False), ("wrong", wrong, True)):
