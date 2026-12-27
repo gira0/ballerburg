@@ -11,6 +11,8 @@ int16_t f41f420(int32_t param_1, uint32_t param_2, uint32_t param_3);
 uint32_t f4a02d0(int32_t param_1, int32_t param_2);
 uint32_t f449a90(uint32_t param_1, uint32_t param_2);
 void f4d2b68(uint32_t param_1);
+/* C library formatter (sprintf-like, 0x4b8b92), not in the arena */
+uint32_t f4b8b92(uint32_t param_1, uint32_t param_2, uint8_t param_3);
 /* Byte, word and signed views of the arena (the Ghidra types are undefined1/2). */
 #define I8(a)  (*(int8_t *)(arena + (a)))
 #define I16(a) (*(int16_t *)(arena + (a)))
@@ -278,7 +280,14 @@ void f42c5a0(int32_t param_1, int32_t param_2, uint32_t param_3) {
 
 /* 0x42c960  Ghidra FUN_0042c960  reference: functions/0x42c960.c */
 void f42c960(int32_t param_1) {
-    TODO_BODY();
+    /* resets player p: name "Spieler <p+1>" (library formatter at 0x4b8b92), counters and 32 timers */
+    f4b8b92(0x02399d41u + (uint32_t)param_1 * 0x10u, 0x00519bacu, (uint8_t)(param_1 + 1));
+    M32(0x0239a3c0u + (uint32_t)param_1 * 4u) = 0;
+    M32(0x02399e14u + (uint32_t)param_1 * 4u) = 0;
+    M8(0x02399dfcu + (uint32_t)param_1) = 0xff;
+    for (int32_t i = 0; i < 0x20; i++) {
+        M32(0x02399e40u + (uint32_t)i * 4u + (uint32_t)param_1 * 0x80u) = 35999;
+    }
 }
 
 /* 0x42c9e0  Ghidra FUN_0042c9e0  reference: functions/0x42c9e0.c */
@@ -371,7 +380,32 @@ int32_t f42ce30(void) {
 
 /* 0x42ce70  Ghidra FUN_0042ce70  reference: functions/0x42ce70.c */
 void f42ce70(void) {
-    TODO_BODY();
+    /* picks two random slots of a random player that has an active slot with flag 0x1d and drops a
+       new unit there (calls 0x42cb80). Ghidra: FUN_0042ce70. */
+    int32_t i1 = f4210e0(0, 0x1d, 0);
+    int32_t i2 = f4210e0(1, 0x1d, 0);
+    int32_t i3 = f4210e0(2, 0x1d, 0);
+    int32_t i4 = f4210e0(3, 0x1d, 0);
+    if (i1 + i2 + i3 + i4 != 0) {
+        uint32_t u5;
+        do {
+            u5 = f411ef0() & 3u;
+            i1 = f4210e0((int32_t)u5, 0x1d, 0);
+        } while (i1 == 0);
+        do {
+            do {
+                i1 = (int32_t)f411ef0() % (int32_t)M8(0x02399978u + (uint32_t)M8(0x02378c77u) * 0x144u);
+            } while ((U16(0x0237f4eeu + (uint32_t)i1 * 0xcu + u5 * 0x160cu) >> 10) < 0x12);
+        } while (((U16(0x0237f4eeu + (uint32_t)i1 * 0xcu + u5 * 0x160cu) >> 10) > 0x1d) ||
+                 ((int32_t)U16(0x0237f4f0u + (uint32_t)i1 * 0xcu + u5 * 0x160cu) >> 14) == 1);
+        do {
+            do {
+                i2 = (int32_t)f411ef0() % (int32_t)M8(0x02399978u + (uint32_t)M8(0x02378c77u) * 0x144u);
+            } while ((U16(0x0237f4eeu + (uint32_t)i2 * 0xcu + u5 * 0x160cu) >> 10) < 0x12);
+        } while (((U16(0x0237f4eeu + (uint32_t)i2 * 0xcu + u5 * 0x160cu) >> 10) > 0x1d) ||
+                 ((int32_t)U16(0x0237f4f0u + (uint32_t)i2 * 0xcu + u5 * 0x160cu) >> 14) == 1);
+        f42cb80((int32_t)u5, (uint8_t)i1, (uint32_t)i2, 1);
+    }
 }
 
 /* 0x42cff0  Ghidra FUN_0042cff0  reference: functions/0x42cff0.c */
