@@ -1,0 +1,43 @@
+/* prototypes of the game functions of P9.11 (0x468880-0x477db0), kept in step with P9_11.c */
+#include <stdint.h>
+#include <stdbool.h>
+void f468880(void);
+void f4688b4(uint32_t param_1, int32_t param_2);
+void f468b20(int32_t param_1, uint32_t param_2);
+void f468e20(void);
+void f4692f0(int32_t param_1, uint32_t param_2);
+void f4693a0(int32_t param_1, uint32_t param_2);
+void f4694c0(void);
+void f4696e0(void);
+void f469ab0(void);
+void f469da0(void);
+void f46a5c0(void);
+void f46adc0(void);
+void f46baa0(void);
+void f46d740(void);
+void f46d9e0(void);
+void f471240(uint32_t self);
+uint32_t f471250(uint32_t self);
+void f471260(void);
+void f471a70(void);
+void f471af0(void);
+void f471c20(void);
+void f4723b0(void);
+void f4723f0(void);
+void f472400(uint32_t param_1);
+void f472610(int32_t param_1);
+void f472830(int32_t param_1);
+void f472c10(int32_t param_1);
+void f472c80(int32_t param_1, int32_t param_2);
+void f472cf0(void);
+void f473090(void);
+void f473140(uint32_t param_1, uint32_t param_2);
+void f473160(uint32_t param_1);
+void f473730(void);
+void f473bf0(void);
+void f474560(void);
+void f477940(void);
+void f477a10(void);
+void f477c90(void);
+void f477d50(void);
+void f477db0(void);
