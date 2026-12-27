@@ -49,7 +49,7 @@ void f4a1aa0(uint32_t self, uint32_t a, uint32_t b);
 uint32_t f4a1f40(uint32_t self, uint32_t a);
 void f4a2030(uint32_t self, uint32_t a);
 void f4a2840(uint32_t self, uint32_t a);
-void f4a2060(uint32_t self, uint32_t a);
+uint32_t f4a2060(uint32_t self, uint32_t a);
 uint32_t f4a2500(uint32_t self, uint32_t a);
 uint32_t f4a23b0(uint32_t self, uint32_t a);
 uint8_t  f4a22e0(uint32_t self, uint32_t a);
@@ -307,10 +307,95 @@ void f4aaeb0(uint32_t self, float param_1) {
     }
 }
 
-/* ---- 0x4aafb0 flakes_draw: NOT RECONSTRUCTED (TODO_BODY). Stack objects passed as ECX, hidden x87 operands. ---- */
+/* ---- 0x4aafb0 flakes_draw(self, view, t): projects the flakes of 7x7x7 cells around the camera and draws
+   the visible ones. Read from objdump 0x4aafb0..0x4ab40d. Cells are 12 units; 0x237b8f0/0x237bcf0 are the sway
+   tables, 0x51a454..6 the colour. The flare object of the original is on its stack; here it is at SCR+0x40
+   (vtable +0, screen x +4, screen y +8, depth +0xc, size +0x18). Not run by the checker: it calls renderer
+   thunks. ---- */
 void f4aafb0(uint32_t self, uint32_t param_1, uint32_t param_2) {
-    (void)self; (void)param_1; (void)param_2;
-    TODO_BODY();
+    uint32_t obj = SCR + 0x40, v = SCR + 0x80, cam = param_1;
+    uint32_t c, color, r1, old, e, j, rec;
+    uint8_t a1;
+    int32_t maxx, maxy, ix, iy, iz, o, m, i;
+    float k, radius;
+    union { uint32_t u; float f; } t;
+    if (MI32(self + 0x18) <= 0) return;
+    f4abca0(obj);
+    t.u = param_2;
+    f4aaeb0(self, t.f);
+    r1 = f4a2500(self, f4a2060(self, 0xce));
+    a1 = f4a22e0(self, 1);
+    c = M32(0x51a454);
+    color = 0xff000000u | ((c & 0xff) << 16) | (c & 0xff00) | ((c >> 16) & 0xff);
+    old = f4a23b0(self, color);
+    f4a2580(self, 0);
+    f4a2570(self, 0);
+    k = (float)((double)8.0f / ((double)MF(0x237cd04) * 6.0f));
+    maxx = ftol32(MF(cam + 0xb0)) * 2 + 8;
+    maxy = ftol32(MF(cam + 0xb4)) * 2 + 8;
+    f4aa490(self + 0x1c, cam);
+    c = M32(0x51a454);
+    f4a23b0(self, 0xff000000u | ((c & 0xff) << 16) | (c & 0xff00) | ((c >> 16) & 0xff));
+    ix = ftol32(MF(cam + 0xd0)) / 12;
+    iy = ftol32(MF(cam + 0xd4)) / 12;
+    iz = ftol32(MF(cam + 0xd8)) / 12;
+    radius = (float)sqrt((double)MF(0x237cd04) * MF(0x237cd04) * 3.0f);
+    for (o = -3; o <= 3; o++) {
+        float zbase = (float)((double)(o + iz) * 12.0f);
+        for (m = -3; m <= 3; m++) {
+            float ybase = (float)((double)(m + iy) * 12.0f);
+            for (i = -3; i <= 3; i++) {
+                float xbase = (float)((double)(i + ix) * 12.0f);
+                float scale;
+                if (f4aa5f0(self + 0x1c, xbase, ybase, zbase, radius) == 0) continue;
+                scale = (float)((double)12.0f * (double)2.3283064365386963e-10f);
+                for (j = 0; (int32_t)j < MI32(self + 0x18); j++) {
+                    int32_t r0, rr, r2;
+                    float x, y, z, depth, size, inv;
+                    double invx;
+                    rec = M32(self + 4) + j * 16;
+                    r0 = MI32(rec);
+                    rr = MI32(rec + 4);
+                    r2 = MI32(rec + 8);
+                    e = ((j & 3) << 8) + ((uint32_t)rr >> 24);
+                    y = (float)((double)rr * scale + ybase);
+                    x = (float)((double)r0 * scale + xbase + MF(0x237b8f0 + e * 4));
+                    z = (float)((double)r2 * scale + zbase + MF(0x237bcf0 + e * 4));
+                    t.f = y;
+                    if ((int32_t)t.u > 0) continue;
+                    MF(v) = (float)((double)x - MF(cam + 0xd0));
+                    MF(v + 4) = (float)((double)y - MF(cam + 0xd4));
+                    MF(v + 8) = (float)((double)z - MF(cam + 0xd8));
+                    f4a2fb0(v, v + 4, v + 8, cam + 0x7c);
+                    depth = MF(v + 8);
+                    if ((double)depth < 0.1) continue;
+                    size = (float)((double)8.0f - (double)depth * k);
+                    t.f = size;
+                    if ((int32_t)t.u <= 0) continue;
+                    size = (float)((double)size + 1.0f);
+                    invx = (double)1.0f / depth;
+                    inv = (float)invx;
+                    MF(obj + 4) = (float)(invx * MF(cam + 0xa0) * MF(v) + MF(cam + 0xb0));
+                    {
+                        int32_t sx = (int32_t)lrintf(MF(obj + 4));
+                        if (sx > maxx || sx < -8) continue;
+                    }
+                    MF(obj + 8) = (float)((double)inv * MF(cam + 0xa4) * MF(v + 4) + MF(cam + 0xb4));
+                    {
+                        int32_t sy = (int32_t)lrintf(MF(obj + 8));
+                        if (sy > maxy || sy < -8) continue;
+                    }
+                    MF(obj + 0xc) = depth;
+                    MF(obj + 0x18) = size;
+                    f4abf20(obj);
+                }
+            }
+        }
+    }
+    f4a2500(self, r1);
+    f4a22e0(self, a1);
+    f4a23b0(self, old);
+    f4abd50(obj);
 }
 
 /* ---- 0x4ab4f0 scalar_delete(self, flags) of the flake base ---- */

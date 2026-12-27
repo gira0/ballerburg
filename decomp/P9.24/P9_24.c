@@ -18,6 +18,7 @@
    Original bugs (kept, marked): none marked in this file yet, see the blocked list in notes/P9.24-sound.md. */
 #include <stdint.h>
 #include <string.h>
+#include <math.h>
 #include "arena.h"
 #include "protos.h"
 
@@ -61,13 +62,11 @@ extern void     lib_AIL_stop_3D_sample(uint32_t s);
 extern void     lib_AIL_resume_3D_sample(uint32_t s);
 extern int32_t  lib_AIL_3D_sample_playback_rate(uint32_t s);
 extern void     lib_AIL_set_3D_sample_playback_rate(uint32_t s, int32_t rate);
-extern void     lib_AIL_set_3D_sample_effects_level(uint32_t s, int32_t level);
 extern uint32_t lib_AIL_allocate_3D_sample_handle(uint32_t dev);
 extern uint32_t lib_AIL_open_3D_listener(uint32_t dev);
 extern int32_t  lib_AIL_open_3D_provider(uint32_t prov);
 extern void     lib_AIL_close_3D_provider(uint32_t dev);
 extern void     lib_AIL_set_3D_speaker_type(uint32_t dev, int32_t type);
-extern void     lib_AIL_enumerate_3D_providers(uint32_t *next, uint32_t *name, uint32_t *handle);
 extern uint32_t lib_AIL_allocate_sample_handle(uint32_t dev);
 extern void     lib_AIL_init_sample(uint32_t s);
 extern int32_t  lib_AIL_sample_status(uint32_t s);
@@ -92,19 +91,35 @@ extern void     lib_AIL_set_stream_volume(uint32_t s, int32_t v);
 extern void     lib_AIL_set_stream_ms_position(uint32_t s, int32_t ms);
 extern void     lib_AIL_startup(void);
 extern void     lib_AIL_shutdown(void);
-extern void     lib_AIL_set_preference(int32_t id, int32_t value);
-extern int32_t  lib_AIL_get_preference(int32_t id);
 extern void     lib_AIL_set_redist_directory(uint32_t dir);
-extern int32_t  lib_AIL_waveOutOpen(uint32_t *dev, uint32_t a, uint32_t b, uint32_t fmt);
 extern void     lib_AIL_waveOutClose(uint32_t dev);
-extern void     lib_AIL_digital_configuration(uint32_t dev, int32_t a, int32_t b, uint32_t name);
 extern int32_t  lib_AIL_file_type(uint32_t buf, int32_t len);
 extern int32_t  lib_AIL_WAV_info(uint32_t buf, uint32_t info);
 extern int32_t  lib_AIL_decompress_ADPCM(uint32_t info, uint32_t out, int32_t flags);
 extern int32_t  lib_AIL_decompress_ASI(uint32_t buf, int32_t len, uint32_t name, uint32_t out, int32_t a, int32_t b);
 
 /* C runtime and MFC/CRT library procedures, and the file archive (Archiver.dll). */
+extern void     lib_AIL_set_redist_directory(uint32_t path);
+extern void     lib_AIL_startup(void);
+extern void     lib_AIL_set_preference(uint32_t n, int32_t v);
+extern int32_t  lib_AIL_get_preference(uint32_t n);
+extern int32_t  lib_AIL_waveOutOpen(uint32_t pdrv, uint32_t phwo, int32_t id, uint32_t fmt);
+extern void     lib_AIL_waveOutClose(uint32_t drv);
+extern void     lib_AIL_digital_configuration(uint32_t drv, uint32_t rate, uint32_t format, uint32_t desc);
+extern uint32_t lib_strstr(uint32_t s, uint32_t sub);
+extern uint32_t lib_AIL_allocate_sample_handle(uint32_t drv);
+extern void     lib_AIL_init_sample(uint32_t s);
+extern int32_t  lib_AIL_enumerate_3D_providers(uint32_t pnext, uint32_t pdest, uint32_t pname);
+extern int32_t  lib_AIL_open_3D_provider(uint32_t provider);
+extern void     lib_AIL_close_3D_provider(uint32_t provider);
+extern void     lib_AIL_set_3D_speaker_type(uint32_t provider, int32_t type);
+extern uint32_t lib_AIL_open_3D_listener(uint32_t provider);
+extern uint32_t lib_AIL_allocate_3D_sample_handle(uint32_t provider);
+extern void     lib_AIL_set_3D_sample_effects_level(uint32_t s, float level);
+void f4ac5f0(void);
 extern int32_t  lib_rand(void);
+extern uint32_t lib_alloc(uint32_t n);            /* operator new, 0x4d2b3f */
+extern void     lib_free(uint32_t p);             /* operator delete, 0x4d2b68 */
 extern float    lib_sqrtf(float x);
 extern void     lib_cstring_assign(uint32_t dst, uint32_t src);
 extern void     lib_cstring_format(uint32_t dst, uint32_t fmt, uint32_t arg);
@@ -118,6 +133,7 @@ extern int32_t  lib_arc_Read(uint32_t file, uint32_t buf, int32_t len);
 uint16_t f41efb0(int32_t owner, uint32_t slot, uint32_t table);
 int16_t  f41f420(int32_t owner, uint32_t slot, uint32_t table);
 uint32_t f401820(uint32_t n);
+int32_t  f401540(uint32_t x, uint32_t z, uint32_t heights);
 int32_t  f407950(uint8_t owner, int8_t kind);
 void     f439350(uint32_t record);
 uint32_t f4d2b3f(uint32_t size);
@@ -812,86 +828,795 @@ void f4a8ae0(void) {
         }
     }
     if (M8(0x0222b9f4u) == 0) {
-        f4a8220((uint32_t)VOL_MUSIC);
+        f4a8220((int32_t)VOL_MUSIC);
     } else if (M32(0x0222b9f0u) == 0x1c) {
-        f4a8220((uint32_t)VOL_MUSIC);
+        f4a8220((int32_t)VOL_MUSIC);
     } else {
-        f4a8220((uint32_t)(VOL_SFX >> 2));
+        f4a8220((int32_t)(VOL_SFX >> 2));
     }
     f4a84a0((uint32_t)(VOL_SPEECH & 0xff));
 }
 
-/* ==== 0x4a3b40  BLOCKED (not written): provider enumeration: the three out parameters and the provider handle (EDI) are register-relative in the original; the explanation (P1.18h) says the provider search is unclear. See notes/P9.24-sound.md. */
+/* ==== 0x4a3b40  sound_init: starts Miles, opens a wave output (falling back to lower rates and to 8 bit, and
+   again if the driver is only emulated), loads the sounds, allocates 17 2D and 15 3D sample handles and opens the
+   "Miles Fast 2D Positional Audio" provider. Read from objdump 0x4a3b40..0x4a3db3.
+   ORIGINAL BUG: if no provider of that name exists, the enumeration loop never ends (its return is not checked). */
 void f4a3b40(void) {
-    TODO_BODY();
+    uint32_t dev = SCRATCH + 0x100, next = SCRATCH + 0x200, prov = SCRATCH + 0x204, name = SCRATCH + 0x208;
+    uint32_t i, h;
+    int32_t rate, bits, ch;
+    M32(next) = 0;
+    M32(prov) = 0;
+    lib_AIL_set_redist_directory(0x00533f08u);
+    f4ac5f0();
+    lib_AIL_startup();
+    lib_AIL_set_preference(0xf, 0);
+    rate = MI32(0x005338e0u);
+    for (;;) {
+        if (rate < 0x2b11) {
+            M32(0x0222ba44u) = 0;
+            break;
+        }
+        bits = MI32(0x005338e4u);
+        ch = MI32(0x005338e8u);
+        M16(0x0222b578u) = 1;
+        M16(0x0222b57au) = (uint16_t)ch;
+        M32(0x0222b57cu) = (uint32_t)rate;
+        M32(0x0222b580u) = (uint32_t)((bits / 8) * ch * rate);
+        M16(0x0222b584u) = (uint16_t)((bits / 8) * ch);
+        M16(0x0222b586u) = (uint16_t)bits;
+        if (lib_AIL_waveOutOpen(0x0222ba44u, 0, -1, 0x0222b578u) == 0) {
+            for (i = 0; (M8(dev + i) = M8(0x00533efcu + i)) != 0; i++) { }
+            lib_AIL_digital_configuration(M32(0x0222ba44u), 0, 0, dev + i);
+            if (lib_AIL_get_preference(0xf) != 0 || lib_strstr(dev, 0x00533ef0u) == 0) break;
+            lib_AIL_waveOutClose(M32(0x0222ba44u));
+            lib_AIL_set_preference(0xf, 1);
+        } else if (lib_AIL_get_preference(0xf) != 0) {
+            rate = MI32(0x005338e0u) / 2;
+            MI32(0x005338e0u) = rate;
+            if (rate >= 0x2b11) continue;
+            if (MI32(0x005338e4u) == 0x10) {
+                MI32(0x005338e4u) = 8;
+                MI32(0x005338e0u) = 0xac44;
+                rate = 0xac44;
+                continue;
+            }
+            M32(0x0222ba44u) = 0;
+            break;
+        }
+        lib_AIL_set_preference(0xf, 1);
+        rate = MI32(0x005338e0u);
+    }
+    f4a8550();
+    for (i = 0; i < 17; i++) {
+        h = lib_AIL_allocate_sample_handle(M32(0x0222ba44u));
+        M32(0x0222b7c0u + i * 4) = h;
+        lib_AIL_init_sample(h);
+    }
+    for (;;) {
+        uint32_t j, n, a;
+        lib_AIL_enumerate_3D_providers(next, prov, name);
+        n = M32(name);
+        for (j = 0, a = 0x00533ed0u; j < 0x1f && M8(n + j) == M8(a + j); j++) { }
+        if (j == 0x1f) break;
+    }
+    if (lib_AIL_open_3D_provider(M32(prov)) == 0) {
+        M32(0x0222b804u) = lib_AIL_open_3D_listener(M32(prov));
+        for (i = 0; i < 15; i++) {
+            h = lib_AIL_allocate_3D_sample_handle(M32(prov));
+            M32(0x0222b9acu + i * 4) = h;
+            lib_AIL_set_3D_sample_effects_level(h, 0.0f);
+        }
+        lib_AIL_set_3D_speaker_type(M32(prov), 0);
+        return;
+    }
+    if (M32(prov) != 0) {
+        lib_AIL_close_3D_provider(M32(prov));
+        M32(prov) = 0;
+        lib_AIL_set_3D_speaker_type(0, 0);
+        return;
+    }
+    lib_AIL_set_3D_speaker_type(0, 0);
 }
 
-/* ==== 0x4a5300  BLOCKED (not written): calls through exref function pointers (playback rate get/set, unnamed) and a float chain the decompiler lost; the nearest guided weapon test is clear. See notes/P9.24-sound.md. */
+
+/* push the camera into the 3D listener (position +0xc0..+0xc8, orientation front +0xa0, up +0x80) */
+static void snd_listener(void) {
+    lib_AIL_set_3D_position(LSTN3, CAM_F(0xc0), CAM_F(0xc4), CAM_F(0xc8));
+    lib_AIL_set_3D_orientation(LSTN3, CAM_F(0xa0), 0.0f, CAM_F(0x80), 0.0f, FB(0x3f800000u), 0.0f);
+}
+/* cell coordinate to world units: the original multiplies by 20.0 (0x4edabc) and 1/1024 (0x4edec0) */
+static float snd_world(int32_t cell) {
+    return (float)((double)(float)cell * (double)20.0f * (double)0.0009765625f);
+}
+
+/* ==== 0x4a5300  sound_guided_shot: the loop of the guided shot (unit type 0xd000) nearest to the camera,
+   within 390 units, on the 3D sample 0x222b9e4. Read from objdump 0x4a5300..0x4a585e. */
 void f4a5300(void) {
-    TODO_BODY();
+    int32_t p, restart = 0, moved = 0;
+    float best = 390.0f, bx = 0.0f, by = 0.0f, bz = 0.0f, base, rate;
+    uint32_t g;
+    for (p = 0; p < MI32(0x00534e80u) && p < 256; p++) {
+        uint32_t pb = (uint32_t)p * 0x160cu, n = M8(0x0237f493u + pb);
+        while (n != 0xff) {
+            uint32_t r = pb + n * 36u;
+            if ((M16(r + 0x0237ff02u) & 0xfc00) == 0xd000) {
+                uint32_t id = M16(r + 0x0237ff20u), tag = M16(r + 0x0237ff06u);
+                float x, y, z, dx, dy, dz, d;
+                restart = (M32(0x0222b9e8u) != id);
+                M32(0x0222b9e8u) = id;
+                moved = !(M16(r + 0x0237ff0cu) == M16(r + 0x0237ff12u) && M16(r + 0x0237ff10u) == M16(r + 0x0237ff16u)
+                          && M32(0x0222b9ecu) == tag);
+                M32(0x0222b9ecu) = tag;
+                x = snd_world((int16_t)M16(r + 0x0237ff0cu));
+                y = snd_world((int16_t)M16(r + 0x0237ff0eu));
+                z = snd_world((int16_t)M16(r + 0x0237ff10u));
+                dx = (float)((double)x - CAM_F(0xc0));
+                dy = (float)((double)y - CAM_F(0xc4));
+                dz = (float)((double)z - CAM_F(0xc8));
+                d = (float)sqrt((double)dz * dz + (double)dy * dy + (double)dx * dx);
+                if (d < best) {
+                    best = d;
+                    bx = x; by = y; bz = z;
+                }
+            }
+            n = M8(r + 0x0237ff01u);
+        }
+    }
+    g = 0x0222b9e4u;
+    if (!(best < 390.0f)) {
+        if (lib_AIL_3D_sample_status(M32(g)) == 4) lib_AIL_end_3D_sample(M32(g));
+        return;
+    }
+    if (lib_AIL_3D_sample_status(M32(g)) != 4) {
+        if (lib_AIL_set_3D_sample_file(M32(g), M32(0x0222b838u)) == 0) lib_AIL_release_3D_sample_handle(M32(g));
+    }
+    if (restart) {
+        uint32_t c = (uint32_t)f4a79c0(0, best, 0);
+        if (c != 0xff) {
+            /* ORIGINAL BUG: a failed file load releases the guided-shot handle, not voice c */
+            if (lib_AIL_set_3D_sample_file(SMP3(c), M32(0x0222b860u)) == 0) lib_AIL_release_3D_sample_handle(M32(g));
+            lib_AIL_set_3D_sample_volume(SMP3(c), VOL_SFX);
+            lib_AIL_set_3D_sample_distances(SMP3(c), FB(0x43c30000u), FB(0x41100000u));
+            snd_listener();
+            lib_AIL_set_3D_position(SMP3(c), bx, by, bz);
+            lib_AIL_start_3D_sample(SMP3(c));
+            lib_AIL_set_3D_sample_playback_rate(SMP3(c),
+                lib_AIL_3D_sample_playback_rate(SMP3(c)) + (10 - MI32(0x02378c54u) % 20) * 250);
+        }
+    }
+    lib_AIL_set_3D_sample_loop_count(M32(g), 0);
+    lib_AIL_set_3D_sample_volume(M32(g), VOL_SFX);
+    lib_AIL_set_3D_sample_distances(M32(g), FB(0x43c30000u), FB(0x41100000u));
+    snd_listener();
+    lib_AIL_set_3D_position(M32(g), bx, by, bz);
+    if (moved) {
+        base = (float)((double)(uint32_t)M32(0x00533eccu) * (double)1.100000023841858f);
+        if ((float)lib_AIL_3D_sample_playback_rate(M32(g)) < base) {
+            rate = (float)((double)lib_AIL_3D_sample_playback_rate(M32(g)) * (double)1.0499999523162842f);
+            lib_AIL_set_3D_sample_playback_rate(M32(g), (int32_t)(int64_t)rate);
+        } else {
+            lib_AIL_set_3D_sample_playback_rate(M32(g), (int32_t)(int64_t)base);
+        }
+    } else {
+        base = (float)(uint32_t)M32(0x00533eccu);
+        if ((double)base * (double)0.4000000059604645f < (double)lib_AIL_3D_sample_playback_rate(M32(g)))
+            rate = (float)((double)lib_AIL_3D_sample_playback_rate(M32(g)) * (double)0.9090908765792847f);
+        else
+            rate = (float)((double)base * (double)0.5f);
+        lib_AIL_set_3D_sample_playback_rate(M32(g), (int32_t)(int64_t)rate);
+    }
+    if (lib_AIL_3D_sample_status(M32(g)) != 4) {
+        lib_AIL_set_3D_sample_playback_rate(M32(g),
+            (int32_t)(int64_t)((double)(uint32_t)M32(0x00533eccu) * (double)0.5f));
+        lib_AIL_start_3D_sample(M32(g));
+    }
 }
 
-/* ==== 0x4a5870  BLOCKED (not written): the first parameter is a float in Ghidra but used as the player byte (SUB41); the widths of the two weapon coordinate calls are not settled. See notes/P9.24-sound.md. */
-void f4a5870(float param_1, int32_t param_2, int32_t param_3) {
-    TODO_BODY();
+
+/* ==== 0x4a5870  sound_damage_at(owner, slot, mode): a 3D impact sound at building `slot` of `owner`
+   (mode 1 uses FUN_0041efb0, else FUN_0041f420 for x and z). Read from objdump 0x4a5870..0x4a5b10. */
+void f4a5870(int32_t owner, int32_t slot, int32_t mode) {
+    uint32_t base = (uint32_t)owner * 0x160cu, bank = 0x3d, c, len, h;
+    int32_t own8 = (int8_t)owner, sx, sz;
+    float x, y, z, dx, dy, dz, dist;
+    if (mode == 1) {
+        sx = (int16_t)f41efb0(own8, (uint32_t)slot, 0x004fe288u);
+        sz = (int16_t)f41efb0(own8, (uint32_t)slot, 0x004fe280u);
+    } else {
+        sx = f41f420(own8, (uint32_t)slot, 0x004fe288u);
+        sz = f41f420(own8, (uint32_t)slot, 0x004fe280u);
+    }
+    x = snd_world(sx);
+    y = snd_world((int16_t)M16(base + 0x0237f47au) + 0x80);
+    z = snd_world(sz);
+    dx = (float)((double)x - CAM_F(0xc0));
+    dy = (float)((double)y - CAM_F(0xc4));
+    dz = (float)((double)z - CAM_F(0xc8));
+    dist = (float)sqrt((double)dz * dz + (double)dy * dy + (double)dx * dx);
+    c = (uint32_t)f4a79c0(0, dist, 0) & 0xffu;
+    if (c == 0xff) return;
+    if (mode == 0 && (M16(base + (uint32_t)slot * 0xc + 0x0237f4eeu) & 0xfc00) == 0x5400) bank = 0x26;
+    h = SMP3(c);
+    if (lib_AIL_set_3D_sample_file(h, SND(bank)) == 0) lib_AIL_release_3D_sample_handle(SMP3(c));
+    len = lib_AIL_3D_sample_length(SMP3(c));
+    EXPIRE(c) = len / 0x562u + TICK;
+    lib_AIL_set_3D_sample_loop_count(SMP3(c), 1);
+    lib_AIL_set_3D_sample_volume(SMP3(c), VOL_SFX);
+    lib_AIL_set_3D_sample_distances(SMP3(c), FB(0x44f42000u), FB(0x429c0000u));
+    snd_listener();
+    lib_AIL_set_3D_position(SMP3(c), x, y, z);
+    lib_AIL_start_3D_sample(SMP3(c));
 }
 
-/* ==== 0x4a5b20  BLOCKED (not written): four counter groups and the 2D volume values come from __ftol of expressions with stack slots not traced yet (asm at 0x4a5e80..0x4a6049). See notes/P9.24-sound.md. */
+/* volume of an ambient loop: effect volume times the per-sound float at 0x533d28 */
+static double snd_amb(int32_t snd) { return (double)M8(0x0239ab9bu) * (double)MF(0x00533d28u + (uint32_t)snd * 4); }
+
+/* loudest of the four players' events of `kind`; lim is 16 * the byte at `len`; near an end the volume is faded
+   with `ramp` (age < ramp or lim < ramp) */
+static int32_t snd_event_level(int8_t kind, uint32_t len, int32_t ramp, double step, int32_t snd) {
+    int32_t best = 0, c;
+    for (c = 0; c < 4; c++) {
+        int32_t r = f407950((uint8_t)c, kind), age, lim, v;
+        double vol;
+        if (r == -1) continue;
+        age = (int32_t)(M32(0x02378c54u) - M32(0x023a4300u + ((uint32_t)r << 6)));
+        lim = (int32_t)M8(len) * 16 - age;
+        vol = snd_amb(snd);
+        v = (int32_t)(int64_t)vol;
+        if (age < ramp) v = (int32_t)(int64_t)((double)age * vol * step);
+        else if (lim < ramp) v = (int32_t)(int64_t)((double)lim * vol * step);
+        if (v > best) best = v;
+    }
+    return best;
+}
+
+/* ==== 0x4a5b20  sound_ambience: the two ambient loop channels (2D samples 0 and 1). Each update picks up to two of
+   the four ambience groups (3 wind, 2 and 1 counters, 0 a fourth counter), keeps a group on its channel, then starts
+   loops and sets volumes. Read from objdump 0x4a5b20..0x4a60bb. */
 void f4a5b20(void) {
-    TODO_BODY();
+    static const int32_t group_snd[4] = {0x37, 0x57, 0x32, 0x3b};
+    uint32_t slot, i, j, h;
+    uint8_t sum;
+    int32_t dup = 0;
+    MI32(0x0222b594u) = -1;
+    MI32(0x0222b598u) = -1;
+    sum = (uint8_t)(M8(0x02378c8bu) + M8(0x02378c8au) + M8(0x02378c89u) + M8(0x02378c88u));
+    if (M8(0x02378c83u) != 0)
+        for (i = 0; i < 2; i++)
+            if (MI32(0x0222b594u + i * 4) < 3) { MI32(0x0222b594u + i * 4) = 3; break; }
+    if (M32(0x02378c5cu) != 0)
+        for (i = 0; i < 2; i++)
+            if (MI32(0x0222b594u + i * 4) < 2) { MI32(0x0222b594u + i * 4) = 2; break; }
+    if (sum != 0)
+        for (i = 0; i < 2; i++)
+            if (MI32(0x0222b594u + i * 4) < 1) { MI32(0x0222b594u + i * 4) = 1; break; }
+    if (M32(0x02378c98u) != 0)
+        for (i = 0; i < 2; i++)
+            if (MI32(0x0222b594u + i * 4) < 0) { MI32(0x0222b594u + i * 4) = 0; break; }
+    for (i = 0; i < 2; i++)
+        for (j = 0; j < 2; j++)
+            if (M32(0x0222b594u + i * 4) == M32(0x0222b58cu + j * 4)) dup = (i != j) + 1;
+    if (dup == 2) {
+        /* ORIGINAL BUG: the moved entry is zero-extended from its low byte, so an empty channel (-1) becomes 255 */
+        uint8_t low = M8(0x0222b594u);
+        M32(0x0222b594u) = M32(0x0222b598u);
+        M32(0x0222b598u) = low;
+    }
+    for (slot = 0; slot < 2; slot++) {
+        int32_t old = MI32(0x0222b58cu + slot * 4), now = MI32(0x0222b594u + slot * 4), snd;
+        h = 0x0222b7c0u + slot * 4;
+        /* (the original reads past the 4-entry table for 255; its value there is stack junk, 0 here) */
+        snd = (now >= 0 && now < 4) ? group_snd[now] : 0;
+        if (now != old) {
+            if (now == -1) {
+                if (lib_AIL_sample_status(M32(h)) == 4) lib_AIL_stop_sample(M32(h));
+                continue;
+            }
+            if (old != -1 && lib_AIL_sample_status(M32(h)) == 4) lib_AIL_stop_sample(M32(h));
+            if (lib_AIL_set_sample_file(M32(h), SND(snd), 0) == 0) lib_AIL_release_sample_handle(M32(h));
+            lib_AIL_set_sample_loop_count(M32(h), 0);
+            lib_AIL_set_sample_loop_block(M32(h), M32(0x00533918u + (uint32_t)snd * 8),
+                                          M32(0x0053391cu + (uint32_t)snd * 8));
+            lib_AIL_start_sample(M32(h));
+        } else if (old == -1) {
+            if (lib_AIL_sample_status(M32(h)) == 4) lib_AIL_stop_sample(M32(h));
+        }
+        if (now == -1) continue;
+        if (now == 0 || now == 2) {
+            int32_t n = MI32(now == 0 ? 0x02378c98u : 0x02378c5cu);
+            if (n < 0xff)
+                lib_AIL_set_sample_volume(M32(h),
+                    (int32_t)((uint32_t)(int64_t)(snd_amb(snd) * (double)n * (double)0.003921568859368563f) & 0xffu));
+            else
+                lib_AIL_set_sample_volume(M32(h), (int32_t)(int64_t)snd_amb(snd));
+        } else if (now == 1) {
+            lib_AIL_set_sample_volume(M32(h), snd_event_level(0x7c, 0x005351fau, 0x80, (double)0.0078125f, snd));
+        } else if (now == 3) {
+            lib_AIL_set_sample_volume(M32(h), snd_event_level(0x74, 0x005351f2u, 0x50, (double)0.012500000186264515f, snd));
+        }
+    }
+    M32(0x0222b58cu) = M32(0x0222b594u);
+    M32(0x0222b590u) = M32(0x0222b598u);
 }
 
-/* ==== 0x4a60c0  BLOCKED (not written): the wind volumes are __ftol of cell-coordinate expressions (fmul 0x4edd0c, 0x533e4c, 0x4ee1c8); operand order of the 64-bit ftol at 0x4a6302 not settled. See notes/P9.24-sound.md. */
+/* ==== 0x4a60c0  sound_wind: the event loop on the sample channel M8(0x533d03) while any of the four counters at
+   0x23854a0 is set, and every few hundred ticks a random bird/wind call on the last 2D sample (0x222b800) whose
+   kind depends on the music track and on the camera height above the ground. Read from objdump 0x4a60c0..0x4a64b3. */
 void f4a60c0(void) {
-    TODO_BODY();
+    int32_t i, any = 0, height, pan, track, snd, rate, ground, ix, iz;
+    uint32_t h, tick, odd;
+    for (i = 0; i < 4; i++)
+        if (MI32(0x023854a0u + (uint32_t)i * 4) > 0) any = 1;
+    if (any) {
+        h = 0x0222b7c0u + (uint32_t)M8(0x00533d03u) * 4;
+        if (lib_AIL_sample_status(M32(h)) != 4) {
+            if (lib_AIL_set_sample_file(M32(h), M32(0x0222b92cu), 0) == 0) lib_AIL_release_sample_handle(M32(h));
+            lib_AIL_set_sample_volume(M32(h),
+                (int32_t)(int64_t)((double)M8(0x0239ab9bu) * (double)MF(0x00533e4cu)));
+            lib_AIL_set_sample_loop_count(M32(h), 1);
+            lib_AIL_start_sample(M32(h));
+        }
+    }
+    if (M32(0x0222ba1cu) >= M32(0x02378c54u)) return;
+    h = 0x0222b800u;
+    if (lib_AIL_sample_status(M32(h)) != 4) {
+        float cam_y = (float)((double)CAM_F(0xc4) * (double)51.20000076293945f);
+        iz = (int32_t)(int64_t)((double)CAM_F(0xc8) * (double)51.20000076293945f);
+        ix = (int32_t)(int64_t)((double)CAM_F(0xc0) * (double)51.20000076293945f);
+        ground = (int32_t)f401540((uint32_t)ix, (uint32_t)iz, M32(0x02398518u));
+        height = (int32_t)(int64_t)((double)cam_y - (double)ground);
+        pan = (int32_t)(M32(0x0222ba1cu) & 0xf) * 8 - 2;
+        track = MI32(0x0222b9f0u);
+        tick = M32(0x02378c54u);
+        odd = tick & 1u;
+        /* ORIGINAL BUG: a track above 27 leaves the sound id -1, which reads the listener handle as a sound */
+        snd = -1;
+        if (height > -750) {
+            if (track < 6) snd = (int32_t)((~tick & 1u) << 3 | 0x53);
+            else if (track == 6 || track == 13 || track == 20 || track == 27) snd = 0x48;
+            else if (track < 13) snd = odd ? 0x40 : 0x31;
+            else if (track < 20) snd = odd ? 0x2e : 0x5e;
+            else if (track < 27) snd = odd ? 0x5d : 0x54;
+        } else {
+            if (track < 6) snd = (int32_t)((~tick & 1u) << 3 | 0x54);
+            else if (track == 6 || track == 13 || track == 20 || track == 27) snd = 0x47;
+            else if (track < 13) snd = (int32_t)((~tick & 1u) << 3 | 0x54);
+            else if (track < 20) snd = odd ? 0x2e : 0x5c;
+            else if (track < 27) snd = 0x54;
+        }
+        if (lib_AIL_set_sample_file(M32(h), M32(0x0222b808u + (uint32_t)(snd * 4)), 0) == 0)
+            lib_AIL_release_sample_handle(M32(h));
+        lib_AIL_set_sample_loop_count(M32(h), 1);
+        lib_AIL_set_sample_volume(M32(h), (int32_t)(int64_t)((double)(M32(0x0222ba1cu) & 0xf) * (double)0.0625f
+            * (double)MF(0x00533d28u + (uint32_t)(snd * 4)) * (double)M8(0x0239ab9bu)));
+        lib_AIL_set_sample_pan(M32(h), pan);
+        rate = lib_AIL_sample_playback_rate(M32(h));
+        lib_AIL_set_sample_playback_rate(M32(h), rate + (10 - MI32(0x02378c54u) % 20) * 50);
+        lib_AIL_start_sample(M32(h));
+    }
+    M32(0x0222ba1cu) = (lib_rand() & 0x8ff) + M32(0x02378c54u);
 }
 
-/* ==== 0x4a64c0  BLOCKED (not written): nearest-record loop: __ftol operands are camera position times 51.2 (0x4edd0c), but the record field offsets and the signed byte clamp need a second pass. See notes/P9.24-sound.md. */
+/* Volume of a 2D sound from a level and a float factor: VOL * level * factor / 128 (0x4ee1c8 = 1/128) */
+static int32_t snd_vol(int32_t level, uint32_t factor) {
+    return (int32_t)(int64_t)((double)VOL_SFX * (double)level * (double)MF(factor) * (double)0.0078125f);
+}
+/* (x*VOL) >> 7 rounded towards zero, the integer form used by three of the loops */
+static int32_t snd_scale(int32_t x) {
+    int32_t p = (int32_t)((uint32_t)x * (uint32_t)VOL_SFX);
+    return (p + ((p >> 31) & 0x7f)) >> 7;
+}
+static int32_t clamp128(int32_t v) { return v > 0x80 ? 0x80 : (v < 0 ? 0 : v); }
+static int32_t cam_cell(uint32_t off) {
+    return (int32_t)(int64_t)((double)CAM_F(off) * (double)51.2f);
+}
+static int32_t abs32(int32_t v) { return v < 0 ? (int32_t)(0u - (uint32_t)v) : v; }
+static int32_t sq16(int32_t v) { int32_t s = (int16_t)v; return s * s; }
+static int32_t mid(uint32_t a) { return ((int32_t)(int16_t)M16(a) + (int16_t)M16(a + 2)) / 2; }
+
+/* stop the looping sound when the sample reports status 4 */
+static void snd_loop_stop(uint32_t h) {
+    if (lib_AIL_sample_status(M32(h)) == 4) lib_AIL_stop_sample(M32(h));
+}
+/* keep a looping sound running at `vol`: status 4 only updates the volume, else the file is set and started.
+   `block` is the address of the loop start/end pair, or 0 for none. */
+static void snd_loop_play(uint32_t h, uint32_t file, int32_t loops, uint32_t block, int32_t vol) {
+    if (lib_AIL_sample_status(M32(h)) == 4) {
+        lib_AIL_set_sample_volume(M32(h), vol);
+        return;
+    }
+    if (lib_AIL_set_sample_file(M32(h), M32(file), 0) == 0) lib_AIL_release_sample_handle(M32(h));
+    lib_AIL_set_sample_loop_count(M32(h), loops);
+    if (block != 0) lib_AIL_set_sample_loop_block(M32(h), M32(block), M32(block + 4));
+    lib_AIL_set_sample_volume(M32(h), vol);
+    lib_AIL_start_sample(M32(h));
+}
+
+/* ==== 0x4a64c0  sound_fire_loop: loudness from the fire node chain (10-byte nodes at 0x2399b21, head byte
+   0x534e9e). The volume uses the distance of the LAST node, the start test the smallest one. With an empty
+   chain the original reads an unset stack slot for the last distance; the start test stops the sound then. */
 void f4a64c0(void) {
-    TODO_BODY();
+    int32_t p = MI32(0x02378c6cu);
+    int32_t x = cam_cell(0xc0);
+    int32_t ady = abs32(cam_cell(0xc4) - (int16_t)M16(0x0237f47au + (uint32_t)p * 0x160cu));
+    int32_t z = cam_cell(0xc8);
+    int32_t best = 0x3d091, last = 0, vol;
+    uint32_t n = M8(0x00534e9eu);
+    while (n != 0xff) {
+        uint32_t node = n * 10u;
+        int32_t dx = abs32((int16_t)x - (int16_t)M16(0x02399b26u + node));
+        int32_t dz = abs32((int16_t)z - (int16_t)M16(0x02399b28u + node));
+        last = dz + ((int16_t)ady + dx);
+        if (last < best) best = last;
+        n = M8(0x02399b21u + node);
+    }
+    vol = clamp128(0x82 - last / 0x78);
+    if (best < 0x3d091 && vol > 0)
+        snd_loop_play(0x0222b7f8u, 0x0222b8e8u, 0, 0x00533ad8u, snd_vol(vol, 0x00533e08u));
+    else
+        snd_loop_stop(0x0222b7f8u);
 }
 
-/* ==== 0x4a66f0  BLOCKED (not written): nearest-building loop: __ftol operands are camera position times 51.2 (0x4edd0c); the 0x4ee1c8 scale and the 0x533d28 table need a second pass. See notes/P9.24-sound.md. */
+/* ==== 0x4a66f0  sound_building_loop: nearest building of type 0x4000 of all four players */
 void f4a66f0(void) {
-    TODO_BODY();
+    uint32_t p = M32(0x02378c6cu);
+    int32_t x = cam_cell(0xc0), z = cam_cell(0xc8), best = 0x3d091, vol, k;
+    for (k = 0; k < 4; k++) {
+        uint32_t base = (uint32_t)k * 0x160cu;
+        int32_t ady = abs32(cam_cell(0xc4) - (int16_t)M16(0x0237f47au + base));
+        uint32_t n = M8(0x0237f48cu + base);
+        while (n != 0xff) {
+            uint32_t node = n * 12u;
+            if ((M16(node + base + 0x0237f4eeu) & 0xfc00) == 0x4000) {
+                int32_t sx = f41f420((int8_t)k, n, 0x004fe288u);
+                int32_t sz = f41f420((int8_t)k, n, 0x004fe280u);
+                int32_t d = (int32_t)f401820((uint32_t)(sq16(ady) + sq16(x - sx) + sq16(z - sz)));
+                if (d < best) best = d;
+                p = M32(0x02378c6cu);
+            }
+            /* ORIGINAL BUG: the next index is read from the local player's records, not from player k's */
+            n = M8(node + p * 0x160cu + 0x0237f4edu);
+        }
+    }
+    vol = clamp128(0x80 - (int32_t)f401820((uint32_t)best));
+    if (best < 0x3d091 && vol > 0)
+        snd_loop_play(0x0222b7e4u, 0x0222b95cu, 0, 0,
+                      snd_scale((int32_t)(int64_t)((double)vol * (double)MF(0x00533e7cu))));
+    else
+        snd_loop_stop(0x0222b7e4u);
 }
 
-/* ==== 0x4a6970  BLOCKED (not written): camera distance loop with __ftol of record coordinates and the 0x533e00 scale; the pitch of the record is not traced. See notes/P9.24-sound.md. */
+/* ==== 0x4a6970  sound_near_loop_a: a loop on the local player's own building (flag byte at +0x237f4b5) */
 void f4a6970(void) {
-    TODO_BODY();
+    uint32_t base = M32(0x02378c6cu) * 0x160cu;
+    int32_t ady, mx, mz, dx, dz, d, v, byte;
+    if (M8(base + 0x0237f4b5u) == 0) {
+        snd_loop_stop(0x0222b7e8u);
+        return;
+    }
+    ady = abs32(cam_cell(0xc4) - (int16_t)M16(base + 0x0237f47au));
+    byte = M8(base + 0x0237f49cu);
+    mx = mid(base + 0x0237f47cu);
+    dx = (int16_t)(cam_cell(0xc0) - mx);
+    mz = mid(base + 0x0237f480u);
+    dz = (int16_t)(cam_cell(0xc8) - mz);
+    d = (int32_t)f401820((uint32_t)(sq16(dz) + sq16(ady) + sq16(dx)));
+    if (d >= 0x3d091) d = 0x3d091;
+    v = clamp128((0x8c - (int32_t)f401820((uint32_t)d)) * byte / 10);
+    if (d < 0x3d091 && v > 0)
+        snd_loop_play(0x0222b7e8u, 0x0222b8e0u, 0, 0x00533ac8u, snd_vol(v, 0x00533e00u));
+    else
+        snd_loop_stop(0x0222b7e8u);
 }
 
-/* ==== 0x4a6bf0  BLOCKED (not written): nearest-record loop with 64-bit ftol at 0x4a6d81..0x4a6e5c and 0x533e18 scale; not traced in full. See notes/P9.24-sound.md. */
+/* squared distance from the camera (cells x, z) to the box centre of the record at `base` (0x237f47a + k*0x160c) */
+static int32_t box_dist(uint32_t base, int32_t x, int32_t z, int32_t ady) {
+    int32_t dx = (int16_t)(x - mid(base + 2));
+    int32_t dz = (int16_t)(z - mid(base + 6));
+    return sq16(dx) + sq16(ady) + sq16(dz);
+}
+
+/* ==== 0x4a6bf0  sound_near_loop_b: loudness by the nearest of four players whose flag byte 0x2378c84+k is set */
 void f4a6bf0(void) {
-    TODO_BODY();
+    int32_t x = cam_cell(0xc0), z = cam_cell(0xc8), best = 0x3d091, e, t, gate, k;
+    if ((int8_t)M8(0x02378c87u) + (int8_t)M8(0x02378c86u) + (int8_t)M8(0x02378c85u) + (int8_t)M8(0x02378c84u) == 0) {
+        snd_loop_stop(0x0222b7f0u);
+        return;
+    }
+    for (k = 0; k < 4; k++) {
+        uint32_t base = 0x0237f47au + (uint32_t)k * 0x160cu;
+        int32_t ady, d;
+        if (M8(0x02378c84u + (uint32_t)k) == 0) continue;
+        ady = abs32(cam_cell(0xc4) - (int16_t)M16(base));
+        d = (int32_t)f401820((uint32_t)box_dist(base, x, z, ady));
+        if (d < best) best = d;
+    }
+    e = clamp128(0xb4 - (int32_t)f401820((uint32_t)best) / 2);
+    t = snd_scale(e);
+    gate = (int32_t)(int64_t)((double)t * (double)MI32(0x02378c9cu) * (double)MF(0x00533e18u) * (double)0.012500000186264515f);
+    if (best < 0x3d091 && gate > 0)
+        snd_loop_play(0x0222b7f0u, 0x0222b8f8u, 0, 0x00533af8u, snd_vol(gate, 0x00533e18u));
+    else
+        snd_loop_stop(0x0222b7f0u);
 }
 
-/* ==== 0x4a6eb0  BLOCKED (not written): nearest-record loop: __ftol operands camera times 51.2 and the 0x533e90 scale; the local records and the 0x2380a18 gate need a second pass. See notes/P9.24-sound.md. */
+/* ==== 0x4a6eb0  sound_near_loop_c: nearest of the four players whose count at +0x159a of the record exceeds
+   (byte 0x5351f5 - 4) * 16; silent when the four counters are all zero */
 void f4a6eb0(void) {
-    TODO_BODY();
+    int32_t x = cam_cell(0xc0), z = cam_cell(0xc8), best = 0x3d091, vol, k;
+    if ((M32(0x02384c3cu) & 0xffff) + (M32(0x02383630u) & 0xffff) + (M32(0x02382024u) & 0xffff)
+            + (M32(0x02380a18u) & 0xffff) == 0) {
+        snd_loop_stop(0x0222b7ecu);
+        return;
+    }
+    for (k = 0; k < 4; k++) {
+        uint32_t base = 0x0237f47au + (uint32_t)k * 0x160cu;
+        int32_t ady, d;
+        if ((int32_t)M16(base + 4 + 0x159a) <= (int32_t)((uint32_t)((int32_t)M8(0x005351f5u) - 4) << 4)) continue;
+        ady = abs32(cam_cell(0xc4) - (int16_t)M16(base));
+        d = (int32_t)f401820((uint32_t)box_dist(base, x, z, ady));
+        if (d < best) best = d;
+    }
+    vol = clamp128(0x8c - (int32_t)f401820((uint32_t)best));
+    if (best < 0x3d091 && vol > 0)
+        snd_loop_play(0x0222b7ecu, 0x0222b970u, 1, 0,
+                      snd_scale((int32_t)(int64_t)((double)vol * (double)MF(0x00533e90u))));
+    else
+        snd_loop_stop(0x0222b7ecu);
 }
 
-/* ==== 0x4a7130  BLOCKED (not written): nearest-record loop with 0x533e20 and 0x4ee1c8 scales and the record flag tests; the second loop uses the player copies (0x2380a14). See notes/P9.24-sound.md. */
+/* ==== 0x4a7130  sound_near_loop_d: the local player's building box (count word 0x2380a14) or the nearest of
+   its buildings of type 0x4000 (mask 0xc000) */
 void f4a7130(void) {
-    TODO_BODY();
+    int32_t x = cam_cell(0xc0), best = 0x3d091, ady, z, vol, base_vol, snd, i;
+    uint32_t p = M32(0x02378c6cu), own = p * 0x160cu;
+    ady = abs32(cam_cell(0xc4) - (int16_t)M16(own + 0x0237f47au));
+    z = cam_cell(0xc8);
+    if (M16(own + 0x02380a14u) > 0) {
+        int32_t d = (int32_t)f401820((uint32_t)box_dist(own + 0x0237f47au, x, z, ady));
+        if (d < 0x3d091) best = d;
+        base_vol = 0xc8;
+        snd = 0x59;
+    } else {
+        /* ORIGINAL BUG: the local player's list is scanned four times; the other players are never read */
+        for (i = 0; i < 4; i++) {
+            uint32_t n = M8(own + 0x0237f48cu);
+            while (n != 0xff) {
+                uint32_t node = n * 12u;
+                if ((M16(own + node + 0x0237f4f0u) & 0xc000) == 0x4000) {
+                    int32_t sx = f41f420((int8_t)p, n, 0x004fe288u);
+                    int32_t sz = f41f420((int8_t)M8(0x02378c6cu), n, 0x004fe280u);
+                    int32_t d = (int32_t)f401820((uint32_t)(sq16(ady) + sq16(x - sx) + sq16(z - sz)));
+                    if (d < best) best = d;
+                    p = M32(0x02378c6cu);
+                }
+                own = p * 0x160cu;
+                n = M8(own + node + 0x0237f4edu);
+            }
+        }
+        base_vol = 0x8c;
+        snd = 0x3e;
+    }
+    vol = clamp128(base_vol - (int32_t)f401820((uint32_t)best));
+    if (best < 0x3d091 && vol > 0)
+        snd_loop_play(0x0222b7fcu, 0x0222b808u + (uint32_t)snd * 4u, 0, snd == 0x59 ? 0x00533be0u : 0,
+                      snd_vol(vol, 0x00533e20u));
+    else
+        snd_loop_stop(0x0222b7fcu);
 }
 
-/* ==== 0x4a7480  BLOCKED (not written): pitch lists built from 0x4ee1d0 (semitone ratio) and __ftol of stack slots: the two tables are not decoded yet. See notes/P9.24-sound.md. */
+
+
+/* pitch steps of 0x4a7480: entry 0 is the sample's own rate, 1..11 the semitones up from half of it, 12..20 the
+   semitones up from the rate (each the truncated product of the one before with 2^(1/12) as a float, 0x4ee1d0).
+   The tables are the stack arrays of the original (objdump 0x4a7556..0x4a792a). */
+static const uint8_t pitch_a[25] = {0, 9, 5, 9, 0, 16, 20, 18, 16, 9, 11, 0, 0, 0, 20, 18, 16, 15, 13, 15, 16, 16, 0, 9, 5};
+static const uint8_t pitch_b[17] = {4, 6, 8, 6, 9, 8, 6, 3, 4, 12, 11, 9, 8, 6, 8, 4, 11};
+static const uint8_t pitch_c[32] = {13, 0, 13, 9, 5, 9, 2, 13, 0, 13, 9, 5, 9, 2, 13, 15, 16, 15, 16, 16, 13, 15, 13, 15, 15, 0, 13, 0, 13, 13, 0, 13};
+
+/* ==== 0x4a7480  play_sound(id) */
 void f4a7480(int32_t param_1) {
-    TODO_BODY();
+    uint32_t ch, hp, i;
+    if (param_1 == 0) return;
+    ch = M8((uint32_t)param_1 + 0x00533cbau);
+    if (ch == 3) {
+        uint8_t a = M8(0x0222b58au);
+        ch = (uint8_t)(a + 3);
+        M8(0x0222b58au) = (uint8_t)(1 - a);
+    }
+    hp = 0x0222b7c0u + ch * 4;
+    if (lib_AIL_sample_status(M32(hp)) == 4) lib_AIL_stop_sample(M32(hp));
+    if (lib_AIL_set_sample_file(M32(hp), SND(param_1), 0) == 0) lib_AIL_release_sample_handle(M32(hp));
+    if (param_1 >= 0x5f) {
+        if (param_1 == 0x68 || param_1 == 0x62 || param_1 == 0x5f) {
+            int32_t c[21], rate = lib_AIL_sample_playback_rate(M32(hp));
+            const uint8_t *tab;
+            uint32_t cap, n;
+            c[0] = rate;
+            c[1] = (int32_t)(int64_t)((double)(rate / 2) * (double)1.0594631433486938f);
+            for (i = 2; i <= 11; i++) c[i] = (int32_t)(int64_t)((double)c[i - 1] * (double)1.0594631433486938f);
+            c[12] = (int32_t)(int64_t)((double)rate * (double)1.0594631433486938f);
+            for (i = 13; i <= 20; i++) c[i] = (int32_t)(int64_t)((double)c[i - 1] * (double)1.0594631433486938f);
+            tab = param_1 == 0x68 ? pitch_a : param_1 == 0x62 ? pitch_b : pitch_c;
+            cap = param_1 == 0x68 ? 25u : param_1 == 0x62 ? 17u : 32u;
+            n = M32(0x0222ba20u);
+            if (n >= cap) { n = 0; M32(0x0222ba20u) = 0; }
+            lib_AIL_set_sample_playback_rate(M32(hp), c[tab[n]]);
+            M32(0x0222ba20u) = M32(0x0222ba20u) + 1;
+        } else {
+            int32_t r = lib_rand() & 0xfff;
+            lib_AIL_set_sample_playback_rate(M32(hp), lib_AIL_sample_playback_rate(M32(hp)) + r - 0x3e8);
+        }
+    }
+    lib_AIL_set_sample_volume(M32(hp), VOL_SFX);
+    lib_AIL_start_sample(M32(hp));
 }
 
-/* ==== 0x4a7b50  BLOCKED (not written): falling shots: the sqrt and the 64-bit ftol at 0x4a7e73 (fild QWORD) are not traced; the voice assignment loop itself is clear. See notes/P9.24-sound.md. */
+
+/* ==== 0x4a7b50  sound_falling_shots: gives the six 3D voices 8..13 to the falling shots that asked for one.
+   Read from objdump 0x4a7b50..0x4a7f24. The original bugs of steps 1, 3 and 4 are those of docs/original-bugs.md. */
 void f4a7b50(void) {
-    TODO_BODY();
+    int32_t i, k, round;
+    /* step 1: ORIGINAL BUG: marks every entry nearer than the ones marked before it in the same pass */
+    for (round = 0; round < 6; round++) {
+        float best = 390.0f;
+        for (i = 0; i < 32; i++) {
+            uint32_t e = 0x0222b5c4u + (uint32_t)i * 0xc;
+            uint32_t rec = M32(e - 4) << 6;
+            if ((int16_t)M16(0x023a4322u + rec) > 0 && best > MF(e + 4) && M8(e) == 0) {
+                best = MF(e + 4);
+                M8(e) = 1;
+            }
+        }
+    }
+    for (i = 0; i < 32; i++)
+        if (M8(0x0222b5c4u + (uint32_t)i * 0xc) == 1) f4a7ae0((int8_t)i);
+    for (k = 0; k < 6; k++) {
+        uint32_t voice = 8u + (uint32_t)k, ptr = 0x0222b5b5u + (uint32_t)k * 2, last = 0x0222b59cu + (uint32_t)k * 4;
+        uint32_t rec, rb, cl, unit, type, snd, hp = 0x0222b9ccu + (uint32_t)k * 4;
+        int32_t idx, x2, z2, ground, dx, dy, dz;
+        float px, py, pz, vel;
+        if (M8(ptr) == 0xff) {
+            if (lib_AIL_3D_sample_status(M32(hp)) == 4) lib_AIL_end_3D_sample(M32(hp));
+            continue;
+        }
+        idx = (int8_t)M8(ptr);
+        rec = M32(0x0222b5c0u + (uint32_t)(idx * 12));
+        rb = rec << 6;
+        cl = M8(0x023a430eu + rb) & 3u;
+        unit = cl * 0x160cu + (uint32_t)M8(0x023a430fu + rb) * 36u;
+        px = snd_world((int16_t)M16(0x023a431au + rb));
+        py = snd_world((int16_t)M16(0x023a431cu + rb));
+        pz = snd_world((int16_t)M16(0x023a431eu + rb));
+        vel = (float)sqrt(3e-08);
+        type = (M16(unit + 0x0237ff02u) >> 10) & 0xffu;
+        snd = M8(0x00533c7au + type);
+        if (snd == 0xff) continue;
+        if (M32(last) != rec) {
+            if (lib_AIL_set_3D_sample_file(SMP3(voice), SND(snd)) == 0) lib_AIL_release_3D_sample_handle(SMP3(voice));
+            /* ORIGINAL BUG: the released handle stays in the array and is used further */
+            lib_AIL_set_3D_sample_loop_count(SMP3(voice), 1);
+            lib_AIL_set_3D_sample_volume(SMP3(voice), VOL_SFX);
+            lib_AIL_set_3D_sample_distances(SMP3(voice), FB(0x43c30000u), FB(0x41100000u));
+        }
+        snd_listener();
+        lib_AIL_set_3D_position(SMP3(voice), px, py, pz);
+        lib_AIL_set_3D_velocity(SMP3(voice), FB(0x38d1b717u), FB(0x38d1b717u), FB(0x38d1b717u), vel);
+        idx = (int8_t)M8(ptr);
+        if (M32(last) != M32(0x0222b5c0u + (uint32_t)(idx * 12)) && snd != 0x19) {
+            lib_AIL_start_3D_sample(SMP3(voice));
+            continue;
+        }
+        if (lib_AIL_3D_sample_status(SMP3(voice)) == 4) continue;
+        x2 = (int16_t)M16(unit + 0x0237ff18u);
+        z2 = (int16_t)M16(unit + 0x0237ff1au);
+        ground = (int32_t)f401540((uint32_t)x2, (uint32_t)z2, M32(0x02398518u));
+        dy = (int16_t)M16(0x023a431cu + rb) - ground;
+        dx = (int16_t)M16(0x023a431au + rb) - x2;
+        dz = (int16_t)M16(0x023a431eu + rb) - z2;
+        if ((uint32_t)(int64_t)sqrt((double)((uint32_t)(dx * dx) + (uint32_t)(dz * dz) + (uint32_t)(dy * dy))) < 0x1e14u)
+            lib_AIL_start_3D_sample(SMP3(voice));
+    }
+    /* step 4: ORIGINAL BUG: an entry number of 0xff is used as index -1 */
+    for (k = 0; k < 6; k++) {
+        uint32_t p = 0x0222b5b4u + (uint32_t)k * 2;
+        uint8_t cl = M8(p + 1);
+        M8(p + 1) = 0xff;
+        M8(p) = cl;
+        M32(0x0222b59cu + (uint32_t)k * 4) = M32(0x0222b5c0u + (uint32_t)((int8_t)cl * 12));
+    }
+    for (i = 0; i < 32; i++) M8(0x0222b5c4u + (uint32_t)i * 0xc) = 0;
 }
 
-/* ==== 0x4a8220  BLOCKED (not written): the stream position is __ftol of a stack slot times 62.255 (0x4ee1e0); the slot is not traced yet. See notes/P9.24-sound.md. */
-void f4a8220(uint32_t param_1) {
-    TODO_BODY();
+
+/* reopen the stream of the current track and seek to `ms` */
+static void snd_restart_music(int32_t ms) {
+    f4a83b0();
+    f4a7f30(M32(0x0222b9f0u));
+    f4a8210();
+    lib_AIL_set_stream_ms_position(MUSIC_STREAM, ms);
+}
+/* stream position of the game tick inside an 8192-tick period, in ms (0x4ee1e0 = 62.255) */
+static int32_t snd_tick_ms(void) {
+    int32_t r = (int32_t)(TICK & 0x80001fffu);
+    if (r < 0) r = (int32_t)((((uint32_t)r - 1u) | 0xffffe000u) + 1u);
+    return (int32_t)(int64_t)((double)r * (double)62.255001068115234f);
 }
 
-/* ==== 0x4a89b0  BLOCKED (not written): the ADPCM branch returns the decompressed pointer through a stack slot the decompiler aliases (uStack_1c and auStack_c); the PCM path is clear. See notes/P9.24-sound.md. */
-uint32_t f4a89b0(uint32_t param_1) {
-    TODO_BODY();
+/* ==== 0x4a8220  music_volume_update(volume): while the music setting is zero the stream follows the effect
+   volume, keeping the position in step with the game tick */
+void f4a8220(int32_t param_1) {
+    uint32_t track = M32(0x0222b9f0u);
+    uint8_t muted = M8(0x0222b9f4u);
+    int32_t ms;
+    if (TICK == 0 || track == 0x1c) {
+        lib_AIL_set_stream_volume(MUSIC_STREAM, param_1);
+        return;
+    }
+    if (VOL_MUSIC == 0) {
+        if (muted == 1) {
+            lib_AIL_set_stream_volume(MUSIC_STREAM, VOL_SFX >> 2);
+            return;
+        }
+        if (muted == 0) {
+            if (track == 6 || track == 0xd || track == 0x14 || track == 0x1b) {
+                f4a83b0();
+                f4a7f30(M32(0x0222b9f0u));
+                f4a8210();
+            } else {
+                snd_restart_music(snd_tick_ms());
+            }
+            lib_AIL_set_stream_volume(MUSIC_STREAM, VOL_SFX >> 2);
+            M8(0x0222b9f4u) = 1;
+            return;
+        }
+    }
+    if (muted == 1) {
+        ms = snd_tick_ms();
+        snd_restart_music(ms);
+        lib_AIL_set_stream_volume(MUSIC_STREAM, param_1);
+        M8(0x0222b9f4u) = 0;
+        return;
+    }
+    lib_AIL_set_stream_volume(MUSIC_STREAM, param_1);
+    M8(0x0222b9f4u) = 0;
+}
+
+
+/* ==== 0x4a89b0  sound_file_load(name): reads a sound from the archive and returns a buffer with a PCM
+   WAVE (decompressing ADPCM with 0x4ed864 or MPEG with the ASI codec); 0 on failure. */
+uint32_t f4a89b0(uint32_t name) {
+    uint32_t file, buf, info = SCRATCH, out = SCRATCH + 0x40;
+    int32_t len, type, ok;
+    file = lib_arc_CreateFile(M32(0x02191e50u), name);
+    if (file == 0) return 0;
+    len = lib_arc_FileLength(file);
+    if (len <= 0) {
+        lib_arc_ReleaseFile(file);
+        return 0;
+    }
+    buf = lib_alloc((uint32_t)len);
+    len = lib_arc_Read(file, buf, len);
+    lib_arc_ReleaseFile(file);
+    if (len <= 0) {
+        lib_free(buf);
+        return 0;
+    }
+    type = lib_AIL_file_type(buf, len);
+    if (type == 1) return buf;
+    if (type == 2) {
+        if (lib_AIL_WAV_info(buf, info) == 0) {
+            lib_free(buf);
+            return 0;
+        }
+        ok = lib_AIL_decompress_ADPCM(info, out, 0);
+    } else if (type == 0xd) {
+        ok = lib_AIL_decompress_ASI(buf, len, name, out, 0, 0);
+    } else {
+        lib_free(buf);
+        return 0;
+    }
+    lib_free(buf);
+    return ok != 0 ? M32(out) : 0;
 }

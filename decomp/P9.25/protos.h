@@ -2,7 +2,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 void f4a8c30(void);
-void f4a8e60(void);
+uint32_t f4a8e60(void);
 void f4a8e80(int32_t param_1);
 void f4a8ec0(int32_t param_1);
 void f4a8f10(void);
@@ -14,13 +14,13 @@ void f4a94d0(void);
 void f4a9500(void);
 void f4a9530(void);
 uint32_t f4a9580(uint32_t param_1);
-uint32_t f4a95a0(void);
+float f4a95a0(uint32_t v);
 void f4a95e0(uint32_t self, uint8_t param_1);
 void f4a9600(uint32_t self);
 void f4a9610(uint32_t self);
 void f4a9640(uint32_t self, uint32_t param_1);
-uint32_t f4a9680(uint32_t param_1, uint32_t param_2);
-uint32_t f4a98c0(uint32_t param_1, int32_t param_2);
+uint32_t f4a9680(uint32_t self, uint32_t param_1, uint32_t param_2);
+uint32_t f4a98c0(uint32_t self, uint32_t param_1, uint32_t param_2);
 void f4a9a90(uint32_t self, uint32_t param_1);
 void f4a9b30(uint32_t self);
 void f4a9bc0(uint32_t self, uint8_t param_1);
@@ -28,8 +28,8 @@ void f4a9be0(uint32_t self);
 void f4a9cd0(uint32_t self, float param_1, float param_2, float param_3, uint32_t param_4);
 void f4aa020(uint32_t self, float param_1, float param_2, float param_3, uint32_t param_4, uint32_t param_5);
 void f4aa0d0(uint32_t self, float param_1, float param_2, float param_3, uint32_t param_4, uint32_t param_5);
-uint32_t f4aa200(uint32_t self);
-void f4aa2d0(uint32_t self);
+uint32_t f4aa200(uint32_t self, float a, float b);
+void f4aa2d0(uint32_t self, int32_t x, int32_t y, float dx, float dy, int32_t alpha);
 void f4aa3b0(uint32_t self, uint32_t param_1, int32_t param_2, int32_t param_3, uint32_t param_4, float param_5);
 void f4aa450(uint32_t self);
 void f4aa460(uint32_t self, uint8_t param_1);
