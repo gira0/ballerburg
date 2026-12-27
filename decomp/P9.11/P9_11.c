@@ -448,8 +448,176 @@ void f469ab0(void) {
 }
 
 /* 0x469da0  Ghidra FUN_00469da0  reference: functions/0x469da0.c */
+/* match_option_table_fill. Ghidra FUN_00469da0. Fills the 4 option slots (pointers at pb+0xf0..0xfc) from the
+   option bytes at 0x2219b9b (stride 0x48). Each slot has a value dword at +0x20 and the strings at +0x24.
+   Byte 0xfe marks a string option, 0x80..0xfd a value option, 0xff an empty option. Sets the state flags
+   (+8) of the option objects; flag 3 = hidden/locked, 2 = selectable, 1 = chosen, 0 = plain. */
+static void str_assign_r(uint32_t obj, uint32_t src);
+
+static void flag_to2(uint32_t obj) {
+    if (M32(obj + 8) == 0 || M32(obj + 8) == 3) {
+        M32(obj + 8) = 2;
+    }
+}
+
 void f469da0(void) {
-    TODO_BODY();
+    uint32_t pb = M32(0x52dcb4);
+    uint32_t iv;
+    uint32_t i;
+    uint32_t B;
+    uint32_t bVar1;
+    uint32_t iVar3;
+    uint32_t k;
+    uint32_t cv;
+    uint32_t u11;
+    uint32_t p;
+
+    if (pb == 0) {
+        return;
+    }
+    i = 0;
+    iv = 0xf0;
+    B = 0x2219b9b;
+    M32(M32(pb + 0xec) + 0x20) = M32(pb + 0xac);
+    M32(M32(pb + 0xe8) + 0x20) = M32(pb + 0xb0);
+    do {
+        M32(M32(pb + iv) + 0x20) = (uint32_t)(int32_t)(int8_t)M8(B - 2);
+        M32(M32(pb + iv + 0x44) + 0x20) = M8(B);
+        M32(M32(pb + iv + 0x30) + 0x20) = (uint32_t)(int32_t)(int8_t)M8(B - 6);
+        bVar1 = M8(B - 4);
+        if (bVar1 == 0xfe) {
+            /* string option: name at 0x535f58 into the first string, label from the table into the second */
+            iVar3 = M32(M32(M32(pb + iv + 0x10) + 0x24) + 4);
+            str_assign_r(iVar3, 0x535f58);
+            M32(M32(pb + iv + 0x10) + 0x20) = 0;
+            iVar3 = M32(M32(M32(pb + iv + 0x20) + 0x24) + 4);
+            str_assign_r(iVar3 + 0x40, B - 0x43);
+            M32(M32(pb + iv + 0x20) + 0x20) = 4;
+            M32(M32(pb + iv + 0x20) + 8) = 3;
+            if (i != M32(0x221d384)) {
+                M32(M32(pb + iv + 0x30) + 8) = 3;
+            }
+            if (M32(0x21e7154) == 1) {
+                if (M8(0x2219b8c + M32(0x221d384) * 0x12) == 1) {
+                    M32(M32(pb + iv) + 8) = 3;
+                    M32(M32(pb + iv + 0x44) + 8) = 3;
+                } else {
+                    flag_to2(M32(pb + iv));
+                    flag_to2(M32(pb + iv + 0x44));
+                }
+            } else {
+                M32(M32(pb + iv) + 8) = 3;
+                M32(M32(pb + iv + 0x44) + 8) = 3;
+            }
+        } else if ((int8_t)bVar1 < 0) {
+            if (bVar1 != 0xff || M8(B - 5) != 0xff) {
+                /* text option: the string from 0x535e2c */
+                iVar3 = M32(M32(M32(pb + iv + 0x10) + 0x24) + 4);
+                str_assign_r(iVar3, 0x535e2c);
+                M32(M32(pb + iv + 0x10) + 0x20) = 0;
+                M32(M32(pb + iv) + 8) = 0;
+                M32(M32(pb + iv + 0x44) + 8) = 0;
+                M32(M32(pb + iv + 0x30) + 8) = 0;
+                M32(M32(pb + iv + 0x20) + 8) = 0;
+            } else {
+                M32(M32(pb + iv + 0x10) + 0x20) = 1;
+                M32(M32(pb + iv) + 8) = 0;
+                M32(M32(pb + iv + 0x44) + 8) = 0;
+                M32(M32(pb + iv + 0x30) + 8) = 0;
+                M32(M32(pb + iv + 0x20) + 8) = 0;
+            }
+        } else {
+            M32(M32(pb + iv + 0x10) + 0x20) = bVar1 + 2;
+            M32(M32(pb + iv + 0x20) + 0x20) = (uint32_t)(int32_t)(int8_t)M8(B - 5);
+            if (M32(0x21e7154) == 1) {
+                if (M8(0x2219b8c + M32(0x221d384) * 0x12) == 1) {
+                    M32(M32(pb + iv) + 8) = 3;
+                    M32(M32(pb + iv + 0x44) + 8) = 3;
+                    M32(M32(pb + iv + 0x30) + 8) = 3;
+                } else {
+                    flag_to2(M32(pb + iv));
+                    flag_to2(M32(pb + iv + 0x44));
+                    flag_to2(M32(pb + iv + 0x20));
+                    flag_to2(M32(pb + iv + 0x30));
+                }
+            } else {
+                M32(M32(pb + iv) + 8) = 3;
+                M32(M32(pb + iv + 0x44) + 8) = 3;
+                M32(M32(pb + iv + 0x20) + 8) = 3;
+                M32(M32(pb + iv + 0x30) + 8) = 3;
+            }
+        }
+        iv += 4;
+        i++;
+        B += 0x48;
+    } while (iv < 0x100);
+
+    if (M32(pb + 0x10) == 4 && M32(0x21e7154) == 1 && M8(0x2219b8c + M32(0x221d384) * 0x12) == 0) {
+        iv = 0x184;
+        do {
+            M32(M32(pb + iv)) = 0;
+            iv += 4;
+        } while (iv < 0x198);
+        iv = 0x1e8;
+        do {
+            M32(M32(pb + iv - 0x24)) = 3;
+            M32(M32(pb + iv)) = 3;
+            iv += 4;
+        } while (iv < 0x1f8);
+        f469ab0();
+    }
+
+    if (M32(pb + 0x10) == 4) {
+        M32(M32(M32(pb + 0xe8) + 0x28)) = 0;
+        M32(M32(M32(pb + 0xe8) + 0x30)) = 1;
+        M32(M32(M32(pb + 0xe8) + 0x30) + 4) = 0;
+    } else {
+        M32(M32(M32(pb + 0xe8) + 0x28)) = 1;
+        M32(M32(M32(pb + 0xe8) + 0x30)) = 1;
+        M32(M32(M32(pb + 0xe8) + 0x30) + 4) = 3;
+    }
+
+    cv = 0;
+    if (M32(0x21e7154) == 1) {
+        for (k = 0; k < 0xf; k++) {
+            switch (k) {
+            case 0: cv = M8(pb + 0x14d); break;
+            case 1: cv = M8(pb + 0x150); break;
+            case 2: cv = M8(pb + 0x152); break;
+            case 3: cv = M8(pb + 0x154); break;
+            case 4: cv = M8(pb + 0x156); break;
+            case 5: cv = M8(pb + 0x149); break;
+            case 6: cv = M8(pb + 0x14b); break;
+            case 7: cv = M8(pb + 0x14e); break;
+            case 8: cv = M8(pb + 0x151); break;
+            case 9: cv = M8(pb + 0x153); break;
+            case 10: cv = M8(pb + 0x155); break;
+            case 11: cv = M8(pb + 0x157); break;
+            case 12: cv = M8(pb + 0x148); break;
+            case 13: cv = M8(pb + 0x14a); break;
+            case 14: cv = M8(pb + 0x14c); break;
+            }
+            u11 = M32(0x5203b0);
+            if ((uint8_t)cv == 0) {
+                u11 = M32(0x5203c4);
+            }
+            M32(M32(pb + k * 4 + 0x184) + 0x28) = u11;
+        }
+        if (M8(0x2219b8c + M32(0x221d384) * 0x12) == 1) {
+            iv = 0x104;
+            p = 0x2219bcc;
+            do {
+                iVar3 = M32(pb + iv);
+                if (M32(p) == 0) {
+                    M32(iVar3 + 8) = 3;
+                } else if (M32(iVar3 + 8) != 1) {
+                    M32(iVar3 + 8) = 2;
+                }
+                iv += 4;
+                p += 0x48;
+            } while (iv < 0x110);
+        }
+    }
 }
 
 /* 0x46a5c0  Ghidra FUN_0046a5c0  reference: functions/0x46a5c0.c */
