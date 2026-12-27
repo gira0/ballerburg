@@ -4,6 +4,9 @@
 #include "arena.h"
 #include "protos.h"
 
+/* Procedures outside this module, declared for L1 (not game code of P9.09). */
+void f4a5170(void);   /* FUN_004a5170, called by f44e360 */
+
 /* 0x44d3a0  Ghidra FUN_0044d3a0  reference: functions/0x44d3a0.c */
 float f44d3a0(int32_t param_1, int32_t param_2, int32_t param_3, int32_t param_4) {
     TODO_BODY();
@@ -16,12 +19,62 @@ uint32_t f44d500(void) {
 
 /* 0x44e300  Ghidra FUN_0044e300  reference: functions/0x44e300.c */
 uint32_t f44e300(uint32_t param_1, int32_t param_2) {
-    TODO_BODY();
+    /* Per-channel add with clamp at 0xff (channels 0xff..0xfe kept, >= 0xff becomes 0xff). Alpha byte kept. */
+    int32_t r = (int32_t)((param_1 >> 16) & 0xff) + param_2;
+    int32_t g = (int32_t)((param_1 >> 8) & 0xff) + param_2;
+    int32_t b = (int32_t)(param_1 & 0xff) + param_2;
+    if (r > 0xfe) r = 0xff;
+    if (g > 0xfe) g = 0xff;
+    if (b > 0xfe) b = 0xff;
+    return (((uint32_t)r << 8 | (uint32_t)g) << 8) | (param_1 & 0xff000000u) | (uint32_t)b;
 }
 
 /* 0x44e360  Ghidra FUN_0044e360  reference: functions/0x44e360.c */
 void f44e360(int32_t param_1, int32_t param_2, uint32_t param_3) {
-    TODO_BODY();
+    /* Table of 20-byte entries at 0x561250 (one per param_1), inputs from the 0x160c-byte record at 0x237f478. */
+    float fVar1, fVar2, fVar3, fVar5;
+    uint32_t uVar4, uVar6;
+    int32_t iVar5 = param_1 * 0x160c;
+    uint32_t entry = 0x561250u + (uint32_t)param_1 * 20u;
+
+    M32(entry + 4)  = 0x40c00000u;                                  /* 6.0f */
+    fVar1 = (float)(int8_t)M8(0x237f478u + iVar5) * 20.0f;
+    MF(entry + 8)   = fVar1;
+    fVar2 = (float)(int8_t)M8(0x237f479u + iVar5) * -20.0f;
+    MF(entry + 16)  = fVar2;
+    M32(entry)      = param_3;
+    uVar4 = (M16(0x237f4eeu + (uint32_t)param_2 * 12u + (uint32_t)iVar5) >> 5) & 0x1f;
+    uVar6 = M16(0x237f4eeu + (uint32_t)param_2 * 12u + (uint32_t)iVar5) & 0x1f;
+    fVar3 = (float)(M8(0x53649bu) << 7) * 0.01953125f;
+    switch (M8(0x237f486u + iVar5)) {
+    case 0:
+        MF(entry + 8)  = (float)uVar6 * 5.0f + fVar1 + fVar3;
+        fVar2 = fVar2 - ((float)uVar4 * 5.0f + fVar3);
+        break;
+    case 1:
+        MF(entry + 8)  = fVar1 - ((float)uVar4 * 5.0f + fVar3);
+        fVar2 = fVar2 - ((float)uVar6 * 5.0f + fVar3);
+        break;
+    case 2:
+        MF(entry + 8)  = fVar1 - ((float)uVar6 * 5.0f + fVar3);
+        fVar2 = (float)uVar4 * 5.0f + fVar2 + fVar3;
+        break;
+    case 3:
+        MF(entry + 8)  = (float)uVar4 * 5.0f + fVar1 + fVar3;
+        uVar4 = uVar6;
+        fVar2 = (float)uVar4 * 5.0f + fVar2 + fVar3;
+        break;
+    default:
+        /* No write of entry+16 here: the default path skips it (Ghidra switchD default). */
+        fVar5 = (float)(int16_t)M16(0x237f47au + (uint32_t)param_1 * 0x160cu) * 0.01953125f;
+        MF(entry + 12) = fVar5;
+        f4a5170();
+        return;
+    }
+    MF(entry + 16) = fVar2;
+    fVar5 = (float)(int16_t)M16(0x237f47au + (uint32_t)param_1 * 0x160cu) * 0.01953125f;
+    MF(entry + 12) = fVar5;
+    f4a5170();
 }
 
 /* 0x44e530  Ghidra FUN_0044e530  reference: functions/0x44e530.c */
@@ -138,7 +191,7 @@ void f45a040(int32_t param_1, int32_t param_2, int32_t param_3, int32_t param_4)
 
 /* 0x45a330  Ghidra FUN_0045a330  reference: functions/0x45a330.c */
 void f45a330(void) {
-    TODO_BODY();
+    return; /* Ghidra: empty procedure */
 }
 
 /* 0x45a340  Ghidra FUN_0045a340  reference: functions/0x45a340.c */
