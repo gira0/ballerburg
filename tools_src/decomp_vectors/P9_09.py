@@ -46,3 +46,22 @@ def cases(m):
         yield {"name": "f44d3a0", "args": [p1 & 0xFFFFFFFF, p2 & 0xFFFFFFFF, p3, p4], "ret": "void",
                "setup": [(COUNT, struct.pack("<I", n)), (RECORDS, bytes(recs))],
                "label": "culling n=%d" % n}
+
+
+def _selfcheck():
+    """Counts the vectors of each function (the numbers the PR reports) and checks the setup sizes."""
+    vs = list(cases(None))
+    by = {}
+    for v in vs:
+        by[v["name"]] = by.get(v["name"], 0) + 1
+    assert by == {"f44e300": 200, "f45a330": 4, "f44d3a0": 120}, by
+    for v in vs:
+        for addr, data in v.get("setup", []):
+            assert 0 <= addr < 0x2700000 and len(data) > 0
+    print("P9_09 selfcheck OK:", by, "vectors", len(vs))
+
+
+if __name__ == "__main__":
+    import sys
+    if "--selfcheck" in sys.argv:
+        _selfcheck()
