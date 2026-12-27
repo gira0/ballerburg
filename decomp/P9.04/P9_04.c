@@ -9,6 +9,9 @@
 #ifndef MI16
 #define MI16(a) (*(int16_t *)(arena + (a)))
 #endif
+#ifndef MI8
+#define MI8(a) (*(int8_t *)(arena + (a)))
+#endif
 #define PL(p) ((uint32_t)(p) * 0x160cu)
 /* callees defined later or in other modules */
 uint16_t f41efb0(int32_t param_1, uint32_t param_2, uint32_t param_3);
@@ -702,7 +705,60 @@ uint32_t f41a300(int32_t param_1) {
 
 /* 0x41aaa0  Ghidra FUN_0041aaa0  reference: functions/0x41aaa0.c */
 int8_t f41aaa0(int32_t param_1) {
-    TODO_BODY();
+    uint32_t P = PL(param_1);
+    uint32_t list = M32(0x5354e0 + (int8_t)M8(0x237f487 + P) * 0x14);   /* wanted types, ends with 0x11 */
+    uint32_t flags = M32(0x237f42c + P);
+    /* the original counts in a stack array for types 0x22..0x3b only; the lists of the game hold no other */
+    uint8_t have[256] = {0}, want[256] = {0}, buildings = 0, id, e, avail;
+
+    for (id = M8(0x237f48c + P); id != 0xff; id = M8(0x237f4ed + id * 0xc + P)) {
+        uint16_t w = M16(0x237f4ee + id * 0xc + P);
+        if ((w >> 10) > 14)
+            continue;
+        if (M8(0x2380404 + P + (w & 0x1f) * 0x18 + ((w & 0x3e0) >> 5)) < 13)
+            continue;
+        buildings++;
+    }
+    for (id = M8(0x237f493 + P); id != 0xff; id = M8(0x237ff01 + id * 0x24 + P)) {
+        uint8_t t = (uint8_t)(M16(0x237ff02 + id * 0x24 + P) >> 10);
+        if (t >= 0x22 && t < 0x36)
+            have[t]++;
+    }
+    do {
+        e = M8(list);
+        list++;
+        if (e == 0x11)
+            return (int8_t)e;
+        if (e == 0x26) {
+            uint32_t sel = 0x239988a + (int8_t)M8(0x2378c77) * 0x144 + param_1;
+            if (M8(sel) == 0) e = 0x26;
+            if (M8(sel) == 1) e = 0x2d;
+            if (M8(sel) == 2) e = 0x31;
+            if (M8(sel) == 3) e = 0x32;
+        }
+        avail = 1;
+        if (e == 0x22 && (flags & 0x400)) e = 0x24;
+        if (e == 0x2e && (flags & 8)) e = 0x2f;
+        if (e == 0x2b && (flags & 0x100)) e = 0x2c;
+        if (e == 0x23 && (flags & 0x1000)) e = 0x25;
+        if (e == 0x33 && (flags & 0x200)) e = 0x30;
+        switch (e) {
+        case 0x26: if (!(flags & 0x2000)) avail = 0; break;
+        case 0x2d: if (!(flags & 0x800)) avail = 0; break;
+        case 0x31: if (!(flags & 0x4000)) avail = 0; break;
+        case 0x32: if (!(flags & 0x8000)) avail = 0; break;
+        case 0x34: if (!(flags & 1) || (uint8_t)f4210e0(param_1, 0x15, 0) == 0) avail = 0; break;
+        }
+        if ((uint8_t)f4210e0(param_1, 0x16, 0) == 0 && e != 0x22)
+            avail = 0;
+        if (!(M32(0x239994c + (int8_t)M8(0x2378c77) * 0x144 + param_1 * 4) & (1u << ((e - 0x22) & 31))))
+            avail = 0;
+        if (MI8(0x536480 + e) == 1 && buildings == 0)
+            avail = 0;
+        if (avail == 1)
+            want[e]++;
+    } while (have[e] >= want[e]);
+    return (int8_t)e;
 }
 
 /* 0x41aff0  Ghidra FUN_0041aff0  reference: functions/0x41aff0.c */
