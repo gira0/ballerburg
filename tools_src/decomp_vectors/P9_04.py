@@ -40,7 +40,7 @@ def cases(m):
     yield from cases2(m)
     yield from cases3(m)
     yield from cases4(m)
-    # yield from cases5(m)   # 16-bit returns: the runner compares all of EAX (needs a u16 / i16 return type)
+    yield from cases5(m)
 
 
 def cases1(m):
@@ -270,9 +270,9 @@ def cases5(m):
         for s in (0, 1, 5, 23, 255):
             for ch in ("x", "X", "y", "Y", "z", "Z", "q"):
                 buf = region(rng)
-                yield {"name": "f41efb0", "args": [p, s, CHAR], "ecx": None, "ret": "u32",
+                yield {"name": "f41efb0", "args": [p, s, CHAR], "ecx": None, "ret": "u16",
                        "setup": [(PLAYER, bytes(buf)), (CHAR, ch.encode())],
                        "label": "p=%d s=%d ch=%s" % (p, s, ch)}
-                yield {"name": "f41f420", "args": [p, s, CHAR], "ecx": None, "ret": "i32",
+                yield {"name": "f41f420", "args": [p, s, CHAR], "ecx": None, "ret": "i16",
                        "setup": [(PLAYER, bytes(buf)), (CHAR, ch.encode())],
                        "label": "p=%d s=%d ch=%s" % (p, s, ch)}
