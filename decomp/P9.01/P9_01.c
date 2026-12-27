@@ -41,6 +41,8 @@ void f413cd0(uint32_t owner, uint32_t slot);                   /* weapon/buildin
 void f49c3c0(uint32_t owner, uint32_t slot);                   /* network order, other module */
 uint32_t f41efb0(int32_t owner, uint32_t slot, uint32_t out); /* fills a value at out, other module */
 void f4a0090(uint32_t shot, uint32_t tick);                   /* shot step, other module */
+void f49b8d0(uint32_t owner, uint32_t type, uint32_t x, uint32_t y, uint32_t extra); /* network order, other module */
+void f4136c0(uint32_t owner, uint32_t index);                 /* building ruin removal, other module */
 void f403820(uint32_t id);
 uint32_t f4012a0(uint32_t self);
 uint64_t f401280(uint32_t self);
@@ -816,7 +818,131 @@ uint32_t f406c10(uint32_t owner, uint32_t slot) {
     f407680(slot9);
     return 0;
 }
-/* 0x406730 */ uint32_t f406730(int32_t owner, int32_t type, int32_t x, int32_t y, uint32_t extra) { (void)owner; (void)type; (void)x; (void)y; (void)extra; TODO_BODY(); return 0; }
+/* 0x406730  order_build(owner, type, x, y, extra)  ghidra FUN_00406730
+ * Places the order for a building or weapon on a castle place after the limit test. A building with a
+ * footprint (type below 0x22) also queues its companion (0x1f or 0x20) by recursion. */
+uint32_t f406730(int32_t owner, int32_t type, uint32_t x, uint32_t y, uint32_t extra) {
+    uint32_t base = (uint32_t)owner * 0x160cu;
+    int32_t iVar6, rows, cols;
+    uint32_t slot, ev, dst, tk_unused = 0;
+    uint8_t bVar1;
+    int16_t sVar2;
+    uint32_t uVar11;
+    int32_t tk;
+    int8_t cVar3;
+    (void)tk_unused;
+    if (type < 0x1e && type != 0x10 && type != 0x11) {
+        if ((int32_t)M8(0x2399978 + (uint32_t)((int8_t)M8(0x2378c77)) * 0x144u) - 2 <=
+            (int32_t)M8(0x237f48f + base) + (int32_t)M8(0x237f48e + base)) {
+            return 1;
+        }
+    } else if (type > 0x21 && type != 0x35 &&
+               (int32_t)M8(0x237f497 + base) <= (int32_t)M8(0x237f496 + base) + (int32_t)M8(0x237f495 + base)) {
+        return 1;
+    }
+    if (M8(0x2378c7c) != 0 && type != 0x10 && type != 0x35 && M8(0x2378ca0) != 0) {
+        f49b8d0((uint32_t)owner, (uint32_t)type, x, y, extra);
+        return 0;
+    }
+    if (type < 0x22) {
+        if (type < 0x1e) {
+            if (type == 0x11) {
+                goto count_weapon;
+            }
+            if (type != 0x10) {
+                M8(0x237f48f + base) = (uint8_t)(M8(0x237f48f + base) + 1);
+            }
+        }
+    } else {
+        if (type == 0x35) {
+            M8(0x237f4a7 + base) = 1;
+            goto queue_order;
+        }
+        goto count_weapon;
+    }
+    goto after_count;
+count_weapon:
+    M8(0x237f496 + base) = (uint8_t)(M8(0x237f496 + base) + 1);
+after_count:
+    if (type == 0x31 || type == 0x2d || type == 0x32 || type == 0x26) {
+        uVar11 = 0x20;
+    } else if (type == 0x22 || type == 0x23 || type == 0x24 || type == 0x25) {
+        uVar11 = 0x1f;
+    } else {
+        goto queue_order;
+    }
+    f406730(owner, (int32_t)uVar11, x, y, extra);
+queue_order:
+    slot = f407660();
+    ev = EV(slot);
+    M32(ev + 0x08) = EV_SEQ;
+    EV_SEQ = EV_SEQ + 1;
+    M8(ev + 0x0e) = (uint8_t)owner | 8;
+    M8(ev + 0x0f) = 0xff;
+    if (M8(0x2378ca0) != 0 && M8(0x237f498 + base) == 0) {
+        M32(0x237f428 + base) = (uint32_t)((int32_t)M32(0x237f428 + base) - (int16_t)M16(0x534f88 + (uint32_t)type * 2));
+    }
+    iVar6 = (int8_t)M8(0x536480 + (uint32_t)type);
+    if (type < 0x22) {
+        M8(ev + 0x0c) = 0;
+        if (iVar6 > 0) {
+            dst = 0x2380404u + base + y + x * 0x18u;
+            rows = iVar6;
+            do {
+                cols = 0;
+                do {
+                    bVar1 = M8(dst + (uint32_t)cols);
+                    if (bVar1 < 0xfe && 0xc < bVar1) {
+                        f4136c0((uint32_t)owner, (uint32_t)(bVar1 - 0xd));
+                    }
+                    M8(dst + (uint32_t)cols - 0x300) = 0xfe;
+                    cols++;
+                } while (cols < iVar6);
+                dst += 0x18;
+                rows--;
+            } while (rows != 0);
+        }
+    } else {
+        M8(ev + 0x0c) = 1;
+        if (type != 0x34 && type != 0x35 && iVar6 > 0) {
+            dst = 0x2380404u + base + y + x * 0x18u;
+            rows = iVar6;
+            do {
+                cols = 0;
+                do {
+                    bVar1 = M8(dst + (uint32_t)cols);
+                    if (bVar1 < 0xfe && 0xc < bVar1) {
+                        f4136c0((uint32_t)owner, (uint32_t)(bVar1 - 0xd));
+                    }
+                    M8(dst + (uint32_t)cols) = 0xfe;
+                    cols++;
+                } while (cols < iVar6);
+                dst += 0x18;
+                rows--;
+            } while (rows != 0);
+        }
+    }
+    M16(ev + 0x1a) = (uint16_t)extra;
+    cVar3 = (int8_t)M8(0x2378ca0);
+    M16(ev + 0x14) = (uint16_t)type;
+    M16(ev + 0x16) = (uint16_t)x;
+    M16(ev + 0x18) = (uint16_t)y;
+    M16(ev + 0x1c) = (uint16_t)owner;
+    tk = (int32_t)M32(0x2378c54);
+    if (cVar3 == 0) {
+        tk = 0;
+        M16(ev + 0x1e) = 0;
+        M32(ev + 0x04) = 0;
+    } else {
+        sVar2 = (int16_t)M16(0x535090 + (uint32_t)type * 2);
+        M16(ev + 0x1e) = (uint16_t)(sVar2 * 16);
+        tk = tk + 1;
+        M32(ev + 0x04) = (uint32_t)(sVar2 * 0x10 + tk);
+    }
+    M32(ev + 0x00) = (uint32_t)tk;
+    f407680(slot);
+    return 0;
+}
 
 /* 0x406e60  shot_predict(type, power, x, y, z, heading, elevation)  ghidra FUN_00406e60
  * Flies a shot without drawing it until it hits something (record at 0x23b4334), for the aim and the time of flight. */
