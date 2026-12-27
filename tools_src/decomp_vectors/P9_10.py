@@ -42,3 +42,14 @@ def _cases_fixed():
         r = random.Random(1100 + seed)
         for name in ("f466a20", "f466bb0", "f466d40"):
             yield {"name": name, "args": [], "ecx": None, "ret": "void", "setup": _base(r)}
+
+if __name__ == "__main__":
+    import sys
+    if "--selfcheck" in sys.argv:
+        counts = {}
+        for c in _cases_fixed():
+            counts[c["name"]] = counts.get(c["name"], 0) + 1
+        assert counts == {"f465d00": 24, "f465d40": 40, "f466720": 8, "f4668a0": 8,
+                          "f466a20": 8, "f466bb0": 8, "f466d40": 8}, counts
+        assert sum(counts.values()) == 104
+        print("P9_10 vectors selfcheck OK:", sum(counts.values()), "vectors,", len(counts), "functions")
