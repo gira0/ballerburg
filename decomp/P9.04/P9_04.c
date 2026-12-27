@@ -2,10 +2,25 @@
    Reference: extracted_out/decomp/functions/<address>.c (Ghidra), explanations notes/P1.18*.md.
    Memory is the flat arena (arena.h): M8/M16/M32 at the original address. A player record is
    0x160c bytes; PL(p) is its offset. Original bugs keep their code and carry an ORIGINAL BUG comment. */
+#include <stdlib.h>
 #include "arena.h"
 #include "protos.h"
 
+#ifndef MI16
+#define MI16(a) (*(int16_t *)(arena + (a)))
+#endif
 #define PL(p) ((uint32_t)(p) * 0x160cu)
+/* callees defined later or in other modules */
+uint16_t f41efb0(int32_t param_1, uint32_t param_2, uint32_t param_3);
+int16_t f41f420(int32_t param_1, uint32_t param_2, uint32_t param_3);
+uint32_t f406e60(int32_t type, int32_t power, int32_t x, int32_t y, int32_t z, uint32_t heading, uint32_t elevation);
+uint32_t f401820(uint32_t n);
+uint32_t f4a02d0(int32_t x, int32_t z);
+void f422960(int32_t param_1, uint8_t param_2);
+uint32_t f406c10(uint32_t owner, uint32_t slot);
+uint32_t f42bc60(int32_t param_1, uint32_t param_2, uint32_t param_3, uint32_t param_4);
+void f4a7480(uint32_t a);
+int8_t f4210e0(int32_t param_1, uint32_t param_2, int32_t param_3);
 
 /* Callees outside P9.04 (not in protos.h yet): declared here, from the Ghidra signatures. */
 void f4072d0(int32_t param_1, int32_t param_2);
@@ -1235,7 +1250,150 @@ void f423f10(int32_t param_1, uint8_t param_2) {
 
 /* 0x4241f0  Ghidra FUN_004241f0  reference: functions/0x4241f0.c */
 void f4241f0(int32_t param_1, uint8_t param_2) {
-    TODO_BODY();
+    uint32_t P = PL(param_1);
+    uint32_t K = P + (uint32_t)param_2 * 0x24;   /* cannon record of the slot */
+    uint32_t type = M16(0x237ff02 + K) >> 10;
+    int32_t c77 = (int8_t)M8(0x2378c77);
+    int32_t time, price;
+
+    if (M8(0x2378c74) == 1 && M8(0x2399976 + c77 * 0x144) == 1) {
+        if (param_1 == MI32(0x2378c6c)) {
+            f483320(0xd5, 0, 0, 0);
+            if (M8(0x2378c75) == 3 && M8(0x2378c76) == 4)
+                f42bc60(100, 0x5192dc, 1, 3);
+        }
+        return;
+    }
+    if (type == 0x34) {
+        if ((M16(0x237ff06 + K) & 0x4000) != 0 && M8(0x237f498 + P) != 0)
+            return;
+        if ((M16(0x237ff06 + K) & 0x9000) == 0) {
+            price = MI16(0x53502c);
+            if ((uint8_t)f4210e0(param_1, 0x15, 0) == 0)
+                price = price * 0xf / 10;
+            time = MI32(0x2378c54) >> 4;
+            if (price <= (int32_t)(M32(0x237f420 + P) + M32(0x237f428 + P)) &&
+                (int32_t)M8(0x2399980 + param_1 + c77 * 0x144) * 10 <= time &&
+                (M16(0x237ff06 + K) & 0x6000) == 0) {
+                M32(0x237f420 + P) -= (uint32_t)price;
+                M32(0x23809f8 + P) += (uint32_t)price;
+                f406c10((uint32_t)param_1, param_2);
+                M16(0x237ff06 + K) |= 0x4000;
+            }
+        } else if (M8(0x237f498 + P) == 0 && M8(0x2380a1d + P) != 0xff) {
+            if ((int32_t)M8(0x2399980 + param_1 + c77 * 0x144) * 10 <= MI32(0x2378c54) >> 4) {
+                f406c10((uint32_t)param_1, param_2);
+                M16(0x23809ea + P) += M8(0x535222);
+                M16(0x237ff06 + K) |= 0x4000;
+                M8(0x2378fcc) = 2;
+            }
+        } else if (M8(0x237f498 + P) != 0 && M8(0x2380a1d + P) != 0xff) {
+            int32_t dx = MI16(0x237ff0c + K) - MI16(0x237ff18 + K);
+            int32_t dz = MI16(0x237ff10 + K) - MI16(0x237ff1a + K);
+            int32_t dist = (int32_t)f401820((uint32_t)(dx * dx + dz * dz));
+            if ((int32_t)M8(0x2399980 + param_1 + (int8_t)M8(0x2378c77) * 0x144) * 10 <= MI32(0x2378c54) >> 4 &&
+                dist <= 0x100) {
+                f406c10((uint32_t)param_1, param_2);
+                M16(0x23809ea + P) += M8(0x535222);
+                M16(0x237ff06 + K) |= 0x8000;
+                M16(0x237ff06 + K) |= 0x4000;
+                M16(0x237ff18 + K) = 0x7fff;
+            }
+        }
+        return;
+    }
+    {
+        uint8_t charge = M8(0x237ff0c + K);
+        uint32_t target = M16(0x237ff14 + K) >> 14;
+        uint8_t per_charge = M8(0x5351da + type);
+        uint8_t allowed = 1;
+        /* the original also computes the durability percent of the cell here and never reads it */
+        if (M8(0x2399973 + c77 * 0x144) != 0) {
+            allowed = M8(0x53520a + type);
+            if (per_charge == 0)
+                allowed = 1;
+        }
+        if (M8(0x237f498 + P) == 0) {
+            price = MI16(0x534fc4 + type * 2);
+            if (per_charge != 0)
+                price += (int32_t)M8(0x237ff0c + K) * per_charge * MI16(0x53508c) / 0x32;
+            if ((M8(0x2378c75) == 7 || M8(0x2378c75) == 8) && M8(0x2378ca2) == 0)
+                price = 0;
+            if ((uint8_t)f4210e0(param_1, 0x15, 0) == 0)
+                price = price * 0xf / 10;
+            time = MI32(0x2378c54) >> 4;
+            if ((M16(0x237ff04 + K) & 0xfff) == 0 && charge != 0 && allowed == 1 && M8(0x2380a1d + P) != 0xff &&
+                M16(0x237ff0e + K) == M16(0x237ff12 + K) &&
+                price <= (int32_t)(M32(0x237f420 + P) + M32(0x237f428 + P)) &&
+                (int32_t)M8(0x2399980 + param_1 + c77 * 0x144) * 10 <= time) {
+                int32_t speed, angle, x, y, z;
+                M32(0x237f420 + P) -= (uint32_t)price;
+                M32(0x23809f8 + P) += (uint32_t)price;
+                M16(0x23809ea + P) += M8(0x5351ee + type);
+                speed = ((M16(0x237ff0e + K) >> 10) + 5) * 0xb;
+                angle = (((int32_t)(M16(0x237ff0e + K) & 0x3ff) * -0x5b) / 16
+                         + M8(0x237f486 + P) * 0x400) & 0xfff;
+                z = (int16_t)f41efb0(param_1, param_2, 0x4fe280);
+                y = (int16_t)f41efb0(param_1, param_2, 0x4fe284);
+                x = (int16_t)f41efb0(param_1, param_2, 0x4fe288);
+                f406e60((int32_t)type, charge, x, y, z, (uint32_t)angle, (uint32_t)speed);
+                switch (type) {
+                case 0x22: M8(0x2378fcc) = 5; break;
+                case 0x24: M8(0x2378fcc) = 3; break;
+                case 0x26: M8(0x2378fcc) = 4; break;
+                case 0x2e: M8(0x2378fcc) = 1; break;
+                }
+                if (((M32(0x23b4358) >> 28) & 4) != 4) {
+                    M16(0x237ff18 + K) = M16(0x23b4352);
+                    M16(0x237ff1a + K) = M16(0x23b4356);
+                }
+                f406c10((uint32_t)param_1, param_2);
+                M16(0x237ff04 + K) &= 0x3000;
+                M16(0x237ff04 + K) = (uint16_t)(M16(0x237ff04 + K) - 0x4000);
+                M8(0x237ff1c + K) = 0;
+            } else {
+                if ((M16(0x237ff04 + K) & 0xfff) != 0)
+                    f483320(0xd2, 0, 0, 0);
+                else if (M16(0x237ff0e + K) != M16(0x237ff12 + K))
+                    f483320(0xd3, 0, 0, 0);
+                else if ((int32_t)M8(0x2399980 + param_1 + (int8_t)M8(0x2378c77) * 0x144) * 10 > MI32(0x2378c54) >> 4)
+                    f483320(0xd4, 0, 0, 0);
+                else if (allowed == 0)
+                    f483320(0xd6, 0, 0, 0);
+                else if ((int32_t)(M32(0x237f420 + P) + M32(0x237f428 + P)) < price)
+                    f483320(0xd7, 0, 0, 0);
+                f4a7480(0x35);
+            }
+        } else {
+            uint32_t share = M8(0x5354d7 + (int8_t)M8(0x237f487 + P) * 0x14);
+            int32_t limit = (int32_t)(M32(0x237f420 + P) * share) / 100;
+            price = MI16(0x534fc4 + type * 2);
+            if (per_charge != 0)
+                price += (int32_t)M8(0x237ff0c + K) * per_charge * MI16(0x53508c) / 0x32;
+            if ((uint8_t)f4210e0(param_1, 0x15, 0) == 0)
+                price = price * 0xf / 10;
+            if ((M8(0x2378c75) == 7 || M8(0x2378c75) == 8) && M8(0x2378ca2) == 0)
+                price = 0;
+            time = MI32(0x2378c54) >> 4;
+            if ((M16(0x237ff04 + K) & 0xfff) == 0 && charge != 0 && allowed == 1 && price <= limit &&
+                M16(0x23807c2 + M8(0x2378c81) * 2 + target * 0x160c) != 0 &&
+                (int32_t)M8(0x2399984 + (int8_t)M8(0x2378c77) * 0x144) * 0x3c <= time &&
+                (int32_t)M8(0x2399980 + param_1 + (int8_t)M8(0x2378c77) * 0x144) * 10 <= time &&
+                M16(0x237ff0e + K) == M16(0x237ff12 + K)) {
+                price >>= 2;
+                M32(0x237f420 + P) -= (uint32_t)price * 4;
+                M32(0x23809f8 + P) += (uint32_t)price * 4;
+                M16(0x23809ea + P) += M8(0x5351ee + type);
+                M32(0x237f4e0 + P) -= (uint32_t)price * 2;
+                M32(0x237f4e8 + P) -= (uint32_t)price;
+                M32(0x237f4e4 + P) -= (uint32_t)price;
+                f406c10((uint32_t)param_1, param_2);
+                M16(0x237ff04 + K) &= 0x3000;
+                M16(0x237ff04 + K) = (uint16_t)(M16(0x237ff04 + K) - 0x4000);
+                M8(0x237ff1c + K) = 0;
+            }
+        }
+    }
 }
 
 /* 0x425160  Ghidra FUN_00425160  reference: functions/0x425160.c */
@@ -1318,7 +1476,100 @@ void f4256b0(int32_t param_1) {
 
 /* 0x426630  Ghidra FUN_00426630  reference: functions/0x426630.c */
 void f426630(int32_t param_1, uint8_t param_2) {
-    TODO_BODY();
+    uint32_t K = PL(param_1) + (uint32_t)param_2 * 0x24;   /* cannon record of the slot */
+    uint32_t t, type, i;
+    int32_t tx, ty, tz, angle, speed;
+
+    t = M16(0x237ff14 + K) >> 14;          /* player aimed at */
+    type = M16(0x237ff02 + K) >> 10;
+    M16(0x237ff10 + K) = M16(0x237ff0e + K);
+    M8(0x237ff0d + K) = M8(0x237ff0c + K);
+    M16(0x237ff16 + K) = M16(0x237ff14 + K);
+    if (M8(0x2378c82) == 0) {
+        i = (M32(0x2378c54) >> 5) & 0xff;
+        M16(0x237ff1e + K) = (uint16_t)(M32(0x2384c60 + i * 8) + M32(0x2399868));
+        M16(0x237ff20 + K) = (uint16_t)(M32(0x2384c64 + i * 8) + M32(0x239986c));
+    } else {
+        M16(0x237ff1e + K) = 0;
+        M16(0x237ff20 + K) = 0;
+    }
+    tx = (int16_t)f41efb0(param_1, param_2, 0x4fe288);
+    tz = (int16_t)f41efb0(param_1, param_2, 0x4fe280);
+    speed = ((M16(0x237ff0e + K) >> 10) + 5) * 0xb;
+    angle = (((int32_t)(M16(0x237ff0e + K) & 0x3ff) * -0x5b) / 16
+             + M8(0x237f486 + PL(param_1)) * 0x400) & 0xfff;
+    ty = (int16_t)f41efb0(param_1, param_2, 0x4fe284);
+    f406e60((int32_t)type, M8(0x237ff0c + K), tx, ty, tz, (uint32_t)angle, (uint32_t)speed);
+
+    {
+        int homing = ((M32(0x23b4358) >> 28) & 4) == 4;
+        int32_t bx, bz, ax, az, py, dy, a, b, w1, w2, turn, d, r1, r2;
+
+        if (homing) {
+            tx >>= 7;
+            tz >>= 7;
+            bx = MI16(0x237ff18 + K) >> 7;
+            py = MI16(0x237f47a + t * 0x160c);
+            bz = MI16(0x237ff1a + K) >> 7;
+            ax = MI16(0x23b434c) >> 7;
+            dy = MI16(0x23b434e) - py;
+            az = MI16(0x23b4350) >> 7;
+            a = (int32_t)f4a02d0((bx - tx) >> 2, (bz - tz) >> 2) - 0xc00;
+            b = (int32_t)f4a02d0((ax - tx) >> 2, (az - tz) >> 2) - 0xc00;
+        } else {
+            uint32_t u;
+            tx >>= 2;
+            tz >>= 2;
+            py = MI16(0x237f47a + t * 0x160c);
+            ax = MI16(0x23b4352) >> 2;
+            dy = MI16(0x23b4354) - py;
+            az = MI16(0x23b4356) >> 2;
+            u = M8(0x237ff14 + K);
+            if ((M16(0x237ff14 + K) & 0x100) == 0) {
+                bx = (int16_t)f41efb0((int32_t)t, u, 0x4fe288) >> 2;
+                bz = (int16_t)f41efb0((int32_t)t, u, 0x4fe280) >> 2;
+            } else {
+                bx = f41f420((int32_t)t, u, 0x4fe288) >> 2;
+                bz = f41f420((int32_t)t, u, 0x4fe280) >> 2;
+            }
+            a = (int32_t)f4a02d0((bx - tx) >> 6, (bz - tz) >> 6) - 0xc00;
+            b = (int32_t)f4a02d0((ax - tx) >> 6, (az - tz) >> 6) - 0xc00;
+        }
+        /* the shorter way round between the two headings */
+        w1 = (a + 0x1000) % 0x1000;
+        w2 = (b + 0x1000) % 0x1000;
+        if (abs(a - b) < abs(w1 - w2))
+            turn = (a - b) >> 2;
+        else
+            turn = (w1 - w2) >> 2;
+        if (turn > 0x7f) turn = 0x7f;
+        if (turn < -0x7f) turn = -0x7f;
+        M16(0x237ff06 + K) = (uint16_t)((uint32_t)(int32_t)(int8_t)turn << 8);
+
+        r1 = (int32_t)f401820((uint32_t)((bx - tx) * (bx - tx) + (bz - tz) * (bz - tz)));
+        r2 = (int32_t)f401820((uint32_t)((ax - tx) * (ax - tx) + (az - tz) * (az - tz)));
+        if (homing) {
+            d = r1 - r2;
+            if (d < 1 && dy > 0)
+                d -= dy >> 6;
+            else
+                d += dy >> 6;
+            if (d > 0x7f) d = 0x7f;
+            if (d < -0x80) d = -0x80;
+        } else {
+            d = (r1 - r2) >> 5;
+            if (d < 1) {
+                if (dy > 0) d += dy >> 8;
+            } else if (dy > -0x40) {
+                d += dy >> 7;
+            }
+            if (d > 0x7f) d = 0x7f;
+            if (d < -0x7f) d = -0x7f;
+        }
+        M16(0x237ff06 + K) &= 0xff00;
+        M16(0x237ff06 + K) |= (uint16_t)(d & 0xff);
+    }
+    f422960(param_1, param_2);
 }
 
 /* 0x426fa0  Ghidra FUN_00426fa0  reference: functions/0x426fa0.c
