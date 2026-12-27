@@ -13,6 +13,7 @@
    - Callee prototypes below are the other modules' functions (or the original's helpers). Calls to the
      runtime helper lib_ftol are not runnable, so the functions that use it stay at L1 at most.
    UNVERIFIED widths are marked where a global's size was assumed (see notes). */
+#include <math.h>
 #include "arena.h"
 #include "protos.h"
 #include "cstring_model.h"
@@ -35,7 +36,7 @@ uint32_t f471240(void);
 uint32_t f471250();   /* also called with no argument (FUN_00471250()): argument not modelled */
 uint32_t f4819d0(void);
 void f4d0315(uint32_t dst, uint32_t fmt, ...);
-uint32_t f4a2100(uint32_t a);
+uint32_t f4a2100();
 void f4a1fb0(uint32_t a);
 uint32_t f4cfe9f(uint32_t buf, int32_t n);
 void f4d2f3d(uint32_t a);
@@ -861,7 +862,37 @@ uint32_t f492400(int32_t param_1) {
 
 /* ---- not written yet (see the notes for the reason of each) ---- */
 void f4889e0(void) { TODO_BODY(); }   /* FUN_004889e0 menu page draw, 1407 Ghidra lines */
-void f48b620(void) { TODO_BODY(); }   /* FUN_0048b620 credits draw: result of FUN_004b9c40 is an x87 float */
+void f48b620(void) {
+    float t;
+    double sum;
+    int32_t alpha;
+    uint32_t slot, str = SCRATCH, name;
+    f471240();
+    f4a2510(0, 0, M32(0x51a634u), M32(0x51a638u), 0x3f800000u, 0x455ac000u);
+    f438f80();
+    f4a2500(M32(0x21920ecu));
+    f4a1e40(0, 0, 0, 0, 1, 1);
+    f4a2580(1);
+    f4a23d0(0x40000000u);
+    sum = (double)MF(0x2219714u) + (double)MF(0x53be6cu);
+    MF(0x2219714u) = (float)sum;
+    alpha = (int32_t)((sin(sum / 2.0) + 1.0) * 128.0);
+    t = MF(0x2219714u);
+    if ((int32_t)(int16_t)M16(0x2219700u) < (int32_t)(((double)t + (double)3.1415927f) / (double)6.2831855f)) {
+        M16(0x2219700u) = (uint16_t)(int32_t)(((double)MF(0x2219714u) + (double)3.1415927f) / (double)6.2831855f);
+        slot = (M16(0x2219700u) & 1) == 0 ? 9u : 0u;
+        if (M32(0x21920e8u + slot * 4u) != 0) f4a1fb0(M32(0x21920e8u + slot * 4u));
+        f4d0315(str, 0x52d6e8u, (int32_t)(int16_t)M16(0x2219700u) % 5 + 1);
+        name = f471250(str);
+        M32(0x21920e8u + slot * 4u) = f4a2100(name, 0x1000000u);
+    }
+    f4a2500(M32(0x21920e8u));
+    f4a1e40(0, 0, 0, 0, 800, 600);
+    f4a23b0((uint32_t)alpha << 24 | 0xffffffu);
+    f4a2500(M32(0x219210cu));
+    f4a1e40(0, 0, 0, 0, 800, 600);
+    f4d2e04();
+}
 /* 0x48ec70  FUN_0048ec70  scenario screen build: creates the two record lists (0x2219728 and 0x221972c),
    their button records (with the handler addresses), fills the two CString tables of the scenario names
    (the CString object is at base + 16 * (i + 1)), and sets the mode from DAT_02378ca3.

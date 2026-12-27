@@ -30,7 +30,7 @@ void f47c6c0(void);
 uint32_t f47e890(void);
 void f47e6c0(uint32_t self, int8_t flag);
 void f47e8a0(uint32_t self, uint32_t n);
-uint8_t f47e4c0(uint32_t p1, uint32_t p2);
+uint8_t f47e4c0(uint32_t self, uint32_t n, uint32_t flag);
 void f4cbb10(void);
 void f459cc0(uint32_t param_1, uint32_t param_2, uint32_t param_3, uint32_t param_4);
 void f45a040(uint32_t param_1, uint32_t param_2, uint32_t param_3, uint32_t param_4);
@@ -65,14 +65,53 @@ void f4b925e(uint32_t p1, uint32_t p2, uint32_t p3, uint32_t p4, uint32_t p5);
 uint32_t lib_malloc(uint32_t p1);
 void f467760(uint32_t p1, uint32_t p2);
 
-/* 0x468880  Ghidra FUN_00468880  reference: functions/0x468880.c */
-void f468880(void) {
-    TODO_BODY();
+uint32_t f466430();
+uint32_t f49d590();
+uint32_t f49ac70();
+void f47ddc0(uint32_t self, uint32_t p);
+/* 0x468880  Ghidra FUN_00468880 : the "take this seat" button of a player row on the multiplayer screen.
+   Body shared with 0x4688b4, which is an entry into the middle of this function. */
+static void take_seat(int32_t row, uint32_t selected) {
+#define WIN M32(0x2219b3cu)
+#define SUB M32(WIN + 0x24u)
+    uint32_t items, r = (uint32_t)row * 4u;
+    f49d590((uint32_t)row);
+    M32(M32(0x52dcb4u) + M32(WIN + 4u) * 4u + 0xb0u) = 1;
+    f49ac70((uint32_t)row);
+    f473140(M32(0x535e2cu), 0x2219b58u + (M32(WIN + 4u) - 6u) * 0x48u);
+    M32(WIN + 0x20u) = selected;
+    M32(SUB + 0x10u) = 0xc;
+    M32(SUB + 0x1cu) = (uint32_t)((MI32(0x52c540u + M32(0x2191e74u) * 4u) - 4) / 0xf);
+    M8(M32(M32(0x52dcb4u) + r + 0x100u)) = 1;
+    items = M32(SUB + 4u);
+    f47ddc0(items + 0x10u, M32(0x535ee8u));
+    M32(WIN + 0x1cu) = M32(0x52c540u + M32(0x2191e74u) * 4u);
+    M32(WIN + 8u) = 2;
+    f47ddc0(M32(SUB + 4u), M32(0x535e2cu));
+    M32(M32(M32(0x52dcb4u) + r + 0xf0u) + 8u) = 0;
+    M32(M32(M32(0x52dcb4u) + r + 0x110u) + 8u) = 0;
+    M32(M32(M32(0x52dcb4u) + r + 0x120u) + 8u) = 0;
+    M32(M32(M32(0x52dcb4u) + r + 0x134u) + 8u) = 0;
+    M8(M32(0x52dcb4u) + 1u) = 1;
+#undef WIN
+#undef SUB
 }
 
-/* 0x4688b4  Ghidra FUN_004688b4  reference: functions/0x4688b4.c */
+void f468880(void) {
+    int32_t row = (int32_t)(M32(M32(0x2219b3cu) + 4u) - 6u);
+    if (M32(0x21e7154u) == 0) {
+        M32(0x2219b3cu) = 0;
+        f466430(0);
+        return;
+    }
+    take_seat(row, 0);
+}
+
+/* 0x4688b4  Ghidra FUN_004688b4 : an entry inside 0x468880 that Ghidra lists as its own function. It
+   takes the row in param_2 and the selected entry in EDI (0 on the only path through 0x468880). */
 void f4688b4(uint32_t param_1, int32_t param_2) {
-    TODO_BODY();
+    (void)param_1;
+    take_seat(param_2, 0);
 }
 
 /* lobby_slot_set_name. Ghidra FUN_00468b20. Copies the string at param_2 into the name string of slot param_1.
@@ -163,7 +202,7 @@ void f468b20(int32_t param_1, uint32_t param_2) {
             s++;
         } while (cVar4 != 0);
         uVar5 = ~uVar5 - 1;
-        cVar4 = f47e4c0(uVar5, 1);
+        cVar4 = f47e4c0(iVar1 + 0x10, uVar5, 1);
         if (cVar4 != 0) {
             pcVar8 = M32(iVar1 + 0x14);
             s = 0x535e14;
@@ -346,9 +385,40 @@ void f4693a0(int32_t param_1, uint32_t param_2) {
     f4692f0(param_1, param_2);
 }
 
-/* 0x4694c0  Ghidra FUN_004694c0  reference: functions/0x4694c0.c */
+uint32_t f42e000();
+uint32_t f49d710();
+uint32_t f47cc20();
+uint32_t f47e1f0();
+uint32_t f47e060();
+/* 0x4694c0  Ghidra FUN_004694c0 : takes the typed keys into the chat input line (CString at
+   object+0xd8); Return sends the line, Backspace removes the last character, at most 254 characters. */
 void f4694c0(void) {
-    TODO_BODY();
+    const uint32_t tmp = 0x26f0100u;
+    char c;
+    if (M32(M32(0x52dcb4u) + 8u) == 0) return;
+    while ((c = (char)f42e000()) != 0) {
+        uint32_t obj = M32(0x52dcb4u), str = obj + 0xd8u, len = M32(str + 8u);
+        if (c == '\r') {
+            uint32_t d = M32(str + 4u);
+            f49d710(d != 0 ? d : 0x4ededcu);
+            d = M32(M32(0x52dcb4u) + 0xdcu);
+            f47cc20(M32(0x221d384u), d != 0 ? d : 0x4ededcu);
+            f47e6c0(tmp, 0);
+            f47e1f0(M32(0x52dcb4u) + 0xd8u, tmp, 0, 0xffffffffu);
+            f47e6c0(tmp, 1);
+        } else if (c == '\b') {
+            if (len != 0) {
+                f47e1f0(str, f47e060(str, tmp, 0, len - 1u), 0, 0xffffffffu);
+                f47e6c0(tmp, 1);
+            }
+        } else if (len < 0xfe) {
+            if (f47e4c0(str, len + 1u, 0) != 0) {
+                M8(M32(str + 4u) + M32(str + 8u)) = (uint8_t)c;
+                M32(str + 8u) = len + 1u;
+                M8(M32(str + 4u) + len + 1u) = 0;
+            }
+        }
+    }
 }
 
 /* 0x4696e0  Ghidra FUN_004696e0  reference: functions/0x4696e0.c */
@@ -2558,11 +2628,57 @@ void f477940(void) {
     }
 }
 
-/* 0x477a10  text_entry_box_draw. Ghidra FUN_00477a10. NOT WRITTEN YET (left as TODO on purpose): the decompiler
-   output lacks the drawing of the typed text (0x477b8c-0x477c5f, read in the disassembly per notes/P1.18e) and its
-   copy goes to a destination of 0 (a decompiler artifact). Needs the disassembly before it can be written. */
+uint32_t f47e4a0();
+/* 0x477a10  Ghidra FUN_00477a10 : draws the box with the mission title and goal (strings 0x5360e0/e4)
+   and the typed text at 0x2191ee8. */
 void f477a10(void) {
-    TODO_BODY();
+#define TBL(a) M32((a) + M32(0x2191e74u) * 4u)
+    uint32_t x, y, tmp = 0x26f0000u, n;
+    f438f80();
+    y = TBL(0x51bfe0u);
+    x = TBL(0x51bfc8u);
+    f459cc0(TBL(0x51d330u) + x, TBL(0x51d348u) + y, TBL(0x51d360u), TBL(0x51d378u));
+    f4a23b0(0xff000000u);
+    f4a1f50(TBL(0x51d390u) + x, TBL(0x51d3a8u) + y, TBL(0x51d3c0u), TBL(0x51d3d8u));
+    f45a040(TBL(0x51d390u) + x, TBL(0x51d3a8u) + y, TBL(0x51d3c0u), TBL(0x51d3d8u));
+    f4a2430(M32(0x21e7134u));
+    f4a2550(3);
+    f4a23b0(0xffffffffu);
+    f4a1f00(x, TBL(0x51d3f0u) + y, M32(0x5360e0u));
+    f4a2430(M32(0x21e7130u));
+    f4a1f00(x, TBL(0x51d408u) + y, M32(0x5360e4u));
+    f4a2430(M32(0x21e7130u));
+    M32(tmp + 4u) = 0;
+    M32(tmp + 8u) = 0;
+    M32(tmp + 12u) = 0;
+    for (n = 0; M8(0x2191ee8u + n) != 0; n++) {}
+    if (f47e4c0(tmp, n, 1) != 0) {
+        uint32_t i, d = M32(tmp + 4u);
+        for (i = 0; i < n; i++) M8(d + i) = M8(0x2191ee8u + i);
+        f47e4a0(tmp, n);
+    }
+    f4a2550(1);
+    if (M32(tmp + 8u) != 0) {   /* the typed text (missing from the Ghidra output; from 0x477b8c-0x477c5f) */
+        uint32_t d = M32(tmp + 4u);
+        if (f4a25d0(d != 0 ? d : 0x4ededcu) <= MI32(0x51d450u + M32(0x2191e74u) * 4u)) {
+            f4a1f00(TBL(0x51d420u) + x, TBL(0x51d438u) + y, 0x2191ee8u);
+        } else {   /* too wide: clip to the box and right-align */
+            f4a2550(2);
+            f4a2340(TBL(0x51d420u) + x, 0, TBL(0x51d450u) + TBL(0x51d420u) + x, M32(0x51a638u) - 1u);
+            f4a22a0(1);
+            f4a1f00(TBL(0x51d420u) + TBL(0x51d450u) + x, TBL(0x51d438u) + y, 0x2191ee8u);
+            f4a22a0(0);
+        }
+    }
+    {
+        uint32_t d = M32(tmp + 4u);
+        if (d != 0) {
+            uint8_t c = M8(d - 1u);
+            if (c != 0 && c != 0xff) M8(d - 1u) = (uint8_t)(c - 1);
+            else f4d2b68(d - 1u);
+        }
+    }
+#undef TBL
 }
 
 /* 0x477c90  Ghidra FUN_00477c90 */

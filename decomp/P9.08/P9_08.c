@@ -712,10 +712,86 @@ void f449540(int32_t param_1, int32_t param_2, int32_t param_3) {
     }
 }
 
-/* 0x4496a0  Ghidra FUN_004496a0  reference: functions/0x4496a0.c
-   NOT WRITTEN YET: its __ftol() chain needs the FPU operands from procedure_assembly. */
+uint32_t f4a4da0();
+/* 0x4496a0  Ghidra FUN_004496a0 : sets up the flight of a shot from the weapon slot param_2 of player
+   param_1 to the castle cell it aims at: start and aim point, distance and the two angles. */
 void f4496a0(int32_t param_1, int32_t param_2) {
-    TODO_BODY();
+    uint32_t rec = (uint32_t)param_1 * 0x160cu, w = 0x237f4eeu + (uint32_t)param_2 * 0xcu + rec;
+    uint32_t kind, packed, node, ofs;
+    int32_t slot;
+    float cx, floor_y, cz, px, pz, cy, lift, dx, dy, dz, len;
+    const double k = (double)0.01953125f;
+    double x, z, ddz;
+    cx = (float)((double)(((int32_t)(int16_t)M16(0x237f47eu + rec) + (int16_t)M16(0x237f47cu + rec)) >> 1) * k);
+    {
+        double v = (double)(int16_t)M16(0x237f47au + rec) * k;
+        floor_y = (float)(v - (double)100.0f);
+        kind = (uint32_t)(M16(w) >> 10);
+        cz = (float)((double)(((int32_t)(int16_t)M16(0x237f482u + rec) + (int16_t)M16(0x237f480u + rec)) >> 1) * k);
+        px = (float)((double)(int8_t)M8(0x237f478u + rec) * (double)20.0f);
+        cy = (float)(v - (double)MF(0x51d830u + kind * 4u));
+    }
+    x = (double)(int8_t)M8(0x237f479u + rec) * (double)-20.0f;
+    pz = (float)x;
+    f4a4da0((uint32_t)(int32_t)(((double)px + cx) * (double)0.5f),
+            (uint32_t)(int32_t)(((double)cy + floor_y) * (double)0.5f),
+            (uint32_t)(int32_t)((x + cz) * (double)0.5f));
+    packed = M16(w);
+    lift = (float)((double)((int32_t)(int8_t)M8(0x536480u + kind) << 7) * k);
+    {
+        double a = (double)(packed & 0x1fu) * (double)5.0f + lift, b = (double)(packed >> 5 & 0x1fu) * (double)5.0f + lift;
+        x = px;
+        z = pz;
+        switch (M8(0x237f486u + rec)) {
+        case 0: x = a + px; z = (double)pz - b; break;
+        case 1: x = (double)px - b; z = (double)pz - a; break;
+        case 2: x = (double)px - a; z = b + pz; break;
+        case 3: x = b + px; z = a + pz; break;
+        default: break;
+        }
+    }
+    dx = (float)(x - cx);
+    dy = (float)((double)cy - floor_y);
+    ddz = z - cz;
+    dz = (float)ddz;
+    {
+        float dz2 = (float)(ddz * dz), dx2 = (float)((double)dx * dx);
+        len = (float)sqrt((double)dy * dy + dx2 + dz2);
+        lift = (float)((double)len * (double)0.01f);
+        slot = f49fa50();
+        if (slot == -1) return;
+        node = f4a1d80(M32(0x218eff8u));
+        ofs = (uint32_t)slot * 0x58u;
+        M32(0x22277f0u + ofs) = node;
+        M32(0x2227814u + ofs) = 2;
+        f4a1c10(node, M32(0x219200cu), M32(0x2227818u + ofs), M32(0x222781cu + ofs), M32(0x2227820u + ofs), 0,
+                0x461c4000u);
+        M32(node + 0xd8u) |= 0x20000u;
+        M32(0x22277e8u + ofs) = M32(0x2378c54u);
+        M32(0x22277ecu + ofs) = 0xc;
+        MF(0x22277f4u + ofs) = lift;
+        M32(0x22277f8u + ofs) = 0;
+        MF(0x22277fcu + ofs) = lift;
+        M32(0x2227800u + ofs) = 0;
+        MF(0x2227804u + ofs) = lift;
+        M32(0x2227808u + ofs) = 0;
+        M32(0x222780cu + ofs) = 0xff;
+        M32(0x2227810u + ofs) = 0xffffffc1u;
+        f49fa90(slot);
+        MF(node + 0xc0u) = cx;
+        MF(node + 0xc4u) = floor_y;
+        MF(node + 0xc8u) = cz;
+        {
+            double h = sqrt((double)dx2 + dz2);
+            float fh = (float)h;
+            MF(0x2227830u + ofs) = (float)(acos(h / len * (double)0.9999899864196777f) + (double)1.5707964f);
+            if (!((double)dx < 0.0))
+                MF(0x2227834u + ofs) = (float)(acos((double)dz / fh * (double)0.9999899864196777f) + (double)3.1415927f);
+            else
+                MF(0x2227834u + ofs) = (float)(((double)6.2831855f - acos((double)dz / fh * (double)0.9999899864196777f))
+                                               + (double)3.1415927f);
+        }
+    }
 }
 
 /* 0x449a90  Ghidra FUN_00449a90  reference: functions/0x449a90.c
