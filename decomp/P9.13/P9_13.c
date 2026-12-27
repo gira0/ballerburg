@@ -30,7 +30,10 @@ void f4071c0();
 void f4072d0();
 void f407390();
 void f407400();
-void f4185a0();
+uint8_t f4185a0(int32_t);
+int8_t f4212d0(int32_t param_1, uint32_t param_2);
+void f488360(int32_t param_1, uint32_t param_2);
+void f484cb0(int8_t param_1);
 void f42c960();
 void f435ea0();
 void f4392f0();
@@ -963,9 +966,175 @@ uint32_t f480a40(uint32_t param_1) {
     }
 }
 
-/* 0x480e50  Ghidra FUN_00480e50  reference: functions/0x480e50.c */
+uint32_t f465d00();
+uint32_t f465d40();
+/* 0x480e50  Ghidra FUN_00480e50 : at the change of year (game states 5, 7, 8) decides for every player
+   which buildings stay. It counts each type in the player's list (32-bit entries at 0x2398720 + 0x400 * player,
+   type in bits 16..21), sets how many of each may stay, then walks the list: an entry stays with chance
+   100 / (count - allowed + 1) percent while allowed ones remain, else it becomes 0xfffffffe. Entries that
+   stay add their value to the player's totals. The counters are one stack array of pairs
+   c[2 * type] = count, c[2 * type + 1] = allowed; Ghidra shows parts of it as separate variables. */
+static int stay_roll(uint8_t count, uint8_t allowed) {
+    int32_t roll = (int32_t)f411ef0() % 100;
+    int32_t diff = (int32_t)count - (int32_t)allowed;
+    int32_t chance = diff < 0 ? 100 : (int32_t)(100 / (diff + 1));
+    return roll < chance && allowed != 0;
+}
+
 uint32_t f480e50(void) {
-    TODO_BODY();
+    uint8_t c[0x80], xs[32], ys[32], px = 0xff, py = 0xff;
+    int32_t p, n, i;
+    if (M8(0x2378c75u) == 5) {
+        if ((int8_t)M8(0x2378c76u) < 9) return 0;
+    } else if (M8(0x2378c75u) != 8 && M8(0x2378c75u) != 7) {
+        return 0;
+    }
+    for (i = 0; i < 0x80; i++) c[i] = 0;
+    for (p = 0; p < 4; p++) {
+        uint32_t list = 0x2398720u + (uint32_t)p * 0x400u, v, a;
+        int load = 0;
+        for (i = 0; i < 32; i++) xs[i] = ys[i] = 0xff;
+        n = 0;
+        for (a = list; (v = M32(a)) != 0xffffffffu; a += 4) {
+            uint32_t t = (uint32_t)((int32_t)v >> 16) & 0x3f;
+            c[t * 2]++;
+            if (t == 0x1d) {
+                px = (uint8_t)((int32_t)v >> 10) & 0x1f;
+                py = (uint8_t)((int32_t)v >> 4) & 0x1f;
+            }
+        }
+        if (M8(0x2378c75u) == 8) {
+            if ((int8_t)M8(0x2378c76u) < 5) {
+                uint8_t mode = M8(0x2378ca2u), level = M8(0x534e9au);
+                if (mode == 0 || mode == 1) {
+                    c[0x25] = 8; c[0x27] = 2; c[0x29] = 2; c[0x2b] = 1; c[0x2d] = 1; c[0x35] = 1; c[0x39] = 1;
+                    c[0x5f] = 2; c[0x49] = 2; c[0x4b] = 1; c[0x4d] = 1;
+                    if (M8(0x2399882u + (uint32_t)p) != 0) {
+                        if (level == 2) { c[0x5f] = 1; c[0x49] = 1; }
+                        else if (level == 3) { c[0x5f] = 0; c[0x49] = 1; }
+                    }
+                } else if (mode == 2) {
+                    c[0x25] = 6; c[0x5d] = 1; c[0x31] = 1; c[0x29] = 1; c[0x2d] = 1;
+                    if (M8(0x2399882u + (uint32_t)p) == 0 && M8(0x239992cu + (uint32_t)p) != 0xff) {
+                        if (level == 2) c[0x45] += 1;
+                        else if (level == 3) c[0x45] += 2;
+                    }
+                } else if (mode == 3) {
+                    c[0x25] = 3; c[0x29] = 1; c[0x45] = 1;
+                    if (M8(0x2399882u + (uint32_t)p) == 0 && M8(0x239992cu + (uint32_t)p) != 0xff
+                        && (level == 2 || level == 3))
+                        c[0x45] = level;
+                }
+            } else if (M8(0x2378c76u) == 5) {
+                load = 1;
+            }
+        } else if (M8(0x2378c75u) == 5) {
+            load = (int8_t)M8(0x2378c76u) > 8;
+        } else if (M8(0x2378c75u) == 7) {
+            load = 1;
+        }
+        if (load) {
+            M8(0x2378ca2u) = (uint8_t)f465d00();
+            c[0x25] = (uint8_t)f465d40(0x12);
+            c[0x37] = (uint8_t)f465d40(0x1b);
+            c[0x29] = (uint8_t)f465d40(0x14);
+            c[0x2d] = (uint8_t)f465d40(0x16);
+            c[0x31] = (uint8_t)f465d40(0x18);
+            c[0x35] = (uint8_t)f465d40(0x1a);
+            c[0x45] = (uint8_t)f465d40(0x22);
+            c[0x5d] = (uint8_t)f465d40(0x2e);
+            if ((int8_t)M8(0x2378ca2u) < 2) {
+                c[0x45] = 0; c[0x5d] = 0; c[0x5f] = 2; c[0x49] = 2; c[0x4b] = 1; c[0x4d] = 1;
+            }
+        }
+        M8(0x2378ca4u + (uint32_t)p) = (uint8_t)(c[0x45] + c[0x5d] + c[0x4d] + c[0x4b] + c[0x49] + c[0x5f]);
+        for (a = list; (v = M32(a)) != 0xffffffffu; a += 4) {
+            uint32_t t = (uint32_t)((int32_t)v >> 16) & 0x3f;
+            uint8_t mode = M8(0x2378ca2u);
+            int keep = 1, counted = 0;   /* counted: handled by a rule that decides keep or remove */
+            if (mode == 0 || mode == 1) {
+                counted = t == 0x12 || t == 0x14 || t == 0x15 || t == 0x1c;
+            } else if (mode == 2) {
+                counted = t == 0x12 || t == 0x14 || t == 0x1b || t == 0x2e || t == 0x22;
+            } else if (mode == 3) {
+                counted = t == 0x12 || t == 0x1b || t == 0x14 || t == 0x22;
+            }
+            if (counted) {
+                uint32_t at = t * 2;
+                keep = stay_roll(c[at], c[at + 1]);
+                c[at]--;
+                if (keep) c[at + 1]--;
+            } else if (t == 0x16 && mode <= 3) {
+                uint8_t allowed = (uint8_t)(c[0x35] + c[0x2d] + c[0x27] + (mode >= 2 ? c[0x31] : 0));
+                keep = stay_roll(c[0x2c], allowed);
+                c[0x2c]--;
+                if (keep) {
+                    if (c[0x27] != 0) { t = 0x13; c[0x27]--; }
+                    else if (c[0x2d] != 0) c[0x2d]--;
+                    else if (c[0x35] != 0) { t = 0x1a; c[0x35]--; }
+                    else if (mode >= 2 && c[0x31] != 0) { t = 0x18; c[0x31]--; }
+                }
+            } else if ((mode == 0 || mode == 1) && t == 0x2f) {
+                keep = stay_roll(c[0x5e], c[0x5f]);
+                c[0x5e]--;
+                if (keep) c[0x5f]--;
+            } else if ((mode == 0 || mode == 1) && t == 0x24) {
+                uint8_t allowed = (uint8_t)(c[0x4b] + c[0x49]);
+                keep = stay_roll(c[0x48], allowed);
+                c[0x48]--;
+                if (keep) {
+                    if ((int32_t)f411ef0() % (int32_t)allowed < (int32_t)c[0x49]) c[0x49]--;
+                    else { t = 0x25; c[0x4b]--; }
+                }
+            } else if ((mode == 0 || mode == 1) && t == 0x26) {
+                keep = stay_roll(c[0x4c], c[0x4d]);
+                c[0x4c]--;
+                if (keep) {
+                    uint8_t kind = M8(0x239988au + (uint32_t)MI8(0x2378c77u) * 0x144u + (uint32_t)p);
+                    c[0x4d]--;
+                    if (kind == 1) t = 0x2d;
+                    else if (kind == 2) t = 0x31;
+                    else if (kind == 3) t = 0x32;
+                }
+            } else if (mode == 3 && t == 0x2e) {
+                keep = stay_roll(c[0x5c], c[0x5d]);
+                c[0x5c]--;
+                if (keep) {
+                    c[0x5d]--;
+                    xs[n & 31] = (uint8_t)((int32_t)v >> 10) & 0x1f;
+                    ys[n & 31] = (uint8_t)((int32_t)v >> 4) & 0x1f;
+                    n++;
+                }
+            } else if (mode == 3 && t == 0xc) {
+                uint32_t x = (uint32_t)((int32_t)v >> 10) & 0x1f, y = (uint32_t)((int32_t)v >> 4) & 0x1f;
+                uint32_t bx = px, by = py;
+                int hit = 0;
+                for (i = 0; i < 5; i++)
+                    if (xs[i] == x && ys[i] == y) hit = 1;
+                keep = hit || ((x + 1 == bx || x - 4 == bx) && (y + 1 == by || y - 4 == by));
+                c[0x18]--;
+            } else if (mode >= 4 || t == 0xff) {
+                keep = t != 0xff;
+            }
+            if (!keep) {
+                M32(a) = 0xfffffffeu;
+                continue;
+            }
+            {
+                uint32_t flag = M8(0x2399882u + (uint32_t)p + (uint32_t)MI8(0x2378c77u) * 0x144u);
+                uint32_t rec = (uint32_t)p * 0x160cu;
+                int32_t value = (int16_t)M16(0x534f88u + t * 2u);
+                if (flag != 0 && t < 0xf) M32(0x237f4dcu + rec) += (uint32_t)value;
+                else if (flag != 0 && t < 0x22) M32(0x237f4e8u + rec) += (uint32_t)value;
+                else if (t > 0x21 && t < 0x36) {
+                    M16(0x237f4a8u + rec) = (uint16_t)(M16(0x237f4a8u + rec) + M8(0x2378c8au + t));
+                    M32(0x237f4e0u + rec) += (uint32_t)value;
+                }
+                M32(a) = t << 16 | (v & 0xffc0ffffu);
+            }
+        }
+    }
+    return 0;
 }
 
 /* 0x481930  Ghidra FUN_00481930  reference: functions/0x481930.c
@@ -1837,7 +2006,338 @@ void f483320(int32_t param_1, int32_t param_2, int32_t param_3) {
 
 /* 0x483460  Ghidra FUN_00483460  reference: functions/0x483460.c */
 void f483460(int32_t param_1) {
-    TODO_BODY();
+    uint8_t cVar1, cVar2, cVar3, count;
+    int32_t player, iVar16, i;
+    uint32_t P, uVar9, uVar13, G;
+    int32_t iVar14;   /* gold + the second amount of the player record */
+
+    cVar1 = (uint8_t)f4210e0(MI32(0x2378c6c), 0x15, 0);
+    cVar2 = (uint8_t)f4210e0(MI32(0x2378c6c), 0x16, 0);
+    cVar3 = (uint8_t)f4210e0(MI32(0x2378c6c), 0x14, 0);
+    f4210e0(MI32(0x2378c6c), 0x12, 0);
+    for (i = 0; i < 0x16; i++) M8(0x239b360 + i) = M8(0x23a3800 + i);
+    player = MI32(0x2378c6c);
+    M8(0x239bd7c) = M8(0x239bd80 + M8(0x239bd71));
+    for (i = 0; i < 0x16; i++) M8(0x23a3820 + i) = M8(0x239bd80 + i);
+    M8(0x23a383e) = M8(0x23a383a);
+    iVar16 = MI8(0x23a383f);
+    count = M8(0x2219008 + iVar16);
+    M8(0x23a383a) = count;
+    P = (uint32_t)player * 0x160c;
+    iVar14 = (int32_t)(M32(0x237f428 + P) + M32(0x237f420 + P));
+    uVar9 = M32(0x237f42c + P);
+    for (i = 0; i < (int32_t)count; ) {
+        M8(0x239bd80 + i) = (uint8_t)i;
+        M8(0x23a3800 + i) = 1;
+        i = (int8_t)(i + 1);
+    }
+
+    /* the word of the unlocked items of this player in the current game */
+#define TBL(a) M32((a) + (uint32_t)(MI32(0x2378c6c) + MI8(0x2378c77) * 0x51) * 4u)
+#define CB ((uint32_t)(MI8(0x2378c77) * 0x144))
+#define LOCKED (M8(0x2378c74) == 1 && M8(0x2399977 + CB) == 0)
+#define TIME (MI32(0x2378c54) >> 4)
+#define CALL(n) f484cb0((int8_t)(n))
+#define NEED(cost, k) if (iVar14 < MI16(cost)) M8(0x23a3800 + (k)) = 0
+    switch (iVar16) {
+    case 1:
+        if (M8(0x2378c75) != 7) CALL(2);
+        break;
+    case 3: {
+        int32_t n = 0, c;
+        for (c = 9; c >= 0; c--) {
+            if (M8(0x2399dfc + c) == 0xff) { n++; CALL(c + 1); }
+        }
+        if (n == 0) CALL(0);
+        break;
+    }
+    case 4: {
+        uint8_t type_a = 0, busy_a = 0, type_b = 0, busy_b = 0, hurt = 0;
+        uint8_t owned = M8(0x23a3838), sel;
+        uint32_t state;
+        if (owned != 0xff) {
+            type_a = (uint8_t)(M16(0x237ff02 + (uint32_t)owned * 0x24u + P) >> 10);
+            busy_a = M8(0x237ff1d + (uint32_t)owned * 0x24u + P);
+        }
+        sel = M8(0x23a3836);
+        if (sel != 0xff) {
+            uint32_t r = P + (uint32_t)sel * 0xc;
+            type_b = (uint8_t)(M16(0x237f4ee + r) >> 10);
+            hurt = M8(0x237f4f2 + r) < M8(0x53516c + type_b);
+            busy_b = M8(0x237f4f3 + r);
+        }
+        state = M16(0x237f4f0 + (uint32_t)sel * 0xc + P) >> 14;
+        if (owned == 0xff || LOCKED || state == 1 || busy_b != 0 || busy_a != 0 || type_b == 0x1d) CALL(0xc);
+        if ((int32_t)M8(0x239997d + CB) * 0x3c < TIME) CALL(0xb);
+        if ((cVar2 == 0 && cVar3 == 0) || LOCKED) CALL(10);
+        uVar13 = TBL(0x2399934);
+        sel = M8(0x23a3836);
+        state = M16(0x237f4f0 + (uint32_t)sel * 0xc + (uint32_t)MI32(0x2378c6c) * 0x160c) >> 14;
+        /* the chain of the original: a type that fits its entry skips the removals before the next one */
+        if (type_b == 0x19 && state != 1) goto L77f;
+        CALL(9);
+        if (type_b == 0x14 && state != 1) goto L796;
+    L77f:
+        CALL(8);
+        if (type_b == 0x1d && state != 1) goto L7ad;
+    L796:
+        CALL(7);
+        if (type_b == 0x13 && state != 1) goto L7d0;
+    L7ad:
+        CALL(6);
+        if (type_b == 0x1a && (uVar13 & uVar9) != uVar13 && state != 1) goto L7e7;
+    L7d0:
+        CALL(5);
+        if (type_b == 0x1b && state != 1) goto L7f1;
+    L7e7:
+        CALL(4);
+    L7f1:
+        if (!hurt || cVar3 == 0 ||
+            (M8(0x237f4f1 + (uint32_t)M8(0x23a3836) * 0xc + (uint32_t)MI32(0x2378c6c) * 0x160c) & 0xc0) != 0 ||
+            LOCKED || (int32_t)M8(0x239997e + CB) * 0x3c < TIME) CALL(3);
+        if (type_a != 0x38) CALL(2);
+        if (owned == 0xff) CALL(1);
+        if (TIME > (int32_t)M8(0x239997d + CB) * 0x3c || LOCKED) CALL(0);
+        break;
+    }
+    case 5: {
+        int32_t c;
+        for (c = 9; c >= 0; c--)
+            if (M8(0x2399dfc + c) == 0xff || (int8_t)c == MI8(0x2399d40)) CALL(c);
+        break;
+    }
+    case 7: case 0x11: case 0x12: case 0x16: {
+        int32_t base = iVar16 == 7 ? 0 : iVar16 == 0x11 ? 8 : iVar16 == 0x12 ? 16 : 24;
+        int32_t c;
+        G = M32(0x2399e14 + (uint32_t)MI8(0x2399d40) * 4u);
+        for (c = 6; c >= 0; c--)
+            if ((G & (1u << (base + c))) == 0) CALL(c + 1);
+        break;
+    }
+    case 9: {
+        int32_t n = 0, c;
+        for (c = 9; c >= 0; c--) {
+            if (M8(0x2399dfc + c) == 0xff) { n++; CALL(c + 1); }
+        }
+        if (n >= 9) CALL(0xb - n);
+        break;
+    }
+    case 10:
+        if (!(TIME <= (int32_t)M8(0x239997d + CB) * 0x3c && (cVar2 != 0 || cVar3 != 0))) CALL(0);
+        break;
+    case 0xb:
+        uVar13 = TBL(0x239994c);
+        if (!(uVar13 & 0x80000) || !(uVar9 & 0x10)) CALL(0xf);
+        if (!(uVar13 & 0x10) || !(uVar9 & 0x2000)) CALL(0xe);
+        if (!(uVar13 & 0x10000) || !(uVar9 & 0x8000)) CALL(0xd);
+        if (!(uVar13 & 0x8000) || !(uVar9 & 0x4000)) CALL(0xc);
+        if (!(uVar13 & 0x800) || !(uVar9 & 0x800)) CALL(0xb);
+        if (!(uVar13 & 0x400) || !(uVar9 & 0x100)) CALL(10);
+        if (!(uVar13 & 0x200)) CALL(9);
+        if (!(uVar13 & 0x4000) || !(uVar9 & 0x200)) CALL(8);
+        if (!(uVar13 & 0x20000)) CALL(7);
+        if (!(uVar13 & 0x40000) || !(uVar9 & 1)) CALL(6);
+        if (!(uVar13 & 0x2000) || !(uVar9 & 8)) CALL(5);
+        if (!(uVar13 & 0x1000)) CALL(4);
+        if (!(uVar13 & 8) || !(uVar9 & 0x1000)) CALL(3);
+        if (!(uVar13 & 2)) CALL(2);
+        if (!(uVar13 & 4) || !(uVar9 & 0x400)) CALL(1);
+        if (!(uVar13 & 1)) CALL(0);
+        break;
+    case 0xc:
+        uVar13 = TBL(0x23999b4);
+        if (cVar3 == 0) {
+            int32_t c;
+            for (c = 0xe; c > 2; c--) CALL(c);
+            CALL(1);
+            if (!(uVar13 & 0x40000)) CALL(0);
+            if (!(uVar13 & 0x100000)) CALL(2);
+        } else {
+            if ((int32_t)M8(0x239997c + CB) * 0x3c < TIME) {
+                CALL(0xe);
+                CALL(0xd);
+                CALL(0xc);
+                CALL(0xb);
+            } else {
+                if (!(uVar13 & 0x2000) || !(uVar9 & 2)) CALL(0xe);
+                if (!(uVar13 & 0x1000) || (uVar9 & 2)) CALL(0xd);
+                if (!(uVar13 & 0x40) || !(uVar9 & 2)) CALL(0xc);
+                if (!(uVar13 & 1) || (uVar9 & 2)) CALL(0xb);
+            }
+            if (!(uVar13 & 0x10000000)) CALL(10);
+            CALL(9);
+            if (!(uVar13 & 0x8000000)) CALL(8);
+            if (!(uVar13 & 0x4000000)) CALL(7);
+            if (!(uVar13 & 0x2000000)) CALL(6);
+            if (!(uVar13 & 0x1000000)) CALL(5);
+            if (!(uVar13 & 0x200000)) CALL(4);
+            if (!(uVar13 & 0x400000)) CALL(3);
+            if (!(uVar13 & 0x100000)) CALL(2);
+            if (!(uVar13 & 0x80000)) CALL(1);
+            if (!(uVar13 & 0x40000)) CALL(0);
+        }
+        break;
+    case 0xf: {
+        int32_t n = 0, c;
+        uVar13 = M32(0x237f430 + (uint32_t)player * 0x160c);
+        /* arithmetic shift as in the original: bit 31 counts as -1 */
+        for (c = 0; c < 0x20; c++) n = (int8_t)(n + ((int32_t)((1u << c) & uVar13) >> c));
+        if (uVar13 & 0xf000) n = 5;
+        if (M16(0x237f4a0 + P) == 0) CALL(0x11);
+        if (M16(0x237f4a0 + (uint32_t)MI32(0x2378c6c) * 0x160c) != 0 || n > 4) CALL(0x10);
+        for (c = 0xf; c >= 1; c--)
+            if (!(uVar13 & (1u << c))) CALL(c);
+        if (!(uVar13 & 1)) CALL(0);
+        break;
+    }
+    case 0x10: {
+        static const uint32_t mask[19] = {
+            0x20, 0x40, 4, 0x400, 0x2000, 0x1000, 8, 0x8000, 0x4000, 0x100,
+            0x800, 1, 0x200, 0x10000, 0x20000, 0x40000, 0x80000, 2, 0x10
+        };
+        uint8_t f[19], level;
+        int32_t c, any;
+        if (M16(0x237f49e + P) == 0) CALL(0x13);
+        uVar13 = TBL(0x2399934);
+        for (c = 0; c < 19; c++) f[c] = !(uVar9 & mask[c]) && (uVar13 & mask[c]);
+        any = (uVar9 & (0x800 | 0x2000 | 0x4000 | 0x8000)) != 0;
+        if (!((uVar9 & 0x1000) && (uVar9 & 0x400) && (uVar9 & 8) && (uVar9 & 0x100) && (uVar9 & 0x200) && any))
+            f[18] = 0;
+        level = M8(0x237f488 + P);
+        if (!(uVar9 & 0x400) || level != 0) f[4] = 0;
+        if (!(uVar9 & 0x400) || level != 1) f[10] = 0;
+        if (!(uVar9 & 8) || level != 2) f[8] = 0;
+        if (!(uVar9 & 8) || level != 3) f[7] = 0;
+        if (!(uVar9 & 0x40000)) {
+            f[16] = 0;
+            if (!(uVar9 & 0x20000)) {
+                f[15] = 0;
+                if (!(uVar9 & 0x10000)) f[14] = 0;
+            }
+        }
+        for (c = 18; c >= 0; c--)
+            if (!f[c]) CALL(c);
+        break;
+    }
+    case 0x14: {
+        int32_t c;
+        for (c = 3; c >= 0; c--)
+            if (c == MI32(0x2378c6c) || (uint8_t)f4210e0(c, 0x1d, 0) == 0) CALL(c);
+        break;
+    }
+    case 0x1f:
+        G = M32(0x2399e14 + (uint32_t)MI8(0x2399d40) * 4u);
+        if (!(G & 0x400)) CALL(0xe);
+        if (!(G & 0x20)) CALL(0xd);
+        if (!(G & 0x2000000)) CALL(0xc);
+        if (!(G & 2)) CALL(0xb);
+        if (!(G & 0x1000000)) CALL(10);
+        if (!(G & 0x1000)) CALL(9);
+        if (!(G & 0x200)) CALL(8);
+        if (!(G & 0x10000)) CALL(7);
+        if (!(G & 0x20000)) CALL(6);
+        if (!(G & 0x100)) CALL(5);
+        if (!(G & 0x80000000u)) CALL(4);
+        if (!(G & 0x800000)) CALL(3);
+        if (!(G & 0x8000)) CALL(2);
+        if (!(G & 0x80)) CALL(1);
+        break;
+    default:
+        break;
+    }
+
+    switch (MI8(0x23a383f)) {
+    case 4: {
+        uint32_t q = (uint32_t)MI32(0x2378c6c) * 0x160c;
+        if (MI16(0x237f4a2 + q) < (int16_t)f4185a0(MI32(0x2378c6c))) M8(0x23a3804) = 0;
+        if (M8(0x23a3836) < 0xfe) {
+            int32_t type = (int8_t)(M16(0x237f4ee + (uint32_t)M8(0x23a3836) * 0xc + q) >> 10);
+            if (iVar14 < MI16(0x534f88 + type * 2) / (int32_t)M8(0x53516c + type)) M8(0x23a3803) = 0;
+        }
+        if ((int32_t)M8(0x2399978 + CB) - 2 <= (int32_t)M8(0x237f48f + q) + (int32_t)M8(0x237f48e + q))
+            M8(0x23a3800) = 0;
+        if ((int32_t)M8(0x237f497 + q) <= (int32_t)M8(0x237f496 + q) + (int32_t)M8(0x237f495 + q)) {
+            M8(0x23a380a) = 0;
+            M8(0x23a380b) = 0;
+        }
+        break;
+    }
+    case 0xb:
+        if (cVar2 == 0)
+            for (i = 2; i < 16; i++) M8(0x23a3800 + i) = 0;
+        if ((uint8_t)f4210e0(MI32(0x2378c6c), 0x15, 0) == 0)
+            for (i = 0xb; i < 16; i++) M8(0x23a3800 + i) = 0;
+        NEED(0x534fcc, 0); NEED(0x534fd0, 1); NEED(0x534fce, 2); NEED(0x534fd2, 3);
+        NEED(0x534fe4, 4); NEED(0x534fe6, 5);
+        if (iVar14 < MI16(0x534ff0) || (uint8_t)f4212d0(MI32(0x2378c6c), 0x34) > 0 || cVar1 == 0) M8(0x23a3806) = 0;
+        NEED(0x534fee, 7); NEED(0x534fe8, 8); NEED(0x534fde, 9); NEED(0x534fe0, 10);
+        NEED(0x534fe2, 11); NEED(0x534fea, 12); NEED(0x534fec, 13); NEED(0x534fd4, 14);
+        if (iVar14 < MI16(0x534faa) || (uint8_t)f4210e0(MI32(0x2378c6c), 0x11, 1) > 0) M8(0x23a380f) = 0;
+        break;
+    case 0xc:
+        if (iVar14 < MI16(0x534fac) ||
+            (int32_t)M8(0x239997b + CB) <= (int32_t)(uint8_t)f4210e0(MI32(0x2378c6c), 0x12, 1))
+            M8(0x23a3800) = 0;
+        NEED(0x534fae, 1); NEED(0x534fb0, 2); NEED(0x534fb4, 3); NEED(0x534fb2, 4); NEED(0x534fb8, 5);
+        if (iVar14 < MI16(0x534fba) || (uint8_t)f4210e0(MI32(0x2378c6c), 0x19, 1) > 0) M8(0x23a3806) = 0;
+        NEED(0x534fbc, 7); NEED(0x534fbe, 8); NEED(0x534fc0, 10); NEED(0x534f88, 11);
+        NEED(0x534f94, 12); NEED(0x534fa0, 13); NEED(0x534fa2, 14);
+        break;
+    case 0xf:
+        if (MI16(0x237f4a0 + (uint32_t)MI32(0x2378c6c) * 0x160c) > 0)
+            for (i = 0; i < 16; i++) M8(0x23a3800 + i) = 0;
+        if (TIME <= (int32_t)M8(0x2399980 + CB + (uint32_t)MI32(0x2378c6c)) * 10)
+            for (i = 0; i < 16; i++) M8(0x23a3800 + i) = 0;
+        for (i = 0; i < 16; i++) NEED(0x535064 + 2 * i, i);
+        break;
+    case 0x10: {
+        static const struct { uint32_t bit, cost; } t[19] = {
+            {0x20, 0x535046}, {0x40, 0x535048}, {4, 0x535040}, {0x400, 0x535050}, {0x2000, 0x535056},
+            {0x1000, 0x535054}, {8, 0x535042}, {0x8000, 0x53505a}, {0x4000, 0x535058}, {0x100, 0x53504c},
+            {0x800, 0x535052}, {1, 0x53503c}, {0x200, 0x53504e}, {0x10000, 0x53505c}, {0x20000, 0x53505e},
+            {0x40000, 0x535060}, {0x80000, 0x535062}, {2, 0x53503e}, {0x10, 0x535044}
+        };
+        for (i = 0; i < 19; i++)
+            if ((uVar9 & t[i].bit) || iVar14 < MI16(t[i].cost)) M8(0x23a3800 + i) = 0;
+        if (MI16(0x237f49e + (uint32_t)MI32(0x2378c6c) * 0x160c) > 0)
+            for (i = 0; i < 19; i++) M8(0x23a3800 + i) = 0;
+        break;
+    }
+    case 0x14:
+        if (iVar14 < 1000 || (uint8_t)f4210e0(MI32(0x2378c6c), 0x18, 0) == 0)
+            for (i = 0; i < 4; i++) M8(0x23a3800 + i) = 0;
+        break;
+    default:
+        break;
+    }
+
+    {
+        int8_t page = MI8(0x23a383f);
+        uint8_t old = M8(0x239bd70), n, same = 0;
+        for (i = 0; i < 0x16; i++)
+            if (M8(0x23a3820 + i) == M8(0x239bd80 + i) && M8(0x239b360 + i) == M8(0x23a3800 + i)) same++;
+        if (same == 0x16 && M8(0x23a383e) == M8(0x23a383a) && old == (uint8_t)page && param_1 != 1) return;
+        M8(0x239bd71) = 0;
+        if (old == (uint8_t)page) M8(0x2218fb8 + page) = M8(0x239bd7c);
+        n = M8(0x23a383a);
+        for (i = 0; i < (int32_t)n; i++)
+            if (M8(0x239bd80 + (int8_t)i) == M8(0x2218fb8 + page)) M8(0x239bd71) = (uint8_t)i;
+        if (n == 0) {
+            f498c70();
+            return;
+        }
+        if (M8(0x239b377) == 9) {
+            f488360(n, 0);
+            page = MI8(0x23a383f);
+        }
+        M8(0x239bd70) = (uint8_t)page;
+    }
+#undef NEED
+#undef TBL
+#undef CB
+#undef LOCKED
+#undef TIME
+#undef CALL
 }
 
 /* 0x484cb0  Ghidra FUN_00484cb0  reference: functions/0x484cb0.c

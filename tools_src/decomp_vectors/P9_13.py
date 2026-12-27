@@ -43,6 +43,8 @@ def cstr(rng, a, n):
 #  0x480190 reads the height map outside the copied ranges (unmapped in the emulator);
 #  0x484de0, 0x484ee0, 0x484fd0, 0x4850c0 read the cursor grid outside the copied ranges (unmapped);
 #  0x484cf0 differs from the original at 0x2219009 (C 254, original 4): open, see notes.
+# the shared emulator stubs these two for the removal checks; this module checks the functions themselves
+STUBS = {0x4857C0: None, 0x485BA0: None}
 NO_VECTORS = {"f480190", "f484de0", "f484ee0", "f484fd0", "f4850c0", "f484cf0"}
 
 
@@ -80,9 +82,14 @@ def _cases(m):
             yield {"name": name, "args": [], "ret": "void", "setup": base + common}
         for name in ("f484fd0", "f4850c0", "f485750", "f485780"):
             yield {"name": name, "args": [], "ret": "void", "setup": base + common}
-        yield {"name": "f486140", "args": [rng.randrange(0, 256)], "ret": "void", "setup": base + common}
+        # 0x4857c0/0x486140 read the player as a dword and index the map with it: all four bytes, and a
+        # building inside the map
+        place = [(0x2378C6C, bytes([rng.randrange(0, 2), 0, 0, 0])), cell(0x2378C77, rng.randrange(0, 3)),
+                 cell(0x239B378, rng.randrange(2, 12)), cell(0x239B379, rng.randrange(2, 12)),
+                 cell(0x239B37C, rng.randrange(1, 4)), cell(0x239B37D, rng.randrange(1, 4))]
+        yield {"name": "f486140", "args": [rng.randrange(0, 256)], "ret": "void", "setup": base + common + place}
         yield {"name": "f485710", "args": [], "ret": "void", "setup": base + common + [cell(0x239B378, 0)]}
-        yield {"name": "f4857c0", "args": [], "ret": "void", "setup": base + common}
+        yield {"name": "f4857c0", "args": [], "ret": "void", "setup": base + common + place}
 
 
 if __name__ == "__main__":
