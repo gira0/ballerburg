@@ -50,6 +50,15 @@ void f4d0315(uint32_t p1, uint32_t p2, uint32_t p3);
 /* the Ghidra arithmetic is 32-bit: S() reads a value as signed; CUR4 is DAT_02191e74 * 4 (the current player's dword offset) */
 #define S(x) ((int32_t)(x))
 #define CUR4 (M32(0x2191e74u) * 4u)
+/* PT(b): the current player's dword of the per-player table at b; PS(b): the same, signed */
+#define PT(b) M32((b) + CUR4)
+#define PS(b) S(M32((b) + CUR4))
+void f465e20(uint32_t p1, uint32_t p2, uint32_t p3, uint32_t p4);
+void f466090(uint32_t p1, uint32_t p2, uint32_t p3, uint32_t p4);
+void f47c600(uint32_t p1, uint32_t p2, uint32_t p3, uint32_t p4);
+void f499c20(void);
+void f473730(void);
+void f467760(uint32_t p1, uint32_t p2);
 
 /* 0x468880  Ghidra FUN_00468880  reference: functions/0x468880.c */
 void f468880(void) {
@@ -648,8 +657,129 @@ void f471af0(void) {
 }
 
 /* 0x471c20  Ghidra FUN_00471c20 */
+/* name_list_dialog_draw. Ghidra FUN_00471c20. Draws the name list dialog (see notes/P1.18e). */
 void f471c20(void) {
-    TODO_BODY();
+    int32_t iVar4;
+    int32_t iVar6;
+    int32_t iVar7;
+    int32_t iVar8;
+    uint32_t uVar1;
+    uint32_t uVar2;
+    uint32_t uVar5;
+    uint32_t puVar3;
+    uint32_t b;
+
+    f4a2500(M32(0x21920e8));
+    f4a1e40(M32(0x51fcf4), M32(0x51fcf8), 0, 0, M32(0x51fcfc) - M32(0x51fcf4), M32(0x51fd00) - M32(0x51fcf8));
+    f4a2500(M32(0x21920ec));
+    f4a1e40(M32(0x51fd58), M32(0x51fd5c), PT(0x52bd18), PT(0x52bd30),
+            M32(0x51fd60) - M32(0x51fd58), M32(0x51fd64) - M32(0x51fd5c));
+    f4a2500(M32(0x21920f4));
+    f4a1e40(M32(0x51fd6c), M32(0x51fd70), PT(0x52bd48),
+            (uint32_t)((S(M32(0x51fd70) - M32(0x51fd78)) + S(M32(0x51a638))) / 2),
+            M32(0x51fd74) - M32(0x51fd6c), M32(0x51fd78) - M32(0x51fd70));
+    f4a2500(M32(0x21920f8));
+    f4a1e40(M32(0x51fd80), M32(0x51fd84), PT(0x52bd60),
+            (uint32_t)((S(M32(0x51fd84) - M32(0x51fd8c)) + S(M32(0x51a638))) / 2),
+            M32(0x51fd88) - M32(0x51fd80), M32(0x51fd8c) - M32(0x51fd84));
+    f4a23b0(0x82000000);
+    f4a1f50(0, 0, 800, 600);
+    f4a23b0(0xffffffff);
+    f459cc0(PT(0x52c078), PT(0x52c090), PT(0x52c0a8), PT(0x52c0c0));
+    iVar4 = PS(0x52c138);
+    f45a040(PT(0x52c078) + iVar4, PT(0x52c150) + PT(0x52c090),
+            (uint32_t)(PS(0x52c0a8) + iVar4 * -2), (uint32_t)(PS(0x52c0c0) + iVar4 * -2));
+    f4a23b0(0x82000000);
+    iVar4 = PS(0x52c138) * 2 + 8;
+    f4a1f50(PT(0x52c078) + 4 + PT(0x52c138), PT(0x52c150) + 4 + PT(0x52c090),
+            (uint32_t)(PS(0x52c0a8) - iVar4), (uint32_t)(PS(0x52c0c0) - iVar4));
+    f4a23b0(0xffffffff);
+    f4a2430(M32(0x21e7130));
+    f4a2550(1);
+    f4a1f00((uint32_t)(PS(0x52c168) + PS(0x52c078)), (uint32_t)(PS(0x52c180) + PS(0x52c090)), M32(0x535dfc));
+
+    uVar1 = M32(M32(0x2191eac) + 4) & 0xfffffff;
+    iVar7 = S(M32(0x520094) - M32(0x52008c));
+    iVar8 = S(M32(0x520098) - M32(0x520090));
+    uVar2 = M32(M32(0x2191eb0) + 4) & 0xfffffff;
+    uVar5 = M32(M32(0x2191ea8) + 4) & 0xfffffff;
+    f4a2500(M32(0x21920e8 + M32(0x520088) * 4));
+    iVar4 = iVar8 * (int32_t)uVar5;
+    f4a1e40(M32(0x52008c), (uint32_t)(M32(0x520090) + iVar4), PT(0x52c108), PT(0x52c120), (uint32_t)iVar7, (uint32_t)iVar8);
+    f4a1e40(M32(0x5200a0), (uint32_t)(M32(0x5200a4) + iVar4),
+            (uint32_t)(PS(0x52c198) + PS(0x52c108) + iVar7), PT(0x52c120),
+            M32(0x5200a8) - M32(0x5200a0), (uint32_t)iVar8);
+    f4a25c0(M32(0x5200b4), (uint32_t)(M32(0x5200b8) + iVar4), (uint32_t)(PS(0x52c108) + iVar7), PT(0x52c120),
+            M32(0x5200bc) - M32(0x5200b4), M32(0x5200c0) - M32(0x5200b8), PT(0x52c198), M32(0x5200c0) - M32(0x5200b8));
+    f4a23b0(0xff000000);
+    f4a2550(3);
+    if (uVar5 == 1) {
+        f4a23b0(0xffffeb9b);
+    }
+    f4a1f00((uint32_t)((PS(0x52c198) >> 1) + PS(0x52c108) + iVar7), PT(0x52c120) + 3, M32(0x535e00));
+    f4a23b0(0xffffffff);
+
+    iVar6 = iVar8 * (int32_t)uVar1;
+    iVar4 = PS(0x52c1b0) + PS(0x52c198) + iVar7 * 2;
+    f4a1e40(M32(0x52008c), (uint32_t)(M32(0x520090) + iVar6), (uint32_t)(PS(0x52c108) + iVar4), PT(0x52c120),
+            (uint32_t)iVar7, (uint32_t)iVar8);
+    f4a1e40(M32(0x5200a0), (uint32_t)(M32(0x5200a4) + iVar6),
+            (uint32_t)(PS(0x52c198) + PS(0x52c108) + iVar4 + iVar7), PT(0x52c120),
+            M32(0x5200a8) - M32(0x5200a0), (uint32_t)iVar8);
+    f4a25c0(M32(0x5200b4), (uint32_t)(M32(0x5200b8) + iVar6), (uint32_t)(PS(0x52c108) + iVar4 + iVar7), PT(0x52c120),
+            M32(0x5200bc) - M32(0x5200b4), M32(0x5200c0) - M32(0x5200b8), PT(0x52c198), M32(0x5200c0) - M32(0x5200b8));
+    f4a23b0(0xff000000);
+    if (uVar1 == 1) {
+        f4a23b0(0xffffeb9b);
+    }
+    f4a1f00((uint32_t)((PS(0x52c198) >> 1) + PS(0x52c108) + iVar4 + iVar7), PT(0x52c120) + 3, M32(0x535ee4));
+    iVar4 = iVar4 * 2;
+    f4a23b0(0xffffffff);
+
+    iVar6 = iVar8 * (int32_t)uVar2;
+    f4a1e40(M32(0x52008c), (uint32_t)(M32(0x520090) + iVar6), (uint32_t)(PS(0x52c108) + iVar4), PT(0x52c120),
+            (uint32_t)iVar7, (uint32_t)iVar8);
+    f4a1e40(M32(0x5200a0), (uint32_t)(M32(0x5200a4) + iVar6),
+            (uint32_t)(PS(0x52c198) + PS(0x52c108) + iVar4 + iVar7), PT(0x52c120),
+            M32(0x5200a8) - M32(0x5200a0), (uint32_t)iVar8);
+    f4a25c0(M32(0x5200b4), (uint32_t)(M32(0x5200b8) + iVar6), (uint32_t)(PS(0x52c108) + iVar4 + iVar7), PT(0x52c120),
+            M32(0x5200bc) - M32(0x5200b4), M32(0x5200c0) - M32(0x5200b8), PT(0x52c198), M32(0x5200c0) - M32(0x5200b8));
+    f4a23b0(0xff000000);
+    if (uVar2 == 1) {
+        f4a23b0(0xffffeb9b);
+    }
+    f4a1f00((uint32_t)((PS(0x52c198) >> 1) + PS(0x52c108) + iVar4 + iVar7), PT(0x52c120) + 3, M32(0x535e50));
+    f4a23b0(0xffffffff);
+
+    f465e20((uint32_t)(PS(0x52c078) + PS(0x52c1c8)), (uint32_t)(PS(0x52c090) + PS(0x52c1e0)),
+            (uint32_t)(PS(0x52c0a8) + PS(0x52c1c8) * -2),
+            (uint32_t)((PS(0x52c0c0) - PS(0x52c1f8)) - PS(0x52c1e0)));
+    f466090((uint32_t)((((PS(0x52c0a8) - PS(0x52c1c8)) + PS(0x52c078)) - M32(0x5200d0)) + M32(0x5200c8)),
+            (uint32_t)(PS(0x52c090) + PS(0x52c1e0)),
+            (uint32_t)((PS(0x52c0c0) - PS(0x52c1f8)) - PS(0x52c1e0)), 1);
+    f4a2550(1);
+
+    iVar6 = 0;
+    iVar4 = PS(0x52c1c8);
+    iVar7 = PS(0x52c078);
+    iVar8 = PS(0x52c1e0) + PS(0x52c090);
+    b = M32(0x2219b38);
+    if (S(M32(b + 0x1c)) > 0) {
+        do {
+            if (iVar6 == S(M32(b + 0x2c)) - S(M32(b + 0x14))) {
+                f4a23b0(0xffffff69);
+            }
+            puVar3 = M32((S(M32(b + 0x14)) + iVar6) * 0x10 + M32(b + 4) + 4);
+            if (puVar3 == 0) {
+                puVar3 = 0x4ededc;
+            }
+            f47c600((uint32_t)(iVar4 + 0xc + iVar7), (uint32_t)iVar8, puVar3, 0xae);
+            f4a23b0(0xffffffff);
+            iVar6++;
+            iVar8 += 0xd;
+        } while (iVar6 < S(M32(b + 0x1c)));
+    }
+    f499c20();
 }
 
 /* 0x4723b0  network_host_start. Ghidra FUN_004723b0 */
@@ -1083,8 +1213,208 @@ void f473730(void) {
 }
 
 /* 0x473bf0  Ghidra FUN_00473bf0 */
+/* Ghidra FUN_00473bf0. Draws the game screen parts for the current player (the setup of the match page).
+   Calls the drawing of 0x473730 with the flag 0x21e7154 set, then the boxes, names and buttons. */
 void f473bf0(void) {
-    TODO_BODY();
+    uint32_t pb = M32(0x52dcb4);
+    uint32_t uVar1;
+    int32_t iVar3;
+    int32_t iVar4;
+    int32_t iVar6;
+    uint32_t puVar2;
+    uint32_t pv5;
+    uint32_t pcVar7;
+    uint32_t uVar8 = 0;
+    int32_t iStack_4;
+
+    M32(0x21e7154) = 1;
+    f473730();
+    M32(0x21e7154) = 0;
+    f4a2500(M32(0x219210c));
+    f4a1e40(0, 0, 0, 0, 800, 600);
+    f4a2430(M32(0x21e7134));
+    f4a2550(3);
+    f4a1f00(PT(0x52c210), PT(0x52c228), M32(0x536048));
+    f4a2550(1);
+    f4a2430(M32(0x21e7130));
+    f499c20();
+    f4a2430(M32(0x21e7134));
+    f4a2550(3);
+    if ((M32(M32(pb + 0x1c) + 4) & 0xfffffff) != 0) {
+        f4a23b0(0xffffeb9b);
+    }
+    f4a1f00((uint32_t)(PS(0x52c2b8) + 0x36), (uint32_t)(PS(0x52c2d0) + 0x14), M32(0x535edc));
+    f4a23b0(0xffffffff);
+    f4a2430(M32(0x21e7130));
+    f4a2550(1);
+
+    iVar3 = S(M32(0x520098) - M32(0x520090));
+    uVar1 = M32(M32(pb + 0x20) + 4) & 0xfffffff;
+    iVar4 = S(M32(0x520094) - M32(0x52008c));
+    f4a2500(M32(0x2192100));
+    iVar6 = iVar3 * (int32_t)uVar1;
+    f4a1e40(M32(0x52008c), (uint32_t)(M32(0x520090) + iVar6), PT(0x52c2b8), PT(0x52c2e8), (uint32_t)iVar4, (uint32_t)iVar3);
+    f4a1e40(M32(0x5200a0), (uint32_t)(M32(0x5200a4) + iVar6),
+            (uint32_t)((PS(0x52c2b8) - S(M32(0x52017c))) - iVar4 + S(M32(0x520184))), PT(0x52c2e8),
+            M32(0x5200a8) - M32(0x5200a0), M32(0x5200ac) - M32(0x5200a4));
+    f4a25c0(M32(0x5200b4), (uint32_t)(M32(0x5200b8) + iVar6), (uint32_t)(PS(0x52c2b8) + iVar4), PT(0x52c2e8),
+            M32(0x5200bc) - M32(0x5200b4), M32(0x5200c0) - M32(0x5200b8),
+            (uint32_t)((S(M32(0x520184)) + iVar4 * -2) - S(M32(0x52017c))), M32(0x5200c0) - M32(0x5200b8));
+    f4a23b0(0xff000000);
+    f4a2550(1);
+    if (uVar1 == 1) {
+        f4a23b0(0xffffeb9b);
+    }
+    f4a1f00((uint32_t)(PS(0x52c2b8) + 0x1a), (uint32_t)(PS(0x52c2e8) + 3), M32(0x535bc4));
+    f4a23b0(0xffffffff);
+    f4a2430(M32(0x21e7130));
+    f4a23b0(0xffffffff);
+
+    f4a2500(M32(0x21920e8 + M32(0x5201c8) * 4));
+    iVar3 = 0;
+    puVar2 = 0x51a48c;
+    pcVar7 = 0x2219b97;
+    do {
+        f4a1e40(M32(0x52021c), M32(0x520220), PT(0x52c348),
+                (uint32_t)(((S(M32(0x5201d8)) - S(M32(0x5201d0))) + 1) * iVar3 + PS(0x52c360)),
+                M32(0x520224) - M32(0x52021c), M32(0x520228) - M32(0x520220));
+        if (M8(pcVar7) != 0xff) {
+            f4a23b0(M32(puVar2));
+            f4a1e40(M32(0x5201cc), M32(0x5201d0), PT(0x52c348),
+                    (uint32_t)(((S(M32(0x5201d8)) - S(M32(0x5201d0))) + 1) * iVar3 + PS(0x52c360)),
+                    M32(0x5201d4) - M32(0x5201cc), M32(0x5201d8) - M32(0x5201d0));
+            f4a23b0(0xffffffff);
+        }
+        pcVar7 += 0x48;
+        iVar3++;
+        puVar2 += 20;
+    } while (pcVar7 < 0x2219cb7);
+    f4a2550(3);
+    f4a2430(M32(0x21e7130));
+    f4a23b0(0xffffffff);
+
+    f4a2500(M32(0x21920e8 + M32(0x520290) * 4));
+    iStack_4 = 0;
+    pv5 = 0x520488;
+    iVar3 = 0xb4;
+    do {
+        if (S(M32(pb + 0x10)) == iStack_4) {
+            f4a2430(M32(0x21e7134));
+            f4a23b0(0xffffffff);
+            f4a1f00((uint32_t)(((S(M32(pv5 + 8)) - S(M32(pv5))) >> 1) + S(M32(pv5))),
+                    (uint32_t)(((S(M32(pv5 + 12)) - S(M32(pv5 + 4))) >> 1) - 0xb + S(M32(pv5 + 4))),
+                    M32(pb + iVar3));
+        } else {
+            f4a2430(M32(0x21e7130));
+            f4a23b0(0x5a000000);
+            f4a1f50(M32(pv5), M32(pv5 + 4), (uint32_t)(S(M32(pv5 + 8)) - S(M32(pv5))),
+                    (uint32_t)(S(M32(pv5 + 12)) - S(M32(pv5 + 4))));
+            f4a23b0(iStack_4 == S(M32(pb + 0x10)) ? 0xffffeb9b : 0xff000000);
+            f4a1f00((uint32_t)(((S(M32(pv5 + 8)) - S(M32(pv5))) >> 1) + S(M32(pv5))),
+                    (uint32_t)(((S(M32(pv5 + 12)) - S(M32(pv5 + 4))) >> 1) - 0xb + S(M32(pv5 + 4))),
+                    M32(pb + iVar3));
+            f4a23b0(0xaaaaaaaa);
+            iVar4 = S(M32(pv5));
+            if (iVar4 <= (S(M32(0x520294)) - S(M32(0x52029c))) + 3 + S(M32(pv5 + 8))) {
+                do {
+                    f4a1e40(M32(0x520294), M32(0x520298), (uint32_t)iVar4, M32(pv5 + 12),
+                            M32(0x52029c) - M32(0x520294), M32(0x5202a0) - M32(0x520298));
+                    iVar4 += S(M32(0x52029c)) - S(M32(0x520294));
+                } while (iVar4 <= (S(M32(0x520294)) - S(M32(0x52029c))) + 3 + S(M32(pv5 + 8)));
+            }
+            f4a1e40(M32(0x520294), M32(0x520298),
+                    (uint32_t)((S(M32(0x520294)) - S(M32(0x52029c))) + 3 + S(M32(pv5 + 8))), M32(pv5 + 12),
+                    M32(0x52029c) - M32(0x520294), M32(0x5202a0) - M32(0x520298));
+        }
+        iStack_4++;
+        iVar3 += 4;
+        pv5 += 20;
+    } while (iVar3 < 200);
+    f4a23b0(0xaaaaaaaa);
+
+    iVar3 = S(M32(pb + 0x10));
+    if (iVar3 != 0) {
+        f4a1e40(M32(0x52026c), M32(0x520270), (uint32_t)(S(M32(0x520488 + iVar3 * 20)) - 4),
+                (uint32_t)(S(M32(0x520494 + iVar3 * 20)) - 1),
+                M32(0x520274) - M32(0x52026c), M32(0x520278) - M32(0x520270));
+    }
+    iVar3 = S(M32(pb + 0x10));
+    if (iVar3 != 4) {
+        f4a1e40(M32(0x520258), M32(0x52025c), M32(0x520490 + iVar3 * 20),
+                (uint32_t)(S(M32(0x520494 + iVar3 * 20)) - 1),
+                M32(0x520260) - M32(0x520258), M32(0x520264) - M32(0x52025c));
+    }
+    if (S(M32(pb + 0x10)) == 4) {
+        f4a2430(M32(0x21e7130));
+        f4a23b0(0xff000000);
+        f4a1f00((uint32_t)((PS(0x52c3c0) >> 1) + PS(0x52c390)), (uint32_t)(PS(0x52c3a8) - 0x1e), M32(0x535e48));
+        f4a23b0(0xffffffff);
+        f467760(M32(pb + 0xe8), 0);
+    }
+    f4a23b0(0xffffffff);
+    iVar3 = 0xec;
+    do {
+        f467760(M32(pb + iVar3), 0);
+        iVar3 += 4;
+    } while (iVar3 < 0x130);
+    iVar3 = 0x134;
+    do {
+        f467760(M32(pb + iVar3), 0);
+        iVar3 += 4;
+    } while (iVar3 < 0x144);
+    iVar3 = (int32_t)M32(pb + 0xec);
+    if (M32(0x2219b3c) == (uint32_t)iVar3) {
+        iVar3 = (int32_t)M32(M32((uint32_t)iVar3 + 0x24) + 0x2c);
+        if (iVar3 == 0) {
+            uVar8 = M32(pb + 0x38);
+            goto LAB_004742a8;
+        }
+    } else {
+        iVar3 = (int32_t)M32((uint32_t)iVar3 + 0x20);
+        if (iVar3 == 0) {
+            uVar8 = M32(pb + 0x38);
+            goto LAB_004742a8;
+        }
+    }
+    uVar8 = M32(pb + M8(0x534efb + (uint32_t)iVar3) * 4 + 0x3c);
+LAB_004742a8:
+    f4a2500(uVar8);
+    f4a1e40(0, 0, (uint32_t)(PS(0x52c408) + 9), (uint32_t)(PS(0x52c420) - 0x6a), 100, 100);
+    f4696e0();
+    f4a23b0(0xff000000);
+    f4a2430(M32(0x21e7130));
+    f4a2550(3);
+    f4a1f00((uint32_t)((PS(0x52c498) >> 1) + PS(0x52c480)), (uint32_t)(PS(0x52c360) - 0x16), M32(0x535e38));
+    f4a1f00((uint32_t)((PS(0x52d0c8) >> 1) + PS(0x52d0b0)), (uint32_t)(PS(0x52c360) - 0x16), M32(0x5361ec));
+    f4a1f00((uint32_t)((PS(0x52c4c8) >> 1) + PS(0x52c4b0)), (uint32_t)(PS(0x52c360) - 0x16), M32(0x535e3c));
+    f4a1f00((uint32_t)((PS(0x52c4f8) >> 1) + PS(0x52c4e0)), (uint32_t)(PS(0x52c360) - 0x16), M32(0x535e40));
+    f4a1f00((uint32_t)((PS(0x52c528) >> 1) + PS(0x52c510)), (uint32_t)(PS(0x52c360) - 0x16), M32(0x535e44));
+    if (S(M32(pb + 0x10)) == 4 && M8(0x2219b8c + M32(0x221d384) * 0x12) == 0) {
+        f4a2550(1);
+        f4a1f00(PT(0x52c600), PT(0x52c618), M32(0x535e30));
+    }
+    if (S(M32(pb + 0x10)) == 4) {
+        f46a5c0();
+        M32(0x21e7154) = 1;
+        f46adc0();
+        M32(0x21e7154) = 0;
+    } else {
+        f4a23b0(0xffffffff);
+        if (M32(0x2192070) != 0) {
+            f4a2500(M32(0x2192070));
+            f4a1e40(0, 0, 0x1c, 0xde, 0x2e9, 0xf2);
+        }
+    }
+    f4a23b0(0xff000000);
+    f4a1f50(PT(0x52d0e0), PT(0x52d0f8), PT(0x52d110), PT(0x52d128));
+    f45a040(PT(0x52d0e0), PT(0x52d0f8), PT(0x52d110), PT(0x52d128));
+    if (M32(0x52dca8) != 0xffffffffu) {
+        f458ae0(M32(M32(0x52dca8) * 4 + 0x5360f0), PT(0x52d140), PT(0x52d158), PT(0x52d170), PT(0x52d188), 0xf, 5);
+    }
+    if (M32(0x2219b3c) != 0) {
+        f467760(M32(0x2219b3c), 1);
+    }
+    f4a23b0(0xffffffff);
 }
 
 /* 0x474560  Ghidra FUN_00474560 (1724 lines of Ghidra output; see notes/P1.18l) */
