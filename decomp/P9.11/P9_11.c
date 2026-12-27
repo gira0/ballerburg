@@ -26,6 +26,7 @@ void f4a1fb0(uint32_t param_1);
 void f4a1fc0(uint32_t param_1);
 void f467350(uint32_t param_1);
 void f47d240(void);
+void f47c6c0(void);
 void f459cc0(uint32_t param_1, uint32_t param_2, uint32_t param_3, uint32_t param_4);
 void f45a040(uint32_t param_1, uint32_t param_2, uint32_t param_3, uint32_t param_4);
 void f458ae0(uint32_t p1, uint32_t p2, uint32_t p3, uint32_t p4, uint32_t p5, uint32_t p6, uint32_t p7);
@@ -477,13 +478,150 @@ void f472400(uint32_t param_1) {
 }
 
 /* 0x472610  Ghidra FUN_00472610 */
+/* match_setup_pack. Ghidra FUN_00472610. Copies the slot table (0x2219b95, 0x48 bytes per entry) and the
+   settings of the options block into the match setup record at param_1 (0x1c bytes per entry, flags at +0xa0). */
 void f472610(int32_t param_1) {
-    TODO_BODY();
+    uint32_t p1 = (uint32_t)param_1;
+    uint32_t puVar1 = 0x2219b95;
+    uint32_t puVar2 = p1 + 0x21;
+    uint32_t pb = M32(0x52dcb4);
+    uint32_t uVar3;
+    uint32_t i;
+
+    do {
+        M8(puVar2 - 1) = M8(puVar1 + 4);
+        M8(puVar2) = M8(puVar1);
+        M8(puVar2 + 1) = M8(puVar1 + 5);
+        M8(puVar2 + 2) = M8(puVar1 + 2);
+        M8(puVar2 + 3) = M8(puVar1 + 1);
+        M8(puVar2 + 4) = M8(puVar1 + 6);
+        M32(puVar2 - 5) = M32(puVar1 - 9);
+        M8(puVar2 + 5) = M8(puVar1 + 7);
+        M8(puVar2 + 6) = M8(puVar1 + 8);
+        if ((int8_t)M8(puVar1 + 2) < 0) {
+            for (i = 0; i < 0x10; i++) {
+                M8(puVar2 + i - 0x15) = M8(puVar1 + i - 0x3d);
+            }
+        }
+        puVar1 += 0x48;
+        puVar2 += 0x1c;
+    } while ((int32_t)puVar1 < 0x2219cb5);
+
+    M8(p1 + 0x8c) = M8(pb + 0x160);
+    M8(p1 + 0x8d) = M8(pb + 0x164);
+    M8(p1 + 0x8e) = M8(pb + 0x168);
+    M8(p1 + 0x8f) = M8(pb + 0x16c);
+    M8(p1 + 0x90) = M8(pb + 0x170);
+    M8(p1 + 0x91) = M8(pb + 0x17c);
+    M8(p1 + 0x92) = M8(pb + 0xac);
+    M8(p1 + 0x93) = M8(pb + 0x178);
+    M32(p1 + 0x98) = M32(pb + 0x180);
+    M32(p1 + 0x9c) = M32(pb + 0x174);
+    M8(p1 + 0x94) = M8(pb + 0x10);
+    M8(p1 + 0x95) = M8(pb + 0xb0);
+    M8(p1 + 0x96) = M8(pb + 0x14);
+
+    uVar3 = (M8(pb + 0x14d) != 0);
+    if (M8(pb + 0x150) != 0) uVar3 |= 2;
+    if (M8(pb + 0x152) != 0) uVar3 |= 4;
+    if (M8(pb + 0x154) != 0) uVar3 |= 8;
+    if (M8(pb + 0x156) != 0) uVar3 |= 0x10;
+    if (M8(pb + 0x149) != 0) uVar3 |= 0x20;
+    if (M8(pb + 0x14b) != 0) uVar3 |= 0x40;
+    if (M8(pb + 0x14e) != 0) uVar3 |= 0x80;
+    if (M8(pb + 0x151) != 0) uVar3 |= 0x100;
+    if (M8(pb + 0x153) != 0) uVar3 |= 0x200;
+    if (M8(pb + 0x155) != 0) uVar3 |= 0x400;
+    if (M8(pb + 0x157) != 0) uVar3 |= 0x800;
+    if (M8(pb + 0x148) != 0) uVar3 |= 0x1000;
+    if (M8(pb + 0x14a) != 0) uVar3 |= 0x2000;
+    if (M8(pb + 0x14c) != 0) uVar3 |= 0x4000;
+    M32(p1 + 0xa0) = uVar3;
 }
 
 /* 0x472830  Ghidra FUN_00472830 */
+/* match_setup_unpack. Ghidra FUN_00472830. The reverse of 0x472610: reads the match setup record at param_1 back
+   into the slot table and the options block. Entry index DAT_0221d384 (UNVERIFIED: a dword) is skipped. */
+#define SETFLAG(addr, cond) (M8(addr) = ((cond) ? 1u : 0u))
 void f472830(int32_t param_1) {
-    TODO_BODY();
+    uint32_t p1 = (uint32_t)param_1;
+    uint32_t iVar1 = M32(0x221d384);
+    uint32_t pb = M32(0x52dcb4);
+    uint32_t iVar4;
+    uint32_t puVar2;
+    uint32_t puVar3;
+    uint32_t iVar5;
+
+    if (pb != 0) {
+        iVar4 = 0;
+        puVar2 = 0x2219b99;
+        puVar3 = p1 + 0x20;
+        do {
+            M8(puVar2 + 2) = M8(puVar3 + 5);
+            M8(puVar2) = M8(puVar3);
+            if (iVar4 != iVar1) {
+                M8(puVar2 - 4) = M8(puVar3 + 1);
+                M8(puVar2 + 1) = M8(puVar3 + 2);
+                M8(puVar2 - 2) = M8(puVar3 + 3);
+                M8(puVar2 - 3) = M8(puVar3 + 4);
+                M32(puVar2 - 0xd) = M32(puVar3 - 4);
+                M8(puVar2 + 3) = M8(puVar3 + 6);
+                M8(puVar2 + 4) = M8(puVar3 + 7);
+                if ((int8_t)M8(puVar2 + 3) >= 0) {
+                    M8(puVar2 + 3) = 0xfe;
+                }
+                if ((int8_t)M8(puVar2 - 2) < 0) {
+                    for (iVar5 = 0; iVar5 < 0x10; iVar5++) {
+                        M8(puVar2 + iVar5 - 0x41) = M8(puVar3 + iVar5 - 0x14);
+                    }
+                }
+                if (M8(puVar2 - 2) == 0xfe) {
+                    M32(puVar2 - 0x15) = 1;
+                } else {
+                    M32(puVar2 - 0x15) = 0;
+                }
+            }
+            puVar2 += 0x48;
+            iVar4++;
+            puVar3 += 0x1c;
+        } while ((int32_t)puVar2 < 0x2219cb9);
+
+        M32(pb + 0x160) = M8(p1 + 0x8c);
+        M32(pb + 0x164) = M8(p1 + 0x8d);
+        M32(pb + 0x168) = M8(p1 + 0x8e);
+        M32(pb + 0x16c) = M8(p1 + 0x8f);
+        M32(pb + 0x170) = M8(p1 + 0x90);
+        M32(pb + 0x17c) = M8(p1 + 0x91);
+        M32(pb + 0xac) = M8(p1 + 0x92);
+        M32(pb + 0x178) = M8(p1 + 0x93);
+        M32(pb + 0x180) = M32(p1 + 0x98);
+        M32(pb + 0x174) = M32(p1 + 0x9c);
+        SETFLAG(pb + 0x14, M8(p1 + 0x96) != 0);
+        if (M32(pb + 0x10) != M8(p1 + 0x94)) {
+            M32(pb + 0x10) = M8(p1 + 0x94);
+            f47c6c0();
+        }
+        M32(pb + 0xb0) = M8(p1 + 0x95);
+        SETFLAG(pb + 0x14d, (M8(p1 + 0xa0) & 1) != 0);
+        SETFLAG(pb + 0x150, (M8(p1 + 0xa0) & 2) != 0);
+        SETFLAG(pb + 0x152, (M8(p1 + 0xa0) & 4) != 0);
+        SETFLAG(pb + 0x154, (M8(p1 + 0xa0) & 8) != 0);
+        SETFLAG(pb + 0x156, (M8(p1 + 0xa0) & 0x10) != 0);
+        SETFLAG(pb + 0x149, (M8(p1 + 0xa0) & 0x20) != 0);
+        SETFLAG(pb + 0x14b, (M8(p1 + 0xa0) & 0x40) != 0);
+        SETFLAG(pb + 0x14e, (int8_t)M8(p1 + 0xa0) < 0);
+        SETFLAG(pb + 0x151, (M32(p1 + 0xa0) & 0x100) != 0);
+        SETFLAG(pb + 0x153, (M32(p1 + 0xa0) & 0x200) != 0);
+        SETFLAG(pb + 0x155, (M32(p1 + 0xa0) & 0x400) != 0);
+        SETFLAG(pb + 0x157, (M32(p1 + 0xa0) & 0x800) != 0);
+        SETFLAG(pb + 0x148, (M32(p1 + 0xa0) & 0x1000) != 0);
+        SETFLAG(pb + 0x14a, (M32(p1 + 0xa0) & 0x2000) != 0);
+        if ((M32(p1 + 0xa0) & 0x4000) != 0) {
+            M8(pb + 0x14c) = 1;
+            return;
+        }
+        M8(pb + 0x14c) = 0;
+    }
 }
 
 /* 0x472c10  lobby_slot_pack. Ghidra FUN_00472c10 */
