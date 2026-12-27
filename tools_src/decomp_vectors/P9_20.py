@@ -116,3 +116,23 @@ def cases(m):
     for i in range(64):
         rnd = random.Random(920 * 10000 + i)
         yield {"name": "f49fa50", "args": [], "ret": "i32", "setup": _lists(rnd)}
+
+
+def _selfcheck():
+    """Counts the vectors per function (the numbers the notes report); no game bytes are read or printed."""
+    counts = {}
+    for c in cases(None):
+        counts[c["name"]] = counts.get(c["name"], 0) + 1
+    expect = {"f49e8f0": 64, "f49e9a0": 16, "f49ea10": 64, "f49f4d0": 128, "f49f520": 128, "f49f870": 16,
+              "f49f950": 64, "f49f980": 64, "f49f9e0": 64, "f49fa50": 64}
+    assert counts == expect, counts
+    assert sum(counts.values()) == 672, sum(counts.values())
+    print("P9_20 vectors selfcheck OK: %d functions, %d vectors" % (len(counts), sum(counts.values())))
+
+
+if __name__ == "__main__":
+    import sys
+    if "--selfcheck" in sys.argv:
+        _selfcheck()
+    else:
+        print(__doc__.strip().split("\n")[0])
