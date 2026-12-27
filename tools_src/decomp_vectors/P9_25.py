@@ -111,14 +111,20 @@ def _cases_base(m):
         yield {"name": "f4aa480", "args": [], "ecx": self_addr, "ret": "void", "setup": setup, "label": "vt228b %d" % k}
         yield {"name": "f4aa700", "args": [], "ecx": self_addr, "ret": "void", "setup": setup, "label": "vt238 %d" % k}
 
+    # 0x4a9530 sine table at 0x2378fd8 (5120 words, flag byte 0x237b7d8): filled once, then the flag is set.
+    # Filled with junk first, so a missing write shows up; the second call must leave the table alone.
+    junk = [(0x2378FD8, bytes(rnd.getrandbits(8) for _ in range(0x2800)))]
+    yield {"name": "f4a9530", "args": [], "ret": "void", "setup": [(0x237B7D8, b"\x00")] + junk, "label": "sine fill"}
+    yield {"name": "f4a9530", "args": [], "ret": "void", "setup": [(0x237B7D8, b"\x01")] + junk, "label": "sine kept"}
+
 
 def _selfcheck():
     """Counts the vectors per function (the numbers the notes report); no game bytes are read or printed."""
     counts = {}
     for c in _cases_base(None):
         counts[c["name"]] = counts.get(c["name"], 0) + 1
-    assert len(counts) == 12, counts  # 11 pass at L2; f4a8f70 is in the file but fails (see notes)
-    assert sum(counts.values()) == 69, sum(counts.values())
+    assert len(counts) == 13, counts  # 12 pass at L2; f4a8f70 is in the file but fails (see notes)
+    assert sum(counts.values()) == 71, sum(counts.values())
     print("P9_25 vectors selfcheck OK: %d functions, %d vectors" % (len(counts), sum(counts.values())))
 
 
