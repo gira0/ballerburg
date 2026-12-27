@@ -132,9 +132,165 @@ float f44d3a0(int32_t param_1, int32_t param_2, int32_t param_3, int32_t param_4
     return fVar7;
 }
 
-/* 0x44d500  Ghidra FUN_0044d500  reference: functions/0x44d500.c */
+/* per-byte blend used by the sky/light ramps: b + (((a - b) * t) >> 8) for each of the 4 bytes */
+static uint32_t lerp_rgba(uint32_t a, uint32_t b, int32_t t) {
+    uint32_t out = 0;
+    for (int k = 0; k < 32; k += 8) {
+        int32_t x = (a >> k) & 0xff, y = (b >> k) & 0xff;
+        out |= (uint32_t)((y + (((x - y) * t) >> 8)) & 0xff) << k;
+    }
+    return out;
+}
+
+/* byte blend with 5-bit weight used for the map and palette strips */
+static uint32_t lerp5(uint8_t x, uint8_t y, int32_t w) {
+    return (uint8_t)(x + (((y - x) * w) >> 5));
+}
+
+/* 0x44d500  Ghidra FUN_0044d500  reference: functions/0x44d500.c
+   Day/night update: blends the two nearest map textures and palette strips, sets the light level of
+   all object records, blends the 8 sky colour sets and adds the glow of burning castles to the map. */
 uint32_t f44d500(void) {
-    TODO_BODY();
+    uint32_t mode = M8(0x02399975u + (int8_t)M8(0x02378c77u) * 0x144);
+    int32_t time = MI32(0x02378c58u);
+    uint32_t i0 = 0, i1 = 0;   /* uninitialised stack slots in the original when mode > 4 */
+    int32_t w = (int32_t)mode;
+    uint32_t i, k, a, b, d;
+    switch (mode) {
+    case 0: i0 = (time >> 5) & 0xff; i1 = ((time >> 5) + 1) & 0xff; w = time & 0x1f; break;
+    case 1: i0 = 0xf0; i1 = 0xf1; w = 0; break;
+    case 2: i0 = 0x40; i1 = 0x41; w = 0; break;
+    case 3: i0 = 0xc0; i1 = 0xc1; w = 0; break;
+    case 4: i0 = (time >> 2) & 0xff; i1 = ((time >> 2) + 1) & 0xff; w = (time & 3) << 3; break;
+    }
+    a = 0x00573a10u + i0 * 0xc000u;
+    b = 0x00573a10u + i1 * 0xc000u;
+    for (i = 0; i < 0x4000; i++, a += 3, b += 3) {
+        M32(0x02173af0u + i * 4) = lerp5(M8(a), M8(b), w)
+                                 | lerp5(M8(a + 1), M8(b + 1), w) << 8
+                                 | lerp5(M8(a + 2), M8(b + 2), w) << 16
+                                 | (uint32_t)M8(0x02183af0u + i) << 24;
+    }
+    if (M32(0x02191e7cu) == 1) {
+        /* debug view: show the blocked cells of the 64x64 grid */
+        uint32_t grid = M32(0x02399870u);
+        for (i = 0; i < 0x4000; i++) M32(0x02173af0u + i * 4) = 0xff808080u;
+        for (i = 0; i < 0x1f80; i += 0x80, grid += 0x40)
+            for (k = 0; k < 0x3f; k++)
+                if ((int8_t)M8(grid + k) < 0) M32(0x02177b70u + (i + k) * 4) = 0xff0000ffu;
+    }
+    a = 0x00572211u + i0 * 0x18u;
+    b = 0x00572211u + i1 * 0x18u;
+    for (i = 0; i < 8; i++, a += 3, b += 3) {
+        /* channel order is swapped on the way out */
+        M32(0x02173ad0u + i * 4) = lerp5(M8(a + 1), M8(b + 1), w)
+                                 | lerp5(M8(a), M8(b), w) << 8
+                                 | lerp5(M8(a - 1), M8(b - 1), w) << 16
+                                 | 0xff000000u;
+    }
+    switch (mode) {
+    case 0: case 4: w = (time = MI32(0x02378c58u), (time >> 5) & 0xff); break;
+    case 1: case 2: w = 0; goto night;
+    case 3: goto full;
+    }
+    if (w < 0x90 || w >= 0xf0) {
+night:
+        M32(M32(0x02192064u) + 0xd8) |= 0x10;
+        w = 0;
+    } else if (w < 0xa8) {
+        M32(M32(0x02192064u) + 0xd8) &= 0xffffffefu;
+        w = ((w - 0x90) * 0x100) / 0x18;
+    } else if (w <= 0xd8) {
+full:
+        M32(M32(0x02192064u) + 0xd8) &= 0xffffffefu;
+        w = 0xff;
+    } else {
+        M32(M32(0x02192064u) + 0xd8) &= 0xffffffefu;
+        w = ((0xf0 - w) * 0x100) / 0x18;
+    }
+    for (i = 0; i < 0x400; i++)
+        if (M8(0x0218aaf0u + i) != 0xff)
+            M32(0x021d613cu + i * 0x44) = (uint32_t)w * 0x01010101u;
+    for (i = 0; (int32_t)i < MI32(0x021d6118u); i++) {
+        uint32_t src = M32(0x0218aef0u + i * 4);
+        if (src != 0) M32(0x02192134u + i * 0x44) = M32(src);
+    }
+
+    /* step the 8-phase sky ramp */
+    {
+        uint32_t idx, next, cur, t;
+        int32_t rem;
+        uint32_t m2 = M8(0x02399975u + (int8_t)M8(0x02378c77u) * 0x144);
+        time = MI32(0x02378c58u);
+        switch (m2) {
+        case 0: M32(0x0051a6c0u) += M32(0x02191ff0u) - (uint32_t)time; break;
+        case 1: M32(0x02191ed8u) = 7; M32(0x0051a6c0u) = 0x200; break;
+        case 2: M32(0x02191ed8u) = 1; M32(0x0051a6c0u) = 0x800; break;
+        case 3: M32(0x02191ed8u) = 5; M32(0x0051a6c0u) = 0x300; break;
+        case 4: M32(0x0051a6c0u) += M32(0x02191ff0u) * 8 - (uint32_t)time * 8; break;
+        }
+        idx = M32(0x02191ed8u);
+        rem = MI32(0x0051a6c0u);
+        if (rem < 0 && m2 != 1 && m2 != 2 && m2 != 3) {
+            do {
+                idx = (idx + 1) & 7;
+                rem += MI32(0x0051a6c8u + idx * 0x28);
+            } while (rem < 0);
+            M32(0x0051a6c0u) = (uint32_t)rem;
+            M32(0x02191ed8u) = idx;
+        }
+        next = (idx + 1) & 7;
+        cur = idx * 0x28;
+        next *= 0x28;
+        t = (uint32_t)rem * 0xffu / M32(0x0051a6c8u + cur);
+#define RAMP(off) lerp_rgba(M32((off) + cur), M32((off) + next), (int32_t)t)
+        M32(0x0051a684u) = RAMP(0x0051a6ccu);
+        M32(0x0051a690u) = RAMP(0x0051a6d4u) | 0xff000000u;
+        M32(0x0051a688u) = RAMP(0x0051a6d8u);
+        M32(0x0051a68cu) = RAMP(0x0051a6dcu);
+        M32(0x0051a694u) = RAMP(0x0051a6ecu);
+        M32(0x0051a698u) = RAMP(0x0051a6e0u);
+        M32(0x0051a69cu) = RAMP(0x0051a6e4u);
+        M32(0x0051a6a0u) = RAMP(0x0051a6e8u);
+#undef RAMP
+    }
+
+    d = M32(0x02378c58u) & 0x1fff;
+    if (d < 0x200) M8(0x0051a83du) = (uint8_t)(d >> 1);
+    else if (d < 0xe00) M8(0x0051a83du) = 0xff;
+    else if (d < 0x1000) M8(0x0051a83du) = (uint8_t)((0xfff - d) >> 1);
+    else M8(0x0051a83du) = 0;
+
+    /* tint the 19 base colours by the current light colour */
+    d = M32(0x0051a694u);
+    for (i = 0; i < 0x39; i += 3) {
+        M8(0x0051a448u + i) = (uint8_t)((M8(0x0051a40cu + i) * ((d >> 16) & 0xff)) >> 8);
+        M8(0x0051a449u + i) = (uint8_t)((M8(0x0051a40du + i) * ((d >> 8) & 0xff)) >> 8);
+        M8(0x0051a44au + i) = (uint8_t)((M8(0x0051a40eu + i) * (d & 0xff)) >> 8);
+    }
+
+    /* glow around every player whose flag byte is set */
+    for (uint32_t p = 0x0237f47cu; p < 0x02384cacu; p += 0x160c) {
+        uint8_t flag = M8(p + 0x15a6);
+        uint32_t px;
+        if (flag == 0) continue;
+        px = 0x02173af0u + 4u * (uint32_t)(
+                 ((((int16_t)M16(p + 6) + (int16_t)M16(p + 4)) >> 11) + 0x3b) * 0x80
+               + (((int16_t)M16(p + 2) + (int16_t)M16(p)) >> 11) + 0x3b);
+        for (i = 0; i < 12; i++, px += 0x200) {
+            for (k = 0; k < 12; k++) {
+                uint32_t v = M32(px + k * 4);
+                int32_t add = (int32_t)(M8(0x02173a40u + i * 12 + k) * ((flag - 1) & 3) * 0x28) >> 8;
+                for (int c = 0; c < 24; c += 8) {
+                    int32_t ch = (v >> c) & 0xff;
+                    ch = ch + add < 0xff ? ch + add : 0xff;
+                    v = (v & ~(0xffu << c)) | ((uint32_t)(ch & 0xff) << c);
+                }
+                M32(px + k * 4) = v;
+            }
+        }
+    }
+    return 0;
 }
 
 /* 0x44e300  Ghidra FUN_0044e300  reference: functions/0x44e300.c */
@@ -1261,8 +1417,307 @@ void f4563d0(void) {
 }
 
 /* 0x456c40  Ghidra FUN_00456c40  reference: functions/0x456c40.c */
+/* the two bars of the selected-building panel: draws the health bar at column `xt` (table of x
+   offsets), colour from `colours`, level 1..255 */
+static void bar_back(uint32_t r, uint32_t xt, uint32_t g, int32_t left) {
+    int32_t h = MI32(r + 0x1c8) - MI32(r + 0x1c0);
+    f4a25c0(MI32(r + 0x1bc), MI32(r + 0x1c0), MI32(xt + g) + left,
+            MI32(0x0051c580u + g) + MI32(0x0051a638u),
+            MI32(r + 0x1c4) - MI32(r + 0x1bc), h, MI32(0x0051c598u + g), h);
+}
+
+static void bar_fill(uint32_t r, uint32_t xt, uint32_t g, int32_t left, int32_t w) {
+    f4a25c0(MI32(r + 0x1bc), MI32(r + 0x1c0), MI32(xt + g) + left,
+            MI32(0x0051c580u + g) + MI32(0x0051a638u),
+            MI32(r + 0x1c4) - MI32(r + 0x1bc), MI32(r + 0x1c8) - MI32(r + 0x1c0), w,
+            MI32(r + 0x1c8) - MI32(r + 0x1c0));
+}
+
+static void bar_frame(uint32_t r, uint32_t pic, uint32_t xt, uint32_t g, int32_t left) {
+    int32_t h = MI32(r + 0x1dc) - MI32(r + 0x1d4);
+    f4a25c0(MI32(r + pic), MI32(r + 0x1d4), MI32(xt + g) + left,
+            MI32(0x0051c580u + g) + 2 + MI32(0x0051a638u),
+            MI32(r + 0x1d8) - MI32(r + 0x1d0), h, MI32(0x0051c598u + g), h);
+}
+
+static void bar_text(uint32_t xt, uint32_t g, int32_t left, int32_t dy, uint32_t text) {
+    f4a1f00((MI32(0x0051c598u + g) >> 1) + MI32(xt + g) + left,
+            (MI32(0x0051c580u + g) - MI32(0x02191e78u)) + MI32(0x0051a638u) + dy, text);
+}
+
+/* a 0x560740-style button record: [0] the pressed flag, [1] the state (3 = disabled),
+   [0xf] and [0x12] the click handlers */
+static void btn_off(uint32_t slot) { M32(M32(slot)) = 1; M32(M32(slot) + 4) = 3; }
+static void btn_grey(uint32_t slot) { M32(M32(slot)) = 0; M32(M32(slot) + 4) = 3; }
+static void btn_arm(uint32_t slot, uint32_t click, uint32_t release) {
+    uint32_t b = M32(slot);
+    M32(b) = 0;
+    M32(b + 4) = 0;
+    M32(b + 0x3c) = click;
+    M32(b + 0x48) = release;
+}
+
 void f456c40(void) {
-    TODO_BODY();
+    uint32_t g, r, buf = 0x026ff500u, c, rec, type, u, sel, hp, bar, sel_off;
+    int32_t left, top, dy, v;
+    uint8_t max, weapon;
+    f4517a0();
+    f438f80();
+    if (screen_entry() == 0x280) { r = 0x0051f700u; dy = 3; }
+    else { r = 0x005205b0u; dy = -3; }
+    g = M32(0x02191e74u) * 4;
+    left = MI32(0x0051bfc8u + g);
+    top = MI32(0x0051a638u) - MI32(0x0051c0e8u + g);
+    f4a2500(M32(0x021920e8u + M32(r + 0x78) * 4));
+    f4a1e40(MI32(r + 0x7c), MI32(r + 0x80), MI32(0x0051c1c0u + g) + left, MI32(0x0051c1f0u + g) + top,
+            MI32(r + 0x84) - MI32(r + 0x7c), MI32(r + 0x88) - MI32(r + 0x80));
+    f4a2430(M32(0x021e7130u));
+    f4a2550(3);
+    lib_sprintf_arena(buf, 0x00529c18u, (uint32_t)M8(0x0237f4b0u + M8(0x02378c6cu) * 0x160cu));
+    f4a1f00(MI32(0x0051bfc8u + g), MI32(0x0051c250u + g) + MI32(0x0051a638u), buf);
+
+    if (M8(0x023a3836u) != 0xff) {
+        f4a2500(M32(0x021920e8u + M32(r + 0x820) * 4));
+        f4a23b0(0xffffffffu);
+        f4a1e40(MI32(r + 0x824), MI32(r + 0x828), MI32(0x0051c8b0u + g) + left,
+                MI32(0x0051c8e0u + g) + MI32(0x0051a638u),
+                MI32(r + 0x82c) - MI32(r + 0x824), MI32(r + 0x830) - MI32(r + 0x828));
+        f4a2500(M32(0x021920e8u + M32(r + 0x1b8) * 4));
+        f4a23b0(0xffb4b4b4u);
+        bar_back(r, 0x0051c550u, g, left);
+        c = M8(0x02378c6cu) * 0x160cu;
+        sel_off = M8(0x023a3836u) * 0xcu;
+        rec = M16(0x0237f4eeu + sel_off + c);
+        weapon = M8(0x02380404u + (rec & 0x1f) * 0x18 + c + (rec >> 5 & 0x1f));
+        type = rec >> 10;
+        max = M8(0x0053516cu + type);
+        if (max == 0) return;
+        hp = (uint32_t)M8(0x0237f4f2u + c + sel_off) * 0xff / max;
+        if (hp == 0) hp = 1;
+        f4a23b0(M32(0x00560918u + hp * 4));
+        bar_fill(r, 0x0051c550u, g, left, (int32_t)(M32(0x0051c598u + g) * (hp + 1)) >> 8);
+        f4a23b0(0xff000000u);
+        if (hp < 0xff) {
+            f4a1f50(((int32_t)(M32(0x0051c598u + g) * hp) >> 8) + MI32(0x0051c550u + g) + left,
+                    MI32(0x0051c580u + g) + MI32(0x0051a638u), 2, MI32(r + 0x1c8) - MI32(r + 0x1c0));
+        }
+        f4a23b0(0xff000000u);
+        f4a2550(3);
+        f4a2430(M32(0x021e7138u));
+        /* `u` doubles as the name index of the upgrade bar below (the original reuses the slot) */
+        u = M8(0x02378c6cu) * 0x160cu;
+        v = (int32_t)((uint32_t)M8(0x0237f4f2u + u + sel_off) * 100 / max);
+        if (v == 0) v = 1;
+        lib_sprintf_arena(buf, 0x005299c0u,
+                          M32(0x00535828u + (M16(0x0237f4eeu + sel_off + u) >> 10) * 4u), v);
+        bar_text(0x0051c550u, g, left, dy, buf);
+        f4a2500(M32(0x021920e8u + M32(r + 0x1b8) * 4));
+        f4a23b0(0xffffffffu);
+        bar_frame(r, 0x1d0, 0x0051c550u, g, left);
+
+        if (weapon < 0xfe) {
+            /* a weapon stands on the building: its own health bar on the right */
+            f4a2500(M32(0x021920e8u + M32(r + 0x834) * 4));
+            f4a23b0(0xffffffffu);
+            f4a1e40(MI32(r + 0x838), MI32(r + 0x83c), MI32(0x0051c8c8u + g) + left,
+                    MI32(0x0051c8e0u + g) + MI32(0x0051a638u),
+                    MI32(r + 0x840) - MI32(r + 0x838), MI32(r + 0x844) - MI32(r + 0x83c));
+            f4a2500(M32(0x021920e8u + M32(r + 0x1b8) * 4));
+            f4a23b0(0xffb4b4b4u);
+            bar_back(r, 0x0051c568u, g, left);
+            /* bar level from the building's health: below half shows empty */
+            v = (int32_t)((uint32_t)M8(0x0237f4f2u + sel_off + M8(0x02378c6cu) * 0x160cu) * 0xff / max) * 2 - 0xff;
+            if (v < 1) v = 1;
+            f4a23b0(M32(0x00560d18u + (uint32_t)v * 4));
+            bar_fill(r, 0x0051c568u, g, left, MI32(0x0051c598u + g) * (v + 1) >> 8);
+            f4a23b0(0xff000000u);
+            if (v < 0xff) {
+                f4a1f50((MI32(0x0051c598u + g) * v >> 8) + MI32(0x0051c568u + g) + left,
+                        MI32(0x0051c580u + g) + MI32(0x0051a638u), 2, MI32(r + 0x1c8) - MI32(r + 0x1c0));
+            }
+            f4a23b0(0xff000000u);
+            f4a2550(3);
+            f4a2430(M32(0x021e7138u));
+            v = (int32_t)((uint32_t)M8(0x0237f4f2u + sel_off + M8(0x02378c6cu) * 0x160cu) * 200 / max) - 100;
+            if (v < 1) v = 1;
+            lib_sprintf_arena(buf, 0x005299c0u,
+                M32(0x00535828u + (M16(0x0237ff02u + weapon * 0x24u + M8(0x02378c6cu) * 0x160cu) >> 10) * 4u), v);
+            bar_text(0x0051c568u, g, left, dy, buf);
+            f4a2500(M32(0x021920e8u + M32(r + 0x1b8) * 4));
+            f4a23b0(0xffffffffu);
+            bar_frame(r, 0x1d0, 0x0051c568u, g, left);
+        }
+
+        if (M8(0x023a3836u) != 0xff) {
+            type = M16(0x0237f4eeu + M8(0x02378c6cu) * 0x160cu + sel_off) >> 10;
+            if (type == 0x1b || type == 0x1a) {
+                /* mason's hut and the like: progress bar of the running upgrade */
+                f4a2500(M32(0x021920e8u + M32(r + 0x834) * 4));
+                f4a23b0(0xffffffffu);
+                f4a1e40(MI32(r + 0x838), MI32(r + 0x83c), MI32(0x0051c8c8u + g) + left,
+                        MI32(0x0051c8e0u + g) + MI32(0x0051a638u),
+                        MI32(r + 0x840) - MI32(r + 0x838), MI32(r + 0x844) - MI32(r + 0x83c));
+                f4a2500(M32(0x021920e8u + M32(r + 0x1b8) * 4));
+                f4a23b0(0xffb4b4b4u);
+                bar_back(r, 0x0051c568u, g, left);
+                f4a2430(M32(0x021e7138u));
+                f4a2500(M32(0x021920e8u + M32(r + 0x1b8) * 4));
+                f4a23b0(0xffb4b4b4u);
+                bar_back(r, 0x0051c568u, g, left);
+                c = M8(0x02378c6cu) * 0x160cu;
+                v = 100;
+                if (type == 0x1b) {
+                    if (M8(0x0237f4a6u + c) == 0) {
+                        if (M8(0x0237f4b2u + c) != 0) {
+                            u = 0x72;
+                            v = MI16(0x0237f4a0u + c) * 100 / 0x1e;
+                        }
+                    } else {
+                        v = (int32_t)f4185a0(M8(0x02378c6cu));
+                        v = MI16(0x0237f4a2u + M8(0x02378c6cu) * 0x160cu) * 100 / v;
+                        if (v > 100) v = 100;
+                        u = 0x71;
+                        v = 100 - v;
+                    }
+                } else {
+                    uint8_t k = M8(0x0237f4b1u + c);
+                    if (k != 0) {
+                        v = MI16(0x0237f49eu + c) * 100 / (MI16(0x00535090u + k * 2u) << 4);
+                        u = k + 100u;
+                    }
+                }
+                bar = M32(0x0051c598u + g);
+                if (v == 100) {
+                    f4a23b0(0xfff1bf2du);
+                    bar_fill(r, 0x0051c568u, g, left, (int32_t)bar);
+                    f4a23b0(0xff000000u);
+                    bar_text(0x0051c568u, g, left, dy, M32(0x00535bc0u));
+                } else {
+                    int32_t w = (int32_t)bar - (int32_t)(bar * (uint32_t)v) / 100;
+                    f4a23b0(0xff2dbff1u);
+                    if (w < 0) w = 0;
+                    bar_fill(r, 0x0051c568u, g, left, w);
+                    if (w < MI32(0x0051c598u + g)) {
+                        f4a23b0(0xff000000u);
+                        f4a1f50(MI32(0x0051c568u + g) + w + left, MI32(0x0051c580u + g) + MI32(0x0051a638u),
+                                2, MI32(r + 0x1c8) - MI32(r + 0x1c0));
+                    }
+                    f4a23b0(0xff000000u);
+                    bar_text(0x0051c568u, g, left, dy, M32(0x00535808u + u * 4));
+                }
+                f4a2500(M32(0x021920e8u + M32(r + 0x1cc) * 4));
+                f4a23b0(0xffffffffu);
+                bar_frame(r, 0x1d0, 0x0051c568u, g, left);
+            }
+        }
+    }
+
+    f4a2500(M32(0x021920d8u + M8(0x02378c6cu) * 4u));
+    f4a23b0(0xffffffffu);
+    f4a1e40(0, 0, MI32(0x0051bfc8u + g) - 0x20, MI32(0x0051cdd8u + g) + MI32(0x0051a638u), 0x40, 0x40);
+    if (M8(0x0237f4b0u + M8(0x02378c6cu) * 0x160cu) == 0) M32(M32(0x00560708u) + 4) = 3;
+    else if (M32(M32(0x00560708u) + 4) == 3) M32(M32(0x00560708u) + 4) = 0;
+    if (M8(0x0237f4b0u + M8(0x02378c6cu) * 0x160cu) < 0x50) {
+        if (M32(M32(0x00560704u) + 4) == 3) M32(M32(0x00560704u) + 4) = 0;
+    } else {
+        M32(M32(0x00560704u) + 4) = 3;
+    }
+
+    /* the four tool buttons: dismantle, repair, the building's own action, the fourth */
+    {
+        uint8_t screen = M8(0x0239b377u), busy_w = 0, busy_b = 0, mode, step;
+        uint32_t p, c77;
+        if (screen == 1 || screen == 7 || screen == 0x15 || screen == 0x11) goto tail;
+        if (M8(0x023a3836u) == 0xff) {
+            btn_off(0x00560740u);
+            btn_off(0x0056073cu);
+            btn_off(0x00560738u);
+            btn_off(0x00560734u);
+            goto tail;
+        }
+        if (M8(0x023a3838u) != 0xff)
+            busy_w = M8(0x0237ff1du + M8(0x023a3838u) * 0x24u + M8(0x02378c6cu) * 0x160cu);
+        if (M8(0x023a3836u) != 0xff)
+            busy_b = M8(0x0237f4f3u + M8(0x023a3836u) * 0xcu + M8(0x02378c6cu) * 0x160cu);
+        p = M8(0x02378c6cu) * 0x160cu + M8(0x023a3836u) * 0xcu;
+        c77 = M8(0x02378c77u) * 0x144u;
+        mode = M8(0x02378c75u);
+        step = M8(0x02378c76u);
+        if ((M16(0x0237f4f0u + p) & 0xc000) == 0x4000 || busy_b != 0 || busy_w != 0
+            || (M16(0x0237f4eeu + p) & 0xfc00) == 0x7400
+            || (M8(0x02378c74u) != 0 && M8(0x02399977u + c77) == 0)
+            || (mode == 6 ? step != 2 : ((mode == 7 || mode == 8) && M8(0x02378ca2u) == 0))) {
+            btn_grey(0x00560740u);
+        } else if (M32(M32(0x00560740u) + 4) == 3) {
+            M32(M32(0x00560740u)) = 0;
+            M32(M32(0x00560740u) + 4) = 0;
+        }
+
+        p = M8(0x02378c6cu) * 0x160cu + M8(0x023a3836u) * 0xcu;
+        u = M16(0x0237f4eeu + p);
+        type = u >> 10;
+        {
+            int grey = M8(0x0053516cu + type) <= M8(0x0237f4f2u + p)
+                       || (M8(0x0237f4f1u + p) & 0x40) != 0
+                       || (M8(0x02378c74u) != 0 && M8(0x02399977u + M8(0x02378c77u) * 0x144u) == 0)
+                       || f4210e0(M8(0x02378c6cu), 0x14, 0) == 0
+                       || (int32_t)(M8(0x0239997eu + M8(0x02378c77u) * 0x144u) * 0x3cu) < MI32(0x02378c54u) >> 4;
+            mode = M8(0x02378c75u);
+            step = M8(0x02378c76u);
+            if (!grey && M8(0x02378ca2u) == 0) {
+                if (mode != 5) grey = mode == 7 || mode == 8;
+                else grey = !((int8_t)step < 9);
+            }
+            if (grey) btn_grey(0x0056073cu);
+            else if (M32(M32(0x0056073cu) + 4) == 3) {
+                M32(M32(0x0056073cu)) = 0;
+                M32(M32(0x0056073cu) + 4) = 0;
+            }
+        }
+
+        if (type < 0xe || type == 0x1f || type == 0x20) {
+            c = M8(0x02378c6cu) * 0x160cu;
+            rec = M16(0x0237f4eeu + M8(0x023a3836u) * 0xcu + c);
+            if (M8(0x02380404u + (rec & 0x1f) * 0x18 + c + (rec >> 5 & 0x1f)) < 0xd) {
+                screen = M8(0x0239b377u);
+                if (M32(M32(0x00560738u) + 4) == 3 && screen != 4 && screen != 6)
+                    btn_arm(0x00560738u, 0x0045dd30u, 0x0045dde0u);
+            } else {
+                btn_off(0x00560738u);
+            }
+        } else if (type == 0x1d) {
+            if (M32(M32(0x00560738u) + 4) == 3
+                && (M16(0x0237f4f0u + M8(0x023a3836u) * 0xcu + M8(0x02378c6cu) * 0x160cu) & 0xc000) != 0x4000
+                && M8(0x02378c75u) != 6)
+                btn_arm(0x00560738u, 0x0045d800u, 0x0045dd20u);
+        } else if (type == 0x14) {
+            if (M32(M32(0x00560738u) + 4) == 3
+                && (M16(0x0237f4f0u + M8(0x023a3836u) * 0xcu + M8(0x02378c6cu) * 0x160cu) & 0xc000) != 0x4000
+                && MI32(0x02378c54u) >> 4 <= (int32_t)(M8(0x0239997eu + M8(0x02378c77u) * 0x144u) * 0x3cu)
+                && M8(0x02378c75u) != 5 && (int8_t)M8(0x02378c76u) < 9
+                && ((int8_t)M8(0x02378ca2u) > 0 || (M8(0x02378c75u) != 7 && M8(0x02378c75u) != 8)))
+                btn_arm(0x00560738u, 0x0045d990u, 0x0045da40u);
+        } else if (type == 0x1a) {
+            if (M32(M32(0x00560738u) + 4) == 3) {
+                c = M8(0x02378c6cu) * 0x160cu;
+                if ((M16(0x0237f4f0u + M8(0x023a3836u) * 0xcu + c) & 0xc000) != 0x4000
+                    && M8(0x0237f4b1u + c) == 0
+                    && M32(0x02399934u + (M8(0x02378c6cu) + M8(0x02378c77u) * 0x51u) * 4u) != M32(0x0237f42cu + c))
+                    btn_arm(0x00560738u, 0x0045da80u, 0x0045db30u);
+            }
+        } else if (type == 0x1b) {
+            if (M32(M32(0x00560738u) + 4) == 3
+                && (M16(0x0237f4f0u + M8(0x023a3836u) * 0xcu + M8(0x02378c6cu) * 0x160cu) & 0xc000) != 0x4000
+                && (int16_t)f4185a0(M8(0x02378c6cu)) <= MI16(0x0237f4a2u + M8(0x02378c6cu) * 0x160cu))
+                btn_arm(0x00560738u, 0x0045db70u, 0x0045dc20u);
+        } else {
+            btn_off(0x00560738u);
+            btn_off(0x00560734u);
+        }
+    }
+tail:
+    c = M8(0x02378c6cu);
+    if (c != M8(0x0237f4b3u + c * 0x160cu)) f453f90(M8(0x0237f4b3u + c * 0x160cu));
 }
 
 /* 0x4580b0  Ghidra FUN_004580b0  reference: functions/0x4580b0.c */
