@@ -30,10 +30,69 @@ int32_t f41a300(int32_t a);
 int32_t f41c6a0(int32_t a);
 int32_t f41aff0(int32_t a);
 int32_t f418e80(int32_t a);
+int32_t f4b8183(uint32_t a, uint32_t b);
+int32_t f4b8de7(int32_t a, uint32_t b, uint32_t c);
+int32_t f4b9cf0(uint32_t a, uint32_t b);
+void f4b7f9c(int32_t a);
+void f411660(int32_t a, uint32_t b, uint32_t c);
+void f411780(int32_t a, uint32_t b, uint32_t c);
 
 /* 0x411af0  Ghidra FUN_00411af0  reference: functions/0x411af0.c */
 void f411af0(void) {
-    TODO_BODY();
+    /* read the settings file (settings.dat) line by line into the options (P1.18b, 0x411af0).
+       The original's 1000-byte stack buffer local_3e8 is an arena scratch area here (0x26fe000, unused). */
+    uint32_t buf = 0x26fe000;
+    int32_t iVar1 = f4b8183(0x5191d8, 0x519270);
+    int32_t iVar2;
+    if (iVar1 != 0) {
+        for (;;) {
+            iVar2 = f4b8de7(iVar1, 0x519104, buf);
+            if (iVar2 < 1) {
+                break;
+            }
+            iVar2 = f4b9cf0(buf, 0x519264);
+            if (iVar2 == 0) {
+                f411660(iVar1, buf, 0x51a634);
+                M32(0x51a640) = M32(0x51a634);
+            } else {
+                iVar2 = f4b9cf0(buf, 0x519258);
+                if (iVar2 == 0) {
+                    f411660(iVar1, buf, 0x51a638);
+                } else {
+                    iVar2 = f4b9cf0(buf, 0x519248);
+                    if (iVar2 == 0) {
+                        f411660(iVar1, buf, 0x518e34);
+                    } else {
+                        iVar2 = f4b9cf0(buf, 0x519238);
+                        if (iVar2 == 0) {
+                            f411660(iVar1, buf, 0x518e30);
+                        } else {
+                            iVar2 = f4b9cf0(buf, 0x51922c);
+                            if (iVar2 == 0) {
+                                f411660(iVar1, buf, 0x518e2c);
+                            } else {
+                                iVar2 = f4b9cf0(buf, 0x51921c);
+                                if (iVar2 == 0) {
+                                    f411780(iVar1, buf, 0x239ab9b);
+                                } else {
+                                    iVar2 = f4b9cf0(buf, 0x51920c);
+                                    if (iVar2 == 0) {
+                                        f411780(iVar1, buf, 0x239ab9c);
+                                    } else {
+                                        iVar2 = f4b9cf0(buf, 0x519200);
+                                        if (iVar2 == 0) {
+                                            f411780(iVar1, buf, 0x239ab9a);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        f4b7f9c(iVar1);
+    }
 }
 
 /* 0x411ce0  Ghidra FUN_00411ce0  reference: functions/0x411ce0.c */
