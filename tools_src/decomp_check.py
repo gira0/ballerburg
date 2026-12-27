@@ -21,7 +21,7 @@ tools_src/decomp_vectors/P9_NN.py, with:
   def cases(m): yield dicts, one per vector:
       {"name": "f401820", "args": [...], "ecx": None, "ret": "u32", "setup": [(addr, bytes), ...]}
       name: the C function (its address is the hex in the name). args: integers (thiscall: self first, and
-      "ecx": self). ret: u32 | i32 | u8 | bool | u64 | void. setup: memory written before the call (emulator).
+      "ecx": self). ret: u32 | i32 | u16 | i16 | u8 | bool | u64 | void (16-bit returns compare only the low 16 bits of EAX). setup: memory written before the call (emulator).
 Only the module's "ranges" are compared and copied to the C arena, so a read outside them is a mismatch by design.
 Counts and addresses only; no game bytes are printed or stored.
 """
@@ -169,6 +169,8 @@ def invoke(m, addr, args, ecx=None):
 def normal(ret, eax, edx):
     if ret in ("u32", "i32"):
         return eax & 0xFFFFFFFF
+    if ret in ("u16", "i16"):
+        return eax & 0xFFFF
     if ret in ("u8", "bool"):
         return 1 if (eax & 0xFF) else 0 if ret == "bool" else eax & 0xFF
     if ret == "u64":
@@ -176,7 +178,8 @@ def normal(ret, eax, edx):
     return None
 
 
-CTYPES = {"u32": ctypes.c_uint32, "i32": ctypes.c_uint32, "u8": ctypes.c_uint8, "bool": ctypes.c_uint8,
+CTYPES = {"u32": ctypes.c_uint32, "i32": ctypes.c_uint32, "u16": ctypes.c_uint16, "i16": ctypes.c_uint16,
+          "u8": ctypes.c_uint8, "bool": ctypes.c_uint8,
           "u64": ctypes.c_uint64, "void": None}
 
 
