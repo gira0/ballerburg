@@ -99,15 +99,16 @@ def explained_change(now_count):
 def svg_progress():
     W, lab, bw, rh = 1160, 250, 480, 30
     cov = tracker_tasks.load_coverage()
+    dec = tracker_tasks.decomp_summary() if tracker_tasks.load_decomp() else None  # C reconstruction: L1, L2
     by_id = {p["id"]: p for p in phases}
     groups = tracker_tasks.areas(data)
-    H = 90 + rh * (len(phases) + len(groups) - sum(len(ps) == 1 for _, ps in groups)) + 10 * len(groups) + (2 * rh if cov else 0)
+    H = 90 + rh * (len(phases) + len(groups) - sum(len(ps) == 1 for _, ps in groups)) + 10 * len(groups) + (2 * rh if cov else 0) + (4 * rh if dec else 0)
     s = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="system-ui,sans-serif" font-size="14">',
          f'<rect width="{W}" height="{H}" fill="#fff"/>',
          f'<text x="20" y="32" font-size="20" font-weight="600" fill="#1d2939">Ballerburg: {", ".join(f"{name.split(" (")[0].lower()} {int(pct(*area_done(ps)))}%" for name, ps in groups)} of tasks done</text>']
     if base_data:
         bt = {"done": base_tot["done"], "total": base_N}
-        s.append(f'<text x="{W-20}" y="32" text-anchor="end" font-size="14" fill="#667085">vs {html.escape(base_ref)}: {delta_text(tot["done"], N, bt)}</text>')
+        s.append(f'<text x="{W-20}" y="50" text-anchor="end" font-size="13" fill="#667085">vs {html.escape(base_ref)}: {delta_text(tot["done"], N, bt)}</text>')
     rows = []  # (label, total, counts, baseline, is area heading)
     for name, ps in groups:
         ids = [p["id"] for p in ps]
@@ -141,9 +142,18 @@ def svg_progress():
         s.append(f'<rect x="{lab}" y="{y}" width="{bw}" height="18" fill="{COL["todo"]}"/><rect x="{lab}" y="{y}" width="{w:.1f}" height="18" fill="{COL["done"]}"/>')
         s.append(f'<text x="{lab+bw+12}" y="{y+14}" fill="#667085">{explained}/{cov["game_functions"]} functions{explained_change(explained)}</text>')
         s.append(f'<text x="20" y="{y+40}" font-size="13" fill="#667085">{html.escape(second)}</text>')
+    if dec:
+        n_fn, l1, l2 = dec
+        y = 55 + len(rows) * rh + gap + 10 + (2 * rh if cov else 0) + 10
+        for k, (label, got) in enumerate((("C: compiles (L1)", l1), ("C: matches emulator (L2)", l2))):
+            yy = y + k * rh
+            w = bw * got / n_fn if n_fn else 0
+            s.append(f'<text x="20" y="{yy+14}" fill="#1d2939">{html.escape(label)}</text>')
+            s.append(f'<rect x="{lab}" y="{yy}" width="{bw}" height="18" fill="{COL["todo"]}"/><rect x="{lab}" y="{yy}" width="{w:.1f}" height="18" fill="{COL["done"]}"/>')
+            s.append(f'<text x="{lab+bw+12}" y="{yy+14}" fill="#667085">{got}/{n_fn} functions · {int(pct(got, n_fn))}%</text>')
     ly = H - 14; x = 20
     if base_data:
-        s.append(f'<rect x="{W-330}" y="{ly-11}" width="2" height="14" fill="#1d2939"/><text x="{W-322}" y="{ly}" fill="#667085">tick = done count on {html.escape(base_ref)}</text>')
+        s.append(f'<rect x="{W-330}" y="{ly-11}" width="2" height="14" fill="#1d2939"/><text x="{W-322}" y="{ly}" fill="#667085">tick = done on {html.escape(base_ref)}</text>')
     for k in COL:
         s.append(f'<rect x="{x}" y="{ly-10}" width="12" height="12" fill="{COL[k]}"/><text x="{x+18}" y="{ly}" fill="#667085">{k} {tot[k]}</text>'); x += 110
     return "\n".join(s) + "</svg>"
