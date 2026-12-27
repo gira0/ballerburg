@@ -1023,6 +1023,56 @@ void f411780(uint32_t param_1, uint32_t param_2, uint32_t param_3) {
     f4b8e36(param_1, local_8);
 }
 
+/* Format helpers of the CString family. The objects are host-side here (not arena addresses). */
+void f4b8b92(uint8_t *obj, uint32_t fmt, ...);
+void f4d31e0(uint8_t *obj);
+void f4b8019(uint32_t text, int32_t mode, uint32_t len, int32_t handle);
+
+/* 0x411860: write settings.dat (resolution, depth, texture detail, volumes, music). The Y resolution is
+   taken from a table keyed by the X resolution; for other X values the original uses a pointer to a host
+   object here, which this version does not model (UNVERIFIED). */
 void f411860(void) {
-    TODO_BODY();
+    uint8_t local_64[8], local_5d[8], local_56[10], local_4c[64];
+    uint32_t local_6c, local_68 = M32(0x53736cu), res, yres;
+    int32_t iVar1;
+    local_6c = M32(0x53736cu);
+    f4b8b92(local_64, 0x5191f8u);
+    f4b8b92(local_5d, 0x5191f0u);
+    f4b8b92(local_56, 0x5191e8u);
+    res = MI32(0x51a640u);
+    yres = 0;
+    if (res < 0x501) {
+        if (res == 0x500) { yres = 0x400; }
+        else if (res == 0x280) { yres = 0x1e0; }
+        else if (res == 800) { yres = 0x258; }
+        else if (res == 0x400) { yres = 0x300; }
+    } else {
+        if (res == 0x640) { yres = 0x4b0; }
+        else if (res == 0x800) { yres = 0x600; }
+    }
+    iVar1 = f4b8183(0x5191d8u, 0x518f84u);
+    if (iVar1 != 0) {
+        f4d0315(&local_6c, 0x5191b0u);
+        f4b8b92(local_4c, 0x51919cu, res);
+        f4d31e0(local_4c);
+        f4b8b92(local_4c, 0x519188u, yres);
+        f4d31e0(local_4c);
+        f4b8b92(local_4c, 0x519174u, M32(0x518e2cu));
+        f4d31e0(local_4c);
+        f4b8b92(local_4c, 0x519160u,
+                (uint32_t)(uintptr_t)(local_56 + (int32_t)M32(0x518e34u) * -7));   /* UNVERIFIED */
+        f4d31e0(local_4c);
+        f4b8b92(local_4c, 0x51914cu, M32(0x518e30u));
+        f4d31e0(local_4c);
+        f4b8b92(local_4c, 0x519138u, M8(0x239ab9bu));
+        f4d31e0(local_4c);
+        f4b8b92(local_4c, 0x519124u, M8(0x239ab9cu));
+        f4d31e0(local_4c);
+        f4b8b92(local_4c, 0x519108u, M8(0x239ab9au));
+        f4d31e0(local_4c);
+        f4b8019(local_6c, 1, M32(local_6c - 8u), iVar1);   /* length word of the host object: UNVERIFIED */
+        f4b7f9c(iVar1);
+    }
+    f4d2e04(0);   /* Ghidra shows no argument here: UNVERIFIED */
+    (void)local_68;
 }
