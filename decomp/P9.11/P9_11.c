@@ -632,8 +632,50 @@ void f473140(uint32_t param_1, uint32_t param_2) {
 }
 
 /* 0x473160  Ghidra FUN_00473160 */
+/* shading_table_load. Ghidra FUN_00473160. Reads Data\Shading<n>_2d.dat (name built with 0x4d0315). The game
+   media has no such file, so the read loop does not run there. The original keeps the name in a C++ local
+   (a stack slot); the arena model has no stack, so the name is kept in a scratch cell at the end of the arena
+   (ARENA_SIZE - 16), which no game address uses. ORIGINAL BUG (docs/original-bugs.md, 0x473160): the numbers are
+   read into the shared empty string 0x537380 (pv below), so reading such a file would change the shared empty text. */
+#define SCRATCH_CSTR (ARENA_SIZE - 16u)
+
+static uint32_t rd_byte_shading(uint32_t h, uint32_t pv) {
+    f4b8de7(h, 0x519104, pv);
+    return f4b8d22(pv) & 0xffu;
+}
+
 void f473160(uint32_t param_1) {
-    TODO_BODY();
+    uint32_t pv = M32(0x53736c);
+    uint32_t h;
+    uint32_t p7;
+    uint32_t p8;
+    uint32_t k;
+    uint32_t r1, r2, r3, r4;
+    static const int32_t offs[8] = {-0x28, 0, 0x28, 0x50, 0x78, 0xa0, 0xc8, 0xf0};
+
+    M32(SCRATCH_CSTR) = pv;
+    f4d0315(SCRATCH_CSTR, 0x52a0c4, param_1);
+    h = f4b8183(M32(SCRATCH_CSTR), 0x519270);
+    if (h != 0) {
+        p7 = 0x51a6f4;
+        do {
+            for (k = 0; k < 8; k++) {
+                r1 = rd_byte_shading(h, pv);
+                r2 = rd_byte_shading(h, pv);
+                r3 = rd_byte_shading(h, pv);
+                r4 = rd_byte_shading(h, pv);
+                M32(p7 + (uint32_t)offs[k]) = (r1 << 24) | (r2 << 16) | (r3 << 8) | r4;
+            }
+            p8 = p7 + 4;
+            p7 = p8;
+        } while ((int32_t)p8 < 0x51a718);
+        f4b7f9c(h);
+    }
+    f4d2e04();
+    f4d2e04();
+    f4d2e04();
+    f4d2e04();
+    f4d2e04();
 }
 
 /* 0x473730  Ghidra FUN_00473730 */
@@ -675,7 +717,9 @@ void f477940(void) {
     }
 }
 
-/* 0x477a10  Ghidra FUN_00477a10 */
+/* 0x477a10  text_entry_box_draw. Ghidra FUN_00477a10. NOT WRITTEN YET (left as TODO on purpose): the decompiler
+   output lacks the drawing of the typed text (0x477b8c-0x477c5f, read in the disassembly per notes/P1.18e) and its
+   copy goes to a destination of 0 (a decompiler artifact). Needs the disassembly before it can be written. */
 void f477a10(void) {
     TODO_BODY();
 }
