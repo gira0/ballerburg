@@ -37,3 +37,17 @@ def cases(m):
     for _ in range(16):
         yield {"name": "f4a1600", "args": [], "ret": "u32",
                "setup": [_set(0x21E71EC, struct.pack("<I", rnd.getrandbits(8)))]}
+
+
+if __name__ == "__main__":
+    import sys
+    if "--selfcheck" in sys.argv:
+        counts = {}
+        for case in cases(None):
+            counts[case["name"]] = counts.get(case["name"], 0) + 1
+        expected = {"f49fa90": 64, "f4a02d0": 512, "f4a1600": 16}
+        assert counts == expected, counts
+        assert sum(counts.values()) == 592
+        print("P9.21 vectors selfcheck OK: %s" % counts)
+    else:
+        print(__doc__.strip().splitlines()[0])
