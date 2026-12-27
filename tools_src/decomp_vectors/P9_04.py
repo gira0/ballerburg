@@ -11,6 +11,7 @@ PLAYER = 0x237F400
 REGION = 0x20000
 PL = 0x160C
 SEED = 0x904
+STUBS = {0x422560: None}   # run the real 0x422560 (removal_callees stubs it unless None)
 
 
 def region(rng):
@@ -38,6 +39,7 @@ def cases(m):
     yield from cases1(m)
     yield from cases2(m)
     yield from cases3(m)
+    yield from cases4(m)
 
 
 def cases1(m):
@@ -203,8 +205,16 @@ def cases3(m):
                     buf = region(rng)
                     yield {"name": "f4222c0", "args": [p, p2 & 0xFFFFFFFF, p3, p4], "ecx": None, "ret": "u32",
                            "setup": [(PLAYER, bytes(buf))], "label": "p=%d p2=%d p3=%d p4=%d" % (p, p2, p3, p4)}
-    # 0x422560: no vectors. tools_src/removal_callees.py stubs 0x422560 in the emulator (returns at once),
-    # so the original side would not run the real code. Needs a runner option to run it (L2 blocked until then).
+    # 0x422560: the original side runs the real code (STUBS entry None)
+    for n in (1, 2, 4, 8):
+        for p in range(8):
+            for p2 in (0, 3, 0xFF):
+                buf = region(rng)
+                for c in range(8):
+                    put(buf, 0x237F498 + c * PL, bytes([rng.randrange(2)]))
+                yield {"name": "f422560", "args": [p, p2], "ecx": None, "ret": "void",
+                       "setup": [(PLAYER, bytes(buf)), (HEAD, n.to_bytes(4, "little", signed=True))],
+                       "label": "n=%d p=%d p2=%d" % (n, p, p2)}
     # 0x41eef0: cell class test on the 0x2380104 grid
     for p in range(8):
         for p2 in (-1, 0, 5, 31, 32):
@@ -213,3 +223,38 @@ def cases3(m):
                     buf = region(rng)
                     yield {"name": "f41eef0", "args": [p, p2 & 0xFF, p3 & 0xFF, p4], "ecx": None, "ret": "u32",
                            "setup": [(PLAYER, bytes(buf))], "label": "p=%d p2=%d p3=%d p4=%d" % (p, p2, p3, p4)}
+
+
+SLOTS = 0x23A4300      # per-player block of 0x40 bytes (0x23a430e / 0x23a430f in 0x4252c0)
+
+
+def cases4(m):
+    rng = random.Random(SEED + 3)
+    # 0x41f780: choice of the AI target for player p (current player byte 0x2378c77 kept small)
+    for p in range(8):
+        for n in (1, 3, 8):
+            for variant in range(2):
+                buf = region(rng)
+                # the target byte is a player index (0..7); random values would index outside the 128 KB window
+                put(buf, 0x237F4B3 + p * PL, bytes([rng.randrange(8)]))
+                g = bytearray(rng.randbytes(0x200))
+                g[0x2378C77 - GLOBAL] = rng.randrange(8)
+                g[0x2378C81 - GLOBAL] = rng.randrange(8)
+                g[0x2378C54 - GLOBAL:0x2378C54 - GLOBAL + 4] = rng.randrange(0, 5000).to_bytes(4, "little")
+                yield {"name": "f41f780", "args": [p], "ecx": None, "ret": "void",
+                       "setup": [(PLAYER, bytes(buf)), (GLOBAL, bytes(g)), (HEAD, n.to_bytes(4, "little", signed=True))],
+                       "label": "p=%d n=%d v=%d" % (p, n, variant)}
+    # 0x4252c0: fold one of the 12-entry lists into the slot of player b5 (state at 0x23a4300 + 0x40 * p)
+    for p in range(8):
+        for variant in range(4):
+            buf = region(rng)
+            slots = bytearray(rng.randbytes(0x400))
+            g = bytearray(rng.randbytes(0x200))
+            g[0x2378C75 - GLOBAL] = rng.choice((5, 6, 7, 8))
+            g[0x2378C76 - GLOBAL] = rng.randrange(12)
+            g[0x2378CA2 - GLOBAL] = rng.choice((0, 1))
+            g[0x2378C82 - GLOBAL] = rng.choice((0, 1))
+            g[0x2378C54 - GLOBAL:0x2378C54 - GLOBAL + 4] = rng.randrange(0, 5000).to_bytes(4, "little")
+            yield {"name": "f4252c0", "args": [p], "ecx": None, "ret": "void",
+                   "setup": [(PLAYER, bytes(buf)), (GLOBAL, bytes(g)), (SLOTS, bytes(slots))],
+                   "label": "p=%d v=%d" % (p, variant)}
