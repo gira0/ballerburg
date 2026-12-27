@@ -42,7 +42,16 @@ void f4d2b68(uint32_t self);
 /* host (Windows) calls: the buffer is a host pointer, not an arena address. */
 void host_GetKeyboardState(uint8_t *buf);
 void host_SetKeyboardState(uint8_t *buf);
-void f4d0315(uint32_t *obj, uint32_t text);
+void f4d0315(uint32_t *obj, uint32_t text, ...);
+uint32_t host_timeGetTime(void);
+void host_Sleep(uint32_t ms);
+void f4b8c6b(uint32_t);
+void f4a2070(int32_t, uint32_t);
+int32_t f4b8e14(uint32_t, uint8_t *);
+void f4b8e36(uint32_t, uint8_t *);
+int32_t f4b8de7(uint32_t, uint32_t, uint32_t);
+int32_t f4b9cf0(uint32_t, uint32_t);
+uint8_t f4b8d22(uint32_t);
 uint32_t f4b88ac(uint32_t, uint32_t);
 void f4b866e(uint32_t, uint32_t, uint32_t);
 void f4b858e(uint32_t);
@@ -899,28 +908,119 @@ uint32_t f40d413(void) {
     TODO_BODY();
 }
 
+/* 0x40e900: frame timing. Waits up to 15 ms since the last call (unless param_1 is 1) and sets the
+   frame time in seconds (float) at 0x53be6c; with param_1 == 1 the frame time is fixed to 0x42 ms. Host timer calls. */
 void f40e900(int32_t param_1) {
-    TODO_BODY();
+    uint32_t dv;
+    dv = host_timeGetTime();
+    if (param_1 != 1 && dv - MI32(0x53c37cu) < 0xf) {
+        host_Sleep(0xf - (dv - MI32(0x53c37cu)));
+    }
+    dv = host_timeGetTime();
+    if (param_1 == 1) {
+        MI32(0x53c378u) = 0x42;
+    } else {
+        MI32(0x53c378u) = (int32_t)(dv - MI32(0x53c37cu));
+    }
+    MI32(0x53c37cu) = (int32_t)dv;
+    MF(0x53be6cu) = (float)((double)(float)MI32(0x53c378u) * 0.001);
 }
 
 void f40e970(void) {
     TODO_BODY();
 }
 
+/* 0x4114e0: count the screenshot files Screenshots\Picture_%03d.bmp (up to 998) and stop at the first gap. */
 void f4114e0(void) {
-    TODO_BODY();
+    uint32_t local_10 = M32(0x53736cu);   /* host-side CString object */
+    int32_t iVar1, iVar2;
+    f4b8c6b(0x519088u);
+    iVar2 = 1;
+    do {
+        f4d0315(&local_10, 0x519068u, iVar2);
+        iVar1 = f4b88ac(local_10, 2);
+        if (iVar1 == -1) {
+            f4d0315(&local_10, 0x51904cu, iVar2);
+            f4a2070(2, local_10);
+            break;
+        }
+        f4b858e((uint32_t)iVar1);
+        iVar2 += 1;
+    } while (iVar2 < 999);
+    f4d2e04(0);   /* Ghidra shows no argument here: UNVERIFIED */
 }
 
+/* 0x4115a0: as f4114e0 for VideoStream\Picture_%04d.bmp (up to 9998), only when 0x53c3b4 is set. */
 void f4115a0(void) {
-    TODO_BODY();
+    uint32_t local_10 = M32(0x53736cu);   /* host-side CString object */
+    int32_t iVar1, iVar2;
+    if (MI32(0x53c3b4u) != 0) {
+        f4b8c6b(0x5190d0u);
+        iVar2 = 1;
+        do {
+            f4d0315(&local_10, 0x5190b0u, iVar2);
+            iVar1 = f4b88ac(local_10, 2);
+            if (iVar1 == -1) {
+                f4d0315(&local_10, 0x519094u, iVar2);
+                f4a2070(2, local_10);
+                break;
+            }
+            f4b858e((uint32_t)iVar1);
+            iVar2 += 1;
+        } while (iVar2 < 9999);
+    }
+    f4d2e04(0);   /* Ghidra shows no argument here: UNVERIFIED */
 }
 
+/* 0x411660: read a setting of the settings section (TRUE/FALSE, MEDIUM, numbers) into the dword at
+   param_3 (an arena address). The 8-byte local of the original is a host buffer here. */
 void f411660(uint32_t param_1, uint32_t param_2, uint32_t param_3) {
-    TODO_BODY();
+    uint8_t local_8[8];
+    int32_t iVar1 = f4b8e14(param_1, local_8);
+    uint32_t uVar2;
+    if (iVar1 == 0) {
+        iVar1 = f4b8de7(param_1, 0x519104u, param_2);
+        if (iVar1 != 0 && f4b9cf0(param_2, 0x519100u) != 0) {
+            return;
+        }
+        iVar1 = f4b8de7(param_1, 0x519104u, param_2);
+        if (iVar1 != 0) {
+            if (f4b9cf0(param_2, 0x5190f8u) == 0) { M32(param_3) = 1; return; }
+            if (f4b9cf0(param_2, 0x5190f0u) == 0) { M32(param_3) = 0; return; }
+            if (f4b9cf0(param_2, 0x5190ecu) == 0) { M32(param_3) = 2; return; }
+            if (f4b9cf0(param_2, 0x5190e4u) == 0) { M32(param_3) = 1; return; }
+            if (f4b9cf0(param_2, 0x5190dcu) == 0) { M32(param_3) = 0; return; }
+            uVar2 = f4b8d22(param_2);
+            M32(param_3) = uVar2;
+        }
+    }
 }
 
+/* 0x411780: the byte-valued variant of f411660 (same settings section); the result is the byte at param_3. */
 void f411780(uint32_t param_1, uint32_t param_2, uint32_t param_3) {
-    TODO_BODY();
+    uint8_t local_8[8];
+    int32_t iVar2 = f4b8e14(param_1, local_8);
+    uint8_t uVar1;
+    if (iVar2 != 0) {
+        return;
+    }
+    iVar2 = f4b8de7(param_1, 0x519104u, param_2);
+    if ((iVar2 == 0 || f4b9cf0(param_2, 0x519100u) == 0) &&
+        (iVar2 = f4b8de7(param_1, 0x519104u, param_2), iVar2 != 0)) {
+        if (f4b9cf0(param_2, 0x5190f8u) == 0) {
+            M8(param_3) = 1;
+            f4b8e36(param_1, local_8);
+            return;
+        }
+        if (f4b9cf0(param_2, 0x5190f0u) == 0) {
+            M8(param_3) = 0;
+            f4b8e36(param_1, local_8);
+            return;
+        }
+        uVar1 = f4b8d22(param_2);
+        M8(param_3) = uVar1;
+    }
+    f4b8e36(param_1, local_8);
 }
 
 void f411860(void) {
