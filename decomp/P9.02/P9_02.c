@@ -36,6 +36,7 @@ int8_t f4210e0(int32_t, uint32_t, int32_t);
 uint32_t f406730(int32_t, int32_t, int32_t, int32_t, uint32_t);
 void f4b7f5b(uint32_t);
 void f49c310(int32_t, uint32_t, uint32_t);
+uint32_t f411ef0(void);  /* Ghidra: returns 16-bit in one call, 8-bit in the loop; the caller truncates */
 void f483320(uint32_t, uint32_t, uint32_t, uint32_t);
 void f4d2e72(uint32_t);
 
@@ -345,8 +346,35 @@ void f40ce20(void) {
 }
 
 /* ---- the rest of the module: bodies not written yet (23 of 40), see notes ---- */
+/* 0x4071e8: queue a record of kind 10 (flags param_1, value param_2, player param_4) with 0x18 random bytes
+   from f411ef0 at +0x18, and charge the player unless its byte at +0x78 is set. Returns 0. */
 uint32_t f4071e8(int32_t param_1, uint8_t param_2, int32_t param_3, int32_t param_4) {
-    TODO_BODY();
+    int32_t slot, tick, i;
+    uint32_t e;
+    slot = alloc_slot();
+    tick = MI32(TICK);
+    e = E(slot);
+    MI32(E(slot) + 0x00) = tick + 1;
+    MI32(e + 0x04) = tick + 2;
+    M8(e + 0x0e) = (uint8_t)param_1;
+    MI32(e + 0x08) = MI32(SEQ);
+    MI32(SEQ) += 1;
+    M8(e + 0x0f) = (uint8_t)param_3;
+    M8(e + 0x0c) = 10;
+    M8(e + 0x0d) = 1;
+    M8(e + 0x14) = param_2;
+    M8(e + 0x15) = (uint8_t)param_4;
+    MI16(e + 0x16) = (int16_t)f411ef0();
+    for (i = 0; i < 0x18; i++) {
+        M8(e + 0x18 + i) = f411ef0();
+    }
+    M16(PLAYER(param_1) + 0x82) = 0;
+    M8(PLAYER(param_1) + 0x92) = (uint8_t)param_3;
+    if (M8(PLAYER(param_1) + 0x78) == 0) {
+        MI32(PLAYER(param_1) + 0x08) -= (int32_t)MI16(COST_TAB + 2 * (uint32_t)param_3) * param_4;
+    }
+    f407680(slot);
+    return 0;
 }
 
 /* 0x407400: queue a record of kind 0x0c for player param_1 unless its byte at +0x87 is 1. */
