@@ -20,6 +20,12 @@ void f422960(int32_t param_1, uint8_t param_2);
 uint32_t f406c10(uint32_t owner, uint32_t slot);
 uint32_t f42bc60(int32_t param_1, uint32_t param_2, uint32_t param_3, uint32_t param_4);
 void f4a7480(uint32_t a);
+uint32_t f406730(int32_t owner, int32_t type, uint32_t x, uint32_t y, uint32_t extra);
+uint32_t f411ef0(void);
+int8_t f41aaa0(int32_t param_1);
+uint32_t f421ca0(int32_t param_1, uint8_t param_2, uint32_t param_3);
+int32_t f421d00(int32_t param_1, uint32_t param_2, uint32_t param_3);
+int32_t f421ec0(int32_t param_1, uint32_t param_2, uint32_t param_3);
 int8_t f4210e0(int32_t param_1, uint32_t param_2, int32_t param_3);
 
 /* Callees outside P9.04 (not in protos.h yet): declared here, from the Ghidra signatures. */
@@ -592,7 +598,106 @@ void f419af0(int32_t param_1) {
 
 /* 0x41a300  Ghidra FUN_0041a300  reference: functions/0x41a300.c */
 uint32_t f41a300(int32_t param_1) {
-    TODO_BODY();
+    uint32_t P = PL(param_1);
+    uint8_t best = 0, found = 0, bx = 0, by = 0, t, kind;
+
+    if ((uint8_t)f4210e0(param_1, 0x16, 0) == 0 && (uint8_t)f4210e0(param_1, 0x14, 0) == 0)
+        return 1;
+    if (M8(0x237f495 + P) + M8(0x237f496 + P) >= M8(0x237f497 + P))
+        return 1;
+    if ((MI32(0x2378c54) >> 4) > (int32_t)M8(0x239997d + (int8_t)M8(0x2378c77) * 0x144) * 0x3c)
+        return 1;
+    if (M8(0x2378c74) == 1 && M8(0x2399977 + (int8_t)M8(0x2378c77) * 0x144) == 0)
+        return 1;
+    t = (uint8_t)f41aaa0(param_1);
+    if (t == 0x11)
+        return 1;
+    if (MI16(0x534f88 + t * 2) > MI32(0x237f420 + P))
+        return 0;
+    kind = M8(0x536480 + t);
+    if (kind == 1) {
+        uint8_t id;
+        for (id = M8(0x237f48c + P); id != 0xff; id = M8(0x237f4ed + id * 0xc + P)) {
+            uint16_t w = M16(0x237f4ee + id * 0xc + P);
+            uint8_t type = (uint8_t)(w >> 10), x, y, h;
+            int32_t base, i2;
+            int8_t i, j;
+
+            if (type > 14)
+                continue;
+            x = w & 0x1f;
+            y = (w & 0x3e0) >> 5;
+            if ((M16(0x237f4f0 + id * 0xc + P) >> 14) == 1 || M8(0x2380404 + P + x * 0x18 + y) < 13)
+                continue;
+            base = MI16(0x534f18 + type * 2) >> 5;
+            h = (uint8_t)(base + (M8(0x237f4f2 + id * 0xc + P) >> 4));
+            for (j = (int8_t)(y - 2); j <= y + 2; j++) {
+                for (i = (int8_t)(x - 2); i <= x + 2; i++) {
+                    uint8_t other;
+                    int32_t dx, dy, d;
+                    if (i < 0 || i >= 0x20 || j < 0 || j >= 0x18)
+                        continue;
+                    other = M8(0x2380104 + P + i * 0x18 + j);
+                    if (other != 0xff) {
+                        i2 = MI16(0x534f18 + (M16(0x237f4ee + other * 0xc + P) >> 10) * 2) >> 5;
+                        if (i2 > base)
+                            h = (uint8_t)(h / 2);
+                    }
+                    dx = abs(i - x);
+                    dy = abs(j - y);
+                    d = dx >= dy ? dx : dy;
+                    /* reads the building's own cell, which passed the same test above: never fires */
+                    if (d == 1 && M8(0x2380404 + P + x * 0x18 + y) < 13)
+                        h = (uint8_t)(h / 2);
+                }
+            }
+            if (h >= best) {
+                bx = x;
+                by = y;
+                best = h;
+                found = 1;
+            }
+        }
+    } else if (kind == 3) {
+        uint8_t x, y, n;
+        found = 0x32;   /* the number of tries left, then the found flag */
+        do {
+            int8_t i, j;
+            x = (uint8_t)((int32_t)f411ef0() % (0x20 - kind - 2));
+            y = (uint8_t)((int32_t)f411ef0() % (0x18 - kind - 2));
+            found--;
+            n = 0;
+            for (j = (int8_t)y; j < y + kind + 2; j++) {
+                for (i = (int8_t)x; i < x + kind + 2; i++) {
+                    if (M8(0x2380404 + P + i * 0x18 + j) >= 13 && M8(0x2380104 + P + i * 0x18 + j) == 0xff &&
+                        f421ca0(param_1, (uint8_t)i, (uint8_t)j) == 0 &&
+                        f421d00(param_1, (uint8_t)i, (uint8_t)j) == 0 &&
+                        f421ec0(param_1, (uint8_t)i, (uint8_t)j) == 0)
+                        n++;
+                }
+            }
+        } while (n != (kind + 2) * (kind + 2) && found > 0);
+        if (found > 0) {
+            bx = (uint8_t)(x + 1);
+            by = (uint8_t)(y + 1);
+            found = 1;
+        }
+    } else if (kind == 4) {
+        uint8_t id = M8(0x237f48c + P), cur, type;
+        /* ORIGINAL BUG: the walk does not test for the end of the list; it assumes a type 0x15 exists */
+        do {
+            type = (uint8_t)(M16(0x237f4ee + id * 0xc + P) >> 10);
+            cur = id;
+            id = M8(0x237f4ed + id * 0xc + P);
+        } while (type != 0x15);
+        bx = M16(0x237f4ee + cur * 0xc + P) & 0x1f;
+        by = (M16(0x237f4ee + cur * 0xc + P) & 0x3e0) >> 5;
+        found = 1;
+    }
+    if (found != 1)
+        return 1;
+    f406730(param_1, t, bx, by, 0);
+    return 0;
 }
 
 /* 0x41aaa0  Ghidra FUN_0041aaa0  reference: functions/0x41aaa0.c */
