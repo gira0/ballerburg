@@ -692,7 +692,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 - 🟥 `P9.03` C reconstruction 0x411af0-0x418130 (40 functions): L1 compiles, L2 matches emulator
 - 🟥 `P9.04` C reconstruction 0x4182f0-0x426fa0 (40 functions): L1 compiles, L2 matches emulator
 - 🟥 `P9.05` C reconstruction 0x4275e0-0x42ea50 (40 functions): L1 compiles, L2 matches emulator
-- ⬜ `P9.06` C reconstruction 0x42ea90-0x4302d0 (40 functions): L1 compiles, L2 matches emulator
+- 🟨 `P9.06` C reconstruction 0x42ea90-0x4302d0 (40 functions): L1 compiles, L2 matches emulator
 - ⬜ `P9.07` C reconstruction 0x430330-0x4390c0 (40 functions): L1 compiles, L2 matches emulator
 - ⬜ `P9.08` C reconstruction 0x4392f0-0x44d0c0 (40 functions): L1 compiles, L2 matches emulator
 - ⬜ `P9.09` C reconstruction 0x44d3a0-0x45f760 (40 functions): L1 compiles, L2 matches emulator
