@@ -236,15 +236,16 @@ def run_case(m, lib, case, ranges, ready, stats, arena_ptr, unicorn):
     m.reset()
     for a, data in case.get("setup", []):
         m.w(a, data)
-    before = {a: bytes(m.uc.mem_read(a, n)) for a, n in ranges}
+    # a list, not a dict: two ranges may start at the same address (a dict kept only one of them)
+    before = [bytes(m.uc.mem_read(a, n)) for a, n in ranges]
     try:
         eax, edx = invoke(m, addr, case["args"], case.get("ecx"))
     except (RuntimeError, unicorn.UcError) as exc:
         s["first"] = s["first"] or ("emulator: %s" % exc)
         return
-    after = {a: bytes(m.uc.mem_read(a, n)) for a, n in ranges}
+    after = [bytes(m.uc.mem_read(a, n)) for a, n in ranges]
     want = normal(ret, eax, edx)
-    for a, data in before.items():
+    for (a, _), data in zip(ranges, before):
         ctypes.memmove(arena_ptr + a, data, len(data))
     fn = getattr(lib, name)
     fn.restype = CTYPES[ret]
@@ -256,11 +257,11 @@ def run_case(m, lib, case, ranges, ready, stats, arena_ptr, unicorn):
     where = None
     if ret != "void" and normal(ret, got, 0) != want:
         where = "return %r != %r" % (got, want)
-    for a, n in ranges:
+    for k, (a, n) in enumerate(ranges):
         c = ctypes.string_at(arena_ptr + a, n)
-        if c != after[a]:
-            i = next(i for i in range(n) if c[i] != after[a][i])
-            where = where or "byte 0x%x: C %d, original %d" % (a + i, c[i], after[a][i])
+        if c != after[k]:
+            i = next(i for i in range(n) if c[i] != after[k][i])
+            where = where or "byte 0x%x: C %d, original %d" % (a + i, c[i], after[k][i])
             break
     if where:
         s["bad"] += 1
