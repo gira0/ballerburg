@@ -102,3 +102,23 @@ def _f42d790():
             src[r.randint(0, 0x17)] = 0
         yield {"name": "f42d790", "args": [0x02399880, 0x023987f0], "ecx": None, "ret": "void",
                "setup": [(0x02399880, bytes(src)), (0x023987f0, _rb(r, 0x24))]}
+
+
+def _selfcheck():
+    """Counts of the vectors per C function (the numbers reported in the PR)."""
+    class _M:
+        pass
+    per = {}
+    for case in cases(_M()):
+        per[case["name"]] = per.get(case["name"], 0) + 1
+    expect = {"f429f40": 256, "f42a490": 40, "f42cdd0": 4, "f42ce30": 40, "f42d5f0": 1,
+              "f42d600": 24, "f42d650": 48, "f42d790": 30}
+    assert per == expect, per
+    assert sum(per.values()) == 443, sum(per.values())
+    print("P9_05 selfcheck OK:", sum(per.values()), "vectors for", len(per), "functions")
+
+
+if __name__ == "__main__":
+    import sys
+    if "--selfcheck" in sys.argv:
+        _selfcheck()
