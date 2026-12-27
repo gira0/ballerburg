@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """L2 check of a P9 module's C reconstruction against the emulated original. Shared by all P9 modules.
 
-  python3 -I tools_src/decomp_check.py P9.01                  # build the module's C, run its vectors, print the levels
+  python3 -I tools_src/decomp_check.py P9.01                  # build decomp/P9.01/, run its vectors, print the levels
   python3 -I tools_src/decomp_check.py P9.01 --verbose        # one line per function (addresses and counts only)
   python3 -I tools_src/decomp_check.py P9.01 --record         # write the l1 / l2 lists into tracker/decomp/P9.01.json
   python3 -I tools_src/decomp_check.py P9.01 --c-dir DIR      # use another folder of C (for tests)
@@ -13,7 +13,7 @@ Levels (per function, docs/decompile-c.md):
       callee), at least one vector exists, and no vector mismatches. A mismatch is a return value or any byte of
       the module's "ranges" (tracker/decomp/P9.NN.json) that differs after the call.
 
-The C comes from /mnt/project-files/decomp/<task>/ (never committed). The original runs in the emulator
+The C comes from decomp/<task>/ (committed, game-derived; decision by Simon 2026-12-27). The original runs in the emulator
 (tools_src/removal_callees.py Machine, made-up inputs from the vectors). Vectors of a module are
 tools_src/decomp_vectors/P9_NN.py, with:
   STUBS = {address: argc}          optional: leaf calls the emulator stubs (their return value is not set)
@@ -38,7 +38,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-DECOMP_ROOT = "/mnt/project-files/decomp"
+DECOMP_ROOT = os.path.join(ROOT, "decomp")
 TRACKER = os.path.join(ROOT, "tracker", "decomp")
 VECTORS = os.path.join(HERE, "decomp_vectors")
 EXE = os.path.join(ROOT, "extracted", "exe", "Ballerburg.exe")
