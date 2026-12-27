@@ -24,10 +24,21 @@ void f438f80(void);   /* FUN_00438f80 */
 void f40ceb0(void);   /* FUN_0040ceb0 */
 void f481a00(int32_t);/* FUN_00481a00 */
 void f4a1e40(int32_t, int32_t, int32_t, int32_t, int32_t, int32_t);  /* FUN_004a1e40, draw rect */
-void f4a2500(uint32_t);  /* FUN_004a2500 */
 /* Library and bridge procedures (outside P9.09; arguments as in Ghidra). Host strings are C pointers,
    game strings are arena addresses. */
 void f4a23b0(uint32_t);  /* FUN_004a23b0, set colour */
+uint32_t f4a23c0(void);  /* FUN_004a23c0, current colour */
+int32_t f4a25d0(uint32_t);  /* FUN_004a25d0, text width of a game string */
+void f482760(int32_t, uint32_t);  /* FUN_00482760 */
+void lib_sprintf_arena(uint32_t dst, uint32_t fmt, ...); /* FUN_004b8b92 writing into the arena */
+void f459cc0(int32_t, int32_t, int32_t, int32_t);  /* FUN_00459cc0, window frame */
+void f4a1d10(void);
+void f4a1b90(uint32_t);
+void f4a2570(int32_t);
+void f4a2580(int32_t);
+void f4a2500(uint32_t);
+void f4a1ab0(uint32_t verts, int32_t n);  /* FUN_004a1ab0, draw polygon */
+void f4a1f60(void);
 void f4a2430(uint32_t);  /* FUN_004a2430, set font */
 void f4a2550(int32_t);   /* FUN_004a2550, set draw mode */
 void f4a1f00(int32_t, int32_t, uint32_t);  /* FUN_004a1f00, text out, game string (arena address) */
@@ -171,7 +182,70 @@ void f44e360(int32_t param_1, int32_t param_2, uint32_t param_3) {
 
 /* 0x44e530  Ghidra FUN_0044e530  reference: functions/0x44e530.c */
 void f44e530(void) {
-    TODO_BODY();
+    uint32_t verts = 0x026ffc00u, p, r;
+    float tab[68];
+    int32_t i, j;
+    f4a1d10();
+    f4a1b90(M32(0x02191ff8u));
+    f4a2570(0);
+    f4a2580(1);
+    f4a23b0(0xffffffffu);
+    f4a2500(M32(0x0218ef08u));
+    for (i = 0; i <= 32; i++) {
+        double a = (double)i * (double)0.03125f * (double)6.2831854820251465f;
+        tab[(i + 1) * 2] = (float)sin(a);
+        tab[(i + 1) * 2 + 1] = (float)cos(a);
+    }
+    /* four ring effects of 20 bytes each at 0x561254: time left, x, y, z */
+    for (p = 0x00561258u; p < 0x005612a8u; p += 20) {
+        float t = (float)((double)MF(p - 4) - (double)MF(0x0053be6cu)), size;
+        uint32_t alpha = 0x80, col;
+        MF(p - 4) = t;
+        if (t <= 0.0f) {
+            MF(p - 4) = -1.0f;
+            continue;
+        }
+        size = (float)((double)t * (double)0.1666666716337204f * 90.0 + 2.0);
+        if (t < 2.0f) alpha = (uint8_t)(int32_t)(int64_t)((double)t * 0.5 * 128.0);
+        col = alpha << 24 | 0x80c8c8u;
+        /* the dome: 15 rings inwards (height factor -4) then rings 2..15 (factor -40) */
+        for (r = 0; r < 2; r++) {
+            int32_t k = r == 0 ? 15 : 2;
+            for (;;) {
+                float kk = (float)((double)k * (double)0.06666667014360428f);
+                float rad = (float)((double)size * (double)k * (double)0.06666667014360428f);
+                float h = (float)(2.0 - ((double)kk + (double)kk));
+                float y = (float)((1.0 - (double)MF(p - 4) * (double)0.1666666716337204f) * (double)h * (double)h
+                                  * (double)h * (r == 0 ? -4.0 : -40.0) + (double)MF(p + 4));
+                for (j = 0; j < 32; j++) {
+                    /* the first pass takes corner 0 from the next table step, the second from this one */
+                    int32_t a0 = r == 0 ? 5 : 3, a1 = r == 0 ? 3 : 5, v;
+                    float px[4], py[4], pz[4];
+                    px[0] = (float)((double)rad * tab[j * 2 + a0] + MF(p));
+                    pz[0] = (float)((double)rad * tab[j * 2 + a0 - 1] + MF(p + 8));
+                    px[1] = (float)((double)rad * tab[j * 2 + a1] + MF(p));
+                    pz[1] = (float)((double)rad * tab[j * 2 + a1 - 1] + MF(p + 8));
+                    px[2] = px[1]; pz[2] = pz[1];
+                    px[3] = px[0]; pz[3] = pz[0];
+                    py[0] = py[1] = y;
+                    py[2] = py[3] = MF(p + 4);
+                    for (v = 0; v < 4; v++) {
+                        uint32_t q = verts + (uint32_t)v * 24;
+                        MF(q) = px[v];
+                        MF(q + 4) = py[v];
+                        MF(q + 8) = pz[v];
+                        M32(q + 12) = col;
+                        MF(q + 16) = (v == 1 || v == 2) ? 1.0f : 0.0f;
+                        MF(q + 20) = (v >= 2) ? 1.0f : 0.0f;
+                    }
+                    f4a1ab0(verts, 4);
+                }
+                if (r == 0) { if (--k <= 1) break; }
+                else { if (++k >= 16) break; }
+            }
+        }
+    }
+    f4a1f60();
 }
 
 /* 0x44e850  Ghidra FUN_0044e850  reference: functions/0x44e850.c */
@@ -485,7 +559,83 @@ L5f:;
 
 /* 0x455c70  Ghidra FUN_00455c70  reference: functions/0x455c70.c */
 void f455c70(void) {
-    TODO_BODY();
+    uint32_t buf = 0x026ffa00u, g = M32(0x02191e74u) * 4;
+    int32_t lh = 0, w, x, y, sec, m, h, c = MI32(0x02378c6cu);
+    int8_t page = (int8_t)M8(0x02378c75u);
+    f438f80();
+    w = MI32(0x0051a634u);
+    /* ORIGINAL BUG: for other widths the line height is an unset stack value (0 here) */
+    if (w == 0x280 || w == 800) lh = 0xe;
+    else if (w == 0x400 || w == 0x500 || w == 0x640 || w == 0x800) lh = 0x10;
+    y = MI32(0x0051bfe0u + g);
+    x = MI32(0x0051bfc8u + g);
+    f459cc0(MI32(0x0051cf28u + g) + x, MI32(0x0051cf40u + g) + y, MI32(0x0051cf58u + g), MI32(0x0051cf70u + g));
+#define TX (MI32(0x0051cf28u + g) + 0x10 + x)
+#define TY (MI32(0x0051cf40u + g) + 0xc + y)
+#define WRAP(str) f458ae0((str), TX, TY, MI32(0x0051cf58u + g) - 0x20, MI32(0x0051cf70u + g) - 0x18, lh, 5)
+    if (page < 5) {
+        f4a2430(M32(0x021e7138u));
+        WRAP(M32(0x0053602cu + (uint32_t)(((int8_t)M8(0x02378c76u) + page * 8) * 4)));
+    } else if (page == 5) {
+        f4a2430(M32(0x021e7134u));
+        f4a2550(3);
+        f4a23b0(M32(0x0051a48cu + (uint32_t)M8(0x02399948u + (uint32_t)((int8_t)M8(0x02378c77u) * 0x144 + c)) * 20));
+        lib_sprintf_arena(buf, 0x00519104u, 0x0237f3e0u + (uint32_t)c * 16);
+        f4a1f00(MI32(0x0051a634u) / 2, MI32(0x0051cfa0u + g) + 0x6e + y, buf);
+        f4a23b0(0xffffffffu);
+        lib_sprintf_arena(buf, 0x00529bccu, M32(0x005359bcu + (uint32_t)M8(0x0237f488u + (uint32_t)c * 0x160c) * 4));
+        f4a1f00(MI32(0x0051a634u) / 2, MI32(0x0051cfa0u + g) + 0x8c + y, buf);
+    } else if (page == 7 || page == 8) {
+        f4a2430(M32(0x021e7138u));
+        if (M8(0x02378ca2u) == 0) {
+            WRAP(M32(0x00536240u));
+        } else {
+            uint32_t opt;
+            lib_sprintf_arena(buf, 0x00529c10u, M32(0x00535e44u),
+                              M32(0x005359bcu + (uint32_t)M8(0x0237f488u + (uint32_t)c * 0x160c) * 4));
+            f4a1f00(TX, TY, buf);
+            lib_sprintf_arena(buf, 0x00529c04u, M32(M32(0x0052dcb4u) + 0x178), M32(0x00535ebcu));
+            f4a1f00(TX, TY + lh * 2, buf);
+            lib_sprintf_arena(buf, 0x00529bf4u, M32(0x0053623cu), M32(M32(0x0052dcb4u) + 0x180), M32(0x00535eacu));
+            f4a1f00(TX, MI32(0x0051cf40u + g) + lh * 3 + 0xc + y, buf);
+            /* option lines: label and the setting's value name */
+#define OPT(label, off, row) \
+            opt = M32(0x00536234u + (uint32_t)M8(M32(0x0052dcb4u) + (off)) * 4); \
+            lib_sprintf_arena(buf, 0x00529c10u, M32(label), opt); \
+            f4a1f00(TX, MI32(0x0051cf40u + g) + (row) + y, buf);
+            OPT(0x00535e90u, 0x14b, lh * 5 + 0xc)
+            OPT(0x00535ea0u, 0x149, (lh * 3 + 6) * 2)
+            OPT(0x00535e8cu, 0x14a, lh * 8 + 0xc)
+            OPT(0x00535e9cu, 0x14c, lh * 9 + 0xc)
+            OPT(0x00535e84u, 0x14e, lh * 0xb + 0xc)
+            OPT(0x00535e80u, 0x151, (lh * 3 + 3) * 4)
+#undef OPT
+            if (M8(M32(0x0052dcb4u) + 0x153) == 1) {
+                lib_sprintf_arena(buf, 0x00529becu, M32(0x005358f8u));
+                f4a1f00(TX, MI32(0x0051cf40u + g) + lh * 0xd + 0xc + y, buf);
+            }
+            if (M8(M32(0x0052dcb4u) + 0x155) == 1) {
+                lib_sprintf_arena(buf, 0x00529becu, M32(0x00535e78u));
+                f4a1f00(TX, MI32(0x0051cf40u + g) + lh * 0xe + 0xc + y, buf);
+            }
+            if (M8(M32(0x0052dcb4u) + 0x157) == 1) {
+                lib_sprintf_arena(buf, 0x00529becu, M32(0x0053586cu));
+                f4a1f00(TX, MI32(0x0051cf40u + g) + lh * 0xf + 0xc + y, buf);
+            }
+        }
+    }
+    f4a2430(M32(0x021e7138u));
+    f4a2550(2);
+    sec = MI32(0x02378c54u) / 16;
+    m = (sec % 3600) / 60;
+    h = sec / 3600;
+    lib_sprintf_arena(buf, 0x00529bdcu, h, m, sec - (h * 60 + m) * 60);
+    f4a23b0(0xffffffc8u);
+    f4a1f00(MI32(0x0051cf58u + g) + MI32(0x0051cf28u + g) - 0x12 + x,
+            MI32(0x0051cf70u + g) + MI32(0x0051cf40u + g) - 0x1d + y, buf);
+#undef TX
+#undef TY
+#undef WRAP
 }
 
 /* 0x4563d0  Ghidra FUN_004563d0  reference: functions/0x4563d0.c */
@@ -503,13 +653,79 @@ void f4580b0(void) {
     TODO_BODY();
 }
 
-/* 0x458ae0: no body in the dump (external or thunk); not written here. */
-
 /* 0x458ae0  Ghidra FUN_00458ae0  reference: functions/0x458ae0.c
-   Added by hand: the skeleton generator did not emit this function (123 lines, text drawing). */
+   Added by hand: the skeleton generator did not emit this function. Word-wrapped text with "@x" colour codes,
+   read from objdump 0x458ae0..0x458d6f. param_5 is not used.
+   ORIGINAL BUG: a space where a word starts (a leading or doubled space, or a word of only colour codes) is never
+   passed, so the loop does not end. */
 void f458ae0(uint32_t param_1, int32_t param_2, int32_t param_3, int32_t param_4, uint32_t param_5,
              int32_t param_6, int32_t param_7) {
-    TODO_BODY();
+    uint32_t text = param_1, word = 0x026ffe00u, colour = f4a23c0();
+    int32_t x = param_2, y = param_3, n, w;
+    (void)param_5;
+    f4a2550(1);
+    while (M8(text) != 0) {
+        uint8_t c = M8(text);
+        n = 0;
+        if (c != ' ') {
+            do {
+                if (c == 0) break;
+                if (c == '@') {
+                    c = M8(text + 1);
+                    text += 2;
+                    switch (c) {
+                    case '@': f4a23b0(colour); break;
+                    case 'B': f4a23b0(0xff6eaafau); break;
+                    case 'G': f4a23b0(0xff24e105u); break;
+                    case 'R': f4a23b0(0xffec361eu); break;
+                    case 'S': f4a23b0(0xff000000u); break;
+                    case 'W': f4a23b0(0xfff5f5ffu); break;
+                    case 'Y': f4a23b0(0xfff3e115u); break;
+                    case 'V': {
+                        uint32_t src = 0x02399d41u + (uint32_t)((int32_t)(int8_t)M8(0x02399d40u) * 16), i;
+                        /* 16 bytes of the version string; the next byte read is the 'V' itself again */
+                        for (i = 0; i < 16; i++) M8(word + i) = M8(src + i);
+                        n = 16;
+                        text--;
+                        break;
+                    }
+                    case 'n':
+                        if (n != 0) {
+                            M8(word + n) = 0;
+                            w = f4a25d0(word);
+                            if (w + x > param_4 + param_2) { y += param_6; x = param_2; }
+                            f4a1f00(x, y, word);
+                            n = 0;
+                        }
+                        y += param_6;
+                        x = param_2;
+                        break;
+                    default: break;
+                    }
+                } else {
+                    M8(word + n) = c;
+                    n++;
+                    text++;
+                }
+                c = M8(text);
+            } while (c != ' ');
+            if (n != 0) {
+                uint32_t old;
+                M8(word + n) = 0;
+                w = f4a25d0(word);
+                if (w + x > param_4 + param_2) { y += param_6; x = param_2; }
+                old = f4a23c0();
+                f4a23b0(0xc4000000u);
+                f4a1f00(x + 2, y + 2, word);
+                f4a23b0(old);
+                f4a1f00(x, y, word);
+                x += f4a25d0(word);
+                if (M8(text) == 0) return;
+                text++;
+                x += param_7;
+            }
+        }
+    }
 }
 
 /* 0x458d70  Ghidra FUN_00458d70  reference: functions/0x458d70.c */
@@ -652,12 +868,137 @@ void f45a340(void) {
 
 /* 0x45a890  Ghidra FUN_0045a890  reference: functions/0x45a890.c */
 void f45a890(void) {
-    TODO_BODY();
+    int32_t yoff, xoff, i;
+    f438f80();
+    if (screen_entry() == 0x280) { yoff = 7; xoff = 0; }
+    else { yoff = 4; xoff = 6; }
+    f4a23b0(0xff000000u);
+    f4a2550(3);
+    f4a2430(M32(0x021e7138u));
+    for (i = 0; i < 10; i++) {
+        uint32_t rec = M32(0x005607d8u + (uint32_t)i * 4), kind = M32(rec + 4) & 0x7fffffffu;
+        int32_t p = (int8_t)M8(0x02378c77u), c = MI32(0x02378c6cu), y;
+        uint32_t block = (uint32_t)(p * 0x144 + c * 4);
+        /* jump table 0x45aad8: kind 0 and 2 black, 1 yellow, 3 by the index below, others keep the colour */
+        if (kind == 1) f4a23b0(0xffffeb9bu);
+        else if (kind == 0 || kind == 2) f4a23b0(0xff000000u);
+        else if (kind == 3) {
+            int32_t dim = 0;
+            f4a23b0(0xff000000u);
+            if (i == 3) {
+                dim = !(M32(0x023999b4u + block) & 0x8000000u);
+            } else if (i == 4) {
+                dim = 1;
+                if (M32(0x023999b4u + block) & 0x4000000u)
+                    dim = M32(0x02399934u + block) != M32(0x0237f42cu + (uint32_t)c * 0x160cu) ? 0 : 1;
+            } else if (i == 5) {
+                dim = 1;
+                if (M32(0x023999b4u + block) & 0x100000u)
+                    dim = (MI32(0x02378c54u) >> 4) > (int32_t)M8(0x0239997eu + (uint32_t)(p * 0x144)) * 60;
+            } else if (i == 6) {
+                dim = (MI32(0x02378c54u) >> 4) > (int32_t)M8(0x0239997du + (uint32_t)(p * 0x144)) * 60
+                      || M32(0x0239994cu + block) == 0;
+            } else if (i == 7) {
+                dim = (MI32(0x02378c54u) >> 4) > (int32_t)M8(0x0239997du + (uint32_t)(p * 0x144)) * 60
+                      || M32(0x023999b4u + block) == 0;
+            }
+            if (dim) f4a23b0(0);
+        }
+        y = MI32(rec + 0x14) - (int32_t)(int64_t)((double)MI32(0x02191e78u) * (double)1.5f) + yoff;
+        f4a1f00((MI32(rec + 0x18) >> 1) + MI32(rec + 0x10) + xoff, y, M32(0x00535a88u + (uint32_t)i * 4));
+    }
 }
 
 /* 0x45aaf0  Ghidra FUN_0045aaf0  reference: functions/0x45aaf0.c */
 void f45aaf0(void) {
-    TODO_BODY();
+    int32_t c = MI32(0x02378c6cu), pb = c * 0x160c, n, show, x_in, x_out, i, ms, state;
+    uint32_t u;
+    n = M8(0x0237f497u + (uint32_t)pb);
+    if (screen_entry() == 0x280) { show = 0x8c; x_out = -0x71; x_in = 0x52; }
+    else { show = 0xd0; x_out = -0xb5; x_in = 0xb6; }
+    ms = (int32_t)(int64_t)((double)MF(0x0053be6cu) * (double)1000.0f);
+    /* collect the usable weapons of the player into the n button slots */
+    i = 0;
+    u = M8(0x0237f493u + (uint32_t)pb);
+    while (u != 0xff) {
+        uint32_t type;
+        if (n <= i) break;
+        type = M16(0x0237ff02u + (uint32_t)pb + u * 0x24) >> 10;
+        if (type < 0xfe && type != 0x35) {
+            uint32_t rec = M32(0x005607b0u + (uint32_t)i * 4);
+            M32(rec + 0x2c) = u;
+            if (M32(M32(0x005607b0u + (uint32_t)i * 4) + 4) == 3) {
+                M32(M32(0x005607b0u + (uint32_t)i * 4) + 4) = 0;
+                M32(0x00560878u + (uint32_t)i * 4) = 0;
+            }
+            i++;
+            c = MI32(0x02378c6cu);
+        }
+        pb = c * 0x160c;
+        u = M8(0x0237ff01u + (uint32_t)pb + u * 0x24);
+    }
+    if (u == 0xff)
+        while (i < n) {
+            M32(M32(0x005607b0u + (uint32_t)i * 4) + 4) = 3;
+            i++;
+            M32(0x00560874u + (uint32_t)i * 4) = 1;
+        }
+    for (; i < 8; i++) {
+        M32(M32(0x005607b0u + (uint32_t)i * 4)) = 1;
+        M32(M32(0x005607b0u + (uint32_t)i * 4) + 4) = 3;
+        M32(0x00560878u + (uint32_t)i * 4) = 1;
+    }
+    /* slide the panel in or out when the pointer enters or leaves it */
+    state = MI32(0x021e7168u);
+    if ((state == 0 || state == 2) && (M8(0x02219b0cu) & 1) == 0) {
+        if (MI32(0x02219b10u) < MI32(0x00560760u) || MI32(0x00560758u) + MI32(0x00560760u) < MI32(0x02219b10u)
+            || MI32(0x02219b14u) < MI32(0x0056075cu)
+            || MI32(0x00560754u) + MI32(0x0056075cu) < MI32(0x02219b14u)) {
+            if (state == 2) {
+                MI32(0x021e7168u) = 3;
+                MI32(0x021e716cu) = 0;
+            }
+        } else if (state == 0) {
+            MI32(0x021e7168u) = 1;
+            MI32(0x021e716cu) = 0;
+        }
+    }
+    state = MI32(0x021e7168u);
+    if (state == 1) {
+        MI32(0x021e716cu) += ms;
+        if (MI32(0x021e716cu) < 400) {
+            for (i = 0; i < n; i++) {
+                int32_t t = MI32(0x021e716cu), start = i * 0x10, v;
+                if (t < start) v = x_out;
+                else if (t < start + 0x100)
+                    v = ((int16_t)M16(M32(0x02385498u) + (uint32_t)((t - start) * 8)) * x_in >> 12) + x_out;
+                else v = 0;
+                MI32(M32(0x005607b0u + (uint32_t)i * 4) + 0x10) = v;
+            }
+        } else {
+            MI32(0x021e7168u) = 2;
+            MI32(0x00560760u) = 0;
+            MI32(0x00560758u) = show;
+            for (i = 0; i < n; i++) MI32(M32(0x005607b0u + (uint32_t)i * 4) + 0x10) = 0;
+        }
+    } else if (state == 3) {
+        MI32(0x021e716cu) += ms;
+        if (MI32(0x021e716cu) > 399) {
+            MI32(0x00560758u) = show - x_in;
+            MI32(0x021e7168u) = 0;
+            MI32(0x00560760u) = 0;
+            for (i = 0; i < n; i++) MI32(M32(0x005607b0u + (uint32_t)i * 4) + 0x10) = x_out;
+        } else {
+            for (i = 0; i < n; i++) {
+                int32_t t = MI32(0x021e716cu), start = i * 0x10, v;
+                if (t < start) v = 0;
+                else if (t < start + 0x100)
+                    v = ((int16_t)M16(M32(0x02385498u) + 0x800 + (uint32_t)((start - t) * 8)) * x_in >> 12) + x_out;
+                else v = x_out;
+                MI32(M32(0x005607b0u + (uint32_t)i * 4) + 0x10) = v;
+            }
+        }
+    }
 }
 
 /* 0x45ae70  Ghidra FUN_0045ae70  reference: functions/0x45ae70.c */
@@ -735,7 +1076,51 @@ void f45b450(void) {
 
 /* 0x45b5f0  Ghidra FUN_0045b5f0  reference: functions/0x45b5f0.c */
 void f45b5f0(void) {
-    TODO_BODY();
+    int32_t yoff, xoff, maxw, i, count;
+    f438f80();
+    count = M8(0x023a383au);
+    if (screen_entry() == 0x280) { yoff = 5; xoff = 0x3e; maxw = 0x66; }
+    else { yoff = 4; xoff = 0x62; maxw = 0xa2; }
+    f4a23b0(0xff000000u);
+    f4a2550(3);
+    f4a2430(M32(0x021e7138u));
+    for (i = 0; i < count; i++) {
+        uint32_t rec = M32(0x00560774u + (uint32_t)i * 4), kind = M32(rec + 4) & 0x7fffffffu;
+        int32_t idx = (int8_t)M8(0x0239bd80u + (uint32_t)i);
+        /* jump table 0x45b860 */
+        if (kind == 1) f4a23b0(0xffffeb9bu);
+        else if (kind <= 3) f4a23b0(0xff000000u);
+        if (M32(0x00560800u + (uint32_t)i * 4) == 1) {
+            f4a2500(M32(rec + 0x20));
+            f4a23b0(0xff808080u);
+            rec = M32(0x00560774u + (uint32_t)i * 4);
+            kind = M32(rec + 4) & 0x7fffffffu;
+            /* jump table 0x45b870: the rectangle's top moves down by kind rows of height rec[0x1c] */
+            if (kind <= 3)
+                f4a1e40(MI32(rec + 0x24), MI32(rec + 0x28) + (int32_t)kind * MI32(rec + 0x1c), MI32(rec + 0x10),
+                        MI32(rec + 0x14), MI32(rec + 0x18), MI32(rec + 0x1c));
+            f4a23b0(0xffff0000u);
+        }
+        idx = (int8_t)M8(0x0239bd80u + (uint32_t)i);
+        f482760(idx, 0);
+        if (M8(0x023a383fu) == 0x14) {
+            uint32_t len = 0;
+            int32_t p = (int8_t)M8(0x02378c77u);
+            idx = (int8_t)M8(0x0239bd80u + (uint32_t)i);
+            lib_sprintf_arena(0x02378cc0u, 0x005293fcu, 0x02378cc0u, 0x0237f3e0u + (uint32_t)(idx * 16));
+            while (M8(0x02378cc0u + len) != 0) len++;
+            if (f4a25d0(0x02378cc0u) > maxw) {
+                do {
+                    len--;
+                    M8(0x02378cc0u + len) = 0;
+                } while (f4a25d0(0x02378cc0u) > maxw);
+            }
+            f4a23b0(M32(0x0051a488u + (uint32_t)M8(0x02399948u + (uint32_t)(p * 0x144 + idx)) * 0x14));
+        }
+        rec = M32(0x00560774u + (uint32_t)i * 4);
+        f4a1f00(MI32(rec + 0x10) + xoff, MI32(rec + 0x14) + yoff, 0x02378cc0u);
+    }
+    f4a23b0(0xff000000u);
 }
 
 /* 0x45b880  Ghidra FUN_0045b880  reference: functions/0x45b880.c */
