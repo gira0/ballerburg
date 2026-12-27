@@ -23,7 +23,7 @@ def _obj(rnd):
     return (OBJ, bytes(rnd.randrange(256) for _ in range(0x80)))
 
 
-def cases(m):
+def _cases_base(m):
     rnd = random.Random(20261227)
     # 0x4aa940 streaks_set_colours(self, c0, c1): object +0x50, +0x54 and four globals
     for i in range(40):
@@ -51,7 +51,7 @@ if __name__ == "__main__":
     if "--selfcheck" in sys.argv:
         class _M:  # cases() only reads the machine for the API; the vectors use no emulator state here
             pass
-        vs = list(cases(_M()))
+        vs = list(_cases_base(_M()))
         names = [c["name"] for c in vs]
         counts = {n: names.count(n) for n in sorted(set(names))}
         expected = {"f4aa940": 40, "f4ab510": 4, "f4abd50": 4, "f4ac1e0": 4, "f4abca0": 16, "f4ac0e0": 16}
@@ -61,3 +61,32 @@ if __name__ == "__main__":
         print("P9_26 vectors selfcheck OK: %d vectors for %d functions" % (len(vs), len(counts)))
     else:
         print(__doc__.strip().splitlines()[0])
+FLOAT_OBJ = 0x2650000
+
+
+# ---- float-argument procedures (the runner passes a float parameter as a float since the cross-module pass) ----
+# Inputs are made up: random floats in [-100, 100], small random integers. The kinds string gives one letter
+# per C parameter after self: f float, i integer (0..63). self, when present, is the object at FLOAT_OBJ.
+FLOAT_SPEC = [("f4aa8c0", True, "fffii", "void"), ("f4aa970", True, "if", "void"), ("f4aae40", True, "ffffi", "void"), ("f4aaeb0", True, "f", "void")]
+
+
+def _float_cases(m):
+    rnd = random.Random(20261227 + 7)
+    for name, self_obj, kinds, ret in FLOAT_SPEC:
+        for i in range(24):
+            args = []
+            for k in kinds:
+                if k == "f":
+                    args.append(struct.unpack("<I", struct.pack("<f", rnd.uniform(-100, 100)))[0])
+                else:
+                    args.append(rnd.randrange(0, 64))
+            case = {"name": name, "args": args, "ret": ret, "label": "%s %d" % (name, i)}
+            if self_obj:
+                case["ecx"] = FLOAT_OBJ
+                case["setup"] = [(FLOAT_OBJ, bytes(rnd.randrange(256) for _ in range(0x80)))]
+            yield case
+
+
+def cases(m):
+    yield from _cases_base(m)
+    yield from _float_cases(m)

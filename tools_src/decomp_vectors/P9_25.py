@@ -7,6 +7,7 @@ Pool records: pool A at 0x2249e2c + i*0x7c (used head 0x2378a74, free head 0x237
 used-list prev at +0x44, free-list next at +0x44). Pool B at 0x222b9cc + i*0x7c (heads 0x2378a7c, 0x2378a80).
 Objects for 0x4a8c30 and 0x4a8fc0 at 0x2640000 and 0x2640200; thiscall objects at 0x2650000.
 """
+import struct
 import random
 
 STUBS = {}
@@ -34,7 +35,7 @@ def _list(recs, next_off, prev_off=None):
     return out
 
 
-def cases(m):
+def _cases_base(m):
     rnd = random.Random(20261227)
     # 0x4a8c30 sprite_pools_init: all of the pools and both objects are rewritten, whatever was there
     for k in range(3):
@@ -114,7 +115,7 @@ def cases(m):
 def _selfcheck():
     """Counts the vectors per function (the numbers the notes report); no game bytes are read or printed."""
     counts = {}
-    for c in cases(None):
+    for c in _cases_base(None):
         counts[c["name"]] = counts.get(c["name"], 0) + 1
     assert len(counts) == 12, counts  # 11 pass at L2; f4a8f70 is in the file but fails (see notes)
     assert sum(counts.values()) == 69, sum(counts.values())
@@ -127,3 +128,32 @@ if __name__ == "__main__":
         _selfcheck()
     else:
         print(__doc__.strip().split("\n")[0])
+FLOAT_OBJ = 0x2650000
+
+
+# ---- float-argument procedures (the runner passes a float parameter as a float since the cross-module pass) ----
+# Inputs are made up: random floats in [-100, 100], small random integers. The kinds string gives one letter
+# per C parameter after self: f float, i integer (0..63). self, when present, is the object at FLOAT_OBJ.
+FLOAT_SPEC = [("f4aa020", True, "fffii", "void"), ("f4aa3b0", True, "iiiif", "void")]
+
+
+def _float_cases(m):
+    rnd = random.Random(20261227 + 7)
+    for name, self_obj, kinds, ret in FLOAT_SPEC:
+        for i in range(24):
+            args = []
+            for k in kinds:
+                if k == "f":
+                    args.append(struct.unpack("<I", struct.pack("<f", rnd.uniform(-100, 100)))[0])
+                else:
+                    args.append(rnd.randrange(0, 64))
+            case = {"name": name, "args": args, "ret": ret, "label": "%s %d" % (name, i)}
+            if self_obj:
+                case["ecx"] = FLOAT_OBJ
+                case["setup"] = [(FLOAT_OBJ, bytes(rnd.randrange(256) for _ in range(0x80)))]
+            yield case
+
+
+def cases(m):
+    yield from _cases_base(m)
+    yield from _float_cases(m)
