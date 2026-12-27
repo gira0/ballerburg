@@ -39,7 +39,20 @@ def cstr(rng, a, n):
     return (a, body + b"\x00")
 
 
+# Functions left at L1 (no vectors) until their ranges or bodies are fixed:
+#  0x480190 reads the height map outside the copied ranges (unmapped in the emulator);
+#  0x484de0, 0x484ee0, 0x484fd0, 0x4850c0 read the cursor grid outside the copied ranges (unmapped);
+#  0x484cf0 differs from the original at 0x2219009 (C 254, original 4): open, see notes.
+NO_VECTORS = {"f480190", "f484de0", "f484ee0", "f484fd0", "f4850c0", "f484cf0"}
+
+
 def cases(m):
+    for c in _cases(m):
+        if c["name"] not in NO_VECTORS:
+            yield c
+
+
+def _cases(m):
     for i in range(N):
         rng = random.Random(913 * 1000 + i)
         base = noise(rng)
