@@ -565,9 +565,207 @@ void f4496a0(int32_t param_1, int32_t param_2) {
     TODO_BODY();
 }
 
-/* 0x449a90  Ghidra FUN_00449a90  reference: functions/0x449a90.c (226 lines): not written yet. */
+/* 0x449a90  Ghidra FUN_00449a90  reference: functions/0x449a90.c
+   Emitter setup for one 0xc-byte record (kind 0: a first and a second emitter; kind 1: one emitter). */
+static uint32_t uVar10_of(uint32_t p1, uint32_t p2) {
+    return (p1 | 0x10) << 16 | p2;
+}
+
 uint32_t f449a90(uint32_t param_1, uint32_t param_2) {
-    TODO_BODY();
+    uint32_t iVar15 = param_1 * 0x160c;
+    uint32_t iVar7 = iVar15 + param_2 * 0xc;
+    if ((M16(0x237f4f0 + iVar7) >> 14) == 0) {
+        uint32_t uVar16 = M16(0x237f4ee + iVar7) >> 10;
+        uint32_t iVar13 = param_1 * 0x390 + param_2;
+        uint32_t iVar8 = M32(0x221efd0 + 4 * iVar13);
+        uint32_t uVar9;
+        if (iVar8 == 0) {
+            /* ORIGINAL BUG (candidate, not verified): uVar9 is the index param_2 here, not an object;
+               the second emitter below then reads and writes arena memory at small addresses. */
+            uVar9 = param_2;
+        } else {
+            uVar9 = f4a1c90(M32(0x219202c + 4 * param_1), 0, 0, 0, 0, 0x461c4000);
+            M32(uVar9 + 0xd8) |= 0x20000;
+            M32(uVar9 + 8) = uVar16 | 0xb1ec000;
+            uint32_t uVar10 = (param_1 | 0x10) << 16 | param_2;
+            M32(uVar9 + 0x114) = uVar10;
+            M32(0x221efd0 + 4 * iVar13) = uVar9;
+            M32(uVar9 + 0xc0) = M32(iVar8 + 0xc0);
+            MF(uVar9 + 0xc4) = (float)(int16_t)M16(0x237f47a + iVar15) * 0.01953125f;
+            uint32_t uVar5 = M32(iVar8 + 200);
+            M32(uVar9 + 0x20) = 0;
+            M32(uVar9 + 200) = uVar5;
+            uint8_t bVar3 = M8(0x237f486 + iVar15);
+            uint32_t uVar12 = M16(0x237f4f0 + iVar7);
+            M32(uVar9 + 0x40) = 0;
+            MF(uVar9 + 0x30) = (float)((((uint32_t)bVar3 + (uVar12 >> 12)) & 3)) * 1.5707964f;
+            uint32_t iVar6 = M32(0x221f2f0 + 4 * iVar13);
+            if (M32(0x221d950 + 4 * uVar16) == 0) {
+                M32(0x221f2f0 + 4 * iVar13) = 0;
+            } else {
+                uint32_t iVar11 = f4a1d80(M32(0x221d950 + 4 * uVar16));
+                f4a1c10(iVar11, M32(0x219203c + 4 * param_1), 0, 0, 0, 0, 0x461c4000);
+                M32(0x221f2f0 + 4 * iVar13) = iVar11;
+                M32(iVar11 + 0xe0) = 0x4304e0;
+                M8(iVar11 + 0xff) = 0x78;
+                M32(iVar11 + 0xd8) |= 0x30080;
+                M32(iVar11 + 0x108) = 0x218f008 + param_1 * 6;
+                M8(iVar11 + 0xfe) = 0;
+                M8(iVar11 + 0xfd) = 0;
+                M8(iVar11 + 0xfc) = 0;
+                M32(iVar11 + 0xc0) = M32(uVar9 + 0xc0);
+                M32(iVar11 + 0xc4) = M32(uVar9 + 0xc4);
+                M32(iVar11 + 200) = M32(uVar9 + 200);
+                M32(iVar11 + 0x20) = M32(uVar9 + 0x20);
+                M32(iVar11 + 0x30) = M32(uVar9 + 0x30);
+                M32(iVar11 + 0x40) = M32(uVar9 + 0x40);
+            }
+            if (M32(iVar8 + 0x18) != 0) {
+                f49ec50(M32(iVar8 + 0x18));
+            }
+            f44a2a0(uVar16, (int32_t)param_1, uVar9, M32(0x221f2f0 + 4 * iVar13), 1);
+            if (uVar16 < 0x11f && M32(0x221d3c0 + 4 * uVar16) != 0) {
+                uint32_t iVar11 = f4a1c90(M32(0x219204c + 4 * param_1), 0, 0, 0, 0, 0x461c4000);
+                M32(iVar11 + 8) = uVar16 | 0xb1ec000;
+                M32(iVar11 + 0x114) = uVar10_of(param_1, param_2);
+                M32(iVar11 + 0xc0) = M32(uVar9 + 0xc0);
+                M32(iVar11 + 0xc4) = M32(uVar9 + 0xc4);
+                M32(iVar11 + 200) = M32(uVar9 + 200);
+                M32(iVar11 + 0x30) = M32(uVar9 + 0x30);
+                M32(0x221f930 + 4 * iVar13) = iVar11;
+            }
+            f4a2250(iVar8);
+            f4a2130(iVar8);
+            if (iVar6 != 0) {
+                f4a2250(iVar6);
+                f4a2130(iVar6);
+            }
+        }
+        iVar8 = M32(0x221d8c8 + 4 * uVar16);
+        if (iVar8 != 0) {
+            if ((uint32_t)M8(0x2399880 + (uint32_t)M8(0x2378c77) * 0x51) % 7 == 6) {
+                iVar8 = M32(0x221d840 + 4 * uVar16);
+            }
+            uint32_t iVar7b = f4a1d80(iVar8);
+            f4a1c10(iVar7b, M32(0x2192010), 0, 0, 0, 1, 0x461c4000);
+            M32(0x221f610 + 4 * iVar13) = iVar7b;
+            M32(iVar7b + 0xd8) = 0x20200;
+            M32(iVar7b + 0xc0) = M32(uVar9 + 0xc0);
+            M32(iVar7b + 0xc4) = M32(uVar9 + 0xc4);
+            M32(iVar7b + 200) = M32(uVar9 + 200);
+            M32(iVar7b + 0x20) = M32(uVar9 + 0x20);
+            M32(iVar7b + 0x30) = M32(uVar9 + 0x30);
+            M32(iVar7b + 0x40) = M32(uVar9 + 0x40);
+            return 0;
+        }
+        M32(0x221f610 + 4 * iVar13) = 0;
+        if (uVar16 != 0x1f && uVar16 != 0x20) {
+            return 0;
+        }
+        if (M32(0x221d3c0 + 4 * uVar16) == 0) {
+            return 0;
+        }
+        iVar8 = f4a1c90(M32(0x219204c + 4 * param_1), 0, 0, 0, 0, 0x461c4000);
+        M32(iVar8 + 8) = uVar16 | 0xb1ec000;
+        M32(iVar8 + 0x114) = uVar10_of(param_1, param_2);
+        MF(iVar8 + 0xc0) = (float)(int8_t)M8(0x237f478 + iVar15) * 20.0f;
+        MF(iVar8 + 200) = (float)(int8_t)M8(0x237f479 + iVar15) * -20.0f;
+        uint32_t uVar12 = (M16(0x237f4ee + iVar7) >> 5) & 0x1f;
+        uint32_t uVar14 = M16(0x237f4ee + iVar7) & 0x1f;
+        float fVar1 = (float)((int)(int8_t)M8(0x536480 + uVar16) << 7) * 0.01953125f;
+        switch (M8(0x237f486 + iVar15)) {
+        case 0:
+            MF(iVar8 + 0xc0) = (float)uVar14 * 5.0f + fVar1 + MF(iVar8 + 0xc0);
+            fVar1 = MF(iVar8 + 200) - ((float)uVar12 * 5.0f + fVar1);
+            MF(iVar8 + 200) = fVar1;
+            break;
+        case 1:
+            MF(iVar8 + 0xc0) = MF(iVar8 + 0xc0) - ((float)uVar12 * 5.0f + fVar1);
+            uVar12 = uVar14;
+            fVar1 = MF(iVar8 + 200) - ((float)uVar12 * 5.0f + fVar1);
+            MF(iVar8 + 200) = fVar1;
+            break;
+        case 2:
+            MF(iVar8 + 0xc0) = MF(iVar8 + 0xc0) - ((float)uVar14 * 5.0f + fVar1);
+            fVar1 = (float)uVar12 * 5.0f + fVar1 + MF(iVar8 + 200);
+            MF(iVar8 + 200) = fVar1;
+            break;
+        case 3:
+            MF(iVar8 + 0xc0) = (float)uVar12 * 5.0f + fVar1 + MF(iVar8 + 0xc0);
+            uVar12 = uVar14;
+            fVar1 = (float)uVar12 * 5.0f + fVar1 + MF(iVar8 + 200);
+            MF(iVar8 + 200) = fVar1;
+            break;
+        default:
+            break;
+        }
+        MF(iVar8 + 0xc4) = (float)(int16_t)M16(0x237f47a + iVar15) * 0.01953125f;
+        MF(iVar8 + 0x30) = (float)((((M16(0x237f4f0 + iVar7) >> 12) + (uint32_t)M8(0x237f486 + iVar15)) & 3)) * 1.5707964f;
+        M32(0x221f930 + 4 * iVar13) = iVar8;
+        return 0;
+    }
+    if ((M16(0x237f4f0 + iVar7) >> 14) != 1) {
+        return 0;
+    }
+    uint32_t uVar16 = M16(0x237f4ee + iVar7) >> 10;
+    if (M32(0x221eb50 + 4 * uVar16) == 0 && uVar16 != 0x10) {
+        uint32_t iVar7b = param_1 * 0x390 + param_2;
+        M32(0x221efd0 + 4 * iVar7b) = 0;
+        M32(0x221f2f0 + 4 * iVar7b) = 0;
+        return 0;
+    }
+    uint32_t iVar8 = f4a1c90(M32(0x219202c + 4 * param_1), 0, 0, 0, 0, 0x461c4000);
+    M32(iVar8 + 8) = uVar16 | 0xb1ec000;
+    M32(iVar8 + 0x114) = uVar10_of(param_1, param_2);
+    uint32_t iVar13 = param_1 * 0x390 + param_2;
+    int8_t cVar2 = (int8_t)M8(0x237f478 + iVar15);
+    M32(0x221efd0 + 4 * iVar13) = iVar8;
+    MF(iVar8 + 0xc0) = (float)(int)cVar2 * 20.0f;
+    MF(iVar8 + 200) = (float)(int)(int8_t)M8(0x237f479 + iVar15) * -20.0f;
+    uint32_t uVar12 = (M16(0x237f4ee + iVar7) >> 5) & 0x1f;
+    uint32_t uVar14 = M16(0x237f4ee + iVar7) & 0x1f;
+    float fVar1 = (float)((int)(int8_t)M8(0x536480 + uVar16) << 7) * 0.01953125f;
+    switch (M8(0x237f486 + iVar15)) {
+    case 0:
+        MF(iVar8 + 0xc0) = (float)uVar14 * 5.0f + fVar1 + MF(iVar8 + 0xc0);
+        fVar1 = MF(iVar8 + 200) - ((float)uVar12 * 5.0f + fVar1);
+        MF(iVar8 + 200) = fVar1;
+        break;
+    case 1:
+        MF(iVar8 + 0xc0) = MF(iVar8 + 0xc0) - ((float)uVar12 * 5.0f + fVar1);
+        uVar12 = uVar14;
+        fVar1 = MF(iVar8 + 200) - ((float)uVar12 * 5.0f + fVar1);
+        MF(iVar8 + 200) = fVar1;
+        break;
+    case 2:
+        MF(iVar8 + 0xc0) = MF(iVar8 + 0xc0) - ((float)uVar14 * 5.0f + fVar1);
+        fVar1 = (float)uVar12 * 5.0f + fVar1 + MF(iVar8 + 200);
+        MF(iVar8 + 200) = fVar1;
+        break;
+    case 3:
+        MF(iVar8 + 0xc0) = (float)uVar12 * 5.0f + fVar1 + MF(iVar8 + 0xc0);
+        uVar12 = uVar14;
+        fVar1 = (float)uVar12 * 5.0f + fVar1 + MF(iVar8 + 200);
+        MF(iVar8 + 200) = fVar1;
+        break;
+    default:
+        break;
+    }
+    int16_t sVar4 = (int16_t)M16(0x237f47a + iVar15);
+    MF(iVar8 + 0xc4) = (float)(int)sVar4 * 0.01953125f;
+    fVar1 = MF(0x51d7a8 + uVar16 * 4);
+    M32(iVar8 + 0x20) = 0;
+    MF(iVar8 + 0xc4) = (float)(int)sVar4 * 0.01953125f + fVar1;
+    uint32_t uVar12b = M16(0x237f4f0 + iVar7);
+    uint8_t bVar3 = M8(0x237f486 + iVar15);
+    M32(iVar8 + 0x40) = 0;
+    MF(iVar8 + 0x30) = (float)((((uVar12b >> 12) + (uint32_t)bVar3) & 3)) * 1.5707964f;
+    M32(0x221f2f0 + 4 * iVar13) = 0;
+    f44a2a0(uVar16, (int32_t)param_1, iVar8, 0, 0);
+    if (uVar16 == 0x19) {
+        M8(0x237f48b + iVar15) = (uint8_t)param_2;
+    }
+    return 0;
 }
 
 /* 0x44a2a0  Ghidra FUN_0044a2a0  reference: functions/0x44a2a0.c */
