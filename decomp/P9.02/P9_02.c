@@ -35,6 +35,21 @@ void f49b880(uint32_t, uint32_t, uint32_t, uint32_t);
 int8_t f4210e0(int32_t, uint32_t, int32_t);
 uint32_t f406730(int32_t, int32_t, int32_t, int32_t, uint32_t);
 void f4b7f5b(uint32_t);
+/* thiscall (this in ECX in the original): this is passed as the first argument here. UNVERIFIED. */
+void f42d920(uint32_t self);
+void f42d980(uint32_t self);
+void f4d2b68(uint32_t self);
+/* host (Windows) calls: the buffer is a host pointer, not an arena address. */
+void host_GetKeyboardState(uint8_t *buf);
+void host_SetKeyboardState(uint8_t *buf);
+void f4d0315(uint32_t *obj, uint32_t text);
+uint32_t f4b88ac(uint32_t, uint32_t);
+void f4b866e(uint32_t, uint32_t, uint32_t);
+void f4b858e(uint32_t);
+int32_t f4b8183(uint32_t, uint32_t);
+void f4b8019(uint32_t, int32_t, uint32_t, int32_t);
+void f4b7f9c(int32_t);
+void f4d2e04(uint32_t);
 void f49c310(int32_t, uint32_t, uint32_t);
 uint32_t f411ef0(void);
 void f449510(int32_t);
@@ -419,8 +434,61 @@ void f407400(int32_t param_1, uint32_t param_2, uint32_t param_3) {
     }
 }
 
+/* Indirect calls through the function-pointer tables (0x5184a0, 0x5184d8, 0x518510): the target is a code
+   address in the original. icall0/icall1 are not modelled here (no emulator or C target yet): UNVERIFIED. */
+void icall0(uint32_t target);
+void icall1(uint32_t target, uint32_t arg);
+
+/* 0x4079a0: per-tick scan of the event list. Sets the flag at 0x2378c74 from the clock (0x2378c58 & 0x1fff),
+   then runs every record whose key is due, through the tables; a record whose second key equals the tick is
+   removed. */
 void f4079a0(void) {
-    TODO_BODY();
+    uint32_t v = MI32(0x2378c58u) & 0x1fff;
+    int32_t cur, iVar2, iVar3;
+    uint8_t bVar1;
+    int16_t next;
+    if (v < 0x1401) {
+        M8(0x2378c74u) = 0;
+    } else {
+        M8(0x2378c74u) = 1;
+        if (v > 0x1bff) {
+            M8(0x2378c74u) = 0;
+        }
+    }
+    if (M8(0x2399975u + M8(0x2378c77u) * 0x144u) == 3) {
+        M8(0x2378c74u) = 1;
+    }
+    if (MI16(QHEAD) == -1) {
+        return;
+    }
+    cur = MI16(QHEAD);
+    iVar2 = MI32(E(cur));
+    iVar3 = MI32(TICK);
+    if (iVar2 > iVar3) {
+        return;
+    }
+    do {
+        bVar1 = M8(E(cur) + 0x0c);
+        if (bVar1 < 0x0e) {
+            if (iVar2 == iVar3) {
+                icall0(M32(0x5184a0u + 4u * bVar1));
+            } else {
+                icall1(M32(0x5184d8u + 4u * bVar1), (uint32_t)cur);
+            }
+            iVar3 = MI32(TICK);
+            if (MI32(E(cur) + 0x04) == MI32(TICK)) {
+                icall1(M32(0x518510u + 4u * bVar1), (uint32_t)cur);
+                f407750(cur);
+                iVar3 = MI32(TICK);
+            }
+        }
+        next = MI16(E(cur) + 0x12);
+        cur = next;
+        if (cur == -1) {
+            return;
+        }
+        iVar2 = MI32(E(cur));
+    } while (iVar2 <= iVar3);
 }
 
 /* 0x408620: apply one finished event (record param_1): durability and counters of the cell, the per-player
@@ -749,28 +817,78 @@ void f40cba0(int32_t param_1, int32_t param_2, int32_t param_3, int32_t param_4)
     }
 }
 
-void f40ce40(void) {
-    TODO_BODY();
+/* 0x40ce40: thiscall. Base destructor call, vtable store at this, then the keyboard reset. */
+void f40ce40(uint32_t self) {
+    f42d920(self);
+    M32(self) = 0x4ed9e8;
+    f40ceb0();
 }
 
+/* 0x40ce70: thiscall (scalar deleting destructor form). Bit 0 of the argument frees the object (0x4d2b68).
+   The unwinding frame of the original is not modelled. */
 void f40ce70(uint8_t param_1) {
-    TODO_BODY();
+    uint32_t self = 0;   /* this is still in ECX in the original: not modelled here, UNVERIFIED */
+    f40ce90();
+    if ((param_1 & 1) != 0) {
+        f4d2b68(self);
+    }
 }
 
+/* 0x40ce90: thiscall. Vtable store at this, then the base destructor. */
 void f40ce90(void) {
-    TODO_BODY();
+    uint32_t self = 0;   /* this (ECX) not modelled: UNVERIFIED */
+    M32(self) = 0x4ed9e8;
+    f42d980(self);
 }
 
+/* 0x40ceb0: clear the input state tables and the keyboard state, except the two toggle keys 0x90 and 0x91. */
 void f40ceb0(void) {
-    TODO_BODY();
+    uint8_t kb[256];
+    int32_t i;
+    for (i = 0; i < 0x40; i++) {
+        M32(0x53c408u + 4u * (uint32_t)i) = 0;
+    }
+    host_GetKeyboardState(kb);
+    for (i = 0; i < 0x100; i++) {
+        M32(0x53be70u + 4u * (uint32_t)i) = 0;
+    }
+    for (i = 0; i < 0x40; i++) {
+        M32(0x53c270u + 4u * (uint32_t)i) = 0;
+    }
+    for (i = 0; i < 0x100; i++) {
+        if (i != 0x90 && i != 0x91) {
+            kb[i] = 0;
+        }
+    }
+    host_SetKeyboardState(kb);
 }
 
+/* 0x40cf20: load Data\Spieler.dat into 0x2399d40 (0xe60 bytes) if it exists; the unwinding frame is not modelled. */
 void f40cf20(void) {
-    TODO_BODY();
+    int32_t iVar1;
+    if (MI32(0x2191e80u) == 2 && M8(0x2399d40u) == 0x0a) {
+        f4d2e04(M32(0x53736cu));
+        return;
+    }
+    iVar1 = f4b8183(0x518f70u, 0x518f84u);
+    if (iVar1 != 0) {
+        f4b8019(0x2399d40u, 1, 0xe60u, iVar1);
+        f4b7f9c(iVar1);
+    }
+    f4d2e04(0);   /* Ghidra shows no argument here: UNVERIFIED */
 }
 
+/* 0x40cfd0: read Data\Spieler.dat through the file helper and copy 0xe60 bytes to 0x2399d40. */
 void f40cfd0(void) {
-    TODO_BODY();
+    uint32_t local_10 = M32(0x53736cu);   /* host-side CString object, not an arena value */
+    int32_t iVar1;
+    f4d0315(&local_10, 0x518f70u);
+    iVar1 = f4b88ac(local_10, 0x8000);
+    if (iVar1 != -1) {
+        f4b866e((uint32_t)iVar1, 0x2399d40u, 0xe60u);
+        f4b858e((uint32_t)iVar1);
+    }
+    f4d2e04(0);   /* Ghidra shows no argument here: UNVERIFIED */
 }
 
 uint32_t f40d060(void) {

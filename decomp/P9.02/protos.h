@@ -26,7 +26,7 @@ void f40cb30(int32_t param_1, int32_t param_2, int32_t param_3, int32_t param_4)
 void f40cba0(int32_t param_1, int32_t param_2, int32_t param_3, int32_t param_4);
 void f40ce10(void);
 void f40ce20(void);
-void f40ce40(void);
+void f40ce40(uint32_t self);
 void f40ce70(uint8_t param_1);
 void f40ce90(void);
 void f40ceb0(void);
