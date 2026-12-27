@@ -40,6 +40,7 @@ def cases(m):
     yield from cases2(m)
     yield from cases3(m)
     yield from cases4(m)
+    # yield from cases5(m)   # 16-bit returns: the runner compares all of EAX (needs a u16 / i16 return type)
 
 
 def cases1(m):
@@ -258,3 +259,20 @@ def cases4(m):
             yield {"name": "f4252c0", "args": [p], "ecx": None, "ret": "void",
                    "setup": [(PLAYER, bytes(buf)), (GLOBAL, bytes(g)), (SLOTS, bytes(slots))],
                    "label": "p=%d v=%d" % (p, variant)}
+
+
+CHAR = SHEET + 0x100   # one character of the axis name ('x', 'y', 'z' and upper case) read through the pointer
+
+
+def cases5(m):
+    rng = random.Random(SEED + 4)
+    for p in range(8):
+        for s in (0, 1, 5, 23, 255):
+            for ch in ("x", "X", "y", "Y", "z", "Z", "q"):
+                buf = region(rng)
+                yield {"name": "f41efb0", "args": [p, s, CHAR], "ecx": None, "ret": "u32",
+                       "setup": [(PLAYER, bytes(buf)), (CHAR, ch.encode())],
+                       "label": "p=%d s=%d ch=%s" % (p, s, ch)}
+                yield {"name": "f41f420", "args": [p, s, CHAR], "ecx": None, "ret": "i32",
+                       "setup": [(PLAYER, bytes(buf)), (CHAR, ch.encode())],
+                       "label": "p=%d s=%d ch=%s" % (p, s, ch)}
