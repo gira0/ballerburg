@@ -64,3 +64,18 @@ def cases(m):
                "setup": B + [it(obj, blk(k), cur, node)]}
         yield {"name": "f42f740", "args": [SCR + 0x40] + ai + bi + ci, "ret": "void", "setup": B}
         yield {"name": "f42f7c0", "args": [SCR + 0x40] + ai + bi + ci, "ret": "void", "setup": B}
+
+
+if __name__ == "__main__":
+    import sys
+    if "--selfcheck" in sys.argv:
+        names = {}
+        for c in cases(None):
+            names[c["name"]] = names.get(c["name"], 0) + 1
+            assert c["args"] is not None and len(c["setup"]) >= 2
+        assert len(names) == 15, len(names)
+        assert all(v == 64 for v in names.values()), names
+        assert sum(names.values()) == 960
+        print("P9_06 vectors selfcheck OK: 15 functions, 960 vectors")
+    else:
+        sys.exit(__doc__)
