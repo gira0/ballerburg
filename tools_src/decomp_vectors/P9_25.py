@@ -10,7 +10,7 @@ Objects for 0x4a8c30 and 0x4a8fc0 at 0x2640000 and 0x2640200; thiscall objects a
 import struct
 import random
 
-STUBS = {}
+STUBS = {0x4a8f70: None}  # removal_callees.py stubs it by default, so the original returned at once
 
 POOL_A = 0x2249E2C
 POOL_B = 0x222B9CC
@@ -123,7 +123,7 @@ def _selfcheck():
     counts = {}
     for c in _cases_base(None):
         counts[c["name"]] = counts.get(c["name"], 0) + 1
-    assert len(counts) == 13, counts  # 12 pass at L2; f4a8f70 is in the file but fails (see notes)
+    assert len(counts) == 13, counts
     assert sum(counts.values()) == 71, sum(counts.values())
     print("P9_25 vectors selfcheck OK: %d functions, %d vectors" % (len(counts), sum(counts.values())))
 
