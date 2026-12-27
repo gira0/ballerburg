@@ -39,6 +39,7 @@ void f4a1b10(uint32_t verts, int32_t n);      /* FUN_004a1b10, draw 2D polygon *
 void lib_cstring_format(uint32_t dst, uint32_t fmt, int32_t a);  /* FUN_004d0315 */
 uint32_t f401820(uint32_t);  /* FUN_00401820, integer square root */
 void f45b880(void);
+int32_t f4a02d0(int32_t, int32_t);  /* FUN_004a02d0, angle of a vector (4096 per turn) */
 void f4a1d10(void);
 void f4a1b90(uint32_t);
 void f4a2570(int32_t);
@@ -255,9 +256,136 @@ void f44e530(void) {
     f4a1f60();
 }
 
-/* 0x44e850  Ghidra FUN_0044e850  reference: functions/0x44e850.c */
+/* 0x44e850  Ghidra FUN_0044e850  reference: functions/0x44e850.c: the per-frame animation of the models of all
+   castles (cannon turning, damaged towers, flags, the weapons' headings) and of the camera arrow */
+static uint32_t model_of(uint32_t table, uint32_t i) { return M32(table + i * 4); }
+static void node_clear(uint32_t node) { M32(node + 0xd8) &= 0xffffffefu; }
+static float turn(int32_t units) { return (float)((double)units * (double)0.000244140625f * (double)6.2831854820251465f); }
+/* heading of a weapon: castle rotation (quarter turns) minus its own 10-bit angle (91/16 units per step) */
+static int32_t heading(uint32_t pb, uint16_t w) {
+    return (int32_t)M8(0x0237f486u + pb) * 0x400 - (int32_t)(((uint32_t)(w & 0x3ff) * 91) >> 4);
+}
+
 uint32_t f44e850(void) {
-    TODO_BODY();
+    uint32_t u, cam;
+    int32_t p;
+    double ang;
+    MF(0x021e7144u) = (float)((double)MF(0x0053be6cu) + (double)MF(0x021e7144u));
+    if (MF(0x021e7144u) > 256.0f) MF(0x021e7144u) = (float)((double)MF(0x021e7144u) - 256.0);
+    u = (uint32_t)(MI32(0x02378c54u) >> 5) & 0xff;
+    ang = atan2((double)(MI32(0x02384c64u + u * 8) + MI32(0x0239986cu)),
+                (double)(MI32(0x02399868u) - MI32(0x02384c60u + u * 8))) + (double)3.1415927410125732f;
+    for (p = 0; p < 4; p++) {
+        uint32_t pb = (uint32_t)p * 0x160cu, base = (uint32_t)p * 0x390u, n;
+        /* the player's flag/turbine building (slot at 0x237f48b) */
+        n = M8(0x0237f48bu + pb);
+        if (n != 0xff && (M16(0x0237f4f0u + pb + n * 0xc) & 0xc000) != 0x4000) {
+            uint32_t m = model_of(0x0221efd0u, n + base), m2;
+            if (M8(0x0237f4f2u + pb + n * 0xc) < (M8(0x00535185u) >> 1)) {
+                if (m != 0) {
+                    M32(M32(m + 0x18) + 0xd8) |= 0x10;
+                    M32(M32(M32(m + 0x18) + 0x18) + 0xd8) |= 0x10;
+                    m2 = model_of(0x0221f2f0u, n + base);
+                    if (m2 != 0) M32(M32(m2 + 0x18) + 0xd8) |= 0x10;
+                }
+            } else if (m != 0) {
+                double f = 1.5707963705062866 + ang + (double)3.1415927410125732f;
+                uint32_t n2;
+                node_clear(M32(m + 0x18));
+                node_clear(M32(M32(m + 0x18) + 0x18));
+                MF(M32(m + 0x18) + 0x30) = (float)(f - (double)MF(m + 0x30));
+                n2 = M32(M32(m + 0x18) + 0x18);
+                MF(n2 + 0x40) = (float)((double)MF(n2 + 0x40)
+                    - ((double)M8(0x02399970u + (uint32_t)((int8_t)M8(0x02378c77u) * 0x144)) * (double)0.800000011920929f
+                       + 0.5) * (double)MF(0x0053be6cu));
+                m2 = model_of(0x0221f2f0u, n + base);
+                if (m2 != 0) {
+                    node_clear(M32(m2 + 0x18));
+                    MF(m2 + 0x30) = (float)f;
+                    M32(M32(m2 + 0x18) + 0x40) = M32(M32(M32(m + 0x18) + 0x18) + 0x40);
+                }
+            }
+        }
+        /* turbines (building type 0x1b) */
+        n = M8(0x0237f48cu + pb);
+        while (n != 0xff) {
+            if ((M16(0x0237f4eeu + pb + n * 0xc) & 0xfc00) == 0x6c00) {
+                uint32_t node = M32(model_of(0x0221efd0u, n + base) + 0x18);
+                MF(node + 0x30) = (float)((double)MF(0x0053be6cu) * 0.5 + (double)MF(node + 0x30));
+            }
+            n = M8(0x0237f4edu + pb + n * 0xc);
+        }
+        /* weapons */
+        n = M8(0x0237f493u + pb);
+        while (n != 0xff) {
+            uint32_t wr = pb + n * 0x24, m = model_of(0x0221fd40u, n + base), m2 = model_of(0x0221fd74u, n + base);
+            uint32_t type = M16(0x0237ff02u + wr) >> 10, k;
+            uint16_t w = M16(0x0237ff0eu + wr);
+            float a;
+            switch (type) {
+            case 0x22: case 0x23: case 0x24: case 0x25: case 0x26: case 0x2d: case 0x31: case 0x32:
+                a = turn(heading(pb, w));
+                MF(m + 0x30) = a;
+                MF(m2 + 0x30) = a;
+                break;
+            case 0x2e: case 0x2f: case 0x30: case 0x33:
+                MF(m + 0x30) = turn(heading(pb, w));
+                break;
+            case 0x2b: case 0x2c:
+                MF(m + 0x30) = turn(heading(pb, w));
+                MF(M32(m + 0x18) + 0x20) = (float)((double)(-11 * (int32_t)(int8_t)((w >> 10) + 5))
+                    * (double)0.000244140625f * -(double)6.2831854820251465f);
+                break;
+            case 0x34: case 0x35:
+                /* flying weapons: position between the previous (+0x12) and current (+0x0c) cell */
+                for (k = 0; k < 3; k++) {
+                    int32_t now = (int16_t)M16(0x0237ff0cu + k * 2 + wr), was = (int16_t)M16(0x0237ff12u + k * 2 + wr);
+                    float b = (float)((double)was * (double)0.01953125f);
+                    MF(m + 0xc0 + k * 4) = (float)(((double)now * (double)0.01953125f - (double)was * (double)0.01953125f)
+                                                   * (double)MF(0x0053be68u) + (double)b);
+                }
+                if (type == 0x34) {
+                    MF(m + 0x30) = (float)((double)(((uint32_t)M16(0x0237ff06u + wr) - 0x400u) & 0xfff)
+                        * (double)0.000244140625f * -(double)6.2831854820251465f);
+                    if (M8(0x0237ff07u + wr) & 0x20) {
+                        uint32_t node = M32(m + 0x18);
+                        MF(node + 0x40) = (float)((double)MF(0x0053be6cu) * 16.0 + (double)MF(node + 0x40));
+                        node = M32(M32(m + 0x18) + 0x10);
+                        MF(node + 0x40) = (float)((double)MF(0x0053be6cu) * 16.0 + (double)MF(node + 0x40));
+                    }
+                }
+                break;
+            default: break;
+            }
+            n = M8(0x0237ff01u + wr);
+        }
+    }
+    /* the arrow that shows the heading of the selected weapon or of the opponent */
+    cam = M32(0x02192068u);
+    {
+        uint32_t pb = M32(0x02378c6cu) * 0x160cu, sel = M8(0x023a3838u);
+        uint8_t mode = M8(0x0239b377u);
+        if (mode == 4) {
+            MF(cam + 0x40) = (float)((double)((int32_t)(((uint32_t)(M16(0x0237ff12u + sel * 0x24 + pb) & 0x3ff) * 91) >> 4)
+                - (int32_t)M8(0x0237f486u + pb) * 0x400) * (double)0.000244140625f * (double)6.2831854820251465f
+                + (double)3.1415927410125732f);
+        } else if (mode == 6) {
+            MF(cam + 0x40) = (float)((double)(M16(0x0237ff06u + sel * 0x24 + pb) & 0xfff) * (double)0.000244140625f
+                * (double)6.2831854820251465f + (double)1.5707963705062866f);
+        } else if (mode == 10) {
+            uint32_t t = M8(0x02380a1eu + pb + M8(0x02380a21u + pb)), tb = t * 0x160c;
+#define MID(b, o) (((int16_t)M16((o) + (b)) + (int16_t)M16((o) - 2 + (b))) >> 1)
+            double a = atan2((double)(MID(pb, 0x0237f482u) - MID(tb, 0x0237f482u)),
+                             (double)(MID(pb, 0x0237f47eu) - MID(tb, 0x0237f47eu)));
+#undef MID
+            MF(cam + 0x40) = (float)(a - (double)1.5707963705062866f);
+            return 0;
+        } else {
+            MF(cam + 0x40) = (float)((double)MF(0x0221970cu) + (double)3.1415927410125732f);
+        }
+    }
+    M32(cam + 0xd8) &= 0xffffffefu;
+    return 0;
 }
 
 /* 0x44f2a0  Ghidra FUN_0044f2a0  reference: functions/0x44f2a0.c */
@@ -546,14 +674,107 @@ void f452480(void) {
     TODO_BODY();
 }
 
-/* 0x453f90  Ghidra FUN_00453f90  reference: functions/0x453f90.c */
-uint32_t f453f90(int32_t param_1) {
-    TODO_BODY();
+/* radar colour of a weapon by the health of the cell below (the second palette in campaign battles) */
+static uint32_t radar_colour(uint32_t pct) {
+    int slow = M8(0x02378ca2u) == 0 && (((int8_t)M8(0x02378c75u) == 5 && (int8_t)M8(0x02378c76u) > 8)
+                                        || (int8_t)M8(0x02378c75u) == 7 || (int8_t)M8(0x02378c75u) == 8);
+    return M32((slow ? 0x0056091cu : 0x0056051cu) + pct * 8);
 }
 
-/* 0x453fb7  Ghidra FUN_00453fb7  reference: functions/0x453fb7.c */
-uint32_t f453fb7(void) {
-    TODO_BODY();
+/* 0x453f90  Ghidra FUN_00453f90  reference: functions/0x453f90.c. Draws the radar of player p (nothing if the
+   viewer's flag at 0x2399974 is set); 0x453fb7 is the rest of the same function, entered by falling through. */
+uint32_t f453f90(int32_t param_1) {
+    if (M8(0x02399974u + (uint32_t)((int8_t)M8(0x02378c77u) * 0x144)) != 0) return 0;
+    return f453fb7(param_1);
+}
+
+/* 0x453fb7  Ghidra FUN_00453fb7: the body; the player is the stack argument of 0x453f90 */
+uint32_t f453fb7(int32_t p) {
+    uint32_t g, pb = (uint32_t)p * 0x160cu, mb, rot, n, buf = 0x026ff700u, me, target;
+    int32_t step, x, y, dz, dx, x0 = 0, y0 = 0, a = 0, b = 0, c = 0, d = 0, pp = 0, q = 0, i, gx, gy, vn, hn, len;
+    f438f80();
+    g = M32(0x02191e74u) * 4;
+    step = (screen_entry() != 0x280) * 2 + 3;
+    x = MI32(0x0051c148u + g) + MI32(0x0051c118u + g) + MI32(0x0051bfc8u + g);
+    y = MI32(0x0051c160u + g) - MI32(0x0051c0e8u + g) + MI32(0x0051c130u + g) + MI32(0x0051a638u);
+    f4a23b0(0xff404040u);
+    mb = M32(0x02378c6cu) * 0x160cu;
+#define MID(base, o) (((int16_t)M16((o) + (base)) + (int16_t)M16((o) - 2 + (base))) >> 1)
+    dz = MID(pb, 0x0237f47eu) - MID(mb, 0x0237f47eu);
+    dx = MID(pb, 0x0237f482u) - MID(mb, 0x0237f482u);
+#undef MID
+    rot = (M8(0x0237f486u + pb) - ((uint32_t)(f4a02d0(dz, dx) + 0x600) >> 10 & 3u)) & 3u;
+    /* the grid: the long side is vertical for rotations 1 and 3 */
+    gx = x; gy = y;
+    if (rot == 0 || rot == 2) { gy = y + step * 4; vn = 0x21; hn = 0x19; }
+    else { gx = x + step * 4; vn = 0x19; hn = 0x21; }
+    len = vn == 0x21 ? step * 0x18 + 1 : step * 0x20 + 1;
+    for (i = 0; i < vn; i++) f4a1f50(gx + i * step, gy, 1, len);
+    len = vn == 0x21 ? step * 0x20 + 1 : step * 0x18 + 1;
+    for (i = 0; i < hn; i++) f4a1f50(gx, gy + i * step, len, 1);
+    switch (rot) {
+    case 0: b = step; pp = step; x0 = gx + 1; y0 = gy + 1; break;
+    case 1: a = -step; c = 1; q = step; x0 = step * 0x18 + 1 + gx; y0 = gy + 1; break;
+    case 2: c = 1; d = 1; b = -step; pp = -step; x0 = gx + 1 + step * 0x20; y0 = step * 0x18 + 1 + gy; break;
+    default: d = 1; a = step; q = -step; x0 = gx + 1; y0 = gy + 1 + step * 0x20; break;
+    }
+    /* buildings that have been seen */
+    n = M8(0x0237f48cu + pb);
+    while (n != 0xff) {
+        if (M32(0x02398720u + n * 4) != 0) {
+            uint32_t cell = pb + n * 0xc, word = M16(0x0237f4eeu + cell), type = word >> 10, z = word >> 5 & 0x1f;
+            int32_t size = (int8_t)M8(0x00536480u + type), sz = size * step - 1;
+            f4a23b0(M32(0x00560918u + (uint32_t)M8(0x0237f4f2u + cell) * 0xff / M8(0x0053516cu + type) * 4));
+            if (type == 0x10) f4a23b0(0xfff00000u);
+            f4a1f50((int32_t)(word & 0x1f) * pp + x0 + ((int32_t)z * a - size * c * step),
+                    (int32_t)(word & 0x1f) * q + y0 + ((int32_t)z * b - size * d * step), sz, sz);
+        }
+        n = M8(0x0237f4edu + n * 0xc + pb);
+    }
+    /* weapons standing on seen buildings */
+    n = M8(0x0237f493u + pb);
+    while (n != 0xff) {
+        uint32_t wr = pb + n * 0x24, w = M16(0x0237ff02u + wr) & 0x1f, z = M16(0x0237ff02u + wr) >> 5 & 0x1f;
+        uint32_t under = M8(0x02380104u + z + pb + w * 0x18);
+        if (under < 0xfe && M32(0x02398720u + under * 4) != 0) {
+            uint32_t cell = pb + under * 0xc, type = M16(0x0237f4eeu + cell) >> 10, pct;
+            int32_t size = (int8_t)M8(0x00536480u + type), sz = size * step - 1;
+            pct = (uint32_t)M8(0x0237f4f2u + cell) * 0xff / M8(0x0053516cu + type);
+            if (pct < 0x80) pct = 0x80;
+            f4a23b0(radar_colour(pct));
+            f4a1f50((int32_t)w * pp + x0 + ((int32_t)z * a - size * c * step),
+                    (int32_t)w * q + y0 + ((int32_t)z * b - size * d * step), sz, sz);
+        }
+        n = M8(0x0237ff01u + wr);
+    }
+    /* caption: the opponent currently looked at */
+    me = M32(0x02378c6cu);
+    target = M8(0x0237f4b3u + me * 0x160c);
+    if (M8(0x0239992cu + (uint32_t)((int8_t)M8(0x02378c77u) * 0x144) + target) != 0xff && target != me) {
+        uint32_t tb = target * 0x160c, friendly, label;
+        g = M32(0x02191e74u) * 4;
+        f4a2430(M32(0x021e7138u));
+        f4a2550(2);
+        friendly = M8(0x02380a1cu + M32(0x02378c6cu) * 0x160c) == M8(0x02380a1cu + tb);
+        label = friendly ? 0x00535fa0u : 0x00535f94u;
+#define CX MI32(0x0051cec8u + g)
+        f4a23b0(0xc4000000u);
+        f4a1f00(CX + 1, MI32(0x0051cee0u + g) + 1, M32(label));
+        f4a23b0(friendly ? 0xffc8ffc8u : 0xffffc8c8u);
+        f4a1f00(CX, MI32(0x0051cee0u + g), M32(label));
+        lib_sprintf_arena(buf, 0x00519104u, 0x0237f3e0u + target * 16);
+        f4a23b0(0xc4000000u);
+        f4a1f00(CX + 1, MI32(0x0051cef8u + g) + 1, buf);
+        f4a23b0(M32(0x0051a48cu + (uint32_t)M8(0x02399948u + (uint32_t)((int8_t)M8(0x02378c77u) * 0x144)
+                                             + target) * 20));
+        f4a1f00(CX, MI32(0x0051cef8u + g), buf);
+        f4a23b0(0xc4000000u);
+        f4a1f00(CX + 1, MI32(0x0051cf10u + g) + 1, M32(0x005359bcu + (uint32_t)M8(0x0237f488u + tb) * 4));
+        f4a23b0(0xffffffd4u);
+        f4a1f00(CX, MI32(0x0051cf10u + g), M32(0x005359bcu + (uint32_t)M8(0x0237f488u + tb) * 4));
+#undef CX
+    }
+    return rot;
 }
 
 /* 0x454880  Ghidra FUN_00454880  reference: functions/0x454880.c */
