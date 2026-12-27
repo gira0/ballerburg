@@ -99,3 +99,23 @@ def cases(m):
     for k in range(80):
         args = [rng.randrange(-20, 150) for _ in range(4)]
         yield {"name": "f40cba0", "args": args, "ret": "void", "setup": []}
+
+
+def selfcheck():
+    """Counts and shapes only (no game bytes): 402 vectors over 9 functions, pool setups of the right size."""
+    vs = list(cases(None))
+    assert len(vs) == 402, len(vs)
+    names = sorted({v["name"] for v in vs})
+    assert len(names) == 9, names
+    for v in vs:
+        for addr, data in v["setup"]:
+            assert isinstance(data, (bytes, bytearray)) and len(data) > 0, addr
+    pool = [d for a, d in pool_setup({}, -1, -1) if a == POOL][0]
+    assert len(pool) == POOL_SIZE
+    print("decomp_vectors P9_02 selfcheck OK:", len(vs), "vectors,", len(names), "functions")
+
+
+if __name__ == "__main__":
+    import sys
+    if "--selfcheck" in sys.argv:
+        selfcheck()
