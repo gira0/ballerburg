@@ -1,0 +1,543 @@
+/* P9.02: C reconstruction, module 0x4071e8-0x411860 (40 game functions). Private, never committed.
+   Reference: extracted_out/decomp/functions/<address>.c (Ghidra) and notes/P1.18*. Original bugs keep their
+   code and carry an ORIGINAL BUG comment (docs/original-bugs.md). Bodies still TODO_BODY() are not written yet. */
+#include "arena.h"
+#include "protos.h"
+
+#define MI16(a) (*(int16_t *)(arena + (a)))
+
+/* Event record pool: 1024 records of 0x40 bytes at 0x23a4300 (record i at E(i)).
+   +0x00 int32 key (tick), +0x04 int32 second key, +0x08 int32 creation sequence,
+   +0x0c byte kind, +0x0e byte flags (bits 0..2 class, 0x40 done), +0x0f byte arg,
+   +0x10 int16 prev in list (or next free in the free list), +0x12 int16 next,
+   +0x14 int16 value, +0x15 byte player, +0x16 byte player or int16 countdown, +0x17 byte,
+   +0x18 byte, +0x1c int16 player.
+   The list is sorted by the +0x00 key; QHEAD is its first record, QFREE the first free one. */
+static inline uint32_t E(int32_t i) { return (uint32_t)(0x23a4300 + 0x40 * i); }
+#define QHEAD  0x51849cu   /* int16, -1 = empty list */
+#define QFREE  0x51849eu   /* int16, first free record */
+#define TICK   0x2378c54u  /* int32 */
+#define SEQ    0x2378c68u  /* int32 */
+#define BUSY   0x2378c7cu  /* byte: non-zero selects the fallback path of several functions */
+#define BUSY2  0x2378ca0u  /* byte: second condition of the fallback path */
+#define COST_TAB  0x534f88u  /* int16 per argument (subtracted from the player's gold block) */
+#define DELAY_TAB 0x535090u  /* int16 per argument (delay in ticks, times 16) */
+/* per-player block, stride 0x160c: +0x00 int32 gold, +0x08 int32 (DAT_0237f428),
+   +0x6e byte, +0x6c byte, +0x73 byte, +0x75 byte, +0x78 byte, +0x87 byte, +0x0 ... */
+#define PLAYER(p) (0x237f420u + 0x160cu * (uint32_t)(p))
+
+/* Other game functions called from here (Ghidra signatures; a caller's view where Ghidra shows none). */
+void f49c270(void);
+void f49c1a0(void);
+void f49c080(void);
+void f49c7e0(void);
+void f49b880(uint32_t, uint32_t, uint32_t, uint32_t);
+int8_t f4210e0(int32_t, uint32_t, int32_t);
+uint32_t f406730(int32_t, int32_t, int32_t, int32_t, uint32_t);
+void f4b7f5b(uint32_t);
+void f49c310(int32_t, uint32_t, uint32_t);
+void f483320(uint32_t, uint32_t, uint32_t, uint32_t);
+void f4d2e72(uint32_t);
+
+/* 0x407660: pop the first free record. The compiled code leaves its index in eax, so the
+   callers below use the index as a return value. UNVERIFIED: checked by reading, not by vectors. */
+static int32_t alloc_slot(void) {
+    int32_t old = MI16(QFREE);
+    MI16(QFREE) = MI16(E(old) + 0x10);
+    return old;
+}
+
+/* 0x407620: build the pool. Records chained by +0x10 (prev/free) and +0x12 (next), list and free head set. */
+void f407620(void) {
+    int32_t i;
+    for (i = 0; i < 1024; i++) {
+        uint32_t e = E(i);
+        MI16(e + 0x00) = -1;
+        MI16(e + 0x02) = -1;
+        MI16(e + 0x10) = (int16_t)(i - 1);
+        MI16(e + 0x12) = (int16_t)(i + 1);
+    }
+    MI16(0x23b42d2u) = -1;
+    MI16(QHEAD) = -1;
+    MI16(QFREE) = 0x3ff;
+}
+
+/* 0x407660 (see alloc_slot). */
+void f407660(void) {
+    (void)alloc_slot();
+}
+
+/* 0x407680: insert record slot into the list, keeping the list sorted by key (+0x00). */
+void f407680(int32_t param_1) {
+    int32_t cur = MI16(QHEAD);
+    int16_t n = (int16_t)param_1;
+    int32_t key_cur;
+    int16_t prev;
+    if (cur == -1) {
+        MI16(QHEAD) = n;
+        MI16(E(n) + 0x10) = -1;
+        MI16(E(n) + 0x12) = -1;
+        return;
+    }
+    key_cur = MI32(E(cur));
+    while (key_cur <= MI32(E(param_1))) {
+        if (MI16(E(cur) + 0x12) == -1) {
+            MI16(E(n) + 0x10) = (int16_t)cur;
+            MI16(E(n) + 0x12) = -1;
+            MI16(E(cur) + 0x12) = n;
+            return;
+        }
+        cur = MI16(E(cur) + 0x12);
+        key_cur = MI32(E(cur));
+    }
+    prev = MI16(E(cur) + 0x10);
+    MI16(E(n) + 0x10) = prev;
+    MI16(E(n) + 0x12) = (int16_t)cur;
+    if (prev == -1) {
+        MI16(QHEAD) = n;
+    } else {
+        MI16(E(prev) + 0x12) = n;
+    }
+    MI16(E(cur) + 0x10) = n;
+}
+
+/* 0x407750: unlink record param_1 from the list and push it on the free list. */
+void f407750(int32_t param_1) {
+    int16_t n = (int16_t)param_1;
+    if (MI16(E(n) + 0x10) == -1) {
+        MI16(QHEAD) = MI16(E(n) + 0x12);
+    } else {
+        MI16(E(MI16(E(n) + 0x10)) + 0x12) = MI16(E(n) + 0x12);
+    }
+    if (MI16(E(n) + 0x12) != -1) {
+        MI16(E(MI16(E(n) + 0x12)) + 0x10) = MI16(E(n) + 0x10);
+    }
+    MI16(E(n) + 0x10) = MI16(QFREE);
+    MI16(QFREE) = n;
+}
+
+/* 0x4072d0: queue a record of class param_1 with argument param_2; charges the player's block unless its byte at +0x78 is set. */
+void f4072d0(int32_t param_1, int32_t param_2) {
+    int32_t slot, key;
+    uint32_t e;
+    if (M8(BUSY) != 0) {
+        f49c1a0();
+        return;
+    }
+    slot = alloc_slot();
+    e = E(slot);
+    MI32(e + 0x08) = MI32(SEQ);
+    MI32(SEQ) += 1;
+    M8(e + 0x0f) = (uint8_t)param_2;
+    M8(e + 0x0e) = (uint8_t)param_1 | 0x30;
+    M8(e + 0x0c) = 9;
+    M8(e + 0x15) = (uint8_t)param_1;
+    M8(e + 0x14) = (uint8_t)param_2;
+    if (M8(PLAYER(param_1) + 0x78) == 0) {
+        MI32(PLAYER(param_1) + 0x08) -= MI16(COST_TAB + 2 * (uint32_t)param_2);
+    }
+    key = MI32(TICK) + 1;
+    MI32(E(slot) + 0x00) = key;
+    MI32(e + 0x04) = (int32_t)MI16(DELAY_TAB + 2 * (uint32_t)param_2) * 0x10 + key;
+    f407680(slot);
+}
+
+/* 0x407390: queue a record of kind 0x0b (class param_1, argument param_2). */
+void f407390(uint8_t param_1, uint8_t param_2) {
+    int32_t slot, key;
+    uint32_t e;
+    if (M8(BUSY) != 0) {
+        f49c270();
+        return;
+    }
+    slot = alloc_slot();
+    e = E(slot);
+    MI32(e + 0x08) = MI32(SEQ);
+    MI32(SEQ) += 1;
+    M8(e + 0x0c) = 0x0b;
+    M8(e + 0x0e) = param_1 | 0x30;
+    M8(e + 0x19) = param_1;
+    M8(e + 0x18) = param_2;
+    key = MI32(TICK) + 1;
+    MI32(E(slot) + 0x00) = key;
+    MI32(e + 0x04) = key;
+    f407680(slot);
+}
+
+/* 0x4074b0: queue a record of kind 2. Argument 0 also queues a second record (args 0x0c, 0x0d), recursively. */
+void f4074b0(int32_t param_1, int32_t param_2, int8_t param_3) {
+    int32_t slot, tick;
+    uint32_t e;
+    int8_t c;
+    if (M8(BUSY) != 0 && M8(BUSY2) != 0) {
+        f49c080();
+        return;
+    }
+    slot = alloc_slot();
+    e = E(slot);
+    MI32(e + 0x08) = MI32(SEQ);
+    MI32(SEQ) += 1;
+    M8(e + 0x0c) = 2;
+    M8(e + 0x0e) = (uint8_t)param_1 | 0x28;
+    c = (int8_t)param_2;
+    M8(e + 0x14) = (uint8_t)c;
+    M8(e + 0x18) = (uint8_t)(param_3 - c);
+    M8(e + 0x16) = (uint8_t)param_1;
+    if (param_2 == 0) {
+        M8(e + 0x15) = 5;
+        M8(e + 0x17) = M8(PLAYER(param_1) + 0x6c);
+        f4074b0(param_1, 0x0c, 0x0d);
+    } else {
+        M8(e + 0x15) = (uint8_t)c;
+        if (param_2 < 0x22) {
+            M8(e + 0x17) = M8(PLAYER(param_1) + 0x6c);
+        } else {
+            M8(e + 0x17) = M8(PLAYER(param_1) + 0x73);
+        }
+    }
+    tick = MI32(TICK);
+    MI32(E(slot) + 0x00) = tick + 1;
+    MI32(e + 0x04) = tick + 0x11;
+    f407680(slot);
+}
+
+/* 0x4075a0: queue a record of kind 5 (flags 0x40, arg byte, 16-bit value). */
+void f4075a0(uint8_t param_1, uint8_t param_2, uint16_t param_3) {
+    int32_t slot, tick;
+    uint32_t e;
+    if (M8(BUSY) == 0 || M8(BUSY2) == 0) {
+        slot = alloc_slot();
+        e = E(slot);
+        MI32(e + 0x08) = MI32(SEQ);
+        MI32(SEQ) += 1;
+        M8(e + 0x0c) = 5;
+        M8(e + 0x0e) = param_1 | 0x40;
+        M8(e + 0x0f) = param_2;
+        MI16(e + 0x14) = (int16_t)param_3;
+        tick = MI32(TICK) + 1;
+        MI32(E(slot) + 0x00) = tick;
+        MI32(e + 0x04) = tick;
+        f407680(slot);
+        return;
+    }
+    f49c7e0();
+}
+
+/* 0x407900: first record in list order with flags&7 == param_1 and kind == param_2; -1 if none.
+   Reads record -1 when the list is empty (the loop tests the head before the -1 check). */
+int32_t f407900(uint8_t param_1, int8_t param_2) {
+    int32_t cur = MI16(QHEAD);
+    while ((M8(E(cur) + 0x0e) & 7) != param_1 || (int8_t)M8(E(cur) + 0x0c) != param_2) {
+        cur = MI16(E(cur) + 0x12);
+        if (cur == -1) {
+            return -1;
+        }
+    }
+    return cur;
+}
+
+/* 0x407950: as f407900, comparing the byte at +0x0f instead of +0x0c. */
+int32_t f407950(uint8_t param_1, int8_t param_2) {
+    int32_t cur = MI16(QHEAD);
+    while ((M8(E(cur) + 0x0e) & 7) != param_1 || (int8_t)M8(E(cur) + 0x0f) != param_2) {
+        cur = MI16(E(cur) + 0x12);
+        if (cur == -1) {
+            return -1;
+        }
+    }
+    return cur;
+}
+
+/* 0x4077d0: remove every record whose flags and arg match the masks; applies a counter change per kind. */
+void f4077d0(uint32_t param_1, uint32_t param_2, uint32_t param_3, uint32_t param_4) {
+    int32_t cur;
+    int16_t next;
+    uint32_t e;
+    int16_t v;
+    if (M8(BUSY) != 0) {
+        f49b880(param_1, param_2, param_3, param_4);
+    }
+    if (MI16(QHEAD) == -1) {
+        return;
+    }
+    cur = MI16(QHEAD);
+    do {
+        e = E(cur);
+        next = MI16(e + 0x12);
+        if ((M8(e + 0x0e) & (uint8_t)param_2) == (uint8_t)param_1) {
+            if ((M8(e + 0x0f) & (uint8_t)param_4) == (uint8_t)param_3 && (M8(e + 0x0e) & 0x40) == 0) {
+                if (M8(e + 0x0c) == 0) {
+                    v = MI16(e + 0x14);
+                    if (v < 0x1e && v != 0x11 && v != 0x10) {
+                        M8(PLAYER(MI16(e + 0x1c)) + 0x6e) -= 1;
+                    }
+                } else if (M8(e + 0x0c) == 1) {
+                    if (MI16(e + 0x14) == 0x35) {
+                        M8(PLAYER(MI16(e + 0x1c)) + 0x87) = 0;
+                    } else {
+                        M8(PLAYER(MI16(e + 0x1c)) + 0x75) -= 1;
+                    }
+                }
+                f407750(cur);
+            }
+        }
+        cur = next;
+    } while (next != -1);
+}
+
+/* 0x409b90: countdown of record param_1 (slot index). When its event check fails (f4210e0 < 1) it is
+   re-queued through f407390; otherwise the countdown at +0x16 drops by one and is copied to the player block. */
+void f409b90(int32_t param_1) {
+    uint32_t e = E(param_1);
+    int32_t r = f4210e0(M8(e + 0x15), 0x1a, 0);
+    if (r < 1) {
+        f407390(M8(e + 0x15), 0);
+        return;
+    }
+    MI16(e + 0x16) -= 1;
+    MI16(PLAYER(M8(e + 0x15)) + 0x7e) = MI16(e + 0x16);
+}
+
+/* 0x40a040: pay out up to the record's amount (+0x14) from the player's gold (block +0x00). */
+void f40a040(int32_t param_1) {
+    uint32_t e = E(param_1);
+    int32_t iVar1;
+    f406730(M8(e + 0x16), 0x35, M8(e + 0x17), MI16(e + 0x14), 0);
+    iVar1 = MI32(PLAYER(M8(e + 0x16)));
+    if (iVar1 < MI16(e + 0x14)) {
+        MI16(e + 0x14) = (int16_t)iVar1;
+    }
+    MI32(PLAYER(M8(e + 0x16))) = iVar1 - MI16(e + 0x14);
+}
+
+/* 0x40cb10: empty procedure. */
+void f40cb10(void) {
+    return;
+}
+
+/* 0x40cb30: toggle bits along a line from (x0, y0) to (x1, y1) in a bit grid at 0x23a3b00 (32-bit words).
+   Walks x from x0 to x1-1; y is the fixed-point line value (16.16). */
+void f40cb30(int32_t x0, int32_t y0, int32_t x1, int32_t y1) {
+    int32_t slope, yy, idx;
+    uint8_t bVar1;
+    if (x0 != x1) {
+        slope = ((y1 - y0) * 0x10000) / (x1 - x0);
+        yy = (slope >> 1) + y0 * 0x10000;
+        do {
+            idx = yy >> 16;
+            yy += slope;
+            idx = (x0 >> 5) + idx * 4;
+            bVar1 = (uint8_t)x0;
+            x0 += 1;
+            M32((uint32_t)(0x23a3b00 + idx * 4)) ^= 0x80000000u >> (bVar1 & 0x1f);
+        } while (x0 < x1);
+    }
+}
+
+/* 0x40ce10: call the routine at 0x4d2e72 with its string argument. */
+void f40ce10(void) {
+    f4d2e72(0x518f4c);
+}
+
+/* 0x40ce20: call the routine at 0x4b7f5b with the code address 0x40ce30. */
+void f40ce20(void) {
+    f4b7f5b(0x40ce30);
+}
+
+/* ---- the rest of the module: bodies not written yet (23 of 40), see notes ---- */
+uint32_t f4071e8(int32_t param_1, uint8_t param_2, int32_t param_3, int32_t param_4) {
+    TODO_BODY();
+}
+
+/* 0x407400: queue a record of kind 0x0c for player param_1 unless its byte at +0x87 is 1. */
+void f407400(int32_t param_1, uint32_t param_2, uint32_t param_3) {
+    int32_t slot, tick;
+    uint32_t e;
+    if (M8(PLAYER(param_1) + 0x87) != 1) {
+        if (M8(BUSY) != 0) {
+            f49c310(param_1, param_2, param_3);
+            return;
+        }
+        slot = alloc_slot();
+        e = E(slot);
+        MI32(e + 0x08) = MI32(SEQ);
+        MI32(SEQ) += 1;
+        M8(e + 0x0e) = (uint8_t)param_1 | 0x20;
+        M8(e + 0x0c) = 0x0c;
+        M8(e + 0x17) = (uint8_t)param_2;
+        tick = MI32(TICK);
+        M8(e + 0x16) = (uint8_t)param_1;
+        MI16(e + 0x14) = (int16_t)param_3;
+        MI32(E(slot) + 0x00) = tick + 1;
+        MI32(e + 0x04) = tick + 1;
+        f407680(slot);
+    }
+}
+
+void f4079a0(void) {
+    TODO_BODY();
+}
+
+void f408620(int32_t param_1) {
+    TODO_BODY();
+}
+
+void f409310(int32_t param_1) {
+    TODO_BODY();
+}
+
+/* 0x409a80: apply the cost of record param_1 (argument byte at +0x14) to player +0x15: the player's gold
+   block (+0x00) drops by the cost, the +0x08 or +0x c4 counter is changed, and the countdown is copied. */
+void f409a80(int32_t param_1) {
+    uint32_t e = E(param_1);
+    uint8_t arg, cls;
+    int32_t cost;
+    MI16(e + 0x16) = (int16_t)(MI16(DELAY_TAB + 2 * (uint32_t)M8(e + 0x14)) << 4);
+    if (M8(e + 0x15) == M8(0x2399881u + 0x144u * M8(0x2378c77u))) {
+        MI32(0x2378c48u) = MI32(TICK);
+    }
+    if (M8(e + 0x15) != M8(0x2378c6cu)) {
+        if (f4210e0(M8(0x2378c6cu), 0x13, 0) != 0) {
+            f483320(0xb0, M8(e + 0x15), M8(e + 0x14), 0);
+        }
+    }
+    cls = M8(e + 0x15);
+    arg = M8(e + 0x14);
+    cost = MI16(COST_TAB + 2 * (uint32_t)arg);
+    if (M8(PLAYER(cls) + 0x78) == 0) {
+        MI32(PLAYER(cls) + 0x08) += cost;
+    } else {
+        MI32(PLAYER(cls) + 0xc4) -= cost;
+    }
+    MI32(PLAYER(cls)) -= cost;
+    M8(PLAYER(cls) + 0x91) = arg;
+    MI16(PLAYER(cls) + 0x7e) = MI16(e + 0x16);
+}
+
+void f40ac20(int32_t param_1) {
+    TODO_BODY();
+}
+
+/* 0x40cba0: clip a line to the 0..0x7f range and call f40cb30 for the visible part. */
+void f40cba0(int32_t param_1, int32_t param_2, int32_t param_3, int32_t param_4) {
+    int32_t iVar1, iVar2, iVar3, iVar4;
+    if (param_3 != param_1) {
+        if (param_3 < param_1) {
+            iVar3 = param_2;
+            iVar4 = param_1;
+        } else {
+            iVar3 = param_4;
+            param_4 = param_2;
+            iVar4 = param_3;
+            param_3 = param_1;
+        }
+        if (param_3 < 0x80) {
+            if (param_3 < 0) {
+                if (iVar4 < 0) {
+                    return;
+                }
+                param_4 = param_4 - ((iVar3 - param_4) * param_3) / (iVar4 - param_3);
+                param_3 = 0;
+            }
+            if (0x7f < iVar4) {
+                iVar2 = 0x7f - iVar4;
+                iVar1 = param_3 - iVar4;
+                iVar4 = 0x7f;
+                iVar3 = iVar3 + ((param_4 - iVar3) * iVar2) / iVar1;
+            }
+            if (param_4 < 0) {
+                if (iVar3 < 0) {
+                    f40cb30(param_3, 0, iVar4, 0);
+                    return;
+                }
+                iVar2 = iVar3 - param_4;
+                iVar1 = (iVar4 - param_3) * param_4;
+                param_4 = 0;
+                iVar1 = param_3 - iVar1 / iVar2;
+                f40cb30(param_3, 0, iVar1, 0);
+                param_3 = iVar1;
+            } else if (0x7f < param_4) {
+                if (0x7f < iVar3) {
+                    return;
+                }
+                iVar2 = 0x7f - param_4;
+                iVar1 = iVar3 - param_4;
+                param_4 = 0x7f;
+                param_3 = param_3 + ((iVar4 - param_3) * iVar2) / iVar1;
+            }
+            if (iVar3 < 0) {
+                iVar3 = iVar4 - ((param_3 - iVar4) * iVar3) / (param_4 - iVar3);
+                f40cb30(iVar3, 0, iVar4, 0);
+                f40cb30(param_3, param_4, iVar3, 0);
+                return;
+            }
+            if (0x7f < iVar3) {
+                iVar2 = 0x7f - iVar3;
+                iVar1 = param_4 - iVar3;
+                iVar3 = 0x7f;
+                iVar4 = iVar4 + ((param_3 - iVar4) * iVar2) / iVar1;
+            }
+            f40cb30(param_3, param_4, iVar4, iVar3);
+        }
+    }
+}
+
+void f40ce40(void) {
+    TODO_BODY();
+}
+
+void f40ce70(uint8_t param_1) {
+    TODO_BODY();
+}
+
+void f40ce90(void) {
+    TODO_BODY();
+}
+
+void f40ceb0(void) {
+    TODO_BODY();
+}
+
+void f40cf20(void) {
+    TODO_BODY();
+}
+
+void f40cfd0(void) {
+    TODO_BODY();
+}
+
+uint32_t f40d060(void) {
+    TODO_BODY();
+}
+
+uint32_t f40d413(void) {
+    TODO_BODY();
+}
+
+void f40e900(int32_t param_1) {
+    TODO_BODY();
+}
+
+void f40e970(void) {
+    TODO_BODY();
+}
+
+void f4114e0(void) {
+    TODO_BODY();
+}
+
+void f4115a0(void) {
+    TODO_BODY();
+}
+
+void f411660(uint32_t param_1, uint32_t param_2, uint32_t param_3) {
+    TODO_BODY();
+}
+
+void f411780(uint32_t param_1, uint32_t param_2, uint32_t param_3) {
+    TODO_BODY();
+}
+
+void f411860(void) {
+    TODO_BODY();
+}
