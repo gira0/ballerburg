@@ -76,3 +76,16 @@ def cases(m):
     for _ in range(32):
         yield {"name": "f4873a0", "args": [], "ret": "u32",
                "setup": [_set(0x534E9B, bytes([rnd.randrange(5)]))]}
+
+
+if __name__ == "__main__":
+    import sys
+    if "--selfcheck" in sys.argv:
+        names = [c["name"] for c in cases(None)]
+        counts = {n: names.count(n) for n in sorted(set(names))}
+        expected = {"f486580": 64, "f486750": 32, "f4867f0": 32, "f486890": 32, "f486cf0": 32,
+                    "f486d30": 32, "f486d70": 64, "f486f30": 64, "f486f70": 64, "f486fb0": 128,
+                    "f487340": 32, "f487370": 32, "f4873a0": 32}
+        assert counts == expected, counts
+        assert len(names) == 640 and all(len(n) == 7 for n in names)
+        print("P9_14 vectors selfcheck OK: %d vectors for %d functions" % (len(names), len(counts)))
