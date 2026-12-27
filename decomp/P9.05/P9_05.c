@@ -20,6 +20,8 @@ void f4d394b(void);
 uint32_t SetCursor(uint32_t param_1);
 void ReleaseCapture(void);
 void f417770(int32_t param_1); /* 0x417770, other module */
+void f4126a0(void); /* 0x4126a0, other module */
+void f412630(void); /* 0x412630, other module */
 uint32_t f401820(uint32_t param_1); /* 0x401820: Ghidra gives void, but the caller uses the result */
 void f465930(int32_t param_1, int32_t param_2, uint32_t param_3); /* 0x465930, other module */
 void f42ef00(uint32_t param_1); /* 0x42ef00, not written here (other module) */
@@ -540,7 +542,95 @@ void f429f40(int32_t param_1, int32_t param_2, int32_t param_3) {
 
 /* 0x42a080  Ghidra FUN_0042a080  reference: functions/0x42a080.c */
 void f42a080(void) {
-    TODO_BODY();
+    /* sets up the new round: picks the weather/row for this round, the four player rows and the
+       unit tables from 0x239ac94.. (Ghidra: FUN_0042a080). Byte and dword widths follow the Ghidra
+       declarations of the globals; the widths of 0x2399894 and 0x2399930 are assumed (see notes). */
+    uint32_t local_10 = 0xffffffffu;
+    int32_t local_1c;
+    int8_t local_18;
+    int8_t local_8;
+    uint32_t uVar3, uVar4;
+    int32_t iVar2;
+    uint8_t bVar1;
+    f4126a0();
+    iVar2 = (int32_t)f411ef0();
+    M8(0x02398514u) = (uint8_t)(iVar2 % 0x18);
+    uVar3 = M8(0x00536544u + (uint32_t)((iVar2 % 0x18) & 0xff)) & 3u;
+    local_8 = (int8_t)uVar3;
+    M8(0x02399881u) = (uint8_t)local_8;
+    M8(0x02399880u + uVar3 + 2) = 0;
+    if (I8(0x02378ca2u) > 0) {
+        M32(0x02399894u + uVar3 * 4u) = (uint32_t)((MI32(0x02399894u + uVar3 * 4u) * (I8(0x00534e9au) + 1)) >> 1);
+        M8(0x02399930u + uVar3) = (uint8_t)(int8_t)(((uint32_t)M8(0x02399930u + uVar3) * (uint32_t)(I8(0x00534e9au) + 1)) >> 1);
+    }
+    if (I8(0x02378ca3u) == 0) {
+        bVar1 = (uint8_t)f411ef0();
+        M8(0x0239988au + uVar3) = bVar1 & 3;
+    } else {
+        M8(0x0239988au + uVar3) = (uint8_t)(I8(0x02378ca3u) - 1);
+    }
+    M8(0x02399989u) = (uint8_t)(1 << (uint8_t)local_8);
+    M8(0x02380a1cu + uVar3 * 0x160cu) = 0;
+    M8(0x02399947u) = (uint8_t)(M8(0x02399947u) & ((uint32_t)(-(int32_t)(int8_t)(3 << (uint8_t)(uVar3 << 1))) - 1u));
+    for (local_1c = 1; local_1c <= I8(0x00534e9au); local_1c++) {
+        uVar3 = (((int32_t)M8(0x00536544u + M8(0x02398514u)) >> ((local_1c << 1) & 0x1f)) & 3);
+        M8(0x02399948u + uVar3) = (uint8_t)((int8_t)local_1c + 0x0d);
+        bVar1 = (uint8_t)f411ef0();
+        M8(0x0239988au + uVar3) = bVar1 & 3;
+        M8(0x02399880u + uVar3 + 2) = M8(0x00534e9bu);
+        iVar2 = (int32_t)f411ef0();
+        M8(0x02399884u + uVar3 + 2) = (uint8_t)(int8_t)(iVar2 % 3);
+        M8(0x02380a1cu + uVar3 * 0x160cu) = 1;
+        M8(0x02399947u) = (uint8_t)((M8(0x02399947u) & ((uint32_t)(-(int32_t)(int8_t)(3 << (uint8_t)(uVar3 << 1))) - 1u))
+                                    + (uint8_t)(1 << (uint8_t)(uVar3 << 1)));
+        if (I8(0x00534e9au) > 1) {
+            local_10 = uVar3;
+        }
+    }
+    if (I8(0x00534e9cu) == -1) {
+        f412630();
+    } else {
+        M8(0x02399880u) = M8(0x00534efbu + (uint32_t)(int32_t)I8(0x00534e9cu) + 1);
+    }
+    uVar3 = f411ef0() & 0x80000007u;
+    if ((int32_t)uVar3 < 0) {
+        uVar3 = ((uVar3 - 1) | 0xfffffff8u) + 1;
+    }
+    M32(0x0239996cu) = (uint32_t)((int32_t)(int16_t)uVar3 + 0x21);
+    for (local_1c = 0; local_1c < 4; local_1c++) {
+        uVar4 = (((int32_t)M8(0x00536544u + M8(0x02398514u)) >> ((local_1c << 1) & 0x1f)) & 3);
+        uVar3 = M8(0x0239988au + uVar4);
+        M32(0x02399934u + uVar4 * 4u) = M32(0x0239ac94u + uVar3 * 4u);
+        M32(0x0239994cu + uVar4 * 4u) = M32(0x0239acacu + uVar3 * 4u);
+        M32(0x0239995cu + uVar4 * 4u) = M32(0x0239acbcu + uVar3 * 4u);
+        M32(0x023999a4u + uVar4 * 4u) = M32(0x0239ad04u + uVar3 * 4u);
+        M32(0x023999b4u + uVar4 * 4u) = M32(0x0239ad14u + uVar3 * 4u);
+        M16(0x0239999au + uVar4 * 2u) = 0;
+        if (uVar4 == local_10) {
+            M32(0x0239995cu + uVar4 * 4u) = 4;
+            M32(0x023999b4u + uVar4 * 4u) &= 0xf7ffffffu;
+        }
+        {
+            int32_t iv = (int32_t)f411ef0();
+            if (I8(0x02378ca2u) == 3) {
+                local_18 = (int8_t)(iv % 5) + -0x1a;
+            } else if (I8(0x02378ca2u) == 2) {
+                local_18 = (int8_t)(iv % 5) + -0x24;
+            } else if (I8(0x02378ca2u) == 1) {
+                local_18 = (int8_t)(iv % 5) + -0x2e;
+            } else {
+                local_18 = (int8_t)(iv % 5) + -0x38;
+            }
+        }
+        M8(0x0239992cu + uVar4) = (uint8_t)local_18;
+        if (I8(0x00534e9au) < local_1c) {
+            M8(0x0239992cu + uVar4) = 0xff;
+            M8(0x02380a1du + uVar4 * 0x160cu) = 0xff;
+        } else if (I8(0x02378ca2u) > 0) {
+            M16(0x0239999au + uVar4 * 2u) = 0x800;
+        }
+    }
+    M8(0x02378c77u) = 0;
 }
 
 /* 0x42a490  Ghidra FUN_0042a490  reference: functions/0x42a490.c */
