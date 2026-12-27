@@ -19,6 +19,8 @@ void f49a1f0(void);
 void f4d394b(void);
 uint32_t SetCursor(uint32_t param_1);
 void ReleaseCapture(void);
+uint32_t f401820(uint32_t param_1); /* 0x401820: Ghidra gives void, but the caller uses the result */
+void f465930(int32_t param_1, int32_t param_2, uint32_t param_3); /* 0x465930, other module */
 void f42ef00(uint32_t param_1); /* 0x42ef00, not written here (other module) */
 int32_t GetSystemMetrics(int32_t i);
 uint32_t GetSysColor(int32_t i);
@@ -49,7 +51,154 @@ uint32_t f4b8b92(uint32_t param_1, uint32_t param_2, uint8_t param_3);
 
 /* 0x4275e0  Ghidra FUN_004275e0  reference: functions/0x4275e0.c */
 void f4275e0(int32_t param_1) {
-    TODO_BODY();
+    /* chooses the target (aim) of player param_1 for the current turn: bomb or shot route, then the
+       nearest opponent, then marks the opponents in range and calls 0x427e80 for each. Ghidra: FUN_004275e0.
+       Ghidra's auStack_4c and auStack_3c are one array here (aS[0..15]). */
+    uint32_t aS[17];
+    uint32_t base = (uint32_t)param_1 * 0x160cu;
+    uint32_t k;
+    int32_t local_80, local_70, local_8, iVar2, iVar3, iVar5;
+    uint32_t local_94, local_90, local_84, local_58, uVar4, uVar6, uVar7;
+    int32_t local_8c;
+    uint8_t bVar1;
+    if (M8(0x0239b377u) == 10) {
+        return;
+    }
+    M8(0x0237f4b3u + base) = (uint8_t)param_1;
+    if (M8(0x0239b377u) == 4 || M8(0x0239b377u) == 6) {
+        k = M8(0x023a3838u);
+        if (k == 0xff) {
+            return;
+        }
+        local_94 = (((uint32_t)M8(0x0237f486u + base) * 0x400u) -
+                    (uint32_t)((int32_t)(((U16(0x0237ff12u + k * 0x24u + base) & 0x3ffu) * 0x5bu) >> 4))) & 0xfffu;
+        local_80 = (int32_t)I8(0x0237f478u + base) * 0x400;
+        local_70 = (int32_t)I8(0x0237f479u + base) * -0x400;
+        uVar6 = U16(0x0237ff02u + k * 0x24u + base) & 0x1fu;
+        uVar7 = (U16(0x0237ff02u + k * 0x24u + base) >> 5) & 0x1fu;
+        if (M8(0x02380104u + uVar7 + base + uVar6 * 0x18u) < 0xfe) {
+            local_8 = ((int32_t)I8(0x00536480u +
+                        (U16(0x0237f4eeu + (uint32_t)M8(0x02380104u + uVar7 + base + uVar6 * 0x18u) * 0xcu + base) >> 10)))
+                      << 7;
+        } else {
+            local_8 = 0;
+        }
+        switch (M8(0x0237f486u + base)) {
+        case 0:
+            local_80 = local_80 + (int32_t)(uVar6 * 0x100u) + local_8;
+            local_70 = local_70 - (int32_t)(uVar7 * 0x100u + (uint32_t)local_8);
+            break;
+        case 1:
+            local_80 = local_80 - (int32_t)(uVar7 * 0x100u + (uint32_t)local_8);
+            local_70 = local_70 - (int32_t)(uVar6 * 0x100u + (uint32_t)local_8);
+            break;
+        case 2:
+            local_80 = local_80 - (int32_t)(uVar6 * 0x100u + (uint32_t)local_8);
+            local_70 = local_70 + (int32_t)(uVar7 * 0x100u) + local_8;
+            break;
+        case 3:
+            local_80 = local_80 + (int32_t)(uVar7 * 0x100u) + local_8;
+            local_70 = local_70 + (int32_t)(uVar6 * 0x100u) + local_8;
+            break;
+        default:
+            break;
+        }
+    } else {
+        local_94 = M32(0x02378c64u);
+        local_80 = (((int32_t)I16(0x0237f47cu + (uint32_t)param_1 * 0xb06u) +
+                     (int32_t)I16(0x0237f47eu + (uint32_t)param_1 * 0xb06u)) >> 1);
+        local_70 = (((int32_t)I16(0x0237f480u + (uint32_t)param_1 * 0xb06u) +
+                     (int32_t)I16(0x0237f482u + (uint32_t)param_1 * 0xb06u)) >> 1);
+    }
+    for (local_8c = 0; local_8c < 4; local_8c++) {
+        aS[local_8c * 4] = 0;
+        if (local_8c != param_1 && I8(0x0239992cu + (uint32_t)local_8c + M8(0x02378c77u) * 0x144u) != -1) {
+            iVar2 = (((int32_t)I16(0x0237f47cu + (uint32_t)local_8c * 0xb06u) +
+                      (int32_t)I16(0x0237f47eu + (uint32_t)local_8c * 0xb06u)) >> 1) - local_80;
+            iVar5 = (((int32_t)I16(0x0237f480u + (uint32_t)local_8c * 0xb06u) +
+                      (int32_t)I16(0x0237f482u + (uint32_t)local_8c * 0xb06u)) >> 1) - local_70;
+            iVar3 = (int32_t)f4a02d0(iVar2, iVar5);
+            aS[local_8c * 4 + 1] = ((uint32_t)iVar3 + 0x400u) & 0xfffu;
+            iVar2 = iVar2 >> 2;
+            iVar5 = iVar5 >> 2;
+            iVar2 = iVar2 * iVar2 + -0x500 + iVar5 * iVar5;
+            if (iVar2 > -1) {
+                uVar4 = f401820((uint32_t)iVar2);
+                uVar6 = f4a02d0((int32_t)uVar4, 0x500);
+                aS[local_8c * 4 + 2] = uVar6;
+                if ((int32_t)aS[local_8c * 4 + 2] > 0x7ff) {
+                    aS[local_8c * 4 + 2] = 0x1000u - aS[local_8c * 4 + 2];
+                }
+                {
+                    int32_t d = (int32_t)(aS[local_8c * 4 + 1] - local_94);
+                    local_58 = (uint32_t)(d < 0 ? -d : d);
+                }
+                if ((int32_t)local_58 > 0x7ff) {
+                    local_58 = 0x1000u - local_58;
+                }
+                if ((int32_t)local_58 <= (int32_t)aS[local_8c * 4 + 2]) {
+                    aS[local_8c * 4] = 1;
+                    aS[local_8c * 4 + 4] = local_58;
+                }
+            }
+        }
+    }
+    local_90 = 0x1000;
+    if (M8(0x0239b377u) == 4 || M8(0x0239b377u) == 6) {
+        k = M8(0x023a3838u);
+        if (I16(0x0237ff18u + k * 0x24u + base) != 0x7fff || I16(0x0237ff1au + k * 0x24u + base) != 0x7fff) {
+            local_84 = 0xffffffffu;
+            for (local_8c = 0; local_8c < 4; local_8c++) {
+                if (local_8c != param_1) {
+                    iVar3 = (((int32_t)I16(0x0237f47cu + (uint32_t)local_8c * 0xb06u) +
+                              (int32_t)I16(0x0237f47eu + (uint32_t)local_8c * 0xb06u)) >> 1) -
+                            ((int32_t)I16(0x0237ff18u + k * 0x24u + base) >> 2);
+                    iVar2 = (((int32_t)I16(0x0237f480u + (uint32_t)local_8c * 0xb06u) +
+                              (int32_t)I16(0x0237f482u + (uint32_t)local_8c * 0xb06u)) >> 1) -
+                            ((int32_t)I16(0x0237ff1au + k * 0x24u + base) >> 2);
+                    uVar6 = (uint32_t)(iVar3 * iVar3 + iVar2 * iVar2);
+                    if (uVar6 < local_84) {
+                        M8(0x0237f4b3u + base) = (uint8_t)local_8c;
+                        local_84 = uVar6;
+                    }
+                }
+            }
+        }
+        if (aS[M8(0x0237f4b3u + base) * 4u] == 0) {
+            M8(0x0237f4b3u + base) = (uint8_t)param_1;
+            for (local_8c = 0; local_8c < 4; local_8c++) {
+                if (aS[local_8c * 4] != 0 && (int32_t)aS[local_8c * 4 + 4] < (int32_t)local_90) {
+                    M8(0x0237f4b3u + base) = (uint8_t)local_8c;
+                    local_90 = aS[local_8c * 4 + 4];
+                }
+            }
+        }
+    } else {
+        for (local_8c = 0; local_8c < 4; local_8c++) {
+            if (aS[local_8c * 4] != 0 && (int32_t)aS[local_8c * 4 + 4] < (int32_t)local_90) {
+                M8(0x0237f4b3u + base) = (uint8_t)local_8c;
+                local_90 = aS[local_8c * 4 + 4];
+            }
+        }
+    }
+    uVar6 = M8(0x0237f4b3u + base);
+    if (I8(0x0237f499u + base) == -1) {
+        bVar1 = M8(0x0237f48cu + uVar6 * 0x160cu);
+        while ((uint32_t)bVar1 != 0xff) {
+            local_58 = bVar1;
+            f427e80(param_1, (int32_t)uVar6, local_58);
+            bVar1 = M8(0x0237f4edu + local_58 * 0xcu + uVar6 * 0x160cu);
+        }
+    } else {
+        uVar7 = M8(0x0237f499u + base);
+        if (uVar7 == 0xff) {
+            M8(0x0237f499u + base) = M8(0x0237f48cu + uVar6 * 0x160cu);
+        } else {
+            f427e80(param_1, (int32_t)uVar6, uVar7);
+            M8(0x0237f499u + base) = M8(0x0237f4edu + uVar7 * 0xcu + uVar6 * 0x160cu);
+        }
+    }
+    M8(0x02378fc0u) = M8(0x0239988au + uVar6 + M8(0x02378c77u) * 0x144u);
 }
 
 /* 0x427e80  Ghidra FUN_00427e80  reference: functions/0x427e80.c */
@@ -149,12 +298,149 @@ void f42a6a0(void) {
 
 /* 0x42bc60  Ghidra FUN_0042bc60  reference: functions/0x42bc60.c */
 uint32_t f42bc60(int32_t param_1, uint32_t param_2, uint32_t param_3, uint32_t param_4) {
-    TODO_BODY();
+    /* decides whether a message/effect of kind param_1 is shown for player param_2 (random roll with
+       the chances of the original); calls 0x42c0d0 when it is shown. Ghidra: FUN_0042bc60. */
+    uint8_t bVar1 = M8(0x02398520u + (uint32_t)param_1);
+    int bVar5 = 0;
+    int32_t dd = (int32_t)M8(0x02378c54u) - (int32_t)M8(0x0237f3ccu);
+    uint32_t uVar2 = (uint32_t)(dd / 0xa0);
+    uint8_t local_b = (uint8_t)uVar2;
+    if (local_b < 8) {
+        uVar2 = local_b;
+        if (uVar2 < 4) {
+            if (local_b != 0) {
+                local_b = 1;
+            }
+        } else {
+            local_b = 2;
+        }
+    } else {
+        local_b = 3;
+    }
+    if (I8(0x02378c75u) == 5 && (int32_t)I8(0x02378c76u) > 8) {
+        return (uint32_t)(int32_t)I8(0x02378c76u);
+    }
+    if (I8(0x02378c75u) == 6) {
+        return uVar2;
+    }
+    if (M8(0x0239ab9cu) == 0) {
+        return uVar2;
+    }
+    if (M8(0x0239b377u) == 0x10) {
+        return 0x10;
+    }
+    if (param_1 < 0xb5) {
+        uVar2 = (uint32_t)(param_1 - 3);
+        switch (param_1) {
+        case 3: case 6: case 9: case 0xd: case 0x11: case 0x14: case 0x18:
+            bVar5 = 1;
+            break;
+        case 0x84: case 0x8d: case 0x95: case 0x9d: {
+            int32_t iVar3 = (int32_t)bVar1 * -5 + 100;
+            int32_t iVar4 = (int32_t)f411ef0();
+            uVar2 = (uint32_t)(iVar4 / 100);
+            if ((iVar4 % 100 < iVar3) && (0 < iVar3)) {
+                bVar5 = 1;
+                break;
+            }
+            /* falls through to the default case, as in the original */
+        }
+        /* fall through */
+        default:
+            if (bVar1 == 0) {
+                bVar5 = 1;
+            }
+        }
+    } else {
+        uVar2 = local_b;
+        if (local_b == 0 ||
+            ((param_1 < 0xb5 || param_1 > 0xc5) && (param_1 < 0x143 || param_1 > 0x1bc))) {
+            if (local_b < 2 ||
+                ((param_1 < 0xc6 || param_1 > 0x128) && (param_1 < 0x1bd || param_1 > 0x1df))) {
+                uVar2 = local_b;
+                if (uVar2 > 2 &&
+                    ((0x128 < param_1 && param_1 < 0x143) || (0x1df < param_1 && param_1 < 499))) {
+                    if (param_1 < 0x129 || param_1 > 0x139) {
+                        if ((0x139 < param_1 && param_1 < 0x143) || (0x1df < param_1 && param_1 < 499)) {
+                            bVar5 = 1;
+                        }
+                    } else {
+                        bVar5 = (bVar1 == 0);
+                    }
+                }
+            } else if (param_1 < 0xc6 || param_1 > 0xcc) {
+                if ((param_1 < 0xcd || param_1 > 0x128) && (param_1 < 0x1d4 || param_1 > 0x1df)) {
+                    if (bVar1 == 0) {
+                        bVar5 = 1;
+                    }
+                } else {
+                    int32_t iVar3 = (int32_t)f411ef0();
+                    uVar2 = (uint32_t)(iVar3 / 100);
+                    bVar5 = (iVar3 % 100) < (int32_t)(100 / (int32_t)(bVar1 + 1));
+                }
+            } else {
+                int32_t iVar4 = (int32_t)bVar1 * -0x14 + 100;
+                int32_t iVar3 = (int32_t)f411ef0();
+                uVar2 = (uint32_t)(iVar3 / 100);
+                if ((iVar3 % 100 < iVar4) && (0 < iVar4)) {
+                    bVar5 = 1;
+                }
+            }
+        } else if (param_1 < 0x143 || param_1 > 0x157) {
+            if ((param_1 < 0x158 || param_1 > 0x1a0) &&
+                ((param_1 < 0xb7 || param_1 > 0xc5) && (param_1 < 0x1b1 || param_1 > 0x1bc))) {
+                if (0x1a0 < param_1 && param_1 < 0x1b1) {
+                    bVar5 = 1;
+                }
+            } else {
+                int32_t iVar3 = (int32_t)f411ef0();
+                uVar2 = (uint32_t)(iVar3 / 100);
+                bVar5 = (iVar3 % 100) < (int32_t)(100 / (int32_t)(bVar1 + 1));
+            }
+        } else {
+            int32_t iVar4 = (int32_t)bVar1 * -0x14 + 100;
+            int32_t iVar3 = (int32_t)f411ef0();
+            uVar2 = (uint32_t)(iVar3 / 100);
+            if ((iVar3 % 100 < iVar4) && (0 < iVar4)) {
+                bVar5 = 1;
+            }
+        }
+    }
+    if (bVar5) {
+        f42c0d0((int32_t)param_1, param_2, (int32_t)param_3, (int32_t)param_4);
+    }
+    return uVar2;
 }
 
 /* 0x42c0d0  Ghidra FUN_0042c0d0  reference: functions/0x42c0d0.c */
 void f42c0d0(int32_t param_1, uint32_t param_2, int32_t param_3, int32_t param_4) {
-    TODO_BODY();
+    /* counts one event for kind param_1 and, when it is due, starts it (0x465930); resets the
+       counters of the kind range after 10 events. Ghidra: FUN_0042c0d0.
+       Assumed byte widths: DAT_0237f3cc, DAT_0239851c (Ghidra gives no type for them). */
+    int32_t iVar2 = (int32_t)f411ef0();
+    int8_t cVar1 = I8(0x02399e07u);
+    if ((I8(0x02378c75u) == 7 || I8(0x02378c75u) == 8) && I8(0x02378ca2u) == 0 && cVar1 > 4) {
+        cVar1 = 4;
+    }
+    if (I8(0x0239790fu) < param_4) {
+        M8(0x02398520u + (uint32_t)param_1) = (uint8_t)(M8(0x02398520u + (uint32_t)param_1) + 1);
+        if (I8(0x00536a58u + (uint32_t)param_1) <= cVar1) {
+            f465930(param_1, iVar2 % param_3, param_2);
+        }
+        M8(0x0237f3ccu) = M8(0x02378c54u);
+        M8(0x0239b354u) = (uint8_t)param_1;
+        M8(0x0239790fu) = (uint8_t)param_4;
+        if (((0x128 < param_1 && param_1 < 0x143) || (0x1df < param_1 && param_1 < 499)) &&
+            (M8(0x0239851cu) = (uint8_t)(M8(0x0239851cu) + 1), M8(0x0239851cu) > 10)) {
+            for (int32_t local_c = 0; local_c < 0x1e; local_c++) {
+                M8(0x02398520u + (uint32_t)local_c) = 0;
+            }
+            for (int32_t local_c = 0x84; local_c < 499; local_c++) {
+                M8(0x02398520u + (uint32_t)local_c) = 0;
+            }
+            M8(0x0239851cu) = 0;
+        }
+    }
 }
 
 /* 0x42c220  Ghidra FUN_0042c220  reference: functions/0x42c220.c */
