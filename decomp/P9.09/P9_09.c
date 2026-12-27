@@ -55,6 +55,10 @@ void f4a2590(uint32_t, uint32_t, uint32_t);  /* float bits */
 void f4a2490(uint32_t);
 uint32_t f4a1e00(uint32_t);
 void f4a1ee0(int32_t);
+uint32_t f4a8e60(void);    /* FUN_004a8e60, takes a free effect record */
+void f4a8e80(int32_t);      /* FUN_004a8e80, links it into the list */
+void f4a4c30(uint32_t param_1, uint8_t param_2);
+int32_t f411ef0(void);
 void f4a1d10(void);
 void f4a1b90(uint32_t);
 void f4a2570(int32_t);
@@ -559,9 +563,398 @@ uint32_t f44e850(void) {
     return 0;
 }
 
+/* ---- the animation of the special weapons, per frame since the shot button (0x44f2a0) ---- */
+static float fbits(uint32_t v) { union { uint32_t u; float f; } x; x.u = v; return x.f; }
+/* child and next pointers of a model node */
+static uint32_t kid(uint32_t n) { return M32(n + 0x18); }
+static uint32_t sib(uint32_t n) { return M32(n + 0x10); }
+static void show(uint32_t n) { M32(n + 0xd8) |= 0x10; }
+static void hide(uint32_t n) { M32(n + 0xd8) &= 0xffffffefu; }
+/* sine table of 4096 entries, `off` is a byte offset */
+static double sine(uint32_t off) { return (int16_t)M16(M32(0x02385498u) + off); }
+
+/* world position of a node in the particle system's frame */
+static void to_particle_space(uint32_t n, float out[3]) {
+    uint32_t cam = M32(0x02191ff8u);
+    double dx = (double)MF(n + 0xb0) - MF(cam + 0xb0);
+    double dy = (double)MF(n + 0xb4) - MF(cam + 0xb4);
+    double dz = (double)MF(n + 0xb8) - MF(cam + 0xb8);
+    int i;
+    for (i = 0; i < 3; i++)
+        out[i] = (float)(dx * MF(cam + 0x80 + 4 * i) + dy * MF(cam + 0x90 + 4 * i) + dz * MF(cam + 0xa0 + 4 * i));
+}
+
+static void spot_colour(uint32_t o, uint8_t alpha) {
+    M8(o + 0x1f) = alpha;
+    M8(o + 0x1e) = M8(0x0051a454u);
+    M8(o + 0x1d) = M8(0x0051a455u);
+    M8(o + 0x1c) = M8(0x0051a456u);
+}
+
+static void spot_place(uint32_t o, const float pos[3]) {
+    MF(o + 8) = pos[0];
+    MF(o + 0xc) = pos[1];
+    MF(o + 0x10) = pos[2];
+}
+
+/* four jets fired along the barrel direction */
+static void muzzle_jets(uint32_t obj, const float pos[3], uint32_t size, float speed, float rise,
+                        uint32_t growth, int smoke) {
+    float sn = (float)__builtin_sin((double)MF(obj + 0x30));
+    float cs = (float)__builtin_cos((double)MF(obj + 0x30));
+    int i;
+    for (i = 0; i < 4; i++) {
+        uint32_t o = f4a8e60();
+        double vx, k = (double)i;
+        float vy, vz;
+        if (o == 0) continue;
+        spot_place(o, pos);
+        M32(o + 0x48) = M32(0x02378c54u) + 0x1e;
+        M32(o + 0x20) = 1;
+        M32(o + 0x14) = size;
+        M32(o + 0x18) = size;
+        vx = k * sn * speed;
+        spot_colour(o, 0xdc);
+        MF(o + 0x4c) = (float)vx;
+        M32(o + 100) = growth;
+        M32(o + 0x68) = growth;
+        M8(o + 0x6f) = 0xf9;
+        M8(o + 0x6e) = 0;
+        M8(o + 0x6d) = 0;
+        M8(o + 0x6c) = 0;
+        M32(o + 0x70) = 0;
+        if (smoke) M32(o + 0x78) = 2;
+        vy = (float)(k * rise);
+        MF(o + 0x50) = vy;
+        vz = (float)(k * cs * speed);
+        MF(o + 0x54) = vz;
+        MF(o + 0x58) = (float)(vx * -0.03f);
+        MF(o + 0x5c) = (float)((double)vy * -0.03f);
+        MF(o + 0x60) = (float)((double)vz * -0.03f);
+        f4a8e80((int32_t)o);
+    }
+}
+
+/* one drifting puff: life in ticks, size, alpha, vertical speed, random-speed scale, growth */
+static void puff(const float pos[3], uint32_t life, uint32_t size, uint8_t alpha, uint32_t fall,
+                 float scale, uint32_t growth) {
+    uint32_t o;
+    int32_t r;
+    f411ef0();
+    o = f4a8e60();
+    if (o == 0) return;
+    M32(o + 0x48) = M32(0x02378c54u) + life;
+    spot_place(o, pos);
+    M32(o + 0x20) = 0;
+    M32(o + 0x14) = size;
+    M32(o + 0x18) = size;
+    spot_colour(o, alpha);
+    r = f411ef0();
+    M32(o + 0x50) = fall;
+    MF(o + 0x4c) = (float)((double)r * scale);
+    r = f411ef0();
+    MF(o + 0x54) = (float)((double)r * scale);
+    M32(o + 0x58) = 0;
+    M32(o + 0x5c) = 0;
+    M32(o + 0x60) = 0;
+    M32(o + 100) = growth;
+    M32(o + 0x68) = growth;
+    M8(o + 0x6f) = 0xff;
+    M8(o + 0x6e) = 0;
+    M8(o + 0x6d) = 0;
+    M8(o + 0x6c) = 0;
+    M32(o + 0x70) = 0;
+    M32(o + 0x78) = 2;
+    f4a8e80((int32_t)o);
+}
+
+/* the glowing node settles into a fixed state; its grey level fades with `param / 3` */
+static void flash(uint32_t n, int32_t param, uint32_t speed, int scaled) {
+    double third = (double)param * 0.33333334f;
+    uint32_t a;
+    hide(n);
+    M32(n + 0x50) = speed;
+    M32(n + 0x54) = 0;
+    M32(n + 0x58) = 0;
+    M32(n + 0x60) = 0;
+    M32(n + 100) = speed;
+    M32(n + 0x68) = 0;
+    M32(n + 0x70) = 0;
+    M32(n + 0x74) = 0;
+    MF(n + 0x78) = scaled ? (float)(third * 0.6f) : (float)third;
+    a = (uint8_t)(int32_t)(255.0f - third * 255.0f);
+    M32(n + 0x10c) = a * 0x010101u;
+}
+
+static int puff_skips(int32_t magic, int32_t param) { return (magic % param) & 2; }
+
 /* 0x44f2a0  Ghidra FUN_0044f2a0  reference: functions/0x44f2a0.c */
 uint32_t f44f2a0(int32_t param_1, int32_t param_2, int32_t param_3) {
-    TODO_BODY();
+    int32_t p = param_3;
+    uint32_t type = M16(0x0237ff02u + param_1 * 0x160c + param_2 * 0x24) >> 10;
+    uint32_t idx = (uint32_t)(param_1 * 0x390 + param_2);
+    uint32_t other = M32(0x0221fd74u + idx * 4);
+    uint32_t obj = M32(0x0221fd40u + idx * 4);
+    uint32_t n0, x, extra;
+    int32_t full;
+    double v;
+    float pos[3];
+
+    if (type < 0x22 || type > 0x33) return 0;
+    full = (int32_t)(M8(0x00535192u + type) * 0x10u);
+
+    switch (type) {
+    case 0x22:
+        if (p < 3) {
+            x = sib(kid(obj));
+            MF(x + 0x20) = (float)((double)MF(x + 0x20) - -0.5f);
+            v = (1.0 - sine(0x800 + p * 0x2aa) * 0.000244140625f) * -1.7278761f;
+        } else if (p < 0xb) {
+            show(kid(kid(obj)));
+            v = (1.0 - sine((p - 3) * 0x200) * 3.6905818e-05f) * -1.7278761f;
+        } else if (p < 0x13) {
+            v = (1.0 - sine((p - 0xb) * 0x200) * 1.9195331e-05f) * -1.7278761f;
+        } else if (p < full - 0x2f) {
+            v = -1.7278761f;
+        } else if (p < full + 2) {
+            f4a4c30((uint32_t)param_1, (uint8_t)param_2);
+            x = sib(kid(obj));
+            MF(x + 0x20) = (float)((double)MF(x + 0x20) + 0.15f);
+            v = (1.0 - (double)(int32_t)(p - full - M8(0x005351b6u + type) + 0x32) * 0.02f) * -1.7278761f;
+        } else {
+            v = -0.0;
+            hide(kid(kid(obj)));
+        }
+        goto swing;
+    case 0x23:
+    case 0x25:
+        extra = M32(0x0221fda8u + idx * 4);
+        if (p < 3) {
+            x = sib(kid(obj));
+            MF(x + 0x20) = (float)((double)MF(x + 0x20) - -0.5f);
+            v = 1.0 - sine(0x800 + p * 0x2aa) * 0.000244140625f;
+            if (extra != 0) M32(M32(0x0221fda8u + idx * 4) + 0x70) = 4;
+        } else if (p < 0xb) {
+            show(kid(kid(obj)));
+            v = 1.0 - sine((p - 3) * 0x200) * 3.6905818e-05f;
+        } else if (p < 0x13) {
+            v = 1.0 - sine((p - 0xb) * 0x200) * 1.9195331e-05f;
+        } else if (p < full - 0x2f) {
+            v = 1.0;
+        } else if (p < full + 2) {
+            f4a4c30((uint32_t)param_1, (uint8_t)param_2);
+            x = sib(kid(obj));
+            MF(x + 0x20) = (float)((double)MF(x + 0x20) + 0.15f);
+            v = 1.0 - (double)(int32_t)(p - full - M8(0x005351b6u + type) + 0x32) * 0.02f;
+        } else {
+            v = 0.0;
+            hide(kid(kid(obj)));
+            if (M32(0x0221fda8u + idx * 4) != 0) M32(M32(0x0221fda8u + idx * 4) + 0x70) = 3;
+        }
+        v = v * (type == 0x23 ? -1.7278761f : -1.2566371f);
+        goto swing;
+    case 0x24:
+        n0 = kid(obj);
+        if (p < 3) {
+            x = sib(n0);
+            MF(x + 0x20) = (float)((double)MF(x + 0x20) - -0.5f);
+            v = 1.0 - sine(0x800 + p * 0x2aa) * 0.000244140625f;
+        } else if (p < 0xb) {
+            show(kid(n0));
+            show(sib(kid(n0)));
+            show(sib(sib(kid(n0))));
+            v = 1.0 - sine((p - 3) * 0x200) * 3.6905818e-05f;
+        } else if (p < 0x13) {
+            v = 1.0 - sine((p - 0xb) * 0x200) * 1.9195331e-05f;
+        } else if (p < full - 0x2f) {
+            v = 1.0;
+        } else if (p < full + 2) {
+            f4a4c30((uint32_t)param_1, (uint8_t)param_2);
+            x = sib(kid(obj));
+            MF(x + 0x20) = (float)((double)MF(x + 0x20) + 0.15f);
+            v = 1.0 - (double)(int32_t)(p - full - M8(0x005351b6u + type) + 0x32) * 0.02f;
+        } else {
+            v = 0.0;
+            hide(kid(n0));
+            hide(sib(kid(n0)));
+            hide(sib(sib(kid(n0))));
+        }
+        MF(kid(obj) + 0x20) = (float)(v * -1.7278761f);
+        M32(kid(other) + 0x20) = M32(kid(obj) + 0x20);
+        M32(sib(kid(other)) + 0x20) = M32(sib(kid(obj)) + 0x20);
+        return 0;
+    case 0x26:
+        n0 = kid(obj);
+        if (p < 3) {
+            x = sib(n0);
+            MF(x + 0x20) = (float)((double)MF(x + 0x20) - -0.5f);
+            v = 1.0 - sine(0x800 + p * 0x2aa) * 0.000244140625f;
+        } else if (p < 0xb) {
+            int i;
+            for (x = sib(kid(n0)), i = 0; i < 5; i++, x = sib(x)) show(x);
+            v = 1.0 - sine((p - 3) * 0x200) * 3.6905818e-05f;
+        } else if (p < 0x13) {
+            v = 1.0 - sine((p - 0xb) * 0x200) * 1.9195331e-05f;
+        } else if (p < full - 0x2f) {
+            v = 1.0;
+        } else if (p < full + 2) {
+            f4a4c30((uint32_t)param_1, (uint8_t)param_2);
+            x = sib(kid(obj));
+            MF(x + 0x20) = (float)((double)MF(x + 0x20) + 0.15f);
+            v = 1.0 - (double)(int32_t)(p - full - M8(0x005351b6u + type) + 0x32) * 0.02f;
+        } else {
+            int i;
+            v = 0.0;
+            for (x = sib(kid(n0)), i = 0; i < 5; i++, x = sib(x)) hide(x);
+        }
+        MF(kid(obj) + 0x20) = (float)(v * -1.7278761f);
+        MF(kid(kid(obj)) + 0x20) = -MF(kid(obj) + 0x20);
+        M32(kid(other) + 0x20) = M32(kid(obj) + 0x20);
+        M32(kid(kid(other)) + 0x20) = M32(kid(kid(obj)) + 0x20);
+        M32(sib(kid(other)) + 0x20) = M32(sib(kid(obj)) + 0x20);
+        return 0;
+    case 0x2b:
+    case 0x2c:
+        if (p < 3) {
+            v = 1.0 - sine(0x800 + p * 0x2aa) * 0.000244140625f;
+        } else if (p < full - 0x2f) {
+            v = 1.0;
+            show(kid(kid(kid(obj))));
+        } else if (p < full + 2) {
+            x = sib(kid(kid(obj)));
+            v = 1.0 - (double)(int32_t)(p - full - M8(0x005351b6u + type) + 0x32) * 0.02f;
+            MF(x + 0x40) = (float)((double)MF(x + 0x40) + 0.5f);
+        } else {
+            v = 0.0;
+            hide(kid(kid(kid(obj))));
+        }
+        MF(kid(kid(obj)) + 200) = (float)(v * 0.382f - 0.8f);
+        MF(0x0221fddcu + idx * 4) = (float)v;
+        return 0;
+    case 0x2d:
+        if (p < 3) {
+            v = 1.0 - sine(0x800 + p * 0x2aa) * 0.000244140625f;
+        } else if (p < full - 0x2f) {
+            int i;
+            v = 1.0;
+            for (x = kid(kid(kid(obj))), i = 0; i < 4; i++, x = sib(x)) show(x);
+        } else if (p < full + 2) {
+            x = sib(kid(kid(obj)));
+            v = 1.0 - (double)(int32_t)(p - full - M8(0x005351b6u + type) + 0x32) * 0.02f;
+            MF(x + 0x40) = (float)((double)MF(x + 0x40) + 0.5f);
+        } else {
+            int i;
+            v = 0.0;
+            for (x = kid(kid(kid(obj))), i = 0; i < 4; i++, x = sib(x)) hide(x);
+        }
+        MF(kid(kid(obj)) + 200) = (float)(v * 1.5f - 0.5f);
+        MF(0x0221fddcu + idx * 4) = (float)v;
+        return 0;
+    case 0x2e:
+        x = kid(kid(obj));
+        to_particle_space(x, pos);
+        if (p == 1) {
+            muzzle_jets(obj, pos, 0x3f19999au, 0.05f, -0.0176f, 0x3d4ccccdu, 0);
+        } else if (p > 2) {
+            show(x);
+            if (!puff_skips(0x7cfd, p))
+                puff(pos, 0x3c, 0x3d4ccccdu, 0x3e, 0xbccccccdu, 9.3e-08f, 0x3b51b717u);
+            return 0;
+        }
+        flash(x, p, 0x3e99999au, 1);
+        return 0;
+    case 0x2f:
+        x = kid(kid(obj));
+        to_particle_space(x, pos);
+        if (p == 1) {
+            muzzle_jets(obj, pos, 0x3f19999au, 0.05f, -0.0176f, 0x3d4ccccdu, 0);
+            flash(x, p, 0x3e99999au, 1);
+        } else if (p < 3) {
+            flash(x, p, 0x3e99999au, 1);
+        } else {
+            show(x);
+            if (!puff_skips(0x7cfd, p))
+                puff(pos, 0x3c, 0x3d4ccccdu, 0x3e, 0xbccccccdu, 9.3e-08f, 0x3b51b717u);
+        }
+        x = sib(kid(kid(obj)));
+        to_particle_space(x, pos);
+        if (p == 1) {
+            muzzle_jets(obj, pos, 0x3f19999au, 0.05f, -0.0176f, 0x3d4ccccdu, 0);
+            flash(x, p, 0x3e99999au, 1);
+        } else if (p < 3) {
+            flash(x, p, 0x3e99999au, 1);
+        } else {
+            show(x);
+            if (!puff_skips(0x7d01, p))
+                puff(pos, 0x3c, 0x3d4ccccdu, 0x3e, 0xbccccccdu, 9.3e-08f, 0x3b51b717u);
+        }
+        return 0;
+    case 0x30:
+    case 0x33:
+        if (p == 1) {
+            show(kid(kid(obj)));
+            return 0;
+        }
+        if (full <= p) {
+            hide(kid(kid(obj)));
+            return 0;
+        }
+        x = sib(kid(kid(obj)));
+        to_particle_space(x, pos);
+        if (!puff_skips(0x7d01, p))
+            puff(pos, 0x3c, 0x3e800000u, 0x3e, 0xbccccccdu, 1.93e-07f, 0x3bcb295fu);
+        return 0;
+    case 0x31:
+        x = kid(kid(obj));
+        to_particle_space(x, pos);
+        if (p == 1) {
+            muzzle_jets(obj, pos, 0x3fcccccdu, 0.17f, -0.05984f, 0x3e2e147bu, 0);
+        } else if (p > 2) {
+            show(x);
+            if (!puff_skips(0x7cfd, p))
+                puff(pos, 0x46, 0x3dcccccdu, 0x48, 0xbcf5c28fu, 1.23e-07f, 0x3bcb295fu);
+            return 0;
+        }
+        flash(x, p, 0x3f800000u, 0);
+        return 0;
+    case 0x32: {
+        uint32_t n, m, node;
+        int32_t stage = 5, k, i;
+        for (n = kid(obj), i = 0; i < 5; i++, n = sib(n)) show(kid(n));
+        if (p < 0x2d) {
+            stage = p / 9;
+            k = p % 9;
+            for (n = kid(obj), i = 0; i < stage; i++) n = sib(n);
+            x = kid(n);
+            to_particle_space(x, pos);
+            if (k == 0) muzzle_jets(obj, pos, 0x3fcccccdu, 0.17f, -0.05984f, 0x3e2e147bu, 1);
+            x = kid(n);
+            MF(n + 200) = (float)((double)MF(0x0051a840u + k * 4) + 2.8f);
+            if (k < 3) flash(x, k, 0x3e99999au, 1);
+        }
+        for (node = kid(obj), i = 0; i < stage; i++, node = sib(node)) {
+            to_particle_space(kid(node), pos);
+            if (!puff_skips(0x7cfd, p))
+                puff(pos, 0x46, 0x3dcccccdu, 0x48, 0xbcf5c28fu, 1.23e-07f, 0x3bcb295fu);
+        }
+        if (p > 0x2c) return 0;
+        n = kid(obj);
+        m = kid(other);
+        for (i = 0; i < 5; i++, n = sib(n), m = sib(m)) {
+            float a = (float)((double)i * 1.2566371f - (double)p * 0.022222223f * 6.2831855f);
+            MF(n + 0x40) = a;
+            MF(m + 0x40) = a;
+        }
+        return 0;
+    }
+    }
+    return 0;
+
+swing:
+    MF(kid(obj) + 0x20) = (float)v;
+    M32(kid(other) + 0x20) = M32(kid(obj) + 0x20);
+    M32(sib(kid(other)) + 0x20) = M32(sib(kid(obj)) + 0x20);
+    return 0;
 }
 
 /* 0x451310  Ghidra FUN_00451310  reference: functions/0x451310.c */
