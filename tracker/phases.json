@@ -11,6 +11,6 @@
     {"id": "P6", "name": "Networking & side programs"},
     {"id": "P7", "name": "Dynamic verification"},
     {"id": "P8", "name": "Port"},
-    {"id": "P9", "name": "C reconstruction (not started: needs Simon's choices)"}
+    {"id": "P9", "name": "C reconstruction (approved 2026-12-27; modules P9.01-P9.26)"}
   ]
 }
