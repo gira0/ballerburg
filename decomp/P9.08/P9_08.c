@@ -451,9 +451,66 @@ uint32_t f43f790(int32_t param_1) {
 }
 
 /* 0x4491d0  Ghidra FUN_004491d0  reference: functions/0x4491d0.c
-   NOT WRITTEN YET: the __ftol() operand is the sqrt value at [ESP+0x24] (procedure_assembly); to do. */
+   Spawns 20 objects around the centre (param_1, param_2): each random point is (rand&0x1ff)-0xff offset
+   from the centre; its distance d0 = sqrt(dx*dx+dy*dy)*0.27624309f sets the time (truncated d0) and the
+   height. Then the group record of f412cd0 (0xff = none) gets the centre and a time (0x258 or 0x4b0).
+   Checked against procedure_assembly: the __ftol() operand is d0 ([ESP+0x24] before the scale by 0.01),
+   and the 4th float written at +0x0c uses the scaled d (0.01f). Float ops are done in float (the original
+   runs x87 extended; a last-bit difference is possible, not yet checked by vectors).
+   L1 only: calls f401540, f411ef0, f4a8f10, f4a8f30, f412cd0, f412dd0 in other modules/helpers. */
 uint32_t f4491d0(int32_t param_1, int32_t param_2, int32_t param_3) {
-    TODO_BODY();
+    int32_t n = 20;
+    do {
+        int32_t x = (int32_t)(f411ef0() & 0x1ffu) - 0xff + param_1;
+        int32_t y = (int32_t)(f411ef0() & 0x1ffu) - 0xff + param_2;
+        int32_t h = f401540(x, y, M32(0x2398518u));
+        uint32_t r = f4a8f10();
+        if (r != 0) {
+            int32_t dx = x - param_1;
+            int32_t dy = y - param_2;
+            int32_t dist2 = dy * dy + dx * dx;
+            float d0 = (float)(sqrt((double)dist2) * (double)0.27624309f);
+            int32_t t = (int32_t)d0;                       /* __ftol: truncation */
+            float d;
+            uint32_t rnd;
+            if (param_3 == 0) {
+                MI32(r + 0x48u) = (int32_t)M32(0x2378c54u) - t + 0x258;
+            } else {
+                MI32(r + 0x48u) = (int32_t)M32(0x2378c54u) - t + 0x4b0;
+            }
+            MF(r + 0x08u) = (float)x * 0.01953125f;
+            d = d0 * 0.01f;
+            MF(r + 0x0cu) = ((float)h * 0.01953125f - 3.0f) + d;
+            MF(r + 0x10u) = (float)y * 0.01953125f;
+            rnd = f411ef0();
+            M32(r + 0x14u) = 0x3fc00000u;                   /* 1.5f */
+            M32(r + 0x20u) = rnd & 7u;
+            M8(r + 0x1fu) = 0xff;
+            MF(r + 0x18u) = 3.0f - d;
+            M8(r + 0x1eu) = 0xff;
+            M8(r + 0x1du) = 0xff;
+            M8(r + 0x1cu) = 0xff;
+            M32(r + 0x70u) = (param_3 == 0) ? 0x10u : 0x11u;
+            f4a8f30(r);
+        }
+        n = n - 1;
+    } while (n != 0);
+    {
+        uint32_t idx = f412cd0();
+        if (idx != 0xffu) {
+            uint32_t o = idx * 10u;
+            M16(0x2399b22u + o) = (uint16_t)param_3;
+            M16(0x2399b26u + o) = (uint16_t)param_1;
+            M16(0x2399b28u + o) = (uint16_t)param_2;
+            if (param_3 == 0) {
+                M16(0x2399b24u + o) = 0x258;
+            } else {
+                M16(0x2399b24u + o) = 0x4b0;
+            }
+            f412dd0((int32_t)idx);
+        }
+    }
+    return 0;
 }
 
 /* 0x449390  Ghidra FUN_00449390  reference: functions/0x449390.c */
