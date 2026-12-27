@@ -3,7 +3,7 @@
 ## Role: REA worker
 Anyone who follows this file (a local session, a cloud session, a subagent) is a **REA worker**:
 an agent that advances the reverse-engineering plan one tracker task at a time and delivers
-each finished task as a **pull request with a progress image**. All REA workers follow the
+each finished task as a **pull request**. All REA workers follow the
 same loop: environment check (1) → pick task (2) → analyse (3) → finish and open PR (4, 4b).
 Workers never push to `main` and never merge their own PR.
 
@@ -127,45 +127,14 @@ git status --short | head
    blocked task). Stop and summarise only after a phase completes, or when every remaining
    task needs a decision from the user (section 6).
 
-## 4b. Pull requests: show what was added
-Every REA worker PR **must** contain the progress chart image; a PR without it is not
-finished. Add a second image of the findings when it helps. Include at least one image in the description that shows what the PR adds,
-so a reviewer sees it without checking out the branch. Pick what fits the change:
-- Always (mandatory): the progress chart, which **shows this branch's own change by itself**:
-  `git fetch origin && python3 tracker/progress.py site` compares the working tree's tracker with
-  the fork point `git merge-base HEAD origin/main` (override: `--base <ref>`). Each row shows `was a/b, +n done, +m tasks`, a dark tick marks
-  the baseline done count, and the title line shows the overall delta. Convert
-  `site/progress.svg` to a NEW PNG named after your task (`magick -density 96 site/progress.svg
-  docs/pr/<task-id>-progress.png`; ImageMagick 6 has `convert` instead of `magick`; if it cannot read the SVG use `rsvg-convert -w 1000`) and put it in the
-  PR. Never overwrite another PR's image. Do not hand-build before/after charts.
-  Before committing the PNG, look at it (or read `site/progress.json`) and check: the rows of the
-  phases you touched show a non-zero change that matches your task moves. "no change" on a touched phase
-  means the chart was rendered from the wrong tree or before the tracker edit: fix that and re-render.
-  Merging `main` later does not change the fork-point numbers, so do not re-render then.
-  State the numbers in the PR text: `base: X/Y done -> this PR: X'/Y' done` (copy the line verbatim from check-pr's output, nothing before it on the line, commentary on a separate line; check-pr prints them)
-  plus the P-phase line.
-- Analysis results: a diagram we generate ourselves (call graph, state machine, file-format
-  layout, memory map) from the notes, e.g. SVG/PNG made with Python or Mermaid.
-- Own tools/port code: output of our own code (test plot, trajectory chart, UI mockup).
-
-Rules for these images (follow strictly):
-- **Never show original game content**: no screenshots of the running original, no
-  extracted or converted sprites, textures, UI art, videos or sounds, and no port screenshots
-  that contain those assets. Use placeholder art, plain shapes or data plots instead.
-- Store images under `docs/pr/` (committed, small, PNG/SVG). Do not upload them to third-party hosts.
-  Link them in the PR body with the blob form of this repo (private, so `raw.githubusercontent.com`
-  returns 404 here):
-  `https://github.com/gira0/ballerburg/blob/<branch>/docs/pr/<file>.png?raw=true`
-  Do not use `raw.githubusercontent.com` links in PR bodies; `scripts/check-pr.sh --pr <n>` fails on them.
-- Tools check-pr needs: `apt-get install -y libimage-exiftool-perl librsvg2-bin` (exiftool, rsvg-convert).
-- Strip metadata and re-check before committing (global rule; if `exiftool` is missing: `apt-get install -y libimage-exiftool-perl`):
-  `exiftool -s -G1 -a -GPS:all -EXIF:all -XMP:all -Comment <files>`, then
-  `exiftool -all= <file>`. Report anything found to the user, especially GPS.
-- Add a one-line caption under each image saying what it shows.
-- If no image is possible without original content, say so in the PR and use text only.
-- PR title: `<task-id>: <what was found/built>`. The description lists the task ids moved, a
-  short findings summary linking its `notes/<task-id>-<slug>.md`, and the image(s). End it with the
-  attribution line from the session's system reminder.
+## 4b. Pull requests: text only, no images
+The repo keeps no images (they have no place in git). A PR description is text only:
+- the progress block from `python3 tracker/pr_text.py`: the `base: X/Y done -> this PR: X'/Y' done` line, an emoji bar per changed phase, and a ```` ```diff ```` block of the tasks moved (paste it as it prints);
+- the task ids moved, and a short findings summary linking `notes/<task-id>-<slug>.md`;
+- the attribution line from the session's system reminder at the end.
+The progress chart is rendered locally for your own check (`python3 tracker/progress.py site`) and is never committed or linked.
+Never show original game content in anything you post.
+- PR title: `<task-id>: <what was found/built>`.
 
 ## 5. Hard rules
 - Never commit or publish game media or derivatives: `ballerburg/`, `extracted/`,
