@@ -803,9 +803,95 @@ void f463330(void) {
     }
 }
 
-/* 0x4634e0  Ghidra FUN_004634e0  reference: functions/0x4634e0.c */
+uint32_t f4019b0();
+/* 0x4634e0  Ghidra FUN_004634e0 : the point under a screen position. Builds the pick ray from the
+   camera node (0x2191ff8) to 20000 units, clips it to the world box [-32768, 31743] in x and z, and
+   tests it in 20 segments with 0x4019b0. Returns that function's result, or 0. */
 int32_t f4634e0(uint32_t param_1, uint32_t param_2, uint32_t param_3) {
-    TODO_BODY();
+    const double lo = -32768.0, hi = 31743.0;
+    float dir_x, dir_y, ox, oy, oz, ey, ez, dx, dy, dz;
+    double inv, ex, w, h;
+    uint32_t cam = M32(0x2191ff8u);
+    int32_t i, hit;
+    w = (double)MI32(0x51a634u);
+    inv = (double)1.0f / (double)MF(0x51a824u);
+    dir_x = (float)((((double)(int32_t)param_1 - w * (double)0.5f) * (double)640.0f / w) * (double)20000.0f * inv);
+    h = (double)MI32(0x51a638u);
+    dir_y = (float)((((double)(int32_t)param_2 - h * (double)0.5f) * (double)480.0f / h) * (double)20000.0f * inv);
+    M8(0x53be48u) = 1;
+    M32(0x4fe164u) = 0xffffffffu;
+    ox = (float)((double)MF(cam + 0xc0u) * (double)51.2f);
+    oy = (float)((double)MF(cam + 0xc4u) * (double)51.2f);
+    oz = (float)((double)MF(cam + 0xc8u) * (double)51.2f);
+#define AXIS(k) (int32_t)((double)dir_y * MF(cam + 0x90u + (k)) + (double)dir_x * MF(cam + 0x80u + (k)) \
+                          + (double)MF(cam + 0xa0u + (k)) * (double)20000.0f)
+    ex = (double)AXIS(0) + ox;
+    ey = (float)((double)AXIS(4) + oy);
+    ez = (float)((double)AXIS(8) + oz);
+#undef AXIS
+    /* move the near end into the box along x */
+    if (!((double)ox >= lo) || !((double)ox <= hi)) {
+        double limit = (double)ox >= lo ? hi : lo, k, d;
+        if (limit == lo ? !(ex >= lo) : !(ex <= hi)) return 0;
+        k = limit - ex;
+        d = (double)ox - ex;
+        ox = (float)limit;
+        oy = (float)(((double)oy - ey) * k / d + ey);
+        oz = (float)(((double)oz - ez) * k / d + ez);
+    }
+    /* the far end along x */
+    if (!(ex >= lo) || !(ex <= hi)) {
+        double limit = ex >= lo ? hi : lo, d;
+        float k = (float)(limit - ox);
+        d = ex - ox;
+        ey = (float)(((double)ey - oy) * k / d + oy);
+        ez = (float)(((double)ez - oz) * k / d + oz);
+        ex = limit;
+    }
+    /* near end along z */
+    if (!((double)oz >= lo) || !((double)oz <= hi)) {
+        double limit = (double)oz >= lo ? hi : lo, k, d;
+        if (limit == lo ? !((double)ez >= lo) : !((double)ez <= hi)) return 0;
+        k = limit - ez;
+        d = (double)oz - ez;
+        oz = (float)limit;
+        ox = (float)(((double)ox - ex) * k / d + ex);
+        oy = (float)(((double)oy - ey) * k / d + ey);
+    }
+    /* far end along z */
+    if (!((double)ez >= lo) || !((double)ez <= hi)) {
+        double limit = (double)ez >= lo ? hi : lo, k, d;
+        k = limit - oz;
+        d = (double)ez - oz;
+        ez = (float)limit;
+        ex = (ex - ox) * k / d + ox;
+        ey = (float)(((double)ey - oy) * k / d + oy);
+    }
+    dx = (float)(ex - ox);
+    dy = (float)((double)ey - oy);
+    dz = (float)((double)ez - oz);
+    for (i = 0; i < 0x14; i++) {
+        double t = (double)i * (double)0.05000000074505806f;
+        M16(0x23b4334u) = 0;
+        M16(0x23b434cu) = (uint16_t)(int32_t)((double)dx * t + ox);
+        M16(0x23b434eu) = (uint16_t)(int32_t)((double)dy * t + oy);
+        M16(0x23b4350u) = (uint16_t)(int32_t)(t * dz + oz);
+        t = (double)(i + 1) * (double)0.05000000074505806f;
+        M16(0x23b433au) = (uint16_t)(int32_t)((double)dx * t + ox);
+        M16(0x23b433cu) = (uint16_t)(int32_t)((double)dy * t + oy);
+        M16(0x23b433eu) = (uint16_t)(int32_t)(t * dz + oz);
+        M16(0x23b4352u) = 0;
+        M16(0x23b4354u) = 0;
+        M16(0x23b4356u) = 0;
+        M32(0x23b4358u) = 0;
+        hit = (int32_t)f4019b0(0x23b4334u, param_3);
+        if (hit != 0) {
+            M8(0x53be48u) = 0;
+            return hit;
+        }
+    }
+    M8(0x53be48u) = 0;
+    return 0;
 }
 
 /* 0x4639f0  Ghidra FUN_004639f0  reference: functions/0x4639f0.c */

@@ -65,14 +65,53 @@ void f4b925e(uint32_t p1, uint32_t p2, uint32_t p3, uint32_t p4, uint32_t p5);
 uint32_t lib_malloc(uint32_t p1);
 void f467760(uint32_t p1, uint32_t p2);
 
-/* 0x468880  Ghidra FUN_00468880  reference: functions/0x468880.c */
-void f468880(void) {
-    TODO_BODY();
+uint32_t f466430();
+uint32_t f49d590();
+uint32_t f49ac70();
+void f47ddc0(uint32_t self, uint32_t p);
+/* 0x468880  Ghidra FUN_00468880 : the "take this seat" button of a player row on the multiplayer screen.
+   Body shared with 0x4688b4, which is an entry into the middle of this function. */
+static void take_seat(int32_t row, uint32_t selected) {
+#define WIN M32(0x2219b3cu)
+#define SUB M32(WIN + 0x24u)
+    uint32_t items, r = (uint32_t)row * 4u;
+    f49d590((uint32_t)row);
+    M32(M32(0x52dcb4u) + M32(WIN + 4u) * 4u + 0xb0u) = 1;
+    f49ac70((uint32_t)row);
+    f473140(M32(0x535e2cu), 0x2219b58u + (M32(WIN + 4u) - 6u) * 0x48u);
+    M32(WIN + 0x20u) = selected;
+    M32(SUB + 0x10u) = 0xc;
+    M32(SUB + 0x1cu) = (uint32_t)((MI32(0x52c540u + M32(0x2191e74u) * 4u) - 4) / 0xf);
+    M8(M32(M32(0x52dcb4u) + r + 0x100u)) = 1;
+    items = M32(SUB + 4u);
+    f47ddc0(items + 0x10u, M32(0x535ee8u));
+    M32(WIN + 0x1cu) = M32(0x52c540u + M32(0x2191e74u) * 4u);
+    M32(WIN + 8u) = 2;
+    f47ddc0(M32(SUB + 4u), M32(0x535e2cu));
+    M32(M32(M32(0x52dcb4u) + r + 0xf0u) + 8u) = 0;
+    M32(M32(M32(0x52dcb4u) + r + 0x110u) + 8u) = 0;
+    M32(M32(M32(0x52dcb4u) + r + 0x120u) + 8u) = 0;
+    M32(M32(M32(0x52dcb4u) + r + 0x134u) + 8u) = 0;
+    M8(M32(0x52dcb4u) + 1u) = 1;
+#undef WIN
+#undef SUB
 }
 
-/* 0x4688b4  Ghidra FUN_004688b4  reference: functions/0x4688b4.c */
+void f468880(void) {
+    int32_t row = (int32_t)(M32(M32(0x2219b3cu) + 4u) - 6u);
+    if (M32(0x21e7154u) == 0) {
+        M32(0x2219b3cu) = 0;
+        f466430(0);
+        return;
+    }
+    take_seat(row, 0);
+}
+
+/* 0x4688b4  Ghidra FUN_004688b4 : an entry inside 0x468880 that Ghidra lists as its own function. It
+   takes the row in param_2 and the selected entry in EDI (0 on the only path through 0x468880). */
 void f4688b4(uint32_t param_1, int32_t param_2) {
-    TODO_BODY();
+    (void)param_1;
+    take_seat(param_2, 0);
 }
 
 /* lobby_slot_set_name. Ghidra FUN_00468b20. Copies the string at param_2 into the name string of slot param_1.
@@ -346,9 +385,40 @@ void f4693a0(int32_t param_1, uint32_t param_2) {
     f4692f0(param_1, param_2);
 }
 
-/* 0x4694c0  Ghidra FUN_004694c0  reference: functions/0x4694c0.c */
+uint32_t f42e000();
+uint32_t f49d710();
+uint32_t f47cc20();
+uint32_t f47e1f0();
+uint32_t f47e060();
+/* 0x4694c0  Ghidra FUN_004694c0 : takes the typed keys into the chat input line (CString at
+   object+0xd8); Return sends the line, Backspace removes the last character, at most 254 characters. */
 void f4694c0(void) {
-    TODO_BODY();
+    const uint32_t tmp = 0x26f0100u;
+    char c;
+    if (M32(M32(0x52dcb4u) + 8u) == 0) return;
+    while ((c = (char)f42e000()) != 0) {
+        uint32_t obj = M32(0x52dcb4u), str = obj + 0xd8u, len = M32(str + 8u);
+        if (c == '\r') {
+            uint32_t d = M32(str + 4u);
+            f49d710(d != 0 ? d : 0x4ededcu);
+            d = M32(M32(0x52dcb4u) + 0xdcu);
+            f47cc20(M32(0x221d384u), d != 0 ? d : 0x4ededcu);
+            f47e6c0(tmp, 0);
+            f47e1f0(M32(0x52dcb4u) + 0xd8u, tmp, 0, 0xffffffffu);
+            f47e6c0(tmp, 1);
+        } else if (c == '\b') {
+            if (len != 0) {
+                f47e1f0(str, f47e060(str, tmp, 0, len - 1u), 0, 0xffffffffu);
+                f47e6c0(tmp, 1);
+            }
+        } else if (len < 0xfe) {
+            if (f47e4c0(str, len + 1u, 0) != 0) {
+                M8(M32(str + 4u) + M32(str + 8u)) = (uint8_t)c;
+                M32(str + 8u) = len + 1u;
+                M8(M32(str + 4u) + len + 1u) = 0;
+            }
+        }
+    }
 }
 
 /* 0x4696e0  Ghidra FUN_004696e0  reference: functions/0x4696e0.c */
