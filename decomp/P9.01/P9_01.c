@@ -33,6 +33,14 @@ uint64_t bridge_vcall64(uint32_t obj, uint32_t slot); /* returns edx:eax (ULONGL
 void f401070(uint32_t self);
 void f401230(uint32_t self, int32_t off, uint32_t origin);
 uint32_t f411ef0(void);
+void f42bc60(uint32_t id, uint32_t text, uint32_t a, uint32_t b); /* announcement, other module */
+void f44d0c0(uint32_t x, uint32_t height, uint32_t z, uint32_t layer); /* object record add, other module */
+void f4077d0(uint32_t a, uint32_t b, uint32_t c, uint32_t d);  /* cancel queued actions, other module */
+void f44c650(uint32_t owner, uint32_t slot);                   /* weapon removal support, other module */
+void f413cd0(uint32_t owner, uint32_t slot);                   /* weapon/building callback, other module */
+void f49c3c0(uint32_t owner, uint32_t slot);                   /* network order, other module */
+uint32_t f41efb0(int32_t owner, uint32_t slot, uint32_t out); /* fills a value at out, other module */
+void f4a0090(uint32_t shot, uint32_t tick);                   /* shot step, other module */
 void f403820(uint32_t id);
 uint32_t f4012a0(uint32_t self);
 uint64_t f401280(uint32_t self);
@@ -480,18 +488,398 @@ void f4018f0(uint32_t cell, uint32_t id) {
 }
 
 /* ---- not reached in this session: each needs its own pass (see notes/P9.01-*.md) ---- */
-/* 0x4013f0 */ void f4013f0(int32_t grids, int32_t sums, int32_t count) { (void)grids; (void)sums; (void)count; TODO_BODY(); }
+/* 0x4013f0  scatter_ground_objects(grids, sums, count)  ghidra FUN_004013f0
+ * Three layers; per layer count/3 objects (0x555 when count is above 0x1000). Each object: pick a cell by the
+ * running sums (0x401360, 0x4013b0), a random point in it (0x411ef0), its height (0x401540), then 0x44d0c0.
+ * The generator state 0x53c3b8 is saved on entry and restored at the end. */
+void f4013f0(uint32_t grid, uint32_t sums, uint32_t count) {
+    uint32_t seed = M32(0x53c3b8);
+    uint32_t layer, total, mask, r, cell_x, cell_z, pick_x, pick_z, c;
+    int32_t local_c;
+    count = (count < 0x1001u) ? count / 3 : 0x555u;
+    for (layer = 0; ; layer++) {
+        total = (uint32_t)f401360(grid, sums);
+        mask = 0;
+        {
+            uint32_t bit = 1;
+            if (total != 0) {
+                do {
+                    mask |= bit;
+                    bit *= 2;
+                } while (mask < total);
+            }
+        }
+        if (total != 0 && mask != 0 && count != 0) {
+            local_c = (int32_t)count;
+            do {
+                uint32_t addr;
+                int32_t i = 0, j = 0;
+                r = f4013b0(mask, total);
+                for (;;) {
+                    if (r <= M32(sums + (uint32_t)i * 4)) {
+                        break;
+                    }
+                    i++;
+                    if (!(i < 0x3f)) {
+                        break;
+                    }
+                }
+                addr = sums + (uint32_t)(i - 1) * 4;
+                for (;;) {
+                    if (r <= M32(addr)) {
+                        break;
+                    }
+                    j++;
+                    addr += 0x100;
+                    if (!(j < 0x3f)) {
+                        break;
+                    }
+                }
+                c = f411ef0();
+                cell_x = (c & 0x3ffu) + (uint32_t)((i - 0x21) * 0x400);
+                c = f411ef0();
+                cell_z = (c & 0x3ffu) + (uint32_t)((j - 0x21) * 0x400);
+                pick_x = cell_x;
+                pick_z = cell_z;
+                c = f401540(pick_x, pick_z, M32(0x2398518));
+                f44d0c0(pick_x, c, pick_z, layer);
+                local_c--;
+            } while (local_c != 0);
+        }
+        grid += 0x1000;
+        if (layer + 1 > 2) {
+            break;
+        }
+    }
+    M32(0x53c3b8) = seed;
+}
 /* 0x4019b0 */ int32_t f4019b0(uint32_t shot, int32_t mode) { (void)shot; (void)mode; TODO_BODY(); return 0; }
-/* 0x402970 */ uint32_t f402970(void) { TODO_BODY(); return 0; }
+/* 0x402970  shot_shield_test()  ghidra FUN_00402970
+ * Stops the shot (returns -1) when it passes within reach of another player's shield. Writes the hit point to
+ * the shot record (+0x1e, +0x20, +0x22) and the hit flag (+0x24) = -1, and announces 0x154 for the local player. */
+uint32_t f402970(void) {
+    uint32_t tick_owner = M8(0x23b4300);
+    uint32_t owner;
+    uint32_t p = 0x237f4b5u;
+    for (owner = 0; ; owner++, p += 0x160c) {
+        if ((M32(0x4fe164) == 0xffffffffu || ((M32(0x4fe164) >> 16) & 3) != owner) && M8(p) != 0) {
+            int32_t kind = (int16_t)M16(M32(0x23c1ea8));
+            uint8_t tab = M8(0x535274 + (uint32_t)kind);
+            uint8_t bits = M8(p);
+            if (tab == 0) {
+                bits &= 1;
+            } else if (tab == 1) {
+                bits &= 2;
+            } else {
+                bits = 0;
+            }
+            if (bits != 0) {
+                int32_t dy = ((int32_t)M32(0x23c1ea0) - (int16_t)M16(p - 0x3b)) >> 4;
+                int32_t dx = (((int32_t)M32(0x23c1e9c)) - (((int16_t)M16(p - 0x35) + (int16_t)M16(p - 0x33)) >> 1)) >> 4;
+                int32_t dz = (((int32_t)M32(0x23c1eb8)) - (((int16_t)M16(p - 0x39) + (int16_t)M16(p - 0x37)) >> 1)) >> 4;
+                int32_t dist2 = dx * dx + dy * dy + dz * dz;
+                if (dist2 < 0x22551) {
+                    int32_t root = (int32_t)f401820((uint32_t)dist2);
+                    uint32_t rec = M32(0x23c1ea8);
+                    M16(rec + 0x24) = 0xffff;
+                    M16(rec + 0x26) = 0xffff;
+                    M16(rec + 0x1e) = (uint16_t)(((int16_t)M16(0x237f47e + owner * 0x160c) +
+                                                 (int16_t)M16(0x237f47c + owner * 0x160c)) >> 1) +
+                                      (uint16_t)((dz * 6000) / root);
+                    M16(rec + 0x20) = (uint16_t)((dy * 6000) / root) + (uint16_t)M16(0x237f47a + owner * 0x160c);
+                    M16(rec + 0x22) = (uint16_t)(((int16_t)M16(0x237f482 + owner * 0x160c) +
+                                                 (int16_t)M16(0x237f480 + owner * 0x160c)) >> 1) +
+                                      (uint16_t)((dx * 6000) / root);
+                    if ((tick_owner & 7) == M32(0x2378c6c) && owner != M32(0x2378c6c)) {
+                        f42bc60(0x154, 0x4fe1a4, 4, 1);
+                    }
+                    return 0xffffffffu;
+                }
+            }
+        }
+        if (0x2384ce4 < p + 0x160c) {
+            return 0;
+        }
+    }
+}
 /* 0x402b40 */ uint32_t f402b40(void) { TODO_BODY(); return 0; }
 /* 0x402f30 */ void f402f30(int32_t x, int32_t y, int32_t z, uint32_t type, uint32_t rotation, uint32_t id) { (void)x; (void)y; (void)z; (void)type; (void)rotation; (void)id; TODO_BODY(); }
-/* 0x403630 */ void f403630(int32_t x, int32_t y, int32_t z, uint32_t type, uint32_t rotation, uint32_t id) { (void)x; (void)y; (void)z; (void)type; (void)rotation; (void)id; TODO_BODY(); }
+/* 0x403630  grid_remove_object(x, y, z, type, rotation, id)  ghidra FUN_00403630
+ * y is not used. Removes the object from its home cell and the neighbour cells its footprint touches. */
+void f403630(uint32_t x, uint32_t y, uint32_t z, int32_t type, uint32_t rotation, uint32_t id) {
+    int32_t idx = (int32_t)((rotation & 3) + type * 9);
+    int32_t dx = (int16_t)M16(0x51823a + idx * 2);
+    int32_t dz = (int16_t)M16(0x518242 + idx * 2);
+    int32_t cell = ((int32_t)(((z + 0x8000u) & 0xfffffc0fu) | (uint32_t)((int32_t)(x + 0x8000u) >> 6))) >> 4;
+    int32_t local = 0;
+    (void)y;
+    if ((int32_t)((x & 0x3ffu) - dx) < 0) {
+        if (-0x8001 < (int32_t)(x - dx)) local = 1;
+    } else if (0x3ff < (int32_t)((x & 0x3ffu) + dx) && (int32_t)(dx + x) < 0x7c00) {
+        local = 2;
+    }
+    if ((int32_t)((z & 0x3ffu) - dz) < 0) {
+        if (-0x8001 < (int32_t)(z - dz)) local += 3;
+    } else if (0x3ff < (int32_t)(dz + (z & 0x3ffu)) && (int32_t)(dz + z) < 0x7c00) {
+        local += 6;
+    }
+    f4018f0((uint32_t)cell, id);
+    switch (local) {
+    case 1: f4018f0((uint32_t)(cell - 1), id); break;
+    case 2: f4018f0((uint32_t)(cell + 1), id); break;
+    case 3: f4018f0((uint32_t)(cell - 0x40), id); break;
+    case 4:
+        f4018f0((uint32_t)(cell - 1), id);
+        f4018f0((uint32_t)(cell - 0x40), id);
+        f4018f0((uint32_t)(cell - 0x41), id);
+        break;
+    case 5:
+        f4018f0((uint32_t)(cell + 1), id);
+        f4018f0((uint32_t)(cell - 0x40), id);
+        f4018f0((uint32_t)(cell - 0x3f), id);
+        break;
+    case 6: f4018f0((uint32_t)(cell + 0x40), id); break;
+    case 7:
+        f4018f0((uint32_t)(cell - 1), id);
+        f4018f0((uint32_t)(cell + 0x40), id);
+        f4018f0((uint32_t)(cell + 0x3f), id);
+        break;
+    case 8:
+        f4018f0((uint32_t)(cell + 1), id);
+        f4018f0((uint32_t)(cell + 0x40), id);
+        f4018f0((uint32_t)(cell + 0x41), id);
+        break;
+    default: break;
+    }
+}
 /* 0x403820 */ void f403820(uint32_t id) { (void)id; TODO_BODY(); }
 /* 0x4048f0 */ uint32_t f4048f0(void) { TODO_BODY(); return 0; }
 /* 0x405670 */ void f405670(int32_t x, int32_t z, int32_t spread, uint32_t kind) { (void)x; (void)z; (void)spread; (void)kind; TODO_BODY(); }
 /* 0x405c20 */ void f405c20(uint32_t owner, uint32_t cell, int32_t quiet) { (void)owner; (void)cell; (void)quiet; TODO_BODY(); }
-/* 0x406220 */ void f406220(int32_t owner, uint32_t slot) { (void)owner; (void)slot; TODO_BODY(); }
-/* 0x406560 */ void f406560(int32_t owner, int32_t type, int32_t index) { (void)owner; (void)type; (void)index; TODO_BODY(); }
+/* 0x406220  castle_remove_weapon(owner, slot)  ghidra FUN_00406220 */
+void f406220(int32_t owner, uint32_t slot) {
+    uint32_t base = (uint32_t)owner * 0x160cu;
+    uint32_t rec = base + slot * 0x24u;
+    uint16_t w = M16(0x237ff02 + rec);
+    uint32_t type = w >> 10;
+    uint32_t field = (w >> 5) & 0x1f;
+    int32_t count = (int8_t)M8(0x536480 + type);
+    int32_t k;
+    uint32_t idx;
+    if (M32(0x2378c6c) == (uint32_t)owner && M8(0x23a3838) == slot) {
+        M8(0x23a3838) = 0xff;
+    }
+    f4077d0(owner, 0x3f, slot, 0xff);
+    f44c650(owner, slot);
+    if (type == 0x34 || type == 0x35) {
+        uint32_t t = (type == 0x34) ? 0x21u : 0x1eu;
+        f403630((int16_t)M16(0x237ff0c + rec), (int16_t)M16(0x237ff0e + rec), (int16_t)M16(0x237ff10 + rec), (int32_t)t,
+                (uint32_t)((M16(0x237ff06 + rec) & 0xc00) >> 10), ((uint32_t)owner << 16) | slot);
+        f413cd0(owner, slot);
+    } else {
+        uint32_t dst = 0x2380404u + field + base + (uint32_t)(w & 0x1f) * 0x18u;
+        for (k = count; k > 0; k--) {
+            uint32_t p = dst;
+            uint32_t n;
+            for (n = (uint32_t)count >> 2; n != 0; n--) {
+                M32(p) = 0xffffffffu;
+                p += 4;
+            }
+            for (n = (uint32_t)count & 3; n != 0; n--) {
+                M8(p) = 0xff;
+                p += 1;
+            }
+            dst += 6 * 4;
+        }
+        f413cd0(owner, slot);
+        idx = field + base + (uint32_t)(w & 0x1f) * 0x18u;
+        if ((int8_t)M8(0x536480 + type) == 3 && M8(0x2380104 + idx) < 0xfe) {
+            f405c20(owner, M8(0x2380104 + idx), 1);
+        }
+    }
+}
+/* 0x406560  queue_effect_on_item(owner, type, index)  ghidra FUN_00406560
+ * Queues a short effect (action kind 7, number 0x53) at a building (type below 0x22) or a weapon of a castle. */
+void f406560(uint32_t owner, uint32_t type, uint32_t index) {
+    uint32_t base = owner * 0x160cu;
+    int32_t lift = 0;
+    uint16_t w;
+    uint32_t uVar14, uVar15, slot, tk, ev, orient;
+    int32_t px, sY, sZ, cVar1, cVar2;
+    M8(0x2380a22 + base) = 0x0c;
+    if (type < 0x22) {
+        w = M16(0x237f4ee + index * 0xc + base);
+    } else {
+        w = M16(0x237ff02 + index * 0x24 + base);
+    }
+    uVar14 = w & 0x1f;
+    uVar15 = (w >> 5) & 0x1f;
+    if (type >= 0x22 && M8(0x2380104 + uVar15 + base + uVar14 * 0x18) < 0xe) {
+        lift = -(int16_t)M16(0x534f18 + (uint32_t)M8(0x2380104 + uVar15 + base + uVar14 * 0x18) * 2);
+    }
+    slot = f407660();
+    tk = M32(0x2378c54);
+    ev = EV(slot);
+    M32(ev + 0x00) = tk + 1;
+    M32(ev + 0x04) = tk + 2;
+    M32(ev + 0x08) = EV_SEQ;
+    EV_SEQ = EV_SEQ + 1;
+    M8(ev + 0x0e) = 0x24;
+    M8(ev + 0x0c) = 7;
+    M8(ev + 0x0d) = 0;
+    M8(ev + 0x0f) = 0xff;
+    M16(ev + 0x14) = 0x53;
+    M32(ev + 0x18) = 0xfffffffeu;
+    cVar1 = (int8_t)M8(0x237f479 + base);
+    cVar2 = (int8_t)M8(0x536480 + type);
+    px = (int16_t)((int8_t)M8(0x237f478 + base) * 0x400);
+    orient = M8(0x237f486 + base);
+    sY = (int16_t)(cVar1 * -0x400);
+    sZ = (int16_t)(cVar2 * 0x80);
+    switch (orient) {
+    case 0:
+        px = px + (int16_t)uVar14 * 0x100 + sZ;
+        sY = sY - ((int16_t)uVar15 * 0x100 + sZ);
+        break;
+    case 1:
+        px = px - ((int16_t)uVar15 * 0x100 + sZ);
+        sY = sY - ((int16_t)uVar14 * 0x100 + sZ);
+        break;
+    case 2:
+        px = px - ((int16_t)uVar14 * 0x100 + sZ);
+        sY = sY + (int16_t)uVar15 * 0x100 + sZ;
+        break;
+    case 3:
+        px = px + (int16_t)uVar15 * 0x100 + sZ;
+        sY = sY + (int16_t)uVar14 * 0x100 + sZ;
+        break;
+    default:
+        break;
+    }
+    M16(ev + 0x20) = (uint16_t)sY;
+    M16(ev + 0x1c) = (uint16_t)px;
+    M16(ev + 0x1e) = (uint16_t)((int16_t)M16(0x237f47a + base) + lift);
+    f407680(slot);
+}
+
+/* 0x406c10  order_fire(owner, slot)  ghidra FUN_00406c10
+ * Queues the shot of one weapon with its start point and direction (in a network game only 0x49c3c0 is called). */
+uint32_t f406c10(uint32_t owner, uint32_t slot) {
+    uint32_t rec = owner * 0x160cu + slot * 0x24u;
+    uint32_t type = M16(0x237ff02 + rec) >> 10;
+    uint8_t bVar1, bVar2;
+    uint32_t slot9, ev, tk, uVar12, uVar3;
+    int32_t iVar13, sVar6, sVar8, sVar4, sSin, lift_word;
+    uint16_t uVar7;
+    if (M8(0x2378c7c) != 0 && type != 0x58) {
+        f49c3c0(owner, slot);
+        return 0;
+    }
+    bVar1 = M8(0x5351b6 + type);
+    slot9 = f407660();
+    bVar2 = M8(0x535192 + type);
+    ev = EV(slot9);
+    tk = M32(0x2378c54) + 1;
+    M32(ev + 0x00) = tk;
+    M8(ev + 0x0f) = (uint8_t)slot;
+    M32(ev + 0x08) = EV_SEQ;
+    EV_SEQ = EV_SEQ + 1;
+    M32(ev + 0x04) = (uint32_t)bVar2 * 0x10 + tk + (uint32_t)bVar1;
+    M8(ev + 0x0e) = (uint8_t)owner;
+    M8(ev + 0x0c) = 10;
+    M8(ev + 0x0d) = 0;
+    if (type == 0x34 || type == 0x35) {
+        f407680(slot9);
+        return 0;
+    }
+    bVar1 = M8(0x237ff0c + rec);
+    sVar6 = (int16_t)f41efb0((int8_t)owner, slot, 0x4fe288);
+    uVar7 = (uint16_t)f41efb0((int8_t)owner, slot, 0x4fe284);
+    sVar8 = (int16_t)f41efb0((int8_t)owner, slot, 0x4fe280);
+    M8(0x2399984 + (uint32_t)((int8_t)M8(0x2378c77)) * 0x144) = 0;
+    uVar3 = M16(0x237ff0e + rec);
+    iVar13 = (int32_t)type - 0x22;
+    uVar12 = (uint32_t)((M8(0x237f486 + owner * 0x160cu) * 0x400 - (((int32_t)((uVar3 & 0x3ff) * 0x5b)) >> 4)) & 0xfff);
+    lift_word = (int16_t)(sVar6 + (int16_t)(((int32_t)(int16_t)M16(M32(0x2385498) + uVar12 * 2) *
+                                           (int32_t)(int16_t)M16(0x534f3a + (uint32_t)iVar13 * 4)) >> 12));
+    sVar6 = (int16_t)M16(M32(0x2385498) + ((uVar12 + 0x400) & 0xfff) * 2);
+    sVar4 = (int16_t)M16(0x534f3a + (uint32_t)iVar13 * 4);
+    M16(ev + 0x1e) = (uint16_t)uVar12;
+    M16(ev + 0x16) = (uint16_t)lift_word;
+    M16(ev + 0x18) = uVar7;
+    M16(ev + 0x1c) = bVar1;
+    M16(ev + 0x14) = (uint16_t)iVar13;
+    sSin = sVar6 * sVar4;
+    M16(ev + 0x1a) = (uint16_t)(sVar8 + (int16_t)(sSin >> 12));
+    M16(ev + 0x20) = (uint16_t)((((uVar3 >> 10) + 5) * 0xb));
+    M32(ev + 0x24) = M32(0x23b4324);
+    f407680(slot9);
+    return 0;
+}
 /* 0x406730 */ uint32_t f406730(int32_t owner, int32_t type, int32_t x, int32_t y, uint32_t extra) { (void)owner; (void)type; (void)x; (void)y; (void)extra; TODO_BODY(); return 0; }
-/* 0x406c10 */ uint32_t f406c10(int32_t owner, int32_t slot) { (void)owner; (void)slot; TODO_BODY(); return 0; }
-/* 0x406e60 */ uint32_t f406e60(int32_t type, int32_t power, int32_t x, int32_t y, int32_t z, int32_t heading, int32_t elevation) { (void)type; (void)power; (void)x; (void)y; (void)z; (void)heading; (void)elevation; TODO_BODY(); return 0; }
+
+/* 0x406e60  shot_predict(type, power, x, y, z, heading, elevation)  ghidra FUN_00406e60
+ * Flies a shot without drawing it until it hits something (record at 0x23b4334), for the aim and the time of flight. */
+uint32_t f406e60(int32_t type, int32_t power, int32_t x, int32_t y, int32_t z, uint32_t heading, uint32_t elevation) {
+    int16_t sVar1 = (int16_t)power;
+    int16_t sVar2;
+    int32_t param2 = power;
+    uint32_t uVar4, uVar6;
+    int32_t iVar5, iVar3;
+    uint32_t sin = M32(0x2385498);
+    M16(0x23b4334) = (uint16_t)((int16_t)type - 0x22);
+    M16(0x23b433a) = (uint16_t)x;
+    M16(0x23b433c) = (uint16_t)y;
+    M8(0x53be48) = 1;
+    M16(0x23b433e) = (uint16_t)z;
+    if (type == 0x30) {
+        M16(0x23b4338) = M16(0x535670);
+        M16(0x23b4336) = (uint16_t)((int16_t)M16(0x5356a4) + sVar1 * 2);
+        sVar2 = (int16_t)M16(0x5356d8);
+    } else {
+        if (type != 0x33) {
+            M16(0x23b4338) = M16(0x535610 + (uint32_t)type * 2);
+            M16(0x23b4336) = M16(0x535644 + (uint32_t)type * 2);
+            param2 = (int16_t)M16(0x535678 + (uint32_t)type * 2) * (int16_t)power;
+            goto after_speed;
+        }
+        M16(0x23b4338) = M16(0x535676);
+        M16(0x23b4336) = (uint16_t)(sVar1 * 2 + (int16_t)M16(0x5356aa));
+        sVar2 = (int16_t)M16(0x5356de);
+    }
+    param2 = sVar2;
+    M16(0x23b4348) = (uint16_t)(heading & 0xfff);
+    M16(0x23b434a) = (uint16_t)(elevation & 0xfff);
+    M16(0x23b4346) = (uint16_t)sVar1;
+after_speed:
+    uVar4 = (elevation & 0xfffu) + 0x400u;
+    uVar6 = (heading & 0xfffu) + 0x400u;
+    iVar5 = ((int32_t)(int16_t)M16(sin + (uVar4 & 0xfff) * 2) * param2) >> 12;
+    M16(0x23b4344) = (uint16_t)((((int32_t)(int16_t)M16(sin + (uVar6 & 0xfff) * 2)) * iVar5) >> 12);
+    M16(0x23b4340) = (uint16_t)((((int32_t)(int16_t)M16(sin - 0x800 + uVar6 * 2)) * iVar5) >> 12);
+    M16(0x23b4342) = (uint16_t)((-((int32_t)(int16_t)M16(sin - 0x800 + uVar4 * 2) * param2)) >> 12);
+    M32(0x23b4358) = 0;
+    iVar5 = 0;
+    do {
+        f4a0090(0x23b4334, M32(0x2378c54) + 1 + (uint32_t)iVar5);
+        iVar3 = f4019b0(0x23b4334, 1);
+        if (((int16_t)M16(0x23b4334) == 0x11 || (int16_t)M16(0x23b4334) == 0xe) &&
+            (int16_t)M16(0x23b4346) == -1) {
+            M16(0x23b4340) = (uint16_t)((int16_t)M16(0x23b4340) << 1);
+            M16(0x23b4342) = (uint16_t)((int16_t)M16(0x23b4342) << 1);
+            M16(0x23b4344) = (uint16_t)((int16_t)M16(0x23b4344) << 1);
+            M16(0x23b4334) = 0x18;
+            M16(0x23b4338) = M16(0x535684);
+            M16(0x23b4336) = M16(0x5356b8);
+            M16(0x23b4346) = 0xfffe;
+        }
+        iVar5++;
+    } while (iVar3 == 0);
+    M32(0x23b4324) = (uint32_t)iVar5;
+    M16(0x23b4352) = (uint16_t)(((int16_t)M16(0x23b434c) + (int16_t)M16(0x23b433a)) / 2);
+    M32(0x23b4358) = (uint32_t)iVar3;
+    M8(0x53be48) = 0;
+    M16(0x23b4354) = (uint16_t)(((int16_t)M16(0x23b434e) + (int16_t)M16(0x23b433c)) / 2);
+    M16(0x23b4356) = (uint16_t)(((int16_t)M16(0x23b4350) + (int16_t)M16(0x23b433e)) / 2);
+    return 0;
+}
