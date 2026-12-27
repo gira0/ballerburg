@@ -3,8 +3,20 @@
    code and carry an ORIGINAL BUG comment (docs/original-bugs.md). */
 #include "arena.h"
 #include "protos.h"
+#include <math.h>
 
 #define MI16(a) (*(int16_t *)(arena + (a)))
+
+
+/* x87 status word as Ghidra shows it: C0 (less) bit 8, C2 (unordered) bit 10, C3 (equal) bit 14, packed to a
+   16-bit value and returned as float (the function's return value is this last compare). */
+static float fsw_cmp(float a, float b) {
+    return (float)(uint16_t)(((a < b) ? 0x100u : 0u) | ((a == b) ? 0x4000u : 0u));
+}
+static float fsw_cmp_nan(float a, float b) {
+    return (float)(uint16_t)(((a < b) ? 0x100u : 0u) | ((isnan(a) || isnan(b)) ? 0x400u : 0u) |
+                             ((a == b) ? 0x4000u : 0u));
+}
 
 /* Procedures outside this module, declared for L1 (not game code of P9.09). */
 void f4a5170(void);   /* FUN_004a5170, called by f44e360 */
@@ -35,7 +47,52 @@ static uint32_t sel_block(void) { return screen_entry() == 0x280 ? 0x51f700u : 0
 
 /* 0x44d3a0  Ghidra FUN_0044d3a0  reference: functions/0x44d3a0.c */
 float f44d3a0(int32_t param_1, int32_t param_2, int32_t param_3, int32_t param_4) {
-    TODO_BODY();
+    const int32_t p1 = param_1, p2 = param_2, p3 = param_3, p4 = param_4;
+    const float k = 0.01953125f;
+    float fVar2 = (float)p3 * k * (float)p3 * k;
+    float fVar3 = (float)(int32_t)((uint32_t)(p1 - p3) & 0xfffffc00u) * k;
+    float fVar4 = (float)(int32_t)((uint32_t)(p2 - p3) & 0xfffffc00u) * k;
+    float fVar5 = (float)(int32_t)(((uint32_t)(p1 + p3) & 0xfffffc00u) + 0x400u) * k;
+    float fVar6 = (float)(int32_t)(((uint32_t)(p2 + p3) & 0xfffffc00u) + 0x400u) * k;
+    int32_t count = MI32(0x21d6118u);
+    float fVar7 = (float)count;
+    if (0 < count) {
+        uint32_t pf = 0x2192128u;           /* pfVar8: 17-float records, field 4 is an int-like count */
+        float fVar9 = (float)count;
+        do {
+            float x = MF(pf - 8u);
+            fVar7 = fsw_cmp(x, fVar3);
+            if (x >= fVar3 && !(x == fVar3)) {
+                x = MF(pf - 8u);
+                fVar7 = fsw_cmp_nan(x, fVar5);
+                if (x < fVar5) {
+                    float y = MF(pf);
+                    fVar7 = fsw_cmp(y, fVar4);
+                    if (y >= fVar4 && !(y == fVar4)) {
+                        y = MF(pf);
+                        fVar7 = fsw_cmp_nan(y, fVar6);
+                        if (y < fVar6) {
+                            float dx = MF(pf - 8u) - (float)p1 * k;
+                            float dy = MF(pf) - (float)p2 * k;
+                            float d2 = dx * dx + dy * dy;
+                            fVar7 = fsw_cmp_nan(d2, fVar2);
+                            if (d2 < fVar2) {
+                                float v = MF(pf + 16u);
+                                fVar7 = v;
+                                if ((int32_t)v < p4 * 3) {
+                                    fVar7 = (float)((int32_t)v / 3);
+                                    MF(pf + 16u) = (float)(((int32_t)v % 3) | (p4 * 3));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            pf += 0x44u;
+            fVar9 = (float)((int32_t)fVar9 - 1);
+        } while (fVar9 != 0.0f);
+    }
+    return fVar7;
 }
 
 /* 0x44d500  Ghidra FUN_0044d500  reference: functions/0x44d500.c */
@@ -335,7 +392,78 @@ void f4598c0(void) {
 
 /* 0x459cc0  Ghidra FUN_00459cc0  reference: functions/0x459cc0.c */
 void f459cc0(int32_t param_1, int32_t param_2, int32_t param_3, int32_t param_4) {
-    TODO_BODY();
+    uint32_t p = sel_block();
+#define PB(o) MI32(p + (o))
+    int32_t iVar1 = param_2;
+    int32_t iVar2, iVar3, iVar4, iVar5;
+    f438f80();
+    f4a2500(M32(0x21920e8u + 4u * (uint32_t)PB(0x30c)));
+    int32_t iStack_4 = 6;
+    if (6 < param_4 - 6) {
+        do {
+            iVar3 = (param_4 - 6) - iStack_4;
+            param_2 = PB(0x31c) - PB(0x314);
+            if (iVar3 < PB(0x31c) - PB(0x314)) param_2 = iVar3;
+            iVar3 = 6;
+            if (6 < param_3 - 6) {
+                iVar5 = PB(0x310);
+                iVar2 = PB(0x318) - iVar5;
+                do {
+                    iVar4 = (param_3 - 6) - iVar3;
+                    if (iVar4 < iVar2) iVar2 = iVar4;
+                    f4a1e40(iVar5, PB(0x314), iVar3 + param_1, iStack_4 + iVar1, iVar2, param_2);
+                    iVar5 = PB(0x310);
+                    iVar2 = PB(0x318) - iVar5;
+                    iVar3 += iVar2;
+                } while (iVar3 < param_3 - 6);
+            }
+            iStack_4 += PB(0x31c) - PB(0x314);
+        } while (iStack_4 < param_4 - 6);
+    }
+    iVar5 = (PB(0x338) - PB(0x340)) + param_3;
+    iVar3 = (PB(0x350) - PB(0x358)) + param_4;
+    iVar2 = PB(0x32c) - PB(0x324);
+    if (iVar2 < iVar5) {
+        iVar4 = PB(0x374);
+        param_2 = PB(0x37c) - iVar4;
+        do {
+            if (iVar5 - iVar2 < param_2) param_2 = iVar5 - iVar2;
+            f4a1e40(iVar4, PB(0x378), iVar2 + param_1, iVar1, param_2, PB(0x380) - PB(0x378));
+            iVar4 = PB(0x38c);
+            f4a1e40(PB(0x388), iVar4, iVar2 + param_1, (iVar4 - PB(0x394)) + iVar1 + param_4,
+                    param_2, PB(0x394) - iVar4);
+            iVar4 = PB(0x374);
+            param_2 = PB(0x37c) - iVar4;
+            iVar2 += param_2;
+        } while (iVar2 < iVar5);
+    }
+    iVar5 = PB(0x330) - PB(0x328);
+    if (iVar5 < iVar3) {
+        iVar2 = PB(0x3a0);
+        param_2 = PB(0x3a8) - iVar2;
+        do {
+            if (iVar3 - iVar5 < param_2) param_2 = iVar3 - iVar5;
+            f4a1e40(PB(0x39c), iVar2, param_1, iVar5 + iVar1, PB(0x3a4) - PB(0x39c), param_2);
+            iVar2 = PB(0x3b0);
+            f4a1e40(iVar2, PB(0x3b4), (iVar2 - PB(0x3b8)) + param_1 + param_3, iVar5 + iVar1,
+                    PB(0x3b8) - iVar2, param_2);
+            iVar2 = PB(0x3a0);
+            param_2 = PB(0x3a8) - iVar2;
+            iVar5 += param_2;
+        } while (iVar5 < iVar3);
+    }
+    f4a1e40(PB(0x324), PB(0x328), param_1, iVar1, PB(0x32c) - PB(0x324), PB(0x330) - PB(0x328));
+    iVar3 = PB(0x338);
+    f4a1e40(iVar3, PB(0x33c), (iVar3 - PB(0x340)) + param_1 + param_3, iVar1,
+            PB(0x340) - iVar3, PB(0x344) - PB(0x33c));
+    iVar3 = PB(0x350);
+    f4a1e40(PB(0x34c), iVar3, param_1, (iVar3 - PB(0x358)) + iVar1 + param_4,
+            PB(0x354) - PB(0x34c), PB(0x358) - iVar3);
+    iVar3 = PB(0x364);
+    iVar5 = PB(0x360);
+    f4a1e40(iVar5, iVar3, (iVar5 - PB(0x368)) + param_1 + param_3,
+            (iVar3 - PB(0x36c)) + iVar1 + param_4, PB(0x368) - iVar5, PB(0x36c) - iVar3);
+#undef PB
 }
 
 /* 0x45a040  Ghidra FUN_0045a040  reference: functions/0x45a040.c */
@@ -407,7 +535,70 @@ void f45ae70(void) {
 
 /* 0x45b450  Ghidra FUN_0045b450  reference: functions/0x45b450.c */
 void f45b450(void) {
-    TODO_BODY();
+    uint32_t uVar2 = M8(0x23a383au);
+    int32_t iVar6, local_8, local_4;
+    uint32_t uVar5;
+    int32_t iVar3, iVar4;
+    if (screen_entry() == 0x280) {
+        iVar6 = -0x71; uVar5 = 0x8c; local_8 = -0x71; local_4 = 0x78;
+    } else {
+        local_8 = -0xb5; uVar5 = 0xd0; iVar6 = -0xb5; local_4 = 0xb6;
+    }
+    iVar3 = (int32_t)MF(0x53be6cu);      /* __ftol of the float frame time (fld at 0x45b4a5, call 0x4b8c44) */
+    iVar4 = 0;
+    if (uVar2 != 0) {
+        do {
+            if (M8(0x23a3800u + (uint32_t)(int8_t)M8(0x239bd80u + (uint32_t)iVar4)) == 0) {
+                M32(0x560800u + 4u * (uint32_t)iVar4) = 1;
+            } else {
+                M32(0x560800u + 4u * (uint32_t)iVar4) = 0;
+            }
+            if (MI32(M32(0x560774u + 4u * (uint32_t)iVar4) + 4) == 3) {
+                M32(M32(0x560774u + 4u * (uint32_t)iVar4) + 4) = 0;
+            }
+            iVar4++;
+        } while ((uint32_t)iVar4 < uVar2);
+        iVar6 = local_8;
+    }
+    iVar4 = 0;
+    if (((M32(0x51a9c0u) == 0) || (M32(0x51a9c0u) == 2)) && ((M8(0x2219b0cu) & 1) == 0) &&
+        (M32(0x51a9c0u) == 0)) {
+        M32(0x51a9c0u) = 1;
+        M32(0x21e7170u) = 0;
+    } else if (M32(0x51a9c0u) != 1) {
+        return;
+    }
+    M32(0x21e7170u) = (uint32_t)((int32_t)M32(0x21e7170u) + iVar3);
+    iVar3 = 0;
+    if ((int32_t)M32(0x21e7170u) < 400) {
+        if (uVar2 != 0) {
+            do {
+                uint32_t rec = M32(0x560774u + 4u * (uint32_t)iVar3);
+                if ((int32_t)M32(0x21e7170u) < iVar4) {
+                    M32(rec + 0x10) = (uint32_t)iVar6;
+                } else if ((int32_t)M32(0x21e7170u) < iVar4 + 0x100) {
+                    int32_t t = (int32_t)MI16(M32(0x2385498u) + ((uint32_t)((int32_t)M32(0x21e7170u) - iVar4)) * 8u);
+                    M32(rec + 0x10) = (uint32_t)(((t * local_4) >> 12) + iVar6);
+                } else {
+                    M32(rec + 0x10) = 0;
+                }
+                iVar4 += 0x10;
+                iVar3++;
+            } while ((uint32_t)iVar3 < uVar2);
+            return;
+        }
+    } else {
+        M32(0x51a9c0u) = 2;
+        M32(0x560750u) = 0;
+        M32(0x560748u) = uVar5;
+        if (uVar2 != 0) {
+            do {
+                uint32_t rec = M32(0x560774u + 4u * (uint32_t)iVar3);
+                iVar3++;
+                M32(rec + 0x10) = 0;
+            } while ((uint32_t)iVar3 < uVar2);
+        }
+    }
 }
 
 /* 0x45b5f0  Ghidra FUN_0045b5f0  reference: functions/0x45b5f0.c */
@@ -436,7 +627,7 @@ uint32_t f45bac0(void) {
 uint32_t f45dcc0(int32_t param_1) {
     /* Returns 0 when the flag of control param_1 is already 1, else calls f40ceb0, stores the byte at
        param_1+0x2c in DAT_0239bd71 and calls f481a00(2). */
-    if (M8(0x560800u + (uint32_t)M32((uint32_t)param_1 + 0x2c)) == 1) return 0;
+    if (M32(0x560800u + 4u * M32((uint32_t)param_1 + 0x2c)) == 1) return 0;   /* 0x560800 is a dword table (checked in disassembly) */
     f40ceb0();
     M8(0x239bd71u) = M8((uint32_t)param_1 + 0x2c);
     f481a00(2);
