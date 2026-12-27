@@ -1208,8 +1208,149 @@ void f473160(uint32_t param_1) {
 }
 
 /* 0x473730  Ghidra FUN_00473730 */
+/* Same copy as str_assign (string object: buffer +4, length +8, capacity +0xc), but the length check is the
+   constant 0xfffffffd of this function (not the max size call). Ghidra FUN_00473730 uses it twice. */
+static void str_assign_k(uint32_t obj, uint32_t src) {
+    uint32_t uVar5 = 0xffffffffu;
+    uint32_t pcVar7 = src;
+    uint32_t uVar6;
+    uint8_t cVar4 = 0;
+
+    do {
+        if (uVar5 == 0) break;
+        uVar5--;
+        cVar4 = M8(pcVar7);
+        pcVar7++;
+    } while (cVar4 != 0);
+    uVar6 = ~uVar5 - 1;
+    if (uVar6 > 0xfffffffdu) {
+        f4cbb10();
+    }
+    {
+        uint32_t iVar2 = M32(obj + 4);
+        if (iVar2 == 0 || (cVar4 = M8(iVar2 - 1)) == 0 || cVar4 == 0xff) {
+            if (uVar6 != 0) {
+                if (0x1f < M32(obj + 0xc) || M32(obj + 0xc) < uVar6) {
+                    f47e6c0(1);
+                    goto L_realloc;
+                }
+                goto L_copy;
+            }
+            f47e6c0(1);
+        } else if (uVar6 == 0) {
+            M8(iVar2 - 1) = (uint8_t)(cVar4 - 1);
+            f47e6c0(0);
+        } else {
+L_realloc:
+            f47e8a0(uVar6);
+L_copy:
+            {
+                uint32_t dst = M32(obj + 4);
+                uint32_t s = src;
+                uint32_t k;
+                for (k = uVar6 >> 2; k != 0; k--) {
+                    M32(dst) = M32(s);
+                    s += 4;
+                    dst += 4;
+                }
+                for (k = uVar6 & 3; k != 0; k--) {
+                    M8(dst) = M8(s);
+                    s += 1;
+                    dst += 1;
+                }
+            }
+            M32(obj + 8) = uVar6;
+            M8(M32(obj + 4) + uVar6) = 0;
+        }
+    }
+}
+
+/* Ghidra FUN_00473730. Copies the names of the slots into the entries of the lobby (0x110..0x11c) and sets their
+   states; on the host (screen 4) also resets the markers 0x184..0x198 and 0x1e8..0x1f8 and calls 0x469ab0. */
 void f473730(void) {
-    TODO_BODY();
+    uint32_t pb = M32(0x52dcb4);
+    uint32_t local_10;
+    uint32_t local_c;
+    uint32_t local_8;
+    uint32_t iVar3;
+    uint32_t iVar2;
+    uint32_t uVar8 = 0;
+    uint32_t puVar1;
+    uint8_t cVar4 = 0;
+    static const uint32_t flagoff[15] = {0x14d, 0x150, 0x152, 0x154, 0x156, 0x149, 0x14b, 0x14e,
+                                         0x151, 0x153, 0x155, 0x157, 0x148, 0x14a, 0x14c};
+
+    if (pb == 0) {
+        return;
+    }
+    M32(M32(pb + 0xec) + 0x20) = M32(pb + 0xac);
+    local_8 = 0;
+    M32(M32(pb + 0xe8) + 0x20) = M32(pb + 0xb0);
+    local_10 = 0x2219b58;
+    local_c = 0x110;
+    do {
+        M32(M32(pb + local_c - 0x20) + 0x20) = (uint32_t)(int32_t)(int8_t)M8(local_10 + 0x41);
+        if (S(M32(local_10 + 0x2c)) == 1) {
+            iVar3 = M32(M32(M32(pb + local_c - 0x10) + 0x24) + 4);
+            str_assign_k(iVar3, M32(0x535f58));
+            iVar3 = M32(M32(M32(pb + local_c) + 0x24) + 4);
+            str_assign_k(iVar3 + 0x40, local_10);
+            M32(M32(pb + local_c) + 0x20) = 4;
+            M32(M32(pb + local_c) + 8) = 3;
+        } else {
+            iVar3 = M32(M32(M32(pb + local_c - 0x10) + 0x24) + 4);
+            str_assign_k(iVar3, local_10);
+        }
+        if (M8(local_10 + 0x3f) != 0xff && local_8 != M32(0x221d384)) {
+            M32(M32(pb + local_c + 0x10) + 0x20) = (uint32_t)(int32_t)(int8_t)M8(local_10 + 0x3d);
+        }
+        local_c += 4;
+        local_8++;
+        local_10 += 0x48;
+    } while (local_c < 0x120);
+
+    if (S(M32(pb + 0x10)) == 4) {
+        if (M8(0x2219b8c + M32(0x221d384) * 0x12) == 0) {
+            iVar3 = 0x184;
+            do {
+                puVar1 = pb + iVar3;
+                iVar3 += 4;
+                M32(M32(puVar1)) = 0;
+            } while (iVar3 < 0x198);
+            iVar3 = 0x1e8;
+            do {
+                M32(M32(pb + iVar3 - 0x24)) = 3;
+                puVar1 = pb + iVar3;
+                iVar3 += 4;
+                M32(M32(puVar1)) = 3;
+            } while (iVar3 < 0x1f8);
+            f469ab0();
+        }
+        if (S(M32(pb + 0x10)) == 4) {
+            M32(M32(M32(pb + 0xe8) + 0x28)) = 0;
+            M32(M32(M32(pb + 0xe8) + 0x30)) = 1;
+            M32(M32(M32(pb + 0xe8) + 0x30) + 4) = 0;
+            goto LAB_00473aee;
+        }
+    }
+    M32(M32(M32(pb + 0xe8) + 0x28)) = 1;
+    M32(M32(M32(pb + 0xe8) + 0x30)) = 1;
+    M32(M32(M32(pb + 0xe8) + 0x30) + 4) = 3;
+LAB_00473aee:
+    cVar4 = 0;
+    if (M32(0x21e7154) == 1) {
+        iVar3 = 0;
+        do {
+            cVar4 = M8(pb + flagoff[iVar3]);
+            iVar2 = iVar3 * 4;
+            uVar8 = M32(0x5203b0);
+            if (cVar4 == 0) {
+                uVar8 = M32(0x5203c4);
+            }
+            iVar3++;
+            M32(M32(pb + iVar2 + 0x184) + 0x28) = uVar8;
+        } while (iVar3 < 0xf);
+    }
 }
 
 /* 0x473bf0  Ghidra FUN_00473bf0 */
