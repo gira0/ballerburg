@@ -15,6 +15,7 @@
    UNVERIFIED widths are marked where a global's size was assumed (see notes). */
 #include "arena.h"
 #include "protos.h"
+#include "cstring_model.h"
 
 #define SCRATCH 0x026fff00u   /* arena scratch for stack temporaries whose address a callee receives */
 #define FLD(p, n) M32((p) + 4u * (n))   /* undefined4 * element n of a record at arena address p */
@@ -861,7 +862,286 @@ uint32_t f492400(int32_t param_1) {
 /* ---- not written yet (see the notes for the reason of each) ---- */
 void f4889e0(void) { TODO_BODY(); }   /* FUN_004889e0 menu page draw, 1407 Ghidra lines */
 void f48b620(void) { TODO_BODY(); }   /* FUN_0048b620 credits draw: result of FUN_004b9c40 is an x87 float */
-void f48ec70(void) { TODO_BODY(); }   /* FUN_0048ec70 scenario screen build, 684 lines */
+/* 0x48ec70  FUN_0048ec70  scenario screen build: creates the two record lists (0x2219728 and 0x221972c),
+   their button records (with the handler addresses), fills the two CString tables of the scenario names
+   (the CString object is at base + 16 * (i + 1)), and sets the mode from DAT_02378ca3.
+   CString assignments follow the model in cstring_model.h (cs_set_from = the code repeated 0x48ec70 times).
+   Stack slots: FR48(n) is ebp-n in SCRATCH+0x400. Calls to other modules, the allocator (_malloc, which is
+   the CRT malloc: not modelled, extern) and the MFC helpers are unprototyped uses. L1 only. */
+#define FR48(n)    (SCRATCH + 0x400u + (uint32_t)(n))
+#define RD48(o)    M32(0x51f700u + (uint32_t)(o))
+#define RS48(o)    MI32(0x51f700u + (uint32_t)(o))
+#define CLS48()    M32(0x2191e74u)
+#define SU48(b)    M32((uint32_t)(b) + 4u * CLS48())
+
+extern uint32_t f_malloc(uint32_t size);         /* CRT malloc (import), not modelled */
+extern void     f4674b0(uint32_t a, uint32_t b);
+extern void     f4b925e(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e);
+extern uint32_t f4d2b3f(uint32_t size);
+
+static void cs_set_from(uint32_t obj, uint32_t src, uint32_t n) {
+    if (n > 0xfffffffdu) f4cbb10();
+    if (cs_prepare(obj, n, 1) != 0) {
+        cs_acopy(S_DATA(obj), src, n);
+        S_LEN(obj) = n;
+        M8(S_DATA(obj) + n) = 0;
+    }
+}
+
+/* one record of list 0x2219728 or 0x221972c: the fields common to the button records */
+static void rec_button(uint32_t lo, uint32_t kind, uint32_t c10, uint32_t c14, uint32_t w18, uint32_t h1c,
+                       uint32_t c20, uint32_t c24, uint32_t c28, uint32_t fn44_or_48, uint32_t fn3c,
+                       uint32_t c30) {
+    (void)kind; (void)fn44_or_48;
+    M32(lo) = 0;
+    M32(lo + 0x2cu) = kind;
+    M32(lo + 0x10u) = c10;
+    M32(lo + 0x14u) = c14;
+    M32(lo + 0x18u) = w18;
+    M32(lo + 0x1cu) = h1c;
+    M32(lo + 0x20u) = c20;
+    M32(lo + 0x24u) = c24;
+    M32(lo + 0x28u) = c28;
+    if (fn3c != 0) {
+        M32(lo + 0x3cu) = fn3c;
+        M8(lo + 0x38u) = 0x42;
+    }
+    M32(lo + 0x30u) = c30;
+}
+
+void f48ec70(void) {
+    uint32_t local_8 = 0x51f700u;
+    uint32_t lo, local_104, local_c4, local_c0, local_bc, local_c, local_2c, local_130;
+    uint32_t local_58, local_5c, local_54, local_88, local_84, local_8c, local_18;
+    uint32_t local_14 = 0x1du, local_28, local_24;
+    uint32_t uVar2, uVar4, base;
+    int32_t i;
+    (void)local_8; (void)local_130; (void)local_28; (void)local_c0;
+    f471240();
+    M8(0x02378ca2u) = 0;
+    if (M8(0x00534e9au) == 0) M8(0x00534e9au) = 1;
+    M32(0x02219728u) = f_malloc(0x34u);
+    M32(M32(0x02219728u) + 0x2cu) = 0;
+    M32(M32(0x02219728u) + 4u) = 0;
+    M32(M32(0x02219728u) + 0x24u) = f_malloc(0x34u);
+    M32(M32(M32(0x02219728u) + 0x24u) + 0x10u) = 0;
+    M32(M32(0x02219728u) + 0x20u) = 0;
+    M32(M32(M32(0x02219728u) + 0x24u) + 0x2cu) = 0;
+    M32(M32(0x02219728u)) = 0;
+    M32(M32(0x02219728u) + 8u) = 0;
+    M32(0x0221972cu) = f_malloc(0x34u);
+    M32(M32(0x0221972cu) + 0x2cu) = 0;
+    M32(M32(0x0221972cu) + 4u) = 1;
+    M32(M32(0x0221972cu) + 0x24u) = f_malloc(0x34u);
+    M32(M32(M32(0x0221972cu) + 0x24u) + 0x10u) = 0;
+    M32(M32(0x0221972cu) + 0x20u) = 0;
+    M32(M32(M32(0x0221972cu) + 0x24u) + 0x2cu) = 0;
+    M32(M32(0x0221972cu)) = 0;
+    M32(M32(0x0221972cu) + 8u) = 0;
+    M32(0x022195f8u) = M32(M32(0x02219728u) + 0x24u);
+    M32(0x022195fcu) = M32(M32(0x0221972cu) + 0x24u);
+    M32(0x02219b3cu) = 0;
+    M8(0x0239bd71u) = 0;
+    M8(0x022196f8u) = 0;
+    M8(0x022196f4u) = 0;
+    /* menu bitmaps: the 0x20 bit depth picks the 0x01010003 flags, else 0x01000003 */
+    if (M32(0x02192104u) != 0) f4a1fb0(M32(0x02192104u));
+    f4d0315(FR48(0x1c), 0x0052a098u, M32(0x00518e30u));
+    if (M32(0x00518e30u) == 0x20) {
+        uVar2 = f471250(0x01010003u);
+        M32(0x02192104u) = f4a2100(uVar2);
+    } else {
+        uVar2 = f471250(0x01000003u);
+        M32(0x02192104u) = f4a2100(uVar2);
+    }
+    if (M32(0x02192108u) != 0) f4a1fb0(M32(0x02192108u));
+    f4d0315(FR48(0x1c), 0x00529404u, M32(0x00518e30u));
+    if (M32(0x00518e30u) == 0x20) {
+        uVar2 = f471250(0x01010003u);
+        M32(0x02192108u) = f4a2100(uVar2);
+    } else {
+        uVar2 = f471250(0x01000003u);
+        M32(0x02192108u) = f4a2100(uVar2);
+    }
+    if (M32(0x0219210cu) != 0) f4a1fb0(M32(0x0219210cu));
+    f4d0315(FR48(0x1c), 0x0052d7b8u);
+    uVar2 = f471250(0x1000000u);
+    M32(0x0219210cu) = f4a2100(uVar2);
+    if (M32(0x02219724u) != 0) f4a1fb0(M32(0x02219724u));
+    /* the original pushes 0x10 as a second argument here (not in the other call sites): not modelled */
+    M32(0x02219724u) = f4a2100(0x00529fc4u);
+    switch ((int8_t)M8(0x02378ca2u)) {
+    case 0: f4d0315(FR48(0x1c), 0x0052d328u); break;
+    case 1: f4d0315(FR48(0x1c), 0x0052d350u); break;
+    case 2: f4d0315(FR48(0x1c), 0x0052d37cu); break;
+    case 3: f4d0315(FR48(0x1c), 0x0052d3a4u); break;
+    default: break;
+    }
+    if (M32(0x02192110u) != 0) {
+        f4a1fb0(M32(0x02192110u));
+        M32(0x02192110u) = 0;
+    }
+    uVar2 = f471250(0u);
+    M32(0x02192110u) = f4a2100(uVar2);
+    f499bb0();
+    /* list 0x2219728, record 1 (the 0x54-byte menu list) */
+    lo = f499af0();
+    rec_button(lo, 0xef, SU48(0x0052cca8u), SU48(0x0052ccc0u), RS48(0x930) - RS48(0x928),
+               RS48(0x934) - RS48(0x92c), M32(0x02192108u), RD48(0x928), RD48(0x92c), 0, 0x00497500u, 9);
+    M32(lo + 0x48u) = 0x00487160u;
+    f499b40(lo);
+    lo = f499af0();
+    rec_button(lo, 0x188, SU48(0x0052ccd8u), SU48(0x0052ccc0u), RS48(0x930) - RS48(0x928),
+               RS48(0x934) - RS48(0x92c), M32(0x02192108u), RD48(0x928), RD48(0x92c), 0, 0x00497500u, 8);
+    M32(lo + 0x48u) = 0x004871a0u;
+    f499b40(lo);
+    lo = f499af0();
+    rec_button(lo, 0x184, SU48(0x0052ccf0u), SU48(0x0052cd08u), RS48(0x8e0) - RS48(0x8d8),
+               RS48(0x8e4) - RS48(0x8dc), M32(0x02192108u), RD48(0x8d8), RD48(0x8dc), 0, 0x004975d0u, 0);
+    M32(lo + 0x44u) = 0x004871c0u;
+    f499b40(lo);
+    lo = f499af0();
+    rec_button(lo, 0x185, SU48(0x0052ccf0u), SU48(0x0052cd20u), RS48(0x8e0) - RS48(0x8d8),
+               RS48(0x8e4) - RS48(0x8dc), M32(0x02192108u), RD48(0x8d8), RD48(0x8dc), 0, 0x004975d0u, 1);
+    M32(lo + 0x44u) = 0x00487220u;
+    f499b40(lo);
+    lo = f499af0();
+    rec_button(lo, 0x186, SU48(0x0052ccf0u), SU48(0x0052cd38u), RS48(0x8e0) - RS48(0x8d8),
+               RS48(0x8e4) - RS48(0x8dc), M32(0x02192108u), RD48(0x8d8), RD48(0x8dc), 0, 0x004975d0u, 2);
+    M32(lo + 0x44u) = 0x00487280u;
+    f499b40(lo);
+    lo = f499af0();
+    rec_button(lo, 0x187, SU48(0x0052ccf0u), SU48(0x0052cd50u), RS48(0x8e0) - RS48(0x8d8),
+               RS48(0x8e4) - RS48(0x8dc), M32(0x02192108u), RD48(0x8d8), RD48(0x8dc), 0, 0x004975d0u, 3);
+    M32(lo + 0x44u) = 0x004872e0u;
+    f499b40(lo);
+    lo = f499af0();
+    rec_button(lo, 0x1b5, SU48(0x0052cca8u), SU48(0x0052cd68u), RS48(0xa84) - RS48(0xa7c),
+               RS48(0xa88) - RS48(0xa80), M32(0x02192104u), RD48(0xa7c), RD48(0xa80), 0, 0x00497750u, 10);
+    M8(lo + 0x39u) = 0x4f;
+    M32(lo + 0x48u) = 0x00487400u;
+    f499b40(lo);
+    lo = f499af0();
+    rec_button(lo, 0x410, SU48(0x0052cd98u), SU48(0x0052cd80u), RS48(0xa98) - RS48(0xa90),
+               RS48(0xa9c) - RS48(0xa94), M32(0x021920e8u + 4u * (uint32_t)RS48(0xa8c)), RD48(0xa90), RD48(0xa94),
+               0, 0, 4);
+    M32(lo + 0x48u) = 0x00487340u;
+    f499b40(lo);
+    M32(0x0221966cu) = lo;
+    lo = f499af0();
+    rec_button(lo, 0x411, SU48(0x0052cdb0u), SU48(0x0052cd80u), RS48(0xac0) - RS48(0xab8),
+               RS48(0xac4) - RS48(0xabc), M32(0x021920e8u + 4u * (uint32_t)RS48(0xab4)), RD48(0xab8), RD48(0xabc),
+               0, 0, 4);
+    M32(lo + 0x48u) = 0x00487370u;
+    f499b40(lo);
+    M32(0x02219668u) = lo;
+    lo = f499af0();
+    rec_button(lo, 0x410, SU48(0x0052cdc8u), SU48(0x0052cd80u), RS48(0xa98) - RS48(0xa90),
+               RS48(0xa9c) - RS48(0xa94), M32(0x021920e8u + 4u * (uint32_t)RS48(0xa8c)), RD48(0xa90), RD48(0xa94),
+               0, 0, 5);
+    M32(lo + 0x48u) = 0x004873a0u;
+    f499b40(lo);
+    M32(0x02219664u) = lo;
+    lo = f499af0();
+    rec_button(lo, 0x411, SU48(0x0052cde0u), SU48(0x0052cd80u), RS48(0xac0) - RS48(0xab8),
+               RS48(0xac4) - RS48(0xabc), M32(0x021920e8u + 4u * (uint32_t)RS48(0xab4)), RD48(0xab8), RD48(0xabc),
+               0, 0, 5);
+    M32(lo + 0x48u) = 0x004873d0u;
+    f499b40(lo);
+    M32(0x02219660u) = lo;
+    /* the screen record at 0x2219b40 */
+    lo = f499af0();
+    M32(0x02219b40u) = lo;
+    M32(lo) = 1;
+    M32(lo + 4u) = 3;
+    M32(lo + 0x2cu) = 0;
+    M32(lo + 0x10u) = 0;
+    M32(lo + 0x14u) = 0;
+    M32(lo + 0x18u) = 800;
+    M32(lo + 0x1cu) = 600;
+    M32(lo + 0x20u) = 0;
+    M32(lo + 0x24u) = 0;
+    M32(lo + 0x28u) = 0;
+    M32(lo + 0x44u) = 0;
+    M32(lo + 0x48u) = 0x00491fc0u;
+    M32(lo + 0x40u) = 0;
+    f499b40(M32(0x02219b40u));
+    /* list 0x2219728 header */
+    M32(M32(0x02219728u) + 4u) = 0;
+    M32(M32(0x02219728u) + 8u) = 2;
+    M32(M32(0x02219728u) + 0xcu) = SU48(0x0052ce40u);
+    M32(M32(0x02219728u) + 0x10u) = SU48(0x0052ce58u);
+    M32(M32(0x02219728u) + 0x14u) = SU48(0x0052c438u);
+    M32(M32(0x02219728u) + 0x18u) = SU48(0x0052c450u);
+    M32(M32(0x02219728u) + 0x1cu) = 0x53u;
+    M32(M32(M32(0x02219728u) + 0x24u) + 0x10u) = 5;
+    /* the first name object (0x54-byte block) */
+    local_24 = f4d2b3f(0x54u);
+    if (local_24 == 0) {
+        local_104 = 0;
+    } else {
+        M32(local_24) = 5;
+        f4b925e(local_24 + 4u, 0x10u, 5u, 0x00430300u, 0x0047dc40u);
+        local_104 = local_24 + 4u;
+    }
+    M32(M32(M32(0x02219728u) + 0x24u) + 4u) = local_104;
+    local_5c = M32(0x00535eecu);
+    local_58 = M32(M32(M32(0x02219728u) + 0x24u) + 4u);
+    local_54 = (uint32_t)f490cc0(M32(0x00535eecu));
+    if (0xfffffffdu < local_54) f4cbb10();
+    cs_set_from(local_58, local_5c, local_54);
+    f4674b0(M32(0x02219728u), 7);
+    base = M32(M32(M32(0x02219728u) + 0x24u) + 4u);
+    (void)base;
+    for (i = 0; i < 4; i++) {
+        local_8c = M32(0x005359bcu + 4u * (uint32_t)i);
+        local_88 = (uint32_t)(i + 1) * 0x10u + M32(M32(M32(0x02219728u) + 0x24u) + 4u);
+        local_84 = (uint32_t)f490cc0(local_8c);
+        if (0xfffffffdu < local_84) f4cbb10();
+        cs_set_from(local_88, local_8c, local_84);
+    }
+    M32(M32(0x02219728u) + 0x20u) = (uint32_t)(int32_t)(int8_t)M8(0x02378ca3u);
+    M32(M32(M32(0x02219728u) + 0x24u) + 0x2cu) = 0;
+    f4674b0(M32(0x02219728u), 7);
+    f492200(M32(0x02219728u), 7);
+    /* list 0x221972c */
+    local_c = 0x1cu;
+    M32(M32(0x0221972cu) + 4u) = 1;
+    M32(M32(0x0221972cu) + 8u) = 2;
+    M32(M32(0x0221972cu) + 0xcu) = SU48(0x0052ce10u);
+    M32(M32(0x0221972cu) + 0x10u) = SU48(0x0052ce28u);
+    M32(M32(0x0221972cu) + 0x14u) = SU48(0x0052c438u);
+    M32(M32(0x0221972cu) + 0x18u) = SU48(0x0052c450u);
+    M32(M32(0x0221972cu) + 0x1cu) = 0xacu;
+    M32(M32(M32(0x0221972cu) + 0x24u) + 0x10u) = 0x1du;
+    local_2c = f4d2b3f(0x1d4u);
+    if (local_2c == 0) {
+        local_130 = 0;
+    } else {
+        M32(local_2c) = local_14;
+        f4b925e(local_2c + 4u, 0x10u, local_14, 0x00430300u, 0x0047dc40u);
+        local_130 = local_2c + 4u;
+    }
+    M32(M32(M32(0x0221972cu) + 0x24u) + 4u) = local_130;
+    local_c4 = M32(0x00535eecu);
+    local_c0 = M32(M32(M32(0x0221972cu) + 0x24u) + 4u);
+    local_bc = (uint32_t)f490cc0(M32(0x00535eecu));
+    if (0xfffffffdu < local_bc) f4cbb10();
+    cs_set_from(local_c0, local_c4, local_bc);
+    for (local_18 = 0; local_18 < local_c; local_18++) {
+        uVar2 = M32(0x00535d88u + 4u * local_18);
+        base = (local_18 + 1u) * 0x10u + M32(M32(M32(0x0221972cu) + 0x24u) + 4u);
+        uVar4 = (uint32_t)f490cc0(uVar2);
+        if (0xfffffffdu < uVar4) f4cbb10();
+        cs_set_from(base, uVar2, uVar4);
+    }
+    M32(M32(0x0221972cu) + 0x20u) = (uint32_t)(int32_t)M8(0x00534e9cu) + 1u;
+    M32(M32(M32(0x0221972cu) + 0x24u) + 0x2cu) = 0;
+    f4674b0(M32(0x0221972cu), 6);
+    f492200(M32(0x0221972cu), 6);
+    f4d2e04();
+}
+
 /* 0x490e00  FUN_00490e00  menu screen draw: fills a 0x174-byte stack frame (7-byte mini records of
    the menu tables, table values from the globals 0x529800..0x52988c) and draws the frame, the bars and the
    two counters. Stack slots live in SCRATCH (FR490(n) is ebp-n). Widths of the globals are the ones Ghidra
