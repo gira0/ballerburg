@@ -30,7 +30,7 @@ void f47c6c0(void);
 uint32_t f47e890(void);
 void f47e6c0(uint32_t self, int8_t flag);
 void f47e8a0(uint32_t self, uint32_t n);
-uint8_t f47e4c0(uint32_t p1, uint32_t p2);
+uint8_t f47e4c0(uint32_t self, uint32_t n, uint32_t flag);
 void f4cbb10(void);
 void f459cc0(uint32_t param_1, uint32_t param_2, uint32_t param_3, uint32_t param_4);
 void f45a040(uint32_t param_1, uint32_t param_2, uint32_t param_3, uint32_t param_4);
@@ -163,7 +163,7 @@ void f468b20(int32_t param_1, uint32_t param_2) {
             s++;
         } while (cVar4 != 0);
         uVar5 = ~uVar5 - 1;
-        cVar4 = f47e4c0(uVar5, 1);
+        cVar4 = f47e4c0(iVar1 + 0x10, uVar5, 1);
         if (cVar4 != 0) {
             pcVar8 = M32(iVar1 + 0x14);
             s = 0x535e14;
@@ -2558,11 +2558,57 @@ void f477940(void) {
     }
 }
 
-/* 0x477a10  text_entry_box_draw. Ghidra FUN_00477a10. NOT WRITTEN YET (left as TODO on purpose): the decompiler
-   output lacks the drawing of the typed text (0x477b8c-0x477c5f, read in the disassembly per notes/P1.18e) and its
-   copy goes to a destination of 0 (a decompiler artifact). Needs the disassembly before it can be written. */
+uint32_t f47e4a0();
+/* 0x477a10  Ghidra FUN_00477a10 : draws the box with the mission title and goal (strings 0x5360e0/e4)
+   and the typed text at 0x2191ee8. */
 void f477a10(void) {
-    TODO_BODY();
+#define TBL(a) M32((a) + M32(0x2191e74u) * 4u)
+    uint32_t x, y, tmp = 0x26f0000u, n;
+    f438f80();
+    y = TBL(0x51bfe0u);
+    x = TBL(0x51bfc8u);
+    f459cc0(TBL(0x51d330u) + x, TBL(0x51d348u) + y, TBL(0x51d360u), TBL(0x51d378u));
+    f4a23b0(0xff000000u);
+    f4a1f50(TBL(0x51d390u) + x, TBL(0x51d3a8u) + y, TBL(0x51d3c0u), TBL(0x51d3d8u));
+    f45a040(TBL(0x51d390u) + x, TBL(0x51d3a8u) + y, TBL(0x51d3c0u), TBL(0x51d3d8u));
+    f4a2430(M32(0x21e7134u));
+    f4a2550(3);
+    f4a23b0(0xffffffffu);
+    f4a1f00(x, TBL(0x51d3f0u) + y, M32(0x5360e0u));
+    f4a2430(M32(0x21e7130u));
+    f4a1f00(x, TBL(0x51d408u) + y, M32(0x5360e4u));
+    f4a2430(M32(0x21e7130u));
+    M32(tmp + 4u) = 0;
+    M32(tmp + 8u) = 0;
+    M32(tmp + 12u) = 0;
+    for (n = 0; M8(0x2191ee8u + n) != 0; n++) {}
+    if (f47e4c0(tmp, n, 1) != 0) {
+        uint32_t i, d = M32(tmp + 4u);
+        for (i = 0; i < n; i++) M8(d + i) = M8(0x2191ee8u + i);
+        f47e4a0(tmp, n);
+    }
+    f4a2550(1);
+    if (M32(tmp + 8u) != 0) {   /* the typed text (missing from the Ghidra output; from 0x477b8c-0x477c5f) */
+        uint32_t d = M32(tmp + 4u);
+        if (f4a25d0(d != 0 ? d : 0x4ededcu) <= MI32(0x51d450u + M32(0x2191e74u) * 4u)) {
+            f4a1f00(TBL(0x51d420u) + x, TBL(0x51d438u) + y, 0x2191ee8u);
+        } else {   /* too wide: clip to the box and right-align */
+            f4a2550(2);
+            f4a2340(TBL(0x51d420u) + x, 0, TBL(0x51d450u) + TBL(0x51d420u) + x, M32(0x51a638u) - 1u);
+            f4a22a0(1);
+            f4a1f00(TBL(0x51d420u) + TBL(0x51d450u) + x, TBL(0x51d438u) + y, 0x2191ee8u);
+            f4a22a0(0);
+        }
+    }
+    {
+        uint32_t d = M32(tmp + 4u);
+        if (d != 0) {
+            uint8_t c = M8(d - 1u);
+            if (c != 0 && c != 0xff) M8(d - 1u) = (uint8_t)(c - 1);
+            else f4d2b68(d - 1u);
+        }
+    }
+#undef TBL
 }
 
 /* 0x477c90  Ghidra FUN_00477c90 */

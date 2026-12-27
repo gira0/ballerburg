@@ -12,6 +12,7 @@
  *    L1 only, not run in L2).
  *  - Original bugs keep their code and carry an ORIGINAL BUG comment (docs/original-bugs.md).
  */
+#include <math.h>
 #include "arena.h"
 #include "protos.h"
 
@@ -989,16 +990,115 @@ void f430a80(int32_t param_1, float param_2, uint32_t param_3) {
     TODO_BODY();
 }
 
+uint32_t f4a2480();
+/* 0x431610  Ghidra FUN_00431610 : walks a node tree (sibling +0x10, child +0x18) and draws the textured
+   model of every active node; the nodes of the local player also get the pulsing highlight. */
 void f431610(int32_t param_1) {
-    TODO_BODY();
+    uint32_t node = (uint32_t)param_1;
+    for (; node != 0; node = M32(node + 0x10u)) {
+        if ((M32(node + 8u) & 0xfffff000u) == 0xb1ec000u && (M32(node + 0xd8u) & 0x800000u) == 0) {
+            uint32_t idx, mesh, alt, k, tex;
+            f4a1b90(node);
+            idx = M32(node + 8u) & 0x7ffu;
+            mesh = M32(0x221eb50u + idx * 4u);
+            if (mesh != 0 && (M8(node + 0xd8u) & 0x10) == 0) {
+                alt = M32(0x221e250u + idx * 4u);
+                tex = 0;
+                if (alt == 0) {
+                    tex = mesh;
+                } else {
+                    double x = MF(node + 0xb0u), y = MF(node + 0xb4u), z = MF(node + 0xb8u);
+                    if (sqrt(x * x + y * y + z * z) <= (double)MF(0x221ddd0u + idx * 4u)) tex = mesh;
+                }
+                if (tex != 0) {
+                    f4a19e0(tex, 0x53c520u, 100);
+                    k = M32(node + 8u) & 0x7ffu;
+                    if (k > 0xf5 && k < 0x101) M32(0x53c524u) = M32(0x21e714cu) + 0x3cu;
+                    f4a19d0(M32(0x221eb50u + idx * 4u), 0x53c520u);
+                } else {
+                    f4a19e0(alt, 0x53c520u, 100);
+                    f4a19d0(M32(0x221e250u + idx * 4u), 0x53c520u);
+                }
+                if (M32(node + 0x114u) == M32(0x561484u) && M8(0x239b377u) != 4 && M8(0x239b377u) != 3
+                    && M8(0x239b377u) != 6) {
+                    int32_t a = (int32_t)((double)MF(0x21e7144u) * (double)4096.0f + (double)1024.0f);
+                    uint16_t w = M16(M32(0x2385498u) + ((uint32_t)a & 0xfffu) * 2u);
+                    uint32_t v = (uint32_t)(uint8_t)((uint8_t)(w >> 7) + 0x40);
+                    f4a2480(M32(0x2191eb8u), 0);
+                    f4a2490((((v * M32(0x51a818u) >> 8 & 0xffu) | 0xffffff00u) << 8 | (v * M32(0x51a81cu) >> 8 & 0xffu)) << 8
+                            | (v * M32(0x51a820u) >> 8 & 0xffu));
+                    f4a22e0(3);
+                    for (k = 0; k < 9; k++) M32(0x53c520u + k * 4u) = 0;
+                    if (M32(0x221e6d0u + idx * 4u) != 0) f4a19d0(M32(0x221e6d0u + idx * 4u), 0x53c520u);
+                    f4a22e0(1);
+                    f4a2480(M32(0x2191eb8u), M32(0x51a68cu) | 0xff000000u);
+                    f4a2490(M32(0x51a690u) | 0xff000000u);
+                }
+                if (M32(node + 0x114u) == 0x40fffu && M8(0x239b377u) == 3) {
+                    f4a2480(M32(0x2191eb8u), 0);
+                    f4a2490(M8(0x23a383bu) == 2 ? M32(0x51a9c4u) : M32(0x51a9c8u));
+                    f4a22e0(3);
+                    for (k = 0; k < 9; k++) M32(0x53c520u + k * 4u) = 0;
+                    if (M32(0x221e6d0u + idx * 4u) != 0) f4a19d0(M32(0x221e6d0u + idx * 4u), 0x53c520u);
+                    f4a22e0(1);
+                    f4a2480(M32(0x2191eb8u), M32(0x51a68cu) | 0xff000000u);
+                    f4a2490(M32(0x51a690u) | 0xff000000u);
+                }
+            }
+        }
+        if (M32(node + 0x18u) != 0) f431610((int32_t)M32(node + 0x18u));
+    }
 }
 
 uint32_t f431ae0(void) {
     TODO_BODY();
 }
 
+uint32_t f4b88ac();
+uint32_t RegOpenKeyExA();
+uint32_t RegQueryValueExA();
+uint32_t RegCloseKey();
+uint32_t f4d310d();
+uint32_t f4d2f3d();
+uint32_t f4b858e();
+uint32_t f4b953a();
+uint32_t f411e90();
+/* 0x435ea0  Ghidra FUN_00435ea0 : plays the intro video of the current campaign mission (Videos\*.bik,
+   name by DAT_023a3839) with the external Bink player, from the working folder or from the folder in
+   the registry value InstalledFrom. */
 void f435ea0(void) {
-    TODO_BODY();
+    static const uint32_t names[] = {
+        0x52895c, 0x52895c, 0x52895c, 0x52895c, 0x52895c, 0x52895c, 0x52895c, 0x52895c, 0x52895c, 0x52895c,
+        0x528950, 0x528944, 0x528938, 0x52892c, 0x52895c, 0x52895c, 0x52895c, 0x52895c, 0x52895c, 0x52895c,
+        0x528918, 0x52890c, 0x5288fc, 0x5288ec, 0x52895c, 0x5288e0, 0x5288d0, 0x5288c4, 0x52895c, 0x5288b4,
+        0x5288a8, 0x52889c, 0x528890, 0x52895c};
+    uint32_t path = SCR, hkey = SCR + 0x10u, size = SCR + 0x14u, str2 = SCR + 0x18u, buf = SCR + 0x20u;
+    int32_t h;
+    M32(path) = M32(0x53736cu);
+    M32(size) = 0x40;
+    f4d0315(path, 0x528880u, names[M8(0x23a3839u)]);
+    h = f4b88ac(M32(path), 0x8000);
+    if (h == -1) {
+        if (RegOpenKeyExA(0x80000002u, 0x528834u, 0, 1, hkey) == 0) {
+            if (RegQueryValueExA(M32(hkey), 0x528824u, 0, 0, buf, size) == 0) {
+                f4d2f3d(f4d310d(str2, buf, path));
+                f4d2e04();
+                h = f4b88ac(M32(path), 0x8000);
+                if (h != -1) {
+                    f4b858e(h);
+                    f4b953a(0, 0x528850u, 0x528850u, M32(path), 0x52885cu, 0x528864u, 0x528868u, 0x52886cu,
+                            0x528870u, 0x528874u, 0x52887cu, 0);
+                }
+            }
+            RegCloseKey(M32(hkey));
+        }
+    } else {
+        f4b858e(h);
+        f4b953a(0, 0x528850u, 0x528850u, M32(path), 0x52885cu, 0x528864u, 0x528868u, 0x52886cu, 0x528870u,
+                0x528874u, 0x52887cu, 0);
+    }
+    f411e90();
+    f4d2e04();
 }
 
 uint32_t f436330(int32_t param_1) {
