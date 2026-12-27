@@ -437,8 +437,142 @@ void f418fc0(int32_t param_1) {
 }
 
 /* 0x419af0  Ghidra FUN_00419af0  reference: functions/0x419af0.c */
+/* 0x419af0  Ghidra FUN_00419af0  reference: functions/0x419af0.c
+   ai_repair: lets a computer player order the repair of its most important damaged building.
+   The argument order of 0x421ca0 is (owner, W & 0x1f, (W & 0x3e0) >> 5) as the call site pushes it (objdump 0x419df3). */
+uint32_t f421ca0(int32_t param_1, uint8_t param_2, uint32_t param_3);
+uint32_t f406af0(uint32_t owner, uint32_t cell, uint32_t points);
+static int16_t grid_cost(uint32_t P, uint32_t a, uint32_t b);
+
 void f419af0(int32_t param_1) {
-    TODO_BODY();
+    uint32_t P = PL(param_1);
+    uint32_t G = M8(0x2378c77u);
+    uint32_t rowoff = (uint32_t)((int32_t)(int8_t)M8(0x237f487u + P) * 0x14);
+    uint8_t bVar10 = (uint8_t)M8(0x5354d6u + rowoff);
+    int32_t iVar11 = (int32_t)((uint32_t)MI32(0x237f420u + P) * (uint32_t)bVar10) / 100;
+    int32_t iVar12;
+    uint8_t bVar1;
+    uint8_t bStack_1f = 0x7f;   /* type of the record handled last; see the quirk below */
+    uint8_t bStack_1d = 0xff;
+    uint8_t bStack_29 = 0;
+    int16_t sStack_28 = 0;
+
+    if (iVar11 != 0 && (iVar12 = f4210e0(param_1, 0x14, 0)) != 0
+        && (int32_t)(M32(0x2378c54u) >> 4) <= (int32_t)M8(0x239997eu + G * 0x144u) * 0x3c
+        && ((int8_t)M8(0x2378c74u) != 1 || M8(0x2399977u + G * 0x144u) != 0)) {
+
+        for (bVar1 = (uint8_t)M8(0x237f48cu + P); bVar1 != 0xff;
+             bVar1 = (uint8_t)M8(0x237f4edu + P + (uint32_t)bVar1 * 0xcu)) {
+            uint32_t rec = P + (uint32_t)bVar1 * 0xcu;
+            uint32_t W = M16(0x237f4eeu + rec);
+            uint32_t b = W & 0x1fu;
+            uint32_t a = (W & 0x3e0u) >> 5;
+            int8_t cVar14;
+            uint8_t bVar7;
+
+            /* ORIGINAL QUIRK (kept): the test uses the type of the record before this one (bStack_1f is set
+               below), so after a type 0x10 record every later record is skipped (asm 419bea..419bf2). */
+            if (bStack_1f != 0x10) {
+                bStack_1f = (uint8_t)(W >> 10);
+                cVar14 = (int8_t)(100 - (int8_t)((M8(0x237f4f2u + rec) * 100u) / M8(0x53516cu + bStack_1f)));
+                bVar7 = bStack_1f < 0xf;
+                if ((M16(0x237f4f0u + rec) >> 14) == 0 && cVar14 != 0 && bStack_1f < 0x23) {
+                    int16_t local_34;
+                    uint8_t bStack_a;
+                    uint32_t g = M8(0x2380404u + P + a + b * 0x18u);
+                    int32_t iVar;
+
+                    if (bStack_1f < 0x1e) {
+                        local_34 = (int16_t)(((int32_t)(int16_t)M16(0x534f88u + (uint32_t)bStack_1f * 2u) * 0x4b
+                                              * (int32_t)(uint8_t)cVar14) / 10000);
+                    } else {
+                        local_34 = (int16_t)(((int32_t)grid_cost(P, a, b) * 0x4b * (int32_t)(uint8_t)cVar14) / 10000);
+                    }
+                    bStack_a = (local_34 >> 5) < 0xf1 ? (uint8_t)(local_34 >> 5) : 0xf0;
+                    iVar = (int32_t)f421ca0(param_1, (uint8_t)b, (uint32_t)a);
+                    if (iVar > 0) {
+                        bStack_a = (uint8_t)(bStack_a + 5);
+                    }
+                    if (g < 0xd) {
+                        bStack_a = (uint8_t)(bStack_a + 10);
+                    }
+                    if (M8(0x2378ca2u) == 0
+                        && (((int8_t)M8(0x2378c75u) == 5 && (int8_t)M8(0x2378c76u) > 8)
+                            || (int8_t)M8(0x2378c75u) == 7 || (int8_t)M8(0x2378c75u) == 8)
+                        && g > 0xc) {
+                        bStack_a = 0;
+                    }
+                    if (bStack_1f == 0x1d) {
+                        bStack_a = (uint8_t)(bStack_a << 1);
+                    }
+                    if (bStack_1f == 0x12) {
+                        bStack_a = (uint8_t)(bStack_a * 3);
+                    }
+                    if (bStack_1f == 0x14) {
+                        bStack_a = (uint8_t)(bStack_a * 5);
+                    }
+                    iVar = (int32_t)f4210e0(param_1, bStack_1f, 1);
+                    if ((iVar > 1 || bVar7) && bStack_1f != 0x12) {
+                        bStack_a = (uint8_t)(((int32_t)bStack_a << 1) / 3);
+                    }
+                    if (bStack_29 < bStack_a) {
+                        bStack_29 = bStack_a;
+                        sStack_28 = local_34;
+                        bStack_1d = bVar1;
+                    }
+                }
+            }
+        }
+
+        if (bStack_1d != 0xff) {
+            uint32_t rec = P + (uint32_t)bStack_1d * 0xcu;
+            uint32_t W = M16(0x237f4eeu + rec);
+            uint32_t b = W & 0x1fu;
+            uint32_t a = (W & 0x3e0u) >> 5;
+            uint8_t bt;
+            int8_t cStack_1e;
+            int8_t cStack_8;
+
+            if (iVar11 < sStack_28) {
+                sStack_28 = (int16_t)iVar11;
+            }
+            bt = (uint8_t)(W >> 10);
+            if (bt < 0x1e) {
+                cStack_1e = (int8_t)(((int32_t)sStack_28 * (int32_t)M8(0x53516cu + bt) * 100)
+                                     / ((int32_t)(int16_t)M16(0x534f88u + (uint32_t)bt * 2u) * 0x4b));
+            } else {
+                cStack_1e = (int8_t)(((int32_t)sStack_28 * (int32_t)M8(0x53516cu + bt) * 100)
+                                     / ((int32_t)grid_cost(P, a, b) * 0x4b));
+            }
+            iVar11 = (int32_t)M8(0x53516cu + bt) - (int32_t)M8(0x237f4f2u + rec);
+            cStack_8 = (int8_t)iVar11;
+            if (iVar11 <= (int32_t)(uint8_t)cStack_1e + 1) {
+                cStack_1e = cStack_8;
+            }
+            if (cStack_1e != 0) {
+                uint32_t uVar2 = M32(0x237f420u + P);
+                uint32_t uVar3 = M32(0x237f4dcu + P);
+                uint32_t uVar4 = M32(0x237f4e8u + P);
+                uint32_t uVar5 = M32(0x237f4e0u + P);
+                uint32_t uVar6 = M32(0x237f4e4u + P);
+                int32_t share = (int32_t)sStack_28 / 7;
+
+                MI32(0x237f420u + P) -= (int32_t)sStack_28;
+                MI32(0x237f4dcu + P) += share * -2;
+                MI32(0x237f4e8u + P) += share * -2;
+                MI32(0x237f4e4u + P) += share * -2;
+                MI32(0x237f4e0u + P) -= (int32_t)sStack_28 + share * -6;
+                iVar11 = (int32_t)f406af0((uint32_t)param_1, bStack_1d, (uint32_t)(int32_t)cStack_1e);
+                if (iVar11 != 0) {
+                    MI32(0x237f420u + P) = (int32_t)uVar2;
+                    MI32(0x237f4dcu + P) = (int32_t)uVar3;
+                    MI32(0x237f4e8u + P) = (int32_t)uVar4;
+                    MI32(0x237f4e0u + P) = (int32_t)uVar5;
+                    MI32(0x237f4e4u + P) = (int32_t)uVar6;
+                }
+            }
+        }
+    }
 }
 
 /* 0x41a300  Ghidra FUN_0041a300  reference: functions/0x41a300.c */
