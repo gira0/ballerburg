@@ -10,6 +10,7 @@ builds it into a shared library and runs the same vectors twice:
 Then it compares the return value and every byte of the listed memory ranges after the call.
 Counts only; no game bytes are printed or stored. Inputs are made up (seeded), as in state_vectors.py.
 
+Bug grids: the three hand-made grids of state_vectors.bug_cases run as scatter vectors too (their bug paths).
 Ten functions: 0x486cf0, 0x486d30, 0x4210e0, 0x4180a0, 0x411ef0, 0x4013b0, 0x401360, 0x401540 (through
 0x4013f0 only), 0x44d0c0 (through 0x4013f0 only), 0x4013f0.
 """
@@ -195,6 +196,24 @@ def run_all(exe):
             arena.put(before)
             lib.f4013f0(sv.GRID_AT, sv.SUMS_AT, count)
             compare(arena, SCATTER_RANGES, after, "f4013f0", (name, seed), None, None, stats)
+
+    # the three hand-made bug grids of state_vectors.bug_cases (middle, row 0, corner): the bug paths of 0x4013f0.
+    # The emulator run of them is checked by state_vectors.py --selfcheck (its asserts show the bugs).
+    empty = [0] * 4096
+    for name, grid in (("middle", sv.one_cell(10, 20)), ("row 0", sv.one_cell(10, 0)), ("corner", sv.one_cell(0, 0))):
+        for seed in sv.SCATTER_SEEDS:
+            sv.put_grids(m, [grid, empty, empty], 31)
+            m.w(sv.SUMS_AT - 4, sv.struct.pack("<I", sv.HEAP_WORD) + b"\0" * 0x4000)
+            m.u32(sv.COUNT, 0)
+            m.w(sv.OBJECT_AT, b"\0" * 0x200)
+            m.u32(sv.FIRST_OBJECT, sv.OBJECT_AT)
+            m.u32(sv.SEED_VA, seed)
+            before = snap(m, SCATTER_RANGES)
+            m.call(0x4013F0, sv.GRID_AT, sv.SUMS_AT, 300)
+            after = snap(m, SCATTER_RANGES)
+            arena.put(before)
+            lib.f4013f0(sv.GRID_AT, sv.SUMS_AT, 300)
+            compare(arena, SCATTER_RANGES, after, "f4013f0", ("bug grid " + name, seed), None, None, stats)
     return stats
 
 
@@ -211,7 +230,7 @@ def main(argv):
     print("inside f4013f0 also run: 0x401540 (height), 0x44d0c0 (object record)")
     if "--selfcheck" in argv:
         assert total_bad == 0, "the C reconstruction differs from the original"
-        assert stats["f4013f0"]["vectors"] == 18 and stats["f486cf0"]["vectors"] == 1024
+        assert stats["f4013f0"]["vectors"] == 18 + 9 and stats["f486cf0"]["vectors"] == 1024
         print("selfcheck ok: the pilot C equals the emulated original on every vector")
     return 1 if total_bad else 0
 

@@ -1,62 +1,75 @@
 # C reconstruction of Ballerburg.exe: how to work on it
 
-Status: pilot (10 functions). The full reconstruction is not approved; this file says how a worker does one
-function, and what the pilot showed. Plan and open choices: `/mnt/project-files/plans/decompile/plan-2026-12-26.md`.
+Status (2026-12-27): approved by Simon. Work is split into 26 module tasks `P9.01`..`P9.26` (`tracker/tasks/`,
+member lists in `tracker/decomp/P9.NN.json`). The pilot below (10 functions) is the first evidence; the rest of
+this file is the working method for a module worker. Plan: `/mnt/project-files/plans/decompile/plan-2026-12-26.md`.
 
-## What is built and what is not
+## Where the C lives (read first)
 
-- **L1, compiles:** a C body for a game function, built by gcc against the flat memory model below.
-- **L2, behaves like the original:** the C body and the original give the same return value and the same bytes
-  of every memory range the function may touch, on the same made-up inputs, run in the emulator.
-- **Not planned:** L3, byte-identical machine code with the VC6 build.
-- Progress is reported as "L1 n/1034, L2 m/1034". The explanation count (1034/1034, `notes/P1.18*`) is a
-  separate track and is not evidence that code exists.
+- **The C is game-derived and is never committed or published** (the repo is public). Container disks are lost,
+  so a module worker keeps its C in the private project folder **`/mnt/project-files/decomp/<task id>/`**,
+  for example `/mnt/project-files/decomp/P9.03/P9_03.c`. Nothing else is needed to resume.
+- The Ghidra dump and the skeletons stay in `extracted_out/decomp/` (gitignored) and can be rebuilt from the media.
+- Only addresses, counts and notes go into git: `tracker/decomp/P9.NN.json`, `tools_src/decomp_vectors/P9_NN.py`
+  (RANGES only, no code), `notes/P9.NN-*.md`.
 
-## Choices taken (Simon has not answered the plan's section 6; these are the recommendations, except C)
+## Module workers (P9.01..P9.26)
+
+Up to five workers at a time. Each takes one `todo` module task (`python3 tracker/tasks.py next`), claims it as
+described in AGENTS.md, and then:
+
+1. **Dump** (once per container): `python3 tools_src/decompile_dump.py --run` (about 5 min). Check with
+   `python3 -I tools_src/decompile_dump.py --selfcheck` (3989 procedures = 3404 bodies + 585 external).
+2. **Skeleton**: `python3 -I tools_src/decomp_skeleton.py P9.NN --out /mnt/project-files/decomp/P9.NN`.
+   It writes `arena.h`, `arena.c`, `protos.h` and `P9_NN.c`, one `f<address>` function per game function, with
+   Ghidra's parameter names and fixed-width types. Every body is `TODO_BODY();`, which traps when run, so an
+   unwritten body cannot pass a check. The tool never overwrites a file (`--force` to do that), so your C is safe.
+   The functions are `f<hex address>` (no `0x`, no leading zeros): `f4013f0`.
+3. **Bodies**: write each body from the Ghidra text in `extracted_out/decomp/functions/<address>.c` and the
+   explanation `notes/P1.18*` (the spec). Keep the signature unless the explanation says otherwise. Rules:
+   - Memory is the flat arena: `M8/M16/M32/MI32/MF(address)`. An address is never a real C pointer. Pointer
+     parameters and return values are `uint32_t` arena addresses (the skeleton already does this).
+   - A callee in another module is called by its `f` name; `protos.h` declares the game functions. Library
+     procedures (MFC, CRT, imports) are not declared: declare them in the module file and say so in the notes.
+   - Original bugs keep their code and carry an `/* ORIGINAL BUG */` comment with the row of
+     `docs/original-bugs.md`. Do not fix them.
+   - Build flags: `-std=c99 -fno-strict-aliasing -fwrapv`.
+4. **Ranges**: `python3 -I tools_src/decomp_refs.py P9.NN` lists the data addresses the module's code touches.
+   These are suggestions; widen each to the table size from the explanation (the pilot missed a read past 0x100
+   bytes of a table). Put the final list in `tools_src/decomp_vectors/P9_NN.py`, `RANGES`. The vectors use only
+   that list.
+5. **Vectors and check**: run the original in the emulator on made-up inputs (`tools_src/state_vectors.py`
+   `Machine`), run the C on the arena, compare the return value and every byte of `RANGES`. The shared runner for
+   module vectors is not written yet: the first module worker that needs it adds `tools_src/decomp_check.py`
+   (in its own PR, and says so). Until then, the pilot harness is the model. Target: L2 vectors with 0 mismatches.
+6. **Notes and PR**: `notes/P9.NN-<slug>.md` with the level reached per function (L1 compiles, L2 matches),
+   which functions are only run inside a caller's vectors, and every bug marked. Then:
+   `python3 tracker/tasks.py set P9.NN done` (or `blocked` with the reason), `python3 tracker/pr_text.py` for the
+   PR text, and the usual `scripts/check-pr.sh`. The PR is text only: no images, no C, no code excerpts.
+
+## Choices taken
 
 | Plan choice | Taken | Why |
 |---|---|---|
 | 1. Scope | `Ballerburg.exe` only | `Spawn.exe` later; the two DLLs stay out |
-| 2. Language | **C99, gcc**, one shared library per module | Simon asked for "c decomp". Also builds to WebAssembly later |
+| 2. Language | **C99, gcc**, one module file per task | Simon approved the C decompile. Also builds to WebAssembly later |
 | 3. Relation to `port/` | separate track, nothing imported yet | `port/` is TypeScript; L2 results may feed its tests later |
 | 4. Original bugs | kept, marked `/* ORIGINAL BUG */` with its row in `docs/original-bugs.md` | no fixes in the reconstruction |
 | 5. Byte-exact | not planned | needs VC6 on Simon's PC; a different project |
-| 6. Licence / publishing | **nothing published**; C and dumps stay in `extracted_out/` (gitignored) | the C is derived from the game's code; Simon decides |
+| 6. Licence / publishing | **nothing published**; C and dumps stay in `/mnt/project-files/decomp/` and `extracted_out/` | the C is derived from the game's code; Simon decides later |
 
 ## Files
 
 | Path | In git | What |
 |---|---|---|
-| `tools_src/decompile_dump.py` | yes | exports Ghidra C of all 3989 procedures through REA into `extracted_out/decomp/` (`--run`), checks it (`-I`, `--selfcheck`) |
-| `tools_src/decomp_pilot.py` | yes | builds the C under `extracted_out/pilot/c/` and runs the L2 vectors against the emulator (`-I`, `--selfcheck`) |
-| `tools_src/state_vectors.py` | yes (existing) | emulator `Machine` and made-up inputs that the pilot reuses |
-| `extracted_out/decomp/` | **no** | raw Ghidra C of the whole EXE |
-| `extracted_out/pilot/c/*.c` | **no** | the reconstructed C (game-derived) |
-
-## Steps for one function
-
-1. **Get the Ghidra C.** Either the dump (`python3 tools_src/decompile_dump.py --run`, about 5 minutes, all
-   procedures) or one function at a time through REA:
-   `python3 scripts/rea-call.py --max 0 call procedure_pseudo_code '{"procedure":"0x00486cf0"}'`
-   and take the `normalized_result` field. The pilot used the second form for 14 functions.
-2. **Read the explanation** in `notes/P1.18*-explain-*.md` (heading `### 0x...`). It holds the parameters and the
-   effects, and it is the spec. Where the explanation and the decompile disagree, stop and note it.
-3. **Write the C** in `extracted_out/pilot/c/<module>.c` (one file per module). Rules:
-   - Memory is one array, `arena[]`. Every global, struct field and pointer keeps its original address as an
-     offset into it, via `M8/M16/M32/MF` macros. A C function reads and writes memory exactly where the original does.
-   - Names are ours (`f4210e0`, or a better name in the explanation). Types come from the explanation, not from
-     Ghidra's `undefined4`.
-   - Calls go to the C of the callee. A callee that is not written yet is not stubbed silently: leave it out of
-     the module and say so in the notes.
-   - Keep `-fno-strict-aliasing -fwrapv` in the build; the original is unsigned/signed mixed and relies on wrap.
-4. **Write the vectors** in `tools_src/decomp_pilot.py` (or a new `tools_src/<module>_vectors.py` that follows the
-   same pattern): run the original in the emulator on made-up inputs, snapshot the memory ranges before and
-   after, and compare with the C on the arena. Every range the function may read or write must be in the list;
-   a read outside the snapshot shows up as a mismatch, which is the point.
-5. **Run** `python3 -I tools_src/decomp_pilot.py --selfcheck`. It must print `mismatches 0` for every function.
-   Count the vectors and say which functions only run inside a caller's vectors.
-6. **Mark the bugs.** A function whose original code has a bug listed in `docs/original-bugs.md` keeps it, with
-   `/* ORIGINAL BUG */` at the line (text from its row in `docs/original-bugs.md`), and the vectors must hit it (a bug that no vector reaches is `seen`, not `proven`).
+| `tools_src/decompile_dump.py` | yes | exports Ghidra C of all 3989 procedures through REA into `extracted_out/decomp/` (`--run`), checks it |
+| `tools_src/decomp_skeleton.py` | yes | writes the C skeletons of a module (or `--all`) from the dump; `--selfcheck` also compiles them with gcc |
+| `tools_src/decomp_refs.py` | yes | suggests the snapshot ranges of a module; `--write` creates its vector file |
+| `tools_src/decomp_vectors/P9_NN.py` | yes | the RANGES of one module (addresses only) |
+| `tools_src/decomp_pilot.py` | yes | pilot vectors (10 functions, plus three bug grids of the scatter) against the emulator |
+| `tools_src/state_vectors.py` | yes (existing) | emulator `Machine`, made-up inputs, the bug grids and their asserts |
+| `extracted_out/decomp/` | **no** | raw Ghidra C and skeletons of the whole EXE |
+| `/mnt/project-files/decomp/<task id>/` | **no** | the reconstructed C of each module (game-derived) |
 
 ## Ghidra output: what to check first
 
@@ -69,9 +82,14 @@ The pilot found three kinds of mistake in Ghidra's C. Check them in every module
 3. **Table bounds of a read.** A class byte that indexes a table beyond the first 0x100 bytes was missed by a
    too-small snapshot range. Snapshot ranges must cover the largest index the code can compute.
 
-## Pilot result (2026-12-27)
+Ghidra also writes Windows typedefs (`DWORD`, `HMODULE`, ...) and `float10`; the skeleton maps them. About 9100
+`undefined` tokens are left in the dump; the skeleton fixes them in signatures only, bodies are written by hand.
 
-Command: `python3 -I tools_src/decomp_pilot.py --selfcheck` (about 12 s on the local media).
+## Pilot result (2026-12-27): the C of the pilot is not kept
+
+Command: `python3 -I tools_src/decomp_pilot.py --selfcheck`. It needs `extracted_out/pilot/c/pilot.c`, which was
+written in a container that is gone, so **the pilot cannot run again until its C is rebuilt**. The table is the
+result that was recorded at the time; it is not re-checked here.
 
 | Function | Role | Vectors | Mismatches |
 |---|---|---|---|
@@ -88,23 +106,21 @@ Command: `python3 -I tools_src/decomp_pilot.py --selfcheck` (about 12 s on the l
 
 Not done: 0x40a040, 0x407400 and 0x4079a0 (their callee 0x406730 is 139 lines and needs its own module).
 
-Gaps the pilot does not close:
-- The original's bug paths in `0x4013f0` (the `sums[-1]` read when column 0, and the row-0 overflow) are reached only
-  if a vector hits them. The scatter vectors use the standard grids, so they are not proven by this pilot.
+Added on 2026-12-27 (not yet run against C): the three hand-made bug grids of `state_vectors.bug_cases` as
+scatter vectors (middle, row 0, corner, 3 seeds each). The original side of these grids is checked by
+`python3 -I tools_src/state_vectors.py --selfcheck`: its asserts show the one-cell-off y axis (10,19), the row-0
+wrap to column 9 row 62, and the corner leaving the map (-1,-1). So the bug paths are reached by the original;
+the C side is proven only when the pilot runs again.
+
+Gaps still open:
+- The original's bug paths in `0x4013f0` are proven on the original side only (see above).
 - 0x401540 and 0x44d0c0 have no vectors of their own.
 
-## Cost and what should change before scaling
+## Cost and what was done before scaling
 
-- Wall time: setup (media, unicorn, REA) a few minutes; 14 pseudo-code dumps through REA, each one call; the pilot
-  run is about 12 s. The slow part was writing and fixing the C by hand, which took three debugging rounds, each
-  one a single emulator mismatch. Token cost was not metered in this session; measure it per worker before scaling.
-- What worked: the emulator comparison caught all three Ghidra mistakes above within one run each. The flat arena
-  makes the C and the emulator see the same bytes, so a test failure is a real difference.
-- What should change before scaling to 1034 functions:
-  1. Generate the C skeletons with a script from the dump (types, arena macros, function signatures), so a worker
-     only fixes the body and the types. Do not let workers write the macros by hand.
-  2. Give each module its own vector file, and put the snapshot ranges in one place per module, derived from the
-     callees' static addresses (a script can list them), so no range is missed.
-  3. Decide Simon's open choices (plan section 6) before the first module batch. The C in `extracted_out/` is local
-     only until then, so the pilot cannot be reviewed as a PR.
-  4. Add the scatter bug grids (state_vectors' `bugs` cases) to the L2 vectors so the bug paths are proven.
+- Wall time of the pilot: setup a few minutes, one `decompile_all` export of the whole EXE (about 4 min, 3989
+  procedures), the pilot run about 12 s. Writing and fixing the C by hand took three debugging rounds per
+  function group; token cost was not metered.
+- Done on 2026-12-27 (PR 677): skeleton generator (item 2 above), ranges per module in one file each (item 4),
+  the bug grids added to the scatter vectors. Still open: the module runner, and the pilot C (lost).
+- Decision still with Simon (plan section 6): publishing any reconstruction. Until then the C stays private.
