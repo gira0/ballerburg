@@ -62,3 +62,29 @@ def cases(m):
                    "label": "grid %s page %d place %d" % (name, page, place)}
     # 0x499270 empty procedure
     yield {"name": "f499270", "args": [], "ret": "void", "label": "empty"}
+
+
+if __name__ == "__main__":
+    import json
+    import os
+    import sys
+    if "--selfcheck" in sys.argv:
+        here = os.path.dirname(os.path.abspath(__file__))
+        ranges = []
+        for item in json.load(open(os.path.join(here, "..", "..", "tracker", "decomp", "P9.17.json")))["ranges"]:
+            a, n = item.split("+")
+            ranges.append((int(a, 16), int(n, 16)))
+
+        def inside(addr, size):
+            return any(a <= addr and addr + size <= a + n for a, n in ranges)
+
+        vs = list(cases(None))
+        names = sorted({v["name"] for v in vs})
+        assert len(vs) == 54, len(vs)
+        assert len(names) == 16, len(names)
+        for v in vs:
+            assert all(v["name"] in names for _ in [0])
+            for addr, data in v.get("setup", []):
+                assert inside(addr, len(data)), (v["label"], hex(addr), len(data))
+        print(json.dumps({"vectors": len(vs), "functions": len(names), "setup_inside_ranges": True}))
+        sys.exit(0)
