@@ -1,3 +1,4 @@
+import { buildTga } from './tga.js';
 // The one-file asset bundle (P8.7e): every converted and copied game file the page reads, in one file the user picks once.
 // Format BBAS, version 1 (see port/docs/asset-bundle.md):
 //   bytes 0-3   "BBAS"
@@ -27,9 +28,37 @@ export interface BundleAsset {
   sha256: string;
   /** Bytes stored in the payload, when they differ from `size` (compressed). */
   len?: number;
-  /** How the stored bytes become the content: "deflate" is zlib, read with DecompressionStream("deflate"). */
-  codec?: 'deflate';
+  /**
+   * How the stored bytes become the content. "deflate" is zlib, read with DecompressionStream("deflate"). "tga-webp" is
+   * lossless WebP of the pixels of an uncompressed TGA (src/tga.ts); `tga` holds its header and footer in hex.
+   */
+  codec?: 'deflate' | 'tga-webp';
+  tga?: { head: string; foot: string; width: number; height: number; bpp: number };
 }
+
+/** Decodes an image to RGBA, top row first, with no colour conversion and no premultiplication. */
+export type ImageDecoder = (blob: Blob) => Promise<{ width: number; height: number; rgba: Uint8ClampedArray }>;
+
+/** The browser's decoder (createImageBitmap). Node tools set their own with setImageDecoder(). */
+let imageDecoder: ImageDecoder = async (blob) => {
+  const bitmap = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(bitmap, 0, 0);
+  const rgba = ctx.getImageData(0, 0, bitmap.width, bitmap.height).data;
+  bitmap.close();
+  return { width: bitmap.width, height: bitmap.height, rgba };
+};
+
+export function setImageDecoder(decoder: ImageDecoder): void {
+  imageDecoder = decoder;
+}
+
+const fromHex = (hex: string): Uint8Array => {
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.substr(i * 2, 2), 16);
+  return out;
+};
 
 export interface BundleHeader {
   format: 'ballerburg-bundle';
@@ -95,7 +124,8 @@ export async function openBundle(source: BlobSource): Promise<Bundle> {
     const stored = a.len ?? a.size;
     if (!Number.isSafeInteger(a.off) || !Number.isSafeInteger(a.size) || !Number.isSafeInteger(stored) || a.off < 0 || a.size < 0
       || stored < 0 || a.off + stored > source.size - payload) throw new BundleError(`asset ${a.id} lies outside the file`);
-    if (a.codec !== undefined && a.codec !== 'deflate') throw new BundleError(`unknown codec ${String(a.codec)} in ${a.id}`);
+    if (a.codec !== undefined && a.codec !== 'deflate' && a.codec !== 'tga-webp') throw new BundleError(`unknown codec ${String(a.codec)} in ${a.id}`);
+    if (a.codec === 'tga-webp' && (a.tga === undefined || typeof a.tga.head !== 'string' || typeof a.tga.foot !== 'string')) throw new BundleError(`no TGA parts in ${a.id}`);
   }
   return { header, source, payload };
 }
@@ -121,6 +151,15 @@ export function resolveBundles(bundles: readonly Bundle[]): ResolvedAsset[] {
       const load = async (): Promise<Blob> => {
         const bytes = source.slice(from, from + stored);
         if (a.codec === undefined) return bytes;
+        if (a.codec === 'tga-webp') {
+          // lossless WebP of the pixels: decode, then rebuild the file from its header, pixels and footer
+          const tga = a.tga!;
+          const image = await imageDecoder(bytes);
+          if (image.width !== tga.width || image.height !== tga.height) throw new BundleError(`${a.id}: picture is ${image.width}x${image.height}`);
+          const file = buildTga({ head: fromHex(tga.head), foot: fromHex(tga.foot), width: tga.width, height: tga.height, bpp: tga.bpp, rgba: image.rgba });
+          if (file.length !== a.size) throw new BundleError(`${a.id}: ${file.length} bytes rebuilt, expected ${a.size}`);
+          return new Blob([file as BlobPart]);
+        }
         // zlib stream: the content is the decompressed bytes, checked against the size the header declares
         const out = await new Response(bytes.stream().pipeThrough(new DecompressionStream('deflate'))).blob();
         if (out.size !== a.size) throw new BundleError(`${a.id}: ${out.size} bytes after decompression, expected ${a.size}`);
@@ -147,7 +186,7 @@ export interface SourceFile {
   path: string;
   size: number;
   sha256: string;
-  codec?: { name: 'deflate'; len: number };
+  codec?: { name: 'deflate' | 'tga-webp'; len: number; tga?: BundleAsset['tga'] };
 }
 
 /** Where one unique content sits in the payload: the first source file with that hash is the one to read from. */
@@ -184,7 +223,11 @@ export function layoutBundle(files: readonly SourceFile[], layer: number): { hea
       payloadSize += len;
     }
     const asset: BundleAsset = { id: f.id, path: f.path, off: blob.off, size: f.size, sha256: f.sha256 };
-    if (f.codec !== undefined) { asset.len = f.codec.len; asset.codec = f.codec.name; }
+    if (f.codec !== undefined) {
+      asset.len = f.codec.len;
+      asset.codec = f.codec.name;
+      if (f.codec.tga !== undefined) asset.tga = f.codec.tga;
+    }
     return asset;
   });
   const header: BundleHeader = { format: 'ballerburg-bundle', version: BUNDLE_VERSION, layer, assets };
