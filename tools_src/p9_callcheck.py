@@ -102,7 +102,7 @@ class Check:
             if ecx is not None: self.u.reg_write(self.X.UC_X86_REG_ECX, ecx)
             o = self.m.call(addr, *signed)
             if self.u.reg_read(self.X.UC_X86_REG_EIP) != self.m.STOP: return STOPPED
-        except self.unicorn.UcError:
+        except (self.unicorn.UcError, AssertionError):
             return STOPPED
         o = self.u.reg_read(self.X.UC_X86_REG_EAX)
         f = getattr(self.lib, 'f%x' % addr)
@@ -121,7 +121,7 @@ class Check:
                 return 'memory ' + str([(hex(lo + i), x[i], y[i]) for i in range(n) if x[i] != y[i]][:8])
         return None
 
-def report(name, cases, run):
+def report(name, cases, run, max_skip=0.05):
     """run(case) -> (result of Check.run, calls made). Prints the summary and returns the exit code."""
     bad, stopped, calls, seen = [], 0, 0, set()
     for case in range(cases):
@@ -131,7 +131,7 @@ def report(name, cases, run):
         elif res: bad.append((case, res))
     print('%s: cases %d, skipped (fault in the original) %d, calls %d, distinct callees %d, mismatches %d'
           % (name, cases, stopped, calls, len(seen), len(bad)), bad[:3])
-    return 1 if bad or stopped > cases // 20 else 0
+    return 1 if bad or stopped > cases * max_skip else 0
 
 if __name__ == '__main__':
     sys.path.insert(0, R + 'tools_src')

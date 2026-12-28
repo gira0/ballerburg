@@ -14,6 +14,14 @@ void f486140(uint32_t v);
 void f49ec50(uint32_t p);
 void f4a2250(uint32_t p);
 void f4a2130(uint32_t p);
+uint32_t f4a8e60(void);
+void f4a8e80(uint32_t p);
+uint32_t f4a1d80(uint32_t model);
+uint32_t f4a1c10(uint32_t node, uint32_t parent, uint32_t x, uint32_t y, uint32_t z, uint32_t a, uint32_t b);
+#ifndef MI16
+#define MI16(a) (*(int16_t *)(arena + (a)))
+#endif
+#include <math.h>
 void SKDN_CloseVideo(uint32_t handle);
 uint32_t SKDN_InitVideo(uint8_t *name, uint32_t a, uint32_t b);
 int32_t SKDN_StartVideo(uint32_t handle, uint32_t a, uint32_t b);
@@ -1019,10 +1027,320 @@ void f464430(void) {
     }
 }
 
-/* 0x464490  Ghidra FUN_00464490  reference: functions/0x464490.c */
-void f464490(void) {
-    TODO_BODY();
+/* 0x464490  Ghidra FUN_00464490  reference: functions/0x464490.c
+ * Per-frame update of the building models of all four players: picks the damage frame of each model from its hit
+ * points (and swaps in the ruin model when it is destroyed), turns the watch figures towards the enemy, emits
+ * dust, smoke and fire particles, and in the second part emits the clouds over a castle that is under a spell. */
+static void part_base(uint32_t p, uint32_t vy, uint32_t s64, uint32_t s68, uint8_t a) {
+    M32(p + 0x4c) = 0; M32(p + 0x50) = vy; M32(p + 0x54) = 0; M32(p + 0x58) = 0; M32(p + 0x5c) = 0; M32(p + 0x60) = 0;
+    M32(p + 0x64) = s64; M32(p + 0x68) = s68;
+    M8(p + 0x6f) = a; M8(p + 0x6e) = 0; M8(p + 0x6d) = 0; M8(p + 0x6c) = 0;
+    M32(p + 0x70) = 0; M32(p + 0x74) = 0;
 }
+
+static void part_colour(uint32_t p, uint32_t table) {
+    M8(p + 0x1e) = M8(table); M8(p + 0x1d) = M8(table + 1); M8(p + 0x1c) = M8(table + 2);
+}
+
+/* Puts a particle at the model, offset at random by up to half the type's spread. */
+static void part_scatter(uint32_t p, uint32_t node, uint32_t type, float spread, float y) {
+    int32_t r = (int32_t)f411ef0() - 0x4000;
+    MF(p + 8) = (float)((double)r * (double)(int8_t)M8(0x536480 + type) * (double)spread + (double)MF(node + 0xc0));
+    MF(p + 0xc) = y;
+}
+
+static void part_scatter_z(uint32_t p, uint32_t node, int32_t r, uint32_t type, float spread) {
+    MF(p + 0x10) = (float)((double)r * (double)(int8_t)M8(0x536480 + type) * (double)spread + (double)MF(node + 0xc8));
+}
+
+/* Attaches a fresh copy of ruin model `model` in place of `old` (the extra figure above it when `extra`). */
+static uint32_t ruin_node(uint32_t model, uint32_t parent, uint32_t player) {
+    uint32_t n = f4a1c10(f4a1d80(model), parent, 0, 0, 0, 0, 0x461c4000);
+    M32(n + 0xe0) = 0x4304e0;
+    M32(n + 0xd8) |= 0x30080;
+    M8(n + 0xff) = 0x78; M8(n + 0xfe) = 0; M8(n + 0xfd) = 0; M8(n + 0xfc) = 0;
+    M32(n + 0x108) = 0x218f008 + player * 24;
+    return n;
+}
+
+static void swap_model(uint32_t slot, uint32_t player, uint32_t frame, uint32_t old, int extra) {
+    if (M32(0x221d950 + 4 * frame) == 0) {
+        M32(0x221f2f0 + 4 * slot) = 0;
+    } else {
+        uint32_t n = ruin_node(M32(0x221d950 + 4 * frame), M32(0x219203c + 4 * player), player);
+        M32(0x221f2f0 + 4 * slot) = n;
+        M32(n + 0xc0) = M32(old + 0xc0); M32(n + 0xc4) = M32(old + 0xc4); M32(n + 0xc8) = M32(old + 0xc8);
+        M32(n + 0x20) = M32(old + 0x20); M32(n + 0x30) = M32(old + 0x30); M32(n + 0x40) = M32(old + 0x40);
+        if (extra) {
+            uint32_t e = ruin_node(M32(0x221dd10), n, player);
+            M32(e + 0xc0) = 0; M32(e + 0xc4) = 0xc144a7f0; M32(e + 0xc8) = 0xc08a76c9;
+            M32(e + 0x20) = 0; M32(e + 0x30) = 0; M32(e + 0x40) = 0;
+        }
+    }
+    if (M32(old + 0x18) != 0) f49ec50(M32(old + 0x18));
+    f4a2250(old);
+    f4a2130(old);
+}
+
+/* Turns the figure on top of a gun tower towards `angle` while it is healthy, hides it when badly damaged. */
+static void tower_figure(uint32_t slot, int32_t health, int32_t limit, float angle) {
+    uint32_t f = M32(M32(0x221efd0 + 4 * slot) + 0x18);
+    if (f == 0) return;
+    if (health < limit) {
+        M32(f + 0xd8) |= 0x10;
+        return;
+    }
+    M32(f + 0xd8) &= 0xffffffefu;
+    uint32_t v = M32(M32(M32(0x221efd0 + 4 * slot) + 0x18) + 8), frame = v & 0x7ff;
+    if (0xf5 < frame && frame < 0x101) {
+        frame++;
+        if (0x100 < frame) frame = 0xf6;
+        M32(M32(M32(0x221efd0 + 4 * slot) + 0x18) + 8) = v & 0xfffff800;
+        M32(M32(M32(0x221efd0 + 4 * slot) + 0x18) + 8) |= frame;
+    }
+    MF(M32(M32(0x221efd0 + 4 * slot) + 0x18) + 0x30) =
+        (float)((double)angle - (double)MF(M32(0x221efd0 + 4 * slot) + 0x30));
+}
+
+/* Random position beside a castle, on the side it faces (rec[0xe]): `along` runs along the wall, `out` away. */
+static void cloud_pos(uint32_t rec, int32_t along, int32_t out, float *x, float *z) {
+    float fx = *x, fz = *z;
+    switch (M8(rec + 0xe)) {
+    case 0: fx = (float)((double)along + fx); fz = (float)((double)fz - out); break;
+    case 1: fx = (float)((double)fx - out); fz = (float)((double)fz - along); break;
+    case 2: fx = (float)((double)fx - along); fz = (float)((double)out + fz); break;
+    case 3: fx = (float)((double)out + fx); fz = (float)((double)along + fz); break;
+    }
+    *x = fx; *z = fz;
+}
+
+static void cloud(uint32_t rec, uint32_t life, uint32_t kind, uint32_t sx, uint32_t sy, uint8_t alpha1f, float drop,
+                  uint32_t colour, uint32_t s64, uint32_t s68, uint8_t alpha6f) {
+    uint32_t p = f4a8e60();
+    if (p == 0) return;
+    float x = (float)((double)(int8_t)M8(rec) * 20.0);
+    float z = (float)((double)(int8_t)M8(rec + 1) * -20.0);
+    int32_t along = (int32_t)f411ef0() % 0xa0;
+    int32_t out = (int32_t)f411ef0() % 0x78;
+    cloud_pos(rec, along, out, &x, &z);
+    int32_t h = MI16(rec + 2);
+    M32(p + 0x48) = M32(0x2378c54) + life;
+    MF(p + 0x10) = z;
+    MF(p + 8) = x;
+    M32(p + 0x20) = kind;
+    M32(p + 0x14) = sx;
+    M32(p + 0x18) = sy;
+    M8(p + 0x1f) = alpha1f;
+    MF(p + 0xc) = (float)((double)h * 0.01953125 - (double)drop);
+    part_colour(p, colour);
+    part_base(p, 0, s64, s68, alpha6f);
+    f4a8e80(p);
+}
+
+void f464490(void) {
+    int burning = 0;
+    uint8_t weather = M8(0x2399975 + (uint32_t)((int8_t)M8(0x2378c77) * 0x144));
+    if (weather != 2) {
+        uint32_t t = M32(0x2378c58) & 0x1fff;
+        if ((0x12c0 < t && t < 0x1d40) || weather == 3) burning = 1;
+    }
+    uint32_t wind = (uint32_t)(MI32(0x2378c54) >> 5) & 0xff;
+    float angle = (float)(atan2((double)MI32(0x2384c64 + wind * 8) + (double)MI32(0x239986c),
+                                (double)MI32(0x2399868) - (double)MI32(0x2384c60 + wind * 8)) + (double)3.1415927f);
+    int32_t player;
+    for (player = 0; player < 4; player++) {
+        uint32_t rec = (uint32_t)player * 0x160c;
+        uint32_t next = M8(0x237f48c + rec);
+        float ground = (float)((double)MI16(0x237f47a + rec) * 0.01953125);
+        while (next != 0xff) {
+            int ruined = 0;
+            uint32_t cell = rec + next * 12;
+            uint32_t word = M16(0x237f4ee + cell);
+            uint32_t type = word >> 10;
+            uint32_t slot = next + (uint32_t)player * 0x390;
+            if ((M16(0x237f4f0 + cell) & 0xc000) == 0x4000) {
+                if (M32(0x221efd0 + 4 * slot) != 0) {
+                    int32_t rise = (int32_t)((M16(0x237f4f0 + cell) & 0xfff) << 8) /
+                                   ((int32_t)MI16(0x535090 + type * 2) << 4);
+                    MF(M32(0x221efd0 + 4 * slot) + 0xc4) =
+                        (float)((double)rise * (double)MF(0x51d7a8 + type * 4) * (double)0.00390625f + (double)ground);
+                    uint32_t p = f4a8e60();
+                    if (p != 0) {
+                        M32(p + 0x48) = M32(0x2378c54) + 0x1e;
+                        part_scatter(p, M32(0x221efd0 + 4 * slot), type, 0.000225f, (float)((double)ground - (double)0.3f));
+                        int32_t r = (int32_t)f411ef0() - 0x4000;
+                        M32(p + 0x20) = 0x10; M32(p + 0x14) = 0x3f000000; M32(p + 0x18) = 0x3f000000; M8(p + 0x1f) = 0xf0;
+                        part_scatter_z(p, M32(0x221efd0 + 4 * slot), r, type, 0.000225f);
+                        part_colour(p, 0x51a44b);
+                        part_base(p, 0, 0x3e99999a, 0x3e99999a, 0xf8);
+                        f4a8e80(p);
+                    }
+                    if (M32(0x221efd0 + 4 * slot) != 0) {
+                        int32_t dur = M8(0x53516c + type);
+                        int32_t hp = M8(0x237f4f2 + cell);
+                        int32_t step = 0x100 / (MI32(0x52f754 + type * 8) + 1);
+                        M32(M32(0x221efd0 + 4 * slot) + 8) &= 0xfffff800;
+                        int32_t dmg = ((int32_t)((uint32_t)(hp - (((0x100 - rise) * dur) >> 8) + dur) * 0x100) / dur -
+                                       (step >> 1)) / step;
+                        if (dmg == MI32(0x52f754 + type * 8))
+                            M32(M32(0x221efd0 + 4 * slot) + 8) |= type;
+                        else
+                            M32(M32(0x221efd0 + 4 * slot) + 8) |=
+                                (uint32_t)(MI32(0x52f750 + type * 8) - dmg - 1 + MI32(0x52f754 + type * 8));
+                    }
+                }
+            } else {
+                int32_t health = (int32_t)(((uint32_t)M8(0x237f4f2 + cell) << 8) / M8(0x53516c + type));
+                int32_t frames = MI32(0x52f754 + type * 8);
+                if (M32(0x221efd0 + 4 * slot) != 0) {
+                    uint32_t node = M32(0x221efd0 + 4 * slot);
+                    uint32_t before = M32(node + 8);
+                    M32(node + 8) = before & 0xfffff800;
+                    int32_t dmg = health / (0x100 / (frames + 1));
+                    if (dmg < MI32(0x52f754 + type * 8)) {
+                        M32(M32(0x221efd0 + 4 * slot) + 8) |=
+                            (uint32_t)(MI32(0x52f750 + type * 8) - dmg - 1 + MI32(0x52f754 + type * 8));
+                        if (health < 0x80) {
+                            health >>= 3;
+                            int32_t every = health < 2 ? 2 : health;
+                            uint32_t p;
+                            if (MI32(0x2378c54) % every == 0 && (p = f4a8e60()) != 0) {
+                                M32(p + 0x48) = M32(0x2378c54) + 0x1e;
+                                part_scatter(p, M32(0x221efd0 + 4 * slot), type, 0.000125f,
+                                             (float)((double)ground - (double)0.3f));
+                                int32_t r = (int32_t)f411ef0() - 0x4000;
+                                M32(p + 0x20) = 0x10; M32(p + 0x14) = 0x3f000000; M32(p + 0x18) = 0x3f000000;
+                                M8(p + 0x1f) = 0xf0;
+                                part_scatter_z(p, M32(0x221efd0 + 4 * slot), r, type, 0.000125f);
+                                part_colour(p, 0x51a457);
+                                part_base(p, 0xbecccccd, 0x3e4ccccd, 0x3e4ccccd, 0xf8);
+                                f4a8e80(p);
+                            }
+                        }
+                    } else {
+                        ruined = 1;
+                        M32(M32(0x221efd0 + 4 * slot) + 8) |= type;
+                    }
+                    if (M32(M32(0x221efd0 + 4 * slot) + 8) != before) {
+                        uint32_t old = M32(0x221f2f0 + 4 * slot);
+                        if (M32(M32(0x221efd0 + 4 * slot) + 8) == (type | 0xb1ec000)) {
+                            if (old != 0) swap_model(slot, (uint32_t)player, type, old, type == 0x19);
+                        } else if (old != 0) {
+                            uint32_t frame = (uint32_t)(MI32(0x52f750 + type * 8) - dmg - 1 + MI32(0x52f754 + type * 8));
+                            swap_model(slot, (uint32_t)player, frame, old, 0xdf < (int32_t)frame && (int32_t)frame < 0xe3);
+                        }
+                    }
+                    switch (type) {
+                    case 0xf:
+                    case 0x18:
+                        tower_figure(slot, health, 0x80, angle);
+                        break;
+                    case 0x10: {
+                        uint32_t p;
+                        if (MI32(0x2378c54) % 3 == 0 && (p = f4a8e60()) != 0) {
+                            M32(p + 0x48) = M32(0x2378c54) + 0x2d;
+                            part_scatter(p, M32(0x221efd0 + 4 * slot), type, 0.00012f,
+                                         (float)((double)ground + (double)0.3f));
+                            int32_t r = (int32_t)f411ef0() - 0x4000;
+                            M32(p + 0x20) = 0x10; M32(p + 0x14) = 0x3f800000; M32(p + 0x18) = 0x3f800000;
+                            M8(p + 0x1f) = 0xb5;
+                            part_scatter_z(p, M32(0x221efd0 + 4 * slot), r, type, 0.00012f);
+                            part_colour(p, 0x51a478);
+                            part_base(p, 0xbe99999a, 0x3dcccccd, 0x3dcccccd, 0xfc);
+                            f4a8e80(p);
+                        }
+                        break;
+                    }
+                    case 0x1d:
+                        tower_figure(slot, health, 0x9a, angle);
+                        break;
+                    }
+                }
+            }
+            uint32_t glow = M32(0x221f610 + 4 * slot);
+            if (glow != 0) {
+                M32(glow + 0xd8) = (burning && ruined) ? M32(glow + 0xd8) & 0xffffffefu : M32(glow + 0xd8) | 0x10;
+            }
+            next = M8(0x237f4ed + cell);
+        }
+        uint32_t man = M8(0x237f493 + rec);
+        while (man != 0xff) {
+            uint32_t slot = (uint32_t)player * 0x390 + man;
+            uint32_t node = M32(0x221fd40 + 4 * slot);
+            if (node != 0) {
+                uint32_t type = M16(0x237ff02 + man * 0x24 + rec) >> 10;
+                if (type == 0x23 || type == 0x25) {
+                    uint32_t pos = M32(M32(node + 0x18) + 0x18);
+                    uint32_t cam = M32(0x2191ff8);
+                    double dx = (double)MF(pos + 0xb0) - (double)MF(cam + 0xb0);
+                    double dy = (double)MF(pos + 0xb4) - (double)MF(cam + 0xb4);
+                    double dz = (double)MF(pos + 0xb8) - (double)MF(cam + 0xb8);
+                    float x = (float)((dx * MF(cam + 0x80) + dy * MF(cam + 0x90)) + dz * MF(cam + 0xa0));
+                    float y = (float)((dy * MF(cam + 0x94) + dx * MF(cam + 0x84)) + dz * MF(cam + 0xa4));
+                    double z = (dy * MF(cam + 0x98) + dx * MF(cam + 0x88)) + dz * MF(cam + 0xa8);
+                    uint32_t p = M32(0x221fda8 + 4 * slot);
+                    if (p != 0) {
+                        MF(p + 8) = x;
+                        M32(p + 0x48) = M32(0x2378c54) + 2;
+                        MF(p + 0xc) = (float)((double)y - (double)0.35f);
+                        MF(p + 0x10) = (float)z;
+                        uint8_t c = 0;
+                        if (M8(0x2399973 + (uint32_t)((int8_t)M8(0x2378c77) * 0x144)) == 0 && M32(p + 0x70) != 4) c = 0xff;
+                        M8(p + 0x1e) = c; M8(p + 0x1d) = c; M8(p + 0x1c) = c;
+                    }
+                }
+                uint8_t mode = M8(0x2378c75);
+                int smoke = mode == 5 ? (int8_t)M8(0x2378c76) > 8 : (mode == 7 || mode == 8);
+                if (smoke && M8(0x2378ca2) == 0 && player != MI32(0x2378c6c)) {
+                    uint32_t p;
+                    if ((f411ef0() & 3) == 0 && (p = f4a8e60()) != 0) {
+                        M32(p + 0x48) = M32(0x2378c54) + 0x3c;
+                        M32(p + 8) = M32(node + 0xc0);
+                        MF(p + 0xc) = (float)((double)MF(node + 0xc4) - (double)MF(0x521b20 + type * 8));
+                        M32(p + 0x10) = M32(node + 0xc8);
+                        M32(p + 0x20) = 0x10; M32(p + 0x14) = 0x3f800000; M32(p + 0x18) = 0x3f800000;
+                        M8(p + 0x1f) = 0x78; M8(p + 0x1e) = 0xf0; M8(p + 0x1d) = 0xf0; M8(p + 0x1c) = 0xf0;
+                        part_base(p, 0xbf19999a, 0x3dcccccd, 0x3dcccccd, 0xfe);
+                        f4a8e80(p);
+                    }
+                }
+            }
+            man = M8(0x237ff01 + man * 0x24 + rec);
+        }
+    }
+    uint32_t rec;
+    for (rec = 0x237f478; rec < 0x2384ca8; rec += 0x160c) {
+        if (MI16(rec + 0x159c) != 0)
+            cloud(rec, 0x1e, 0x10, 0x41900000, 0x40c00000, 0xf0, 3.0f, 0x51a44b, 0x3fc00000, 0x3f000000, 0xf8);
+        if (MI16(rec + 0x15a0) != 0)
+            cloud(rec, 0x78, 3, 0x41100000, 0x40c00000, 0x79, 10.0f, 0x51a47b, 0x3e99999a, 0x3e4ccccd, 0xff);
+        if (MI16(rec + 0x159e) != 0)
+            cloud(rec, 0x78, 3, 0x41100000, 0x40c00000, 0x79, 10.0f, 0x51a47e, 0x3e99999a, 0x3e4ccccd, 0xff);
+        uint32_t p;
+        if (MI16(rec + 0x15a2) != 0 && (p = f4a8e60()) != 0) {
+            float x = (float)((double)(int8_t)M8(rec) * 20.0);
+            float z = (float)((double)(int8_t)M8(rec + 1) * -20.0);
+            int32_t along = (int32_t)f411ef0() % 0x50 + 0x28;
+            int32_t out = (int32_t)f411ef0() % 0x28 + 0x28;
+            cloud_pos(rec, along, out, &x, &z);
+            float h = (float)((double)MI16(rec + 2) * 0.01953125);
+            M32(p + 0x48) = M32(0x2378c54) + 0x78;
+            MF(p + 0x10) = z;
+            M32(p + 0x20) = 4;
+            M8(p + 0x1f) = 0xf2;
+            double a = (double)out - 60.0, b = (double)along - 80.0;
+            double size = (80.0 - sqrt(a * a + b * b)) * (double)0.3f;
+            MF(p + 8) = x;
+            MF(p + 0xc) = (float)(((double)h - 100.0) - size * 0.5);
+            MF(p + 0x14) = (float)(size * 1.5);
+            MF(p + 0x18) = (float)size;
+            part_colour(p, 0x51a454);
+            part_base(p, 0, 0, 0, 0xfe);
+            f4a8e80(p);
+        }
+    }
+}
+
 
 /* 0x4658b0  Ghidra FUN_004658b0  reference: functions/0x4658b0.c */
 void f4658b0(int32_t param_1) {
