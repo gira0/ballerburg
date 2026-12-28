@@ -725,10 +725,129 @@ uint32_t f49ede0(uint32_t self) {
     return 0;
 }
 
-/* 0x49ee60  Ghidra FUN_0049ee60  reference: functions/0x49ee60.c */
-void f49ee60(void) {
-    TODO_BODY();
+/* 0x49ee60  Ghidra FUN_0049ee60: read the command line 0x2222948 word by word.
+     word 0x52fccc (8 bytes compared)  -> 0x221d364 = 1
+     word 0x52fcc4 + address a.b.c.d   -> 0x221d364 = 2, address in 0x52e0bc (0 in 0x221d364 when a part is bad)
+     word 0x52fcbc + number            -> port 0x52e0ba
+     word 0x52fcb4 + name + quote      -> player name 0x52f068 (15 characters; the name may hold spaces)
+     word 0x52fca8 + text + quote      -> 0x221d36c
+   rest and word are the two CString locals (4 byte MFC strings, data pointer; length at data-8). The MFC
+   calls: 0x4d2f8d assign a C string, 0x4d2f3d assign, 0x4cfe9f Left, 0x4cfe23 Right, 0x4d3325 Find,
+   0x4d3207 / 0x4d321c append a character / a string, 0x4d3234 GetBuffer, 0x4d3283 ReleaseBuffer,
+   0x4d2e04 destructor. */
+extern void f4d2f8d(uint32_t s, uint32_t text), f4d2f3d(uint32_t s, uint32_t from), f4d3207(uint32_t s, uint32_t c),
+    f4d321c(uint32_t s, uint32_t from), f4d3283(uint32_t s, int32_t n);
+extern uint32_t f4cfe9f(uint32_t s, uint32_t out, int32_t n), f4cfe23(uint32_t s, uint32_t out, int32_t n);
+#define CS_REST 0x26ffa00u              /* the two CString locals and the temporary (stack in the original) */
+#define CS_WORD 0x26ffa04u
+#define CS_TMP 0x26ffa08u
+#define CS_LEN(obj) MI32(M32(obj) - 8)
+
+/* s = s.Right(n) / to = from.Left(n), with the temporary of the original */
+static void cs_right(uint32_t to, uint32_t from, int32_t n) {
+    f4d2f3d(to, f4cfe23(from, CS_TMP, n));
+    f4d2e04(CS_TMP);
 }
+static int cs_starts(uint32_t word, int32_t n, uint32_t with) {
+    int same = memcmp(arena + M32(f4cfe9f(word, CS_TMP, n)), arena + with, (size_t)n + 1) == 0;
+    f4d2e04(CS_TMP);
+    return same;
+}
+/* copy at most 15 of the first count characters of the word to dst and terminate it */
+static void cs_store(uint32_t word, int32_t count, uint32_t dst) {
+    extern uint32_t f4d3234(uint32_t s, int32_t n);
+    uint32_t src = f4d3234(word, 0xf);
+    int32_t done = 0;
+    while (count > 0) {
+        count--;
+        if (++done > 0xf) break;
+        M8(dst++) = M8(src++);
+    }
+    M8(dst) = 0;
+    f4d3283(word, -1);
+}
+
+void f49ee60(void) {
+    extern int32_t f4d3325(uint32_t s, uint32_t c);
+    const uint32_t word = CS_WORD, rest = CS_REST, tmp = CS_TMP;
+    uint32_t ip = 0;
+    int32_t i, k, v;
+
+    M32(rest) = M32(0x53736c);
+    M32(word) = M32(0x53736c);
+    M32(0x221d364) = 0;
+    M16(0x52e0b8) = 0x1311;
+    M16(0x52e0ba) = 0x1310;
+    M32(0x52e0bc) = 0xffffffff;
+    f4d2f8d(rest, M32(0x2222948));
+    while (CS_LEN(rest) != 0) {
+        i = f4d3325(rest, 0x20);
+        if (i != -1) {
+            f4d2f3d(word, f4cfe9f(rest, tmp, i));
+            f4d2e04(tmp);
+            cs_right(rest, rest, CS_LEN(rest) - i - 1);
+        } else {
+            f4d2f3d(word, f4cfe9f(rest, tmp, CS_LEN(rest)));
+            f4d2e04(tmp);
+            cs_right(rest, rest, 0);
+        }
+        if (cs_starts(word, 7, 0x52fccc)) {
+            M32(0x221d364) = 1;
+        } else if (cs_starts(word, 4, 0x52fcc4)) {
+            cs_right(word, word, CS_LEN(word) - 4);
+            M32(0x221d364) = 2;
+            for (k = 0; k < 4; k++) {
+                i = k == 3 ? CS_LEN(word) : f4d3325(word, 0x2e);
+                if (i == -1) {
+                    M32(0x221d364) = 0;
+                    continue;
+                }
+                v = (int32_t)f4b8d22(M32(f4cfe9f(word, tmp, i)));
+                f4d2e04(tmp);
+                cs_right(word, word, CS_LEN(word) - i - 1);
+                if (v < 0 || v > 0xff)
+                    M32(0x221d364) = 0;
+                else
+                    ip |= (uint32_t)v << ((k * 8) & 0x1f);
+            }
+            M32(0x52e0bc) = ip;
+        } else if (cs_starts(word, 6, 0x52fcbc)) {
+            cs_right(word, word, CS_LEN(word) - 6);
+            v = (int32_t)f4b8d22(M32(f4cfe9f(word, tmp, CS_LEN(word))));
+            f4d2e04(tmp);
+            if (v < 0 || v > 0xffff)
+                M32(0x221d364) = 0;
+            else
+                M16(0x52e0ba) = (uint16_t)v;
+        } else if (cs_starts(word, 7, 0x52fcb4)) {
+            cs_right(word, word, CS_LEN(word) - 7);
+            if (f4d3325(word, 0x22) != -1) {
+                cs_store(word, CS_LEN(word) - 1, 0x52f068);
+            } else if ((i = f4d3325(rest, 0x22)) == -1) {
+                M8(0x52f068) = 0;
+            } else {
+                f4d3207(word, 0x20);
+                f4d321c(word, f4cfe9f(rest, tmp, i));
+                f4d2e04(tmp);
+                cs_right(rest, rest, CS_LEN(rest) - i - 1);
+                f4d3325(word, 0x22);
+                cs_store(word, CS_LEN(word) + 1, 0x52f068);
+            }
+        } else if (cs_starts(word, 0xb, 0x52fca8)) {
+            cs_right(word, word, CS_LEN(word) - 0xb);
+            if (f4d3325(word, 0x22) == -1)
+                M8(0x52f068) = 0;   /* ORIGINAL BUG: a missing quote here clears the player name */
+            else
+                cs_store(word, CS_LEN(word) - 1, 0x221d36c);
+        }
+    }
+    f4d2e04(word);
+    f4d2e04(rest);
+}
+#undef CS_LEN
+#undef CS_REST
+#undef CS_WORD
+#undef CS_TMP
 
 
 /* 0x49f4a0  Ghidra FUN_0049f4a0  reference: functions/0x49f4a0.c */
