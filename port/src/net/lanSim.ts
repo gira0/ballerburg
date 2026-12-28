@@ -15,7 +15,7 @@ import { giveOrder } from '../sim/orders.js';
 import { hashSim } from '../sim/hash.js';
 import { BUILDING_TYPES } from '../sim/faces.js';
 import type { SimEvent } from '../sim/state.js';
-import { castleSides } from './choice.js';
+import { castleSides, parseChoice } from './choice.js';
 import type { LockstepSim } from './client.js';
 import { DEFAULT_SETUP, type LanSetup } from './setup.js';
 import { loadMatch, saveMatch } from './snapshot.js';
@@ -97,10 +97,14 @@ export class LanSim implements LockstepSim {
    * `state` is what save() gave on another machine with the same data, seed, seats, settings and choices; `choices` is
    * what each seat chose in the lobby (choice.ts).
    */
+  /** The names the players gave in the lobby; no part of the match or its state. */
+  private readonly names: readonly (string | undefined)[];
+
   constructor(
     readonly data: LanData, seed: number, readonly seats: number, state?: string, readonly setup: LanSetup = DEFAULT_SETUP,
     choices: readonly (string | undefined)[] = [],
   ) {
+    this.names = choices.slice(0, seats).map((text) => parseChoice(text)?.name);
     const total = seats + setup.computers;
     if (data.castles.length < total) throw new RangeError(`${data.level} has no ${total} castles`);
     const { terrain, shots } = data;
@@ -176,7 +180,7 @@ export class LanSim implements LockstepSim {
 
   /** What the others call the castle of `side`. */
   name(side: number): string {
-    return `${side < this.seats ? 'Player' : 'Computer'} ${side + 1}`;
+    return this.names[side] ?? `${side < this.seats ? 'Player' : 'Computer'} ${side + 1}`;
   }
 
   /** Log text of an event, seen from `seat`. */

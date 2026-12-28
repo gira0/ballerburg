@@ -139,6 +139,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
 <div class="panel" id="score" hidden></div>
 <div class="panel" id="log"></div>
 <script type="module">
+  import { loadProfiles } from '../src/campaign/profiles.js';
   import { parseHmm } from '../src/levelFiles.js';
   import { levelToRgba, VIEW_SIZE } from '../src/levelView.js';
   import { mountSounds } from '../src/soundPlayer.js';
@@ -497,7 +498,10 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   };
   const playing = () => mine() !== undefined && link.online && !client.rejoining && !client.sim.sim.over && !mine().lost;
 
-  const lobby = mountLobby($('lobby'), COLOURS.map(([c]) => c), NAMES, (choice, ready) => client?.choose(choice, ready));
+  const lobby = mountLobby($('lobby'), COLOURS.map(([c]) => c), NAMES, (choice, ready) => client?.choose(choice, ready), () => {
+    const profiles = loadProfiles(localStorage);
+    return profiles.list[profiles.active]?.name;
+  });
   const ui = mountLanMatch({ // P8.6ai
     game: () => client?.sim?.game ?? null,
     player: () => player,
