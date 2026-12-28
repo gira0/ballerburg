@@ -2,9 +2,10 @@
 // windows, and the trees. Takes its own input types only (LevelScene, CastleGroup, trees, an hour); the match page
 // hands its state over through them.
 import type { Detail } from '../settings.js';
-import { OrbitCamera } from './camera.js';
+import { OrbitCamera, type V3 } from './camera.js';
 import { type Layer, type PlacedModel } from './castleModels.js';
 import { DAY, lightAt, type Rgb } from './exeTables.js';
+import { NO_FOG, nearestCastle, type Fog, type Nearest } from './fog.js';
 import { WINDOW_TEXTURE, type CastleGroup, type CastleModels, type LevelScene } from './levelScene.js';
 import { type MeshPart } from './models.js';
 import { STILL, type MotionState } from './motion.js';
@@ -19,16 +20,24 @@ const POSITION = 0, UV = 1, NORMAL = 2, COLOUR = 3, INSTANCE = 4, GLOW = 7;
 /** Slots of a tree: middle, half size with the picture's number, light. */
 const MIDDLE = 0, SIZE = 1, LIGHT = 2;
 
+/** The card's fog per corner: clearness falls evenly from 1 at fogRange.x to 0 at fogRange.y along the line of sight. */
+export const FOG_VERTEX = `uniform vec2 fogRange;
+out float clear;
+void fogged() { clear = clamp((fogRange.y - gl_Position.w) / (fogRange.y - fogRange.x), 0.0, 1.0); }`;
+export const FOG_FRAGMENT = `uniform vec3 fogColour;
+in float clear;`;
+
 /** The game multiplies texture and light and doubles the result, so 0x80 is neutral light. */
 const LIT_FRAGMENT = `#version 300 es
 precision mediump float;
 uniform sampler2D picture;
 in vec2 uv;
 in vec4 light;
+${FOG_FRAGMENT}
 out vec4 colour;
 void main() {
   vec4 t = texture(picture, uv);
-  colour = vec4(min(t.rgb * light.rgb * 2.0, 1.0), t.a * light.a);
+  colour = vec4(mix(fogColour, min(t.rgb * light.rgb * 2.0, 1.0), clear), t.a * light.a);
   if (colour.a < 0.02) discard;
 }`;
 
@@ -39,12 +48,15 @@ layout(location = ${UV}) in vec2 corner;
 layout(location = ${COLOUR}) in vec4 tint;
 out vec2 uv;
 out vec4 light;
-void main() { uv = corner; light = tint; gl_Position = view * vec4(position, 1.0); }`;
+${FOG_VERTEX}
+void main() { uv = corner; light = tint; gl_Position = view * vec4(position, 1.0); fogged(); }`;
 
 const MODEL_VERTEX = `#version 300 es
 uniform mat4 view;
 uniform vec3 ambient, sunColour, sunFrom, backColour, viewRight, viewDown;
 uniform bool shiny;
+uniform float fade;
+${FOG_VERTEX}
 layout(location = ${POSITION}) in vec3 position;
 layout(location = ${UV}) in vec2 corner;
 layout(location = ${NORMAL}) in vec3 normal;
@@ -59,9 +71,10 @@ void main() {
   float facing = dot(n, sunFrom);
   // Shiny parts show the texture as a mirror: its middle faces the viewer.
   uv = shiny ? 0.5 + 0.5 * vec2(dot(n, viewRight), dot(n, viewDown)) : corner;
-  light = vec4(min(ambient + sunColour * max(facing, 0.0) + backColour * max(-facing, 0.0), 1.0) * glow, 1.0);
+  light = vec4(min(ambient + sunColour * max(facing, 0.0) + backColour * max(-facing, 0.0), 1.0) * glow, fade);
   vec4 p = vec4(position, 1.0);
   gl_Position = view * vec4(dot(row0, p), dot(row1, p), dot(row2, p), 1.0);
+  fogged();
 }`;
 
 const SKY_VERTEX = `#version 300 es
@@ -69,13 +82,15 @@ uniform mat4 view;
 layout(location = ${POSITION}) in vec3 position;
 layout(location = ${COLOUR}) in vec4 tint;
 out vec4 light;
-void main() { light = tint; gl_Position = view * vec4(position, 1.0); }`;
+${FOG_VERTEX}
+void main() { light = tint; gl_Position = view * vec4(position, 1.0); fogged(); }`;
 
 const SKY_FRAGMENT = `#version 300 es
 precision mediump float;
 in vec4 light;
+${FOG_FRAGMENT}
 out vec4 colour;
-void main() { colour = vec4(light.rgb, 1.0); }`;
+void main() { colour = vec4(mix(fogColour, light.rgb, clear), 1.0); }`;
 
 /** Shadow models come flattened onto the ground; they are plain black. */
 const SHADOW_VERTEX = `#version 300 es
@@ -104,12 +119,14 @@ layout(location = ${SIZE}) in vec3 size;
 layout(location = ${LIGHT}) in vec4 tint;
 out vec3 uv;
 out vec4 light;
+${FOG_VERTEX}
 void main() {
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
   vec2 off = (2.0 * corner - 1.0) * size.xy;
   uv = vec3(corner, size.z);
   light = tint;
   gl_Position = view * vec4(middle + off.x * viewRight + off.y * viewDown, 1.0);
+  fogged();
 }`;
 
 const TREE_FRAGMENT = `#version 300 es
@@ -118,10 +135,11 @@ precision mediump sampler2DArray;
 uniform sampler2DArray pictures;
 in vec3 uv;
 in vec4 light;
+${FOG_FRAGMENT}
 out vec4 colour;
 void main() {
   vec4 t = texture(pictures, uv); // colours already multiplied by alpha
-  colour = vec4(min(t.rgb * light.rgb * 2.0, t.a), t.a) * light.a;
+  colour = vec4(mix(fogColour * t.a, min(t.rgb * light.rgb * 2.0, t.a), clear), t.a) * light.a;
   if (colour.a < 0.02) discard;
 }`;
 
@@ -174,6 +192,8 @@ interface Shown {
   readonly model: UploadedModel;
   readonly layer: Layer;
   readonly count: number;
+  /** The castle whose ground picture or shadow this is. */
+  readonly side: number | undefined;
 }
 
 /** WebGL objects that live and die together (a level, a set of castles). */
@@ -299,7 +319,7 @@ export class BattleView {
   /** Models that move in the open, such as shots. */
   private moving: readonly Shown[] = [];
   /** Draws behind clouds and land, right after the sky (stars). Leaves the state of WebGL as it was. */
-  drawSky: ((view: Float32Array, hour: number) => void) | undefined;
+  drawSky: ((view: Float32Array, hour: number, fog: Fog) => void) | undefined;
   private trees: readonly Tree[] = [];
   /** Light at each grid corner, four bytes in one number. */
   private cornerLight: Uint32Array = new Uint32Array(GRID * GRID);
@@ -309,6 +329,11 @@ export class BattleView {
   private readonly groundHours = new HourColours();
   private readonly skyHours = new HourColours();
   private detail: Detail = 'high';
+  /** Fog of the running spells. */
+  fog: Fog = NO_FOG;
+  /** Middles of the castles of a running match; without them every castle has its ground pictures and shadows. */
+  centres: readonly V3[] | undefined;
+  private nearest: Nearest | undefined;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, stencil: true });
@@ -407,16 +432,18 @@ export class BattleView {
   private place(placed: readonly PlacedModel[], models: CastleModels, set: string): Shown[] {
     const places = new Map<string, PlacedModel[]>();
     for (const p of placed) {
-      const list = places.get(p.model);
+      // Flat things of different castles are drawn apart, so that all but the nearest can be left out.
+      const group = p.side === undefined ? p.model : `${p.model}#${p.side}`;
+      const list = places.get(group);
       if (list) list.push(p);
-      else places.set(p.model, [p]);
+      else places.set(group, [p]);
     }
-    return [...places].map(([name, list]) => {
-      const parts = models.get(name) ?? [], key = set + name;
+    return [...places].map(([group, list]) => {
+      const name = list[0]!.model, parts = models.get(name) ?? [], key = set + group;
       let model = this.uploaded.get(key);
       if (!model || model.parts !== parts) this.uploaded.set(key, (model = this.upload(this.kept, parts)));
       this.put(model, list, this.gl.DYNAMIC_DRAW);
-      return { model, layer: list[0]!.layer, count: list.length };
+      return { model, layer: list[0]!.layer, count: list.length, side: list[0]!.side };
     });
   }
 
@@ -462,6 +489,7 @@ export class BattleView {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
     if (!level) return;
     const view = this.camera.matrix(width / height);
+    this.nearest = this.centres && nearestCastle(this.camera.eye(), this.centres);
     const light = lightAt(level.scene.tables.lightKeys, this.hour);
 
     // The far picture never hides anything nearer.
@@ -471,12 +499,13 @@ export class BattleView {
     this.use(this.skyProgram, view);
     gl.bindVertexArray(level.sky);
     gl.drawElements(gl.TRIANGLES, level.skyCount, gl.UNSIGNED_SHORT, 0);
-    this.drawSky?.(view, this.hour);
+    this.drawSky?.(view, this.hour, this.fog);
     gl.enable(gl.BLEND);
     this.use(this.modelProgram, view);
     this.faceViewer(this.modelProgram);
     this.setLight(light.cloudAmbient, light.cloudTop, UP, light.cloudBottom);
-    for (const cloud of level.clouds) for (const d of cloud.draws) this.drawModel(level, d, 1);
+    // Layers 03, 02, 01: each lies over the ones before.
+    for (const cloud of [...level.clouds].reverse()) for (const d of cloud.draws) this.drawModel(level, d, 1);
     this.setLight(light.ambient, light.sun, SUN_FROM, BLACK);
     for (const d of level.backdrop.draws) this.drawModel(level, d, 1);
     gl.enable(gl.DEPTH_TEST);
@@ -496,6 +525,7 @@ export class BattleView {
     gl.depthMask(false);
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(-2, -2);
+    gl.uniform1f(gl.getUniformLocation(this.modelProgram, 'fade'), this.nearest?.fade ?? 1);
     this.drawLayer(level, 'ground', () => true);
     this.drawShadows(view);
     gl.disable(gl.POLYGON_OFFSET_FILL);
@@ -511,6 +541,8 @@ export class BattleView {
     gl.disable(gl.CULL_FACE);
     gl.blendFunc(gl.ONE, gl.ONE);
     this.setLight(NEUTRAL, BLACK, UP, BLACK);
+    // Glowing things fade out in the fog instead of turning grey.
+    gl.uniform3f(gl.getUniformLocation(this.modelProgram, 'fogColour'), 0, 0, 0);
     if (windowsLit(this.hour) && level.textures.has(WINDOW_TEXTURE)) this.drawLayer(level, 'windows', () => true);
     this.drawLayer(level, 'flash', () => true);
     this.setLight(light.ambient, light.sun, SUN_FROM, BLACK);
@@ -534,7 +566,7 @@ export class BattleView {
     gl.clearColor(paper, paper, paper, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.clearColor(0, 0, 0, 0);
-    this.use(this.modelProgram, view);
+    this.use(this.modelProgram, view, NO_FOG);
     gl.uniform3f(gl.getUniformLocation(this.modelProgram, 'viewRight'), 1, 0, 0);
     gl.uniform3f(gl.getUniformLocation(this.modelProgram, 'viewDown'), 0, 1, 0);
     const { ambient, sun } = lightAt(level.scene.tables.lightKeys, this.hour);
@@ -566,14 +598,16 @@ export class BattleView {
   }
 
   private drawLayer(level: LevelDraw, layer: Layer, wanted: (d: ModelDraw) => boolean): void {
-    for (const { model, layer: own, count } of [...this.shown, ...this.moving]) {
+    for (const { model, layer: own, count, side } of [...this.shown, ...this.moving]) {
+      if (side !== undefined && this.nearest && side !== this.nearest.side) continue;
       if (own === layer) for (const d of model.draws) if (wanted(d)) this.drawModel(level, d, count);
     }
   }
 
   /** Every spot of ground gets dark once, however many shadows fall on it: the stencil remembers where. */
   private drawShadows(view: Float32Array): void {
-    const gl = this.gl, strength = shadowStrength(this.hour);
+    // Shadows go with the distance and with the fog (0x43c2de..0x43c346).
+    const gl = this.gl, strength = shadowStrength(this.hour) * (this.nearest?.fade ?? 1) * ((256 - this.fog.strength) / 256);
     if (strength === 0) return;
     this.use(this.shadowProgram, view);
     gl.uniform1f(gl.getUniformLocation(this.shadowProgram, 'strength'), strength);
@@ -582,8 +616,8 @@ export class BattleView {
     gl.stencilFunc(gl.EQUAL, 0, 0xff);
     gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR);
     gl.polygonOffset(-4, -4);
-    for (const { model, layer, count } of [...this.shown, ...this.moving]) {
-      if (layer !== 'shadow') continue;
+    for (const { model, layer, count, side } of [...this.shown, ...this.moving]) {
+      if (layer !== 'shadow' || (side !== undefined && this.nearest && side !== this.nearest.side)) continue;
       for (const d of model.draws) {
         gl.bindVertexArray(d.vao);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, d.count, count);
@@ -652,9 +686,14 @@ export class BattleView {
     gl.uniform3f(gl.getUniformLocation(p, 'viewDown'), ...down);
   }
 
-  private use(p: WebGLProgram, view: Float32Array): void {
-    this.gl.useProgram(p);
-    this.gl.uniformMatrix4fv(this.gl.getUniformLocation(p, 'view'), false, view);
+  private use(p: WebGLProgram, view: Float32Array, fog: Fog = this.fog): void {
+    const gl = this.gl;
+    gl.useProgram(p);
+    gl.uniformMatrix4fv(gl.getUniformLocation(p, 'view'), false, view);
+    // A program without these uniforms has no location for them, and the calls do nothing.
+    gl.uniform2f(gl.getUniformLocation(p, 'fogRange'), fog.start, fog.end);
+    gl.uniform3f(gl.getUniformLocation(p, 'fogColour'), ...fog.colour);
+    gl.uniform1f(gl.getUniformLocation(p, 'fade'), 1);
   }
 
   private setLight(ambient: Rgb, front: Rgb, from: Rgb, back: Rgb): void {

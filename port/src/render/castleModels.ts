@@ -61,7 +61,13 @@ export interface PlacedModel {
   readonly layer: Layer;
   /** Brightness of a flash, 0..1. */
   readonly glow?: number;
+  /** The castle of a ground picture or shadow: only the nearest castle shows them. */
+  readonly side?: number;
 }
+
+/** Marks the ground pictures and shadows of a castle as its own. */
+export const flatOf = (side: number, models: readonly PlacedModel[]): PlacedModel[] =>
+  models.map((m) => (m.layer === 'ground' || m.layer === 'shadow' ? { ...m, side } : m));
 
 /**
  * How a model is drawn: a flat picture on the ground under a building, a shadow already flattened onto the ground, a

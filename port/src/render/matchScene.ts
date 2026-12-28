@@ -12,7 +12,7 @@ import {
 } from '../sim/state.js';
 import { TYPE_ZEPPELIN } from '../sim/zeppelin.js';
 import type { OrbitCamera } from './camera.js';
-import { FIRST_WEAPON, SWAYING, castleScene, parseLevelRecord, parsePlateau, type CastleInput, type CastleItem, type PlacedModel } from './castleModels.js';
+import { FIRST_WEAPON, SWAYING, castleScene, flatOf, parseLevelRecord, parsePlateau, type CastleInput, type CastleItem, type PlacedModel } from './castleModels.js';
 import type { RenderTables } from './exeTables.js';
 import type { GameFiles } from './gameFiles.js';
 import type { CastleGroup, CastleModels, LevelScene } from './levelScene.js';
@@ -120,7 +120,7 @@ export class CastlePainter {
       // The zeppelins (the second half of the list) turn their propellers; the castles are drawn without moving parts.
       const how = i < castles.length ? { alien: this.alien, parts: 'still' as const }
         : { motion: { ...STILL, propeller: (PROPELLER_TURN * (this.sim.clock + part)) % (2 * Math.PI) } };
-      this.drawn[i] = { state, placed: castleScene({ player, start, items: list }, this.grounds[player]!, this.tables, how).models };
+      this.drawn[i] = { state, placed: flatOf(player, castleScene({ player, start, items: list }, this.grounds[player]!, this.tables, how).models) };
     }
     if (!changed) return null;
     this.shown = items.flatMap((list, i) =>
@@ -132,7 +132,7 @@ export class CastlePainter {
   swaying(motion: MotionState): PlacedModel[] {
     return this.sim.castles.flatMap((castle, player) => {
       const items = this.items(castle).filter((i) => !i.destroyed && SWAYING.has(i.type));
-      return castleScene({ player, start: castle.start, items }, this.grounds[player]!, this.tables, { motion, parts: 'moving' }).models;
+      return flatOf(player, castleScene({ player, start: castle.start, items }, this.grounds[player]!, this.tables, { motion, parts: 'moving' }).models);
     });
   }
 

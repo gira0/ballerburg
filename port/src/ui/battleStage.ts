@@ -23,6 +23,10 @@ import { STILL, advance } from '../render/motion.js';
 import { MatchEffects } from '../render/matchEffects.js';
 import { PreviewPainter } from '../render/previewPainter.js';
 import { groundAt } from '../render/terrainMesh.js';
+import { NO_FOG, fogOf } from '../render/fog.js';
+import { castleBox } from '../sim/cpuState.js';
+import type { SpellRecord } from '../sim/magic.js';
+import { STATE } from '../sim/queue.js';
 import { GameViews } from './gameViews.js';
 import { MatchControls } from './matchControls.js';
 
@@ -253,6 +257,8 @@ export class BattleStage {
   /** Moving parts, clouds, hour and trees as they are now. */
   private live(running: Running | undefined, seconds: number): void {
     if (!running) {
+      this.view.fog = NO_FOG;
+      this.view.centres = undefined;
       this.sky = advance(this.sky, seconds, { x: 0, z: 0, strength: 0 });
       this.view.setMotion(this.sky);
       return;
@@ -262,6 +268,12 @@ export class BattleStage {
     this.view.setMotion(nature.motion);
     this.view.setTrees(nature.trees);
     this.view.setHour(nature.hour);
+    const { sim } = running.game.match;
+    this.view.fog = fogOf(sim.actions.filter((a) => a.state === STATE.spell) as SpellRecord[], sim.clock, nature.hour);
+    this.view.centres = sim.castles.map((castle) => {
+      const [x0, x1, z0, z1] = castleBox(castle.start);
+      return toUnits([(x0 + x1) >> 1, castle.ground, (z0 + z1) >> 1]);
+    });
   }
 
   private drawFrame(part: number, seconds: number): void {
@@ -289,9 +301,10 @@ export class BattleStage {
   private drawEffects({ game, painter, effects }: Running, files: EffectFiles): void {
     const { camera, groundLight } = this.view;
     const view = camera.matrix(this.canvas.width / this.canvas.height);
-    this.layer.draw(view, craterRuns(effects.craters.list, game.match.sim.clock, groundLight), 'ground');
-    this.layer.draw(view, spriteRuns(effects.sprites(painter.placed), camera), 'air');
-    this.layer.draw(view, flashRuns(effects.flashModels(), files.flashes), 'air');
+    const { fog } = this.view;
+    this.layer.draw(view, craterRuns(effects.craters.list, game.match.sim.clock, groundLight), 'ground', fog);
+    this.layer.draw(view, spriteRuns(effects.sprites(painter.placed), camera), 'air', fog);
+    this.layer.draw(view, flashRuns(effects.flashModels(), files.flashes), 'air', fog);
   }
 
   /** Numbers for the headless check. */
