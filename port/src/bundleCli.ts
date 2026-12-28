@@ -4,12 +4,15 @@
 // Graphics, Sound, Videos). Nothing is committed or published: the output is in extracted_out/ (gitignored).
 // --override <folder>: packs the files of that folder (paths as the page reads them, e.g. Graphics/x.tex) as a higher
 // layer, which replaces the base files of the same path when the page loads both.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { deflateSync } from 'node:zlib';
 import { closeSync, existsSync, openSync, readFileSync, renameSync, statSync, readdirSync, writeSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { encodeHeader, layoutBundle, type SourceFile } from './bundle.js';
+import { buildTga, parseTga } from './tga.js';
+import { packTex, texRecords } from './tex.js';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url)); // dist/src/ -> repository root
 const converted = join(root, 'extracted_out', 'port');
@@ -66,6 +69,42 @@ function overrideSources(folder: string): Source[] {
   return walk(folder, () => true).map((file) => ({ path: posix(relative(folder, file)), file }));
 }
 
+/** Texture quality of the lossy WebP pictures (q90 was chosen by the project owner; PR 676). */
+const TEX_QUALITY = '90';
+
+/** A 24-bit BMP picture as lossy WebP (scripts/image-webp.py bmp), with its size. */
+function encodeBmp(bmp: Uint8Array): { width: number; height: number; webp: Uint8Array } {
+  const r = spawnSync('python3', ['-I', 'scripts/image-webp.py', 'bmp', TEX_QUALITY], { input: bmp, maxBuffer: 1 << 28 });
+  if (r.status !== 0) throw new Error(`image-webp.py bmp: ${r.stderr.toString().trim()}`);
+  return { width: r.stdout.readUInt32LE(0), height: r.stdout.readUInt32LE(4), webp: new Uint8Array(r.stdout.subarray(8)) };
+}
+
+/** Runs ffmpeg on a buffer; throws when it fails. */
+function ffmpeg(args: string[], input: Uint8Array): Buffer {
+  const r = spawnSync('ffmpeg', ['-v', 'error', ...args], { input, maxBuffer: 1 << 28 });
+  if (r.status !== 0) throw new Error(`ffmpeg ${args.join(' ')}: ${r.stderr.toString().trim()}`);
+  return r.stdout;
+}
+
+/**
+ * A TGA file as lossless WebP of its pixels (PIL exact mode), when the WebP decodes back to exactly the same file (checked
+ * here with libwebp through ffmpeg). Null for anything else.
+ */
+function tgaAsWebp(bytes: Uint8Array): { webp: Buffer; tga: { head: string; foot: string; width: number; height: number; bpp: number } } | null {
+  const tga = parseTga(bytes);
+  if (tga === null) return null;
+  // PIL in exact mode (scripts/image-webp.py): ffmpeg's libwebp changes the colour under alpha 0, which the exact check rejects.
+  const enc = spawnSync('python3', ['-I', 'scripts/image-webp.py', 'rgba', String(tga.width), String(tga.height), 'exact'],
+    { input: new Uint8Array(tga.rgba.buffer, tga.rgba.byteOffset, tga.rgba.byteLength), maxBuffer: 1 << 28 });
+  if (enc.status !== 0) throw new Error(`rgba-to-webp.py: ${enc.stderr.toString().trim()}`);
+  const webp = enc.stdout;
+  const back = ffmpeg(['-i', 'pipe:0', '-f', 'rawvideo', '-pix_fmt', 'rgba', 'pipe:1'], webp);
+  const rebuilt = buildTga({ head: tga.head, foot: tga.foot, width: tga.width, height: tga.height, bpp: tga.bpp, rgba: back });
+  if (rebuilt.length !== bytes.length || Buffer.compare(Buffer.from(rebuilt), Buffer.from(bytes)) !== 0) return null;
+  const hex = (b: Uint8Array) => Buffer.from(b).toString('hex');
+  return { webp, tga: { head: hex(tga.head), foot: hex(tga.foot), width: tga.width, height: tga.height, bpp: tga.bpp } };
+}
+
 function hash(file: string): { sha256: string; size: number } {
   const bytes = readFileSync(file);
   return { sha256: createHash('sha256').update(bytes).digest('hex'), size: bytes.length };
@@ -108,9 +147,33 @@ function main(): void {
   const sources = override ? overrideSources(override) : baseSources();
   const files: SourceFile[] = [];
   const fileOf = new Map<string, string>();
+  const webpOf = new Map<string, Buffer>(); // path -> the WebP of a TGA file, kept for the writing below
+  const texOf = new Map<string, Buffer>(); // path -> a texture set with its pictures as lossy WebP, kept for the writing below
   for (const s of sources) {
+    const raw = readFileSync(s.file);
     const { sha256, size } = hash(s.file);
-    files.push({ id: s.id ?? s.path, path: s.path, size, sha256 });
+    // A TGA picture becomes lossless WebP when that rebuilds it exactly (src/tga.ts); other files are stored deflated
+    // (zlib, read back by DecompressionStream) when that saves at least a tenth; else as they are.
+    const webp = tgaAsWebp(raw);
+    let codec: SourceFile['codec'];
+    if (webp !== null) {
+      webpOf.set(s.path, webp.webp);
+      codec = { name: 'tga-webp', len: webp.webp.length, tga: webp.tga };
+    } else {
+      const packed = deflateSync(raw, { level: 9 }).length;
+      codec = packed <= size * 0.9 ? { name: 'deflate', len: packed } : undefined;
+      // A texture set: its 24-bit pictures as lossy WebP (TEX_QUALITY), when that is smaller than deflate.
+      if (/^Graphics\/.*\.tex$/i.test(s.path)) {
+        const tex = Buffer.from(packTex(raw, encodeBmp));
+        const original = texRecords(raw).records.length;
+        if (texRecords(tex).records.length !== original) throw new Error(`${s.path}: records changed while packing`);
+        if (tex.length < packed) {
+          texOf.set(s.path, tex);
+          codec = { name: 'tex-webp', len: tex.length };
+        }
+      }
+    }
+    files.push({ id: s.id ?? s.path, path: s.path, size, sha256, codec });
     fileOf.set(s.path, s.file);
   }
   const { header, blobs, payloadSize } = layoutBundle(files, layer);
@@ -121,8 +184,11 @@ function main(): void {
     writeSync(fd, head);
     for (const blob of blobs) {
       const from = files[blob.from]!;
-      const data = readFileSync(fileOf.get(from.path)!);
-      if (data.length !== blob.size) throw new Error(`${from.path} changed while packing`);
+      const raw = readFileSync(fileOf.get(from.path)!);
+      const data = from.codec?.name === 'tga-webp' ? webpOf.get(from.path)!
+        : from.codec?.name === 'tex-webp' ? texOf.get(from.path)!
+        : from.codec ? deflateSync(raw, { level: 9 }) : raw;
+      if (data.length !== blob.size || raw.length !== from.size) throw new Error(`${from.path} changed while packing`);
       writeSync(fd, data);
     }
   } finally {
