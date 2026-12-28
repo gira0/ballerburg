@@ -3,7 +3,7 @@
 import type { Pose } from './gameCamera.js';
 import { HALF } from './terrainMesh.js';
 
-type V3 = readonly [number, number, number];
+export type V3 = readonly [number, number, number];
 /** Ground height (y, down) at x, z. */
 export type Ground = (x: number, z: number) => number;
 
