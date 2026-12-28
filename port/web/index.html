@@ -264,6 +264,8 @@ buttons to adjust, then tap Fire.</p>
   import { mountLevel } from '../src/campaign/page.js';
   import { mountTutorial } from '../src/campaign/tutorialPage.js';
   import { mountScore } from '../src/campaign/scorePanel.js';
+  import { ResultScreen } from '../src/ui/resultScreen.js';
+  import { teamColour } from '../src/ui/hudNames.js';
   import { SHAPE_TRANSPORTER, airTargets } from '../src/sim/airTargets.js';
   import { keepFiles } from '../src/fileShelf.js';
   import { GameFiles } from '../src/render/gameFiles.js';
@@ -318,11 +320,14 @@ buttons to adjust, then tap Fire.</p>
   settings.follow((s) => {
     for (const e of document.querySelectorAll('[data-keyname]')) e.textContent = keyName(s.keys[e.dataset.keyname]);
   });
+  let film = Promise.resolve(); // the campaign film, which plays before the result screen
   const chosenLevel = mountLevel($('chosenLevel'), location.search, localStorage, (line) => logLines([line]), (choice) => { // P8.5fa
     const clip = choice.kind === 'mission' ? chapterEndClip(choice.mission) : undefined;
     if (clip === undefined) return;
     // After the match has finished its own bookkeeping, so that music and speech stay quiet for the film.
-    setTimeout(async () => { sounds.film(true); await videos.play(clip); sounds.film(false); });
+    film = new Promise((done) => setTimeout(async () => {
+      sounds.film(true); await videos.play(clip); sounds.film(false); done();
+    }));
   });
   $('chosenLevel').hidden = location.search === '';
   $('setup').open = location.search === ''; // from the menu the files are already kept (P8.5fd); by hand they are shown
@@ -334,6 +339,7 @@ buttons to adjust, then tap Fire.</p>
   });
   const score = mountScore($('score')); // P8.5ff
   const gameFiles = new GameFiles(); // the 3D picture's files, from all three inputs
+  const resultScreen = new ResultScreen(gameFiles);
   const heads = mountHeads($('heads'), exeInput, gameFiles); // P8.4j
   sounds.speech.onLine = (record) => heads.line(record);
   let stage = null; // the 3D picture (battleStage.ts), null until its files are there
@@ -523,6 +529,30 @@ buttons to adjust, then tap Fire.</p>
     end.scrollIntoView({ block: 'center' });
   }
 
+  // The game's own result screen (P8.4r), once per finished match, when its files are there.
+  let resulted = null;
+  async function showResult(g) {
+    if (!g || !isOver(g)) {
+      resultScreen.hide();
+      resulted = null;
+      return;
+    }
+    if (resulted === g) return;
+    resulted = g;
+    if (gameFiles.missing().length > 0) return;
+    const { chapter, next, medals } = chosenLevel.outcome();
+    await film;
+    if (game !== g) return;
+    const { sim } = g.match;
+    await resultScreen.show({
+      sim, me: g.me, medals, style: sim.magic.players[g.me].queen & 3,
+      name: (castle) => sideName(g, castle), colour: (castle) => teamColour(g, castle),
+      back: () => shelf.open('menu.html'),
+      again: chapter >= 1 && chapter <= 4 ? startMatch : undefined, // 0x492e90: kinds below 5
+      next: next ? () => shelf.open(next) : undefined,
+    });
+  }
+
   function updateMatch() {
     const playing = game !== null && !isOver(game);
     const s = game ? matchStatus(game) : null;
@@ -550,6 +580,7 @@ buttons to adjust, then tap Fire.</p>
     $('result').textContent = s?.result ?? '';
     showEnd(game);
     chosenLevel.follow(game);
+    showResult(game);
     score.follow(game?.match.sim, (castle) => sideName(game, castle));
     menus.refresh();
     repairForm.refresh();
