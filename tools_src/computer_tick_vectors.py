@@ -14,7 +14,8 @@ For every tick the golden file holds gold, reserved gold and people of every cas
 rest: cells, weapons, counters, balls, fires, the waiting orders, and all that a computer castle remembers (pots, tax, alarm,
 opponent, targets, corrections). port/test/computerTick.test.ts gives the port the same orders of the person and compares.
 --write stores tools_src/golden/computer_tick.json, --selfcheck runs again and compares, --state prints one state.
-Stubbed as in whole_tick_vectors.py. No spells and no zeppelins. No game bytes are embedded.
+The last three matches allow magic (P8.3sb): the computers learn and cast, and the digest then holds the magicians and the
+weather too. Stubbed as in whole_tick_vectors.py and spell_vectors.py. No zeppelins. No game bytes are embedded.
 """
 import importlib.util
 import json
@@ -29,6 +30,10 @@ _spec = importlib.util.spec_from_file_location("whole_tick_vectors", os.path.joi
 wt = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(wt)
 iv, mq, rc, bp = wt.iv, wt.mq, wt.rc, wt.bp
+_spec = importlib.util.spec_from_file_location("spell_vectors", os.path.join(HERE, "spell_vectors.py"))
+sv = importlib.util.module_from_spec(_spec)
+_layout, _castles = list(iv.LAYOUT), list(wt.CASTLES)
+_spec.loader.exec_module(sv)                                       # its addresses; it loads its own copy of the other tools
 
 GOLDEN = os.path.join(HERE, "golden", "computer_tick.json")
 CASTLES = [(-14, 14, 0), (10, 14, 1), (-4, -8, 2), (4, -8, 3)]       # as in impact_vectors.py
@@ -45,7 +50,7 @@ ZEPPELIN = 0x34
 BUILD_MASK, WEAPON_MASK, RESEARCH_MASK = 0x1F7C3041, 0xE760F, 0xF177F
 # What the orders of the computer castles are counted as, by their state in the queue.
 DEEDS = {"buildings": (0,), "weapons": (1,), "repairs": (3,), "shots": (10,), "research": (9,)}
-TOTAL = {"buildings": 268, "weapons": 45, "repairs": 99, "shots": 341, "research": 33, "beaten": 4}
+TOTAL = {"buildings": 641, "weapons": 82, "repairs": 176, "shots": 831, "research": 80, "beaten": 5}
 MATCHES = [
     {"seed": 31, "gold": [6000, 5000], "level": [0, 5], "kind": [0, 1], "people": [8, 10], "truce": 1},
     {"seed": 32, "gold": [9000, 4000, 9000, 1500], "level": [0, 2, 7, 10], "kind": [0, 0, 1, 2], "people": [8, 10, 10, 6],
@@ -54,11 +59,19 @@ MATCHES = [
     {"seed": 41, "gold": [30000, 40000], "level": [0, 10], "kind": [0, 1], "people": [30, 40], "truce": 0},
     {"seed": 42, "gold": [30000, 60000, 40000], "level": [0, 9, 10], "kind": [0, 2, 0], "people": [30, 60, 50], "truce": 0, "wind": [7, 5, 3]},
     {"seed": 44, "gold": [30000, 60000, 60000, 60000], "level": [0, 8, 9, 10], "kind": [0, 2, 1, 2], "people": [30, 60, 50, 60], "truce": 2},
+    # With magic: "spells" is what the level allows, "known" what each magician knows at the start, "start" the delay.
+    {"seed": 51, "gold": [30000, 40000], "level": [0, 10], "kind": [0, 1], "people": [30, 40], "truce": 0, "spells": 0x37F, "known": 0},
+    {"seed": 52, "gold": [30000, 60000, 60000], "level": [0, 9, 10], "kind": [0, 2, 0], "people": [30, 60, 50], "truce": 0, "spells": 0x37F,
+     "known": 0x37F, "teams": [0, 1, 1]},
+    {"seed": 53, "gold": [30000, 60000, 60000, 60000], "level": [0, 8, 9, 10], "kind": [0, 2, 1, 2], "people": [30, 60, 50, 60], "truce": 0,
+     "spells": 0x37F, "known": 0x7F, "teams": [0, 1, 0, 1]},
+    {"seed": 54, "gold": [30000, 60000, 60000], "level": [0, 10, 10], "kind": [0, 1, 2], "people": [30, 60, 60], "truce": 0, "spells": 0x37F,
+     "known": 0x37F, "teams": [0, 1, 1], "ticks": 6000},                              # long, for more spells
 ]
 
 
 class Machine(wt.Machine):
-    STUBS = {k: v for k, v in wt.Machine.STUBS.items() if k != 0x422560}  # a fallen cell leaves the lists of targets
+    STUBS = {k: v for k, v in {**wt.Machine.STUBS, **sv.Machine.STUBS}.items() if k != 0x422560}  # a fallen cell leaves the lists of targets
     MOST = 0                                                       # no limit: counting makes the planner ten times slower
 
     def ranges(self):
@@ -89,9 +102,22 @@ class Machine(wt.Machine):
                 at = rc.WEAPON - 2 + o + 36 * slot
                 self.w(at + 0x14, struct.pack("<HH", 0xFF, 0xFF))
                 self.w(at + 0x10, self.uc.mem_read(at + 0x0E, 2))  # heading of the last shot: as built (0x4091aa)
+        self.magical = "spells" in setup
+        teams = setup.get("teams", list(range(n)))
+        if self.magical:
+            self.w(sv.FOG, b"\0" * 10)
+            self.w(sv.SKY, b"\2")
+            self.w(sv.NORMAL_SKY, b"\2")
+            for p in range(4):
+                self.w(sv.IN_PLAY + p, [0 if p < n else 0xFF])
         for p in range(n):
             o, level, queen = p * rc.STRIDE, setup["level"][p], p
-            others = (1 << n) - 1 & ~(1 << p)
+            others = sum(1 << q for q in range(n) if teams[q] != teams[p])
+            if self.magical:
+                self.w(wt.RECORD + 0xDC + 4 * p, struct.pack("<I", setup["spells"] | 1 << 12 + queen))
+                self.w(wt.RECORD + 0x100 + p, [0])
+                self.u32(sv.KNOWN + o, setup["known"])
+                self.w(sv.BASE_INCOME + p, [90])
             self.w(wt.CELL_FREE + o, [len(iv.LAYOUT)])
             self.w(0x237F494 + o, [len(iv.WEAPONS)])
             # The game links unused records upwards and takes them from the top (0x4127fd, 0x412954). Here they are taken
@@ -100,7 +126,7 @@ class Machine(wt.Machine):
                 self.w(rc.CELL + o + 12 * i - 1, [i - 1])
             for i in range(len(iv.WEAPONS), 13):
                 self.w(rc.WEAPON + o + 36 * i - 1, [i - 1])
-            self.w(wt.TEAM + o, [p, 0])
+            self.w(wt.TEAM + o, [teams[p], 0])
             self.w(wt.INCOME + p, [90])
             self.w(wt.TAX + o, [30])
             self.w(wt.PEOPLE + o, struct.pack("<h", setup["people"][p]))
@@ -164,15 +190,26 @@ class Machine(wt.Machine):
         out = []
         for _, r in self.records():
             state = r[0xC]
+            if state == 10 and r[0xD] == 1:                        # a spell's order (0x4071c0), which the port keeps as the spell
+                continue
             if state in ORDER_STATES:
                 kind = r[0x14] if state == 9 else struct.unpack_from("<h", r, 0x14)[0]
+                if state == 10:                                    # a zeppelin's flight carries no weapon type
+                    place = self.uc.mem_read(rc.WEAPON + (r[0xE] & 3) * rc.STRIDE + 36 * r[0xF], 2)
+                    if struct.unpack("<H", place)[0] >> 10 == ZEPPELIN:
+                        kind = ZEPPELIN
                 plus = 0 if kind == ZEPPELIN else ORDER_STATES[state]  # its bomb is loaded under the number of the weapon itself
                 out.append([state, r[0xE] & 3, kind + plus, struct.unpack_from("<i", r)[0]])
         return out
 
     def state(self, now):
         balls = [list(struct.unpack_from("<3h", r, 0x1A)) for _, r in self.records() if r[0xC] == 6 and struct.unpack_from("<i", r)[0] <= now]
-        return [[self.castle(p) for p in range(self.n)], [self.mind(p) for p in range(self.n)], self.waiting(), balls, self.fires()]
+        out = [[self.castle(p) for p in range(self.n)], [self.mind(p) for p in range(self.n)], self.waiting(), balls, self.fires()]
+        if self.magical:
+            out += [[sv.Machine.magic(self, p) for p in range(self.n)], sv.Machine.weather(self)]
+        return out
+
+    half = sv.Machine.half
 
     def money(self):
         out = []
@@ -193,8 +230,8 @@ def play(m, setup, stop=None):
     rng = random.Random(setup["seed"])
     cells = m.match(rng, setup)
     orders, money, shown, seen = [], [], [], set()
-    for now in range(TICKS):
-        if now < TICKS - QUIET and rng.random() < 0.15:
+    for now in range(setup.get("ticks", TICKS)):
+        if now < setup.get("ticks", TICKS) - QUIET and rng.random() < 0.15:
             m.u32(bp.CLOCK, now)
             given = wt.order(m, rng, 0, now, rng.randrange(1, m.n))
             m.log = []
@@ -258,7 +295,8 @@ def main(argv):
     if "--selfcheck" in argv:
         with open(GOLDEN) as f:
             assert f.read() == mq.dump(data), "tools_src/golden/computer_tick.json differs from the original code"
-        assert [(len(m["states"]), len(m["setup"]["level"]) - 1) for m in data["matches"]] == [(2400, n) for n in (1, 3, 1, 1, 2, 3)]
+        shape = [(len(m["states"]), len(m["setup"]["level"]) - 1) for m in data["matches"]]
+        assert shape == [(2400, n) for n in (1, 3, 1, 1, 2, 3, 1, 2, 3)] + [(6000, 2)], shape
         total = {name: sum(m["did"][name] for m in data["matches"]) for name in data["matches"][0]["did"]}
         assert total == TOTAL, total
         print("selfcheck ok: the golden file equals the emulated original")
