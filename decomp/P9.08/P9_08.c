@@ -12,6 +12,47 @@
 /* Callees outside this module (other P9 modules and the original's helpers): their prototypes.
    Floats passed to the original's helpers are passed as their 32-bit pattern (uint32_t). */
 uint32_t f4a1c90(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e, uint32_t f);
+uint32_t MI16();
+uint32_t f438f80();
+uint32_t f45a330();
+uint32_t f46baa0();
+uint32_t f471af0();
+uint32_t f471c20();
+uint32_t f472cf0();
+uint32_t f473bf0();
+uint32_t f47ada0();
+uint32_t f4889e0();
+uint32_t f48b530();
+uint32_t f48b620();
+uint32_t f48b8e0();
+uint32_t f48c1b0();
+uint32_t f48c910();
+uint32_t f48cc30();
+uint32_t f48db40();
+uint32_t f48dfc0();
+uint32_t f48ec70();
+uint32_t f490e00();
+uint32_t f497cf0();
+uint32_t f49a300();
+uint32_t f49aff0();
+uint32_t f49b060();
+uint32_t f49b2e0();
+uint32_t f49d4d0();
+uint32_t f49d530();
+uint32_t f49e880();
+uint32_t f49e8f0();
+uint32_t f4a1f50();
+uint32_t f4a2100();
+uint32_t f4a23d0();
+uint32_t f4a2720();
+void host_Sleep(uint32_t ms);
+void f4d0315(uint32_t *obj, uint32_t text, ...);
+void f4a2730(void);
+void f4a2620(void);
+void f4a1f80(uint32_t a);
+void f4a1fb0(uint32_t a);
+void f4d2e04(uint32_t a);
+void f498cc0(uint32_t a);
 uint32_t f4a1d80(uint32_t a);
 uint32_t f4a1c10(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e, uint32_t f, uint32_t g);
 void f4a1d70(uint32_t a, uint32_t b, uint32_t c);
@@ -261,10 +302,215 @@ uint32_t f439a70(int32_t param_1) {
     TODO_BODY();
 }
 
-/* 0x43d1c0  Ghidra FUN_0043d1c0  reference: functions/0x43d1c0.c (848 lines): not written yet. */
-uint32_t f43d1c0(int32_t param_1) {
-    TODO_BODY();
+/* 0x43d1c0  Ghidra FUN_0043d1c0  reference: functions/0x43d1c0.c
+ * Draws one frame of the menu screens: the background, the screen's own page (battle lobby, key setup, high
+ * scores, ...), the symbol and fade, and shows it. `level` 0xff draws no fade. */
+#define FB_NAMES 0x26ffb00u     /* 49 picture names of 14 characters, built on the stack by the original */
+#define FB_NAME 0x26ffae0u      /* the CString for the file name */
+#define ICON M8(0x218fe48)
+#define SHOWN_ICON M8(0x218fe49)
+#define PAGE M8(0x218fe4a)
+
+/* the pop-up entry the pointer M32(0x52dcb4) leads to */
+static uint32_t fb_state(uint32_t off) { return M32(M32(0x52dcb4) + off) + 4; }
+
+static void fb_names(void) {
+    static const uint32_t from[49] = {
+        0x529758, 0x529750, 0x529740, 0x529734, 0x529728, 0x52971c, 0x529710, 0x529708, 0x5296fc, 0x5296f4,
+        0x5296ec, 0x5296e8, 0x5296e0, 0x5296d8, 0x5296cc, 0x5296bc, 0x5296b0, 0x5296a4, 0x529694, 0x529688,
+        0x529680, 0x52967c, 0x529670, 0x529668, 0x52965c, 0x529654, 0x52964c, 0x529644, 0x52963c, 0x529634,
+        0x529628, 0x529620, 0x529618, 0x529610, 0x529608, 0x529600, 0x5295f8, 0x5295f0, 0x5295e4, 0x5295dc,
+        0x5295d4, 0x5295cc, 0x5295c4, 0x5295b8, 0x5295ac, 0x5295a0, 0x529598, 0x52958c, 0x529580};
+    int i, k;
+    for (i = 0; i < 49; i++) {
+        uint32_t to = FB_NAMES + i * 14, s = from[i];
+        for (k = 0; k < 14; k++) M8(to + k) = 0;
+        for (k = 0; k < 13 && M8(s + k) != 0; k++) M8(to + k) = M8(s + k);
+    }
 }
+
+/* The page of the screen that is up, when no network set-up is running. */
+static int fb_page(void) {
+    static const struct { uint8_t screen, id; } pages[5] = {{1, 'd'}, {4, 'h'}, {2, 'e'}, {3, 'f'}, {5, 'g'}};
+    uint8_t mode = M8(0x239b377);
+    if (mode == 0x14) {
+        uint32_t p;
+        int busy = 0;
+        for (p = 0x2219bdf; p < 0x2219cb7; p += 0x48)
+            if (M8(p) != 0xff) { busy = 1; break; }
+        if (!busy) M32(fb_state(0x1c)) = 3;
+        else if (M32(fb_state(0x1c)) == 3) {
+            M32(fb_state(0x1c)) = 0;
+            f473bf0();
+            return 1;
+        }
+        f473bf0();
+    } else if (mode == 8) {
+        if (M8(0x534e90) == M8(0x534e91)) M32(fb_state(0x1c)) = 3;
+        else if (M32(fb_state(0x1c)) == 3) {
+            M32(fb_state(0x1c)) = 0;
+            f47ada0();
+            return 1;
+        }
+        f47ada0();
+    } else if (mode == 0xf) {
+        f472cf0();
+    } else {
+        uint8_t screen = M8(0x239bd74);
+        int k;
+        for (k = 0; k < 5; k++) {
+            if (screen != pages[k].screen) continue;
+            if (PAGE != pages[k].id) {
+                switch (screen) {
+                case 1: f48b8e0(); break;
+                case 4: f48b530(); break;
+                case 2: f48c910(); break;
+                case 3: f48db40(); break;
+                default: f48ec70(); break;
+                }
+                PAGE = pages[k].id;
+            }
+            switch (screen) {
+            case 1: f48c1b0(); break;
+            case 4: f48b620(); break;
+            case 2: f48cc30(); break;
+            case 3: f48dfc0(); break;
+            default: f490e00(); break;
+            }
+            return 0;
+        }
+        /* the player's coat of arms */
+        uint8_t arms = M8(0x2399dfc + (uint32_t)(int32_t)(int8_t)M8(0x2399d40));
+        if (PAGE != arms) {
+            M32(FB_NAME) = M32(0x53736c);
+            if (M32(0x219210c) != 0) f4a1fb0(M32(0x219210c));
+            PAGE = M8(0x2399dfc + (uint32_t)(int32_t)(int8_t)M8(0x2399d40));
+            f4d0315((uint32_t *)(arena + FB_NAME), 0x528c10, M8(0x2399dfc + (uint32_t)(int32_t)(int8_t)M8(0x2399d40)) + 1);
+            M32(0x219210c) = f4a2100(M32(FB_NAME), 0x1000003);
+            f4d2e04(FB_NAME);
+        }
+        int32_t at = MI16(0x239bda0 + (int32_t)(int8_t)M8(0x23a383f) * 2) + (int8_t)M8(0x239bd80 + M8(0x239bd71));
+        int32_t what = MI16(0x52afba + at * 2);
+        uint8_t icon = M8(0x52b238 + what);
+        ICON = icon;
+        if (icon == '!') {
+            icon = (uint8_t)(M8(0x2399dfc + M8(0x52aac2 + what * 4)) + '!');
+            ICON = icon;
+        }
+        uint32_t sel = M32(0x2219b30);
+        if (sel != 0 && M32(sel + 0x2c) == 3000) {
+            icon = (uint8_t)((M8(0x23a383f) == 0) + 0x1f);
+            ICON = icon;
+        }
+        if (icon != SHOWN_ICON) {
+            M32(FB_NAME) = M32(0x53736c);
+            fb_names();
+            if (M32(0x2192108) != 0) f4a1fb0(M32(0x2192108));
+            f4d0315((uint32_t *)(arena + FB_NAME), 0x529560, FB_NAMES + (uint32_t)ICON * 14);
+            M32(0x2192108) = f4a2100(M32(FB_NAME), M32(0x518e30) == 0x20 ? 0x1010003 : 0x1000003);
+            SHOWN_ICON = ICON;
+            f4d2e04(FB_NAME);
+        }
+        f4889e0();
+    }
+    return 0;
+}
+
+/* The network set-up pages. */
+static void fb_network(void) {
+    if (M32(0x21e7154) == 1) {
+        double t = (double)MF(0x53be6c) + (double)MF(0x21e7158);
+        MF(0x21e7158) = (float)t;
+        if (t > 0.5) {
+            MF(0x21e7158) = 0;
+            if (M32(0x52f07c) == 10) f49b2e0();
+        }
+    }
+    if (M32(0x2378c7c) != 0) f49a300();
+    if (M8(M32(0x52dcb4) + 1) == 1) {
+        if (M32(0x2378c7c) != 0) {
+            if (M32(0x21e7154) == 1) {
+                f49d4d0();
+                f49e880();
+            } else {
+                f49d530();
+            }
+        }
+        M8(M32(0x52dcb4) + 1) = 0;
+    }
+    if (M32(0x21e7154) == 1 && M32(0x2219b8c + M32(0x221d384) * 0x48) == 1) {
+        /* the host's start button is enabled when every joined player is ready */
+        int32_t joined = 0;
+        int ready = 1;
+        uint32_t p;
+        for (p = 0x2219bd0; p < 0x2219ca8; p += 0x48) {
+            if (M8(p + 0xc) == 0xff) continue;
+            joined++;
+            if (M32(p) != 3) { ready = 0; break; }
+        }
+        if (ready && f49e8f0() == 1 && joined > 0) {
+            if (M32(fb_state(0x18)) == 3) M32(fb_state(0x18)) = 0;
+        } else {
+            M32(fb_state(0x18)) = 3;
+        }
+    }
+    if (M32(0x221d38c) == 0) {
+        f46baa0();
+    } else {
+        M32(0x51a834) = 300;
+        M32(0x51a838) = 100;
+        M32(0x21e7148) = M32(0x535ff4);
+        if (M32(0x2191e8c) == 1) {
+            M32(0x2191e8c) = 0;
+            f471af0();
+        }
+        f498cc0(0xf);
+        if (M32(0x2378c7c) == 1) f49aff0();
+        else if (M32(0x2378c7c) == 2) f49b060();
+        M32(0x221d38c) = 0;
+    }
+}
+
+uint32_t f43d1c0(int32_t level) {
+    if (M32(0x51a62c) == 0 || f4a2720() == 0) {
+        host_Sleep(5);
+        return 1;
+    }
+    f4a2510(0, 0, M32(0x51a634), M32(0x51a638), M32(0x51a830), M32(0x51a82c));
+    f438f80();
+    f4a2500(M32(0x21920ec));
+    f4a1e40(0, 0, 0, 0, 1, 1);
+    f4a2580(1);
+    f4a23d0(0x40000000);
+    if (M8(0x239b377) != 9 || M8(0x239bd74) != 0) SHOWN_ICON = 0xff;
+    if (M32(0x2191e88) == 0) {
+        if (M8(0x239b377) == 0x13) {
+            f497cf0();
+            PAGE = 0xff;
+        } else if (M32(0x2191e8c) == 0) {
+            fb_page();
+        } else {
+            fb_network();
+        }
+    } else {
+        f471c20();
+    }
+    f45a330();
+    if (level != 0xff) {
+        f4a23b0((uint32_t)(uint8_t)(0xff - (uint8_t)level) << 0x18);
+        f4a1f50(0, 0, 800, 600);
+    }
+    f4a2730();
+    f4a2620();
+    f4a1f80(1);
+    host_Sleep(0);
+    return 0;
+}
+#undef FB_NAMES
+#undef FB_NAME
+#undef ICON
+#undef SHOWN_ICON
+#undef PAGE
 
 /* 0x43e050  Ghidra FUN_0043e050: the loading screen.  A table of 31 names (7 bytes each) is copied from the
    .data block 0x5297e4..0x52988c onto the stack (here the scratch address TAB), the level byte picks one for
