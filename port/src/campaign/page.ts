@@ -11,7 +11,7 @@ import { describeGoals } from './goals.js';
 import { CAMPAIGNS, LEVELS, isUnlocked } from './missions.js';
 import { hotSeatGoals, playerNames } from './hotSeat.js';
 import { loadProfiles, recordWin, saveProfiles, type KeyValue } from './profiles.js';
-import { keepRecords } from './records.js';
+import { keepRecords, type Gained } from './records.js';
 import { parseChoice, planLevel, type Choice, type LevelPlan, type LevelSource } from './setup.js';
 import { entryFiles } from './userRecords.js';
 
@@ -25,6 +25,17 @@ export interface LevelPage {
   start(terrain: CollisionTables, shots: ShotTables, seed: number, shown: string): Game | undefined;
   /** Shows the state of the match and records a win. */
   follow(game: Game | null): void;
+  /** What the result screen needs to know about the finished match (P8.4r). */
+  outcome(): Outcome;
+}
+
+export interface Outcome {
+  /** Chapter of the original: 1..4 the campaigns, 6 the tutorials, 7 HotSeat, 8 free play; 0 without a level. */
+  readonly chapter: number;
+  /** The link of the mission after a won one; undefined when there is none. */
+  readonly next?: string;
+  /** New medals and whose they are. */
+  readonly medals?: { readonly owner: string; readonly gained: readonly Gained[] };
 }
 
 export function choiceName(c: Choice): string {
@@ -64,6 +75,7 @@ export function mountLevel(
   let running: Game | null = null;
   let shownStage = -1;
   let shownSide = -1;
+  let result: Outcome = { chapter: 0 };
 
   const el = (tag: string, text: string): HTMLElement => {
     const e = document.createElement(tag);
@@ -143,7 +155,16 @@ export function mountLevel(
       const { me } = game, victory = !sim.castles[me]!.lost;
       outcome.textContent = victory ? keepWin(store, choice, sim.tally.castles[me]!.time) : '';
       // The records (P8.5fh). In HotSeat the medals go to the player on turn, who is the one the round is judged for.
-      keepRecords(store, sim, me, (i) => sideName(game, i), choice.kind === 'hotseat' ? choice.players[me] : undefined);
+      const player = choice.kind === 'hotseat' ? choice.players[me] : undefined;
+      const gained = keepRecords(store, sim, me, (i) => sideName(game, i), player);
+      const profiles = loadProfiles(store);
+      const owner = profiles.list[player ?? profiles.active]?.name ?? sideName(game, me);
+      const { chapter, level } = sim.inputs.rules.goals!;
+      result = {
+        chapter,
+        ...(victory && choice.kind === 'mission' && level < LEVELS ? { next: `index.html?mission=${chapter}_${level + 1}` } : {}),
+        ...(gained.length > 0 ? { medals: { owner, gained } } : {}),
+      };
       if (victory) won?.(choice);
     }
   }
@@ -176,6 +197,7 @@ export function mountLevel(
       return newLevelGame(terrain, shots, seed, plan, choice?.kind === 'hotseat' ? playerNames(store, choice.players) : undefined);
     },
     follow,
+    outcome: () => result,
   };
 }
 

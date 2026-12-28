@@ -68,7 +68,7 @@ test('a weapon fires no earlier than in the original, and the first shot ends th
     s.clock = clock;
     const w = s.castles[0]!.weapons[0]!;
     Object.assign(w, { state: 0, countdown: 0, wantHeading: w.heading, wantElevation: w.elevation, power: 100 }); // a computer's new weapon has no power yet
-    s.tally.castles[ownerOf(w.target)]!.samples.push({ strength: 1, buildings: 0, weapons: 0, research: 0, magic: 0 }); // else a computer does not shoot (0x424eed)
+    s.tally.castles[ownerOf(w.target)]!.samples.push({ strength: 1, buildings: 0, weapons: 0, research: 0, magic: 0, people: 0 }); // else a computer does not shoot (0x424eed)
     s.castles[0]!.wealth.gold = 100_000;
     s.over = false;
     s.castles[0]!.lost = false;
