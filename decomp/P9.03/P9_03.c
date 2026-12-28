@@ -38,6 +38,29 @@ void f4b7f9c(int32_t a);
 void f411660(int32_t a, uint32_t b, uint32_t c);
 void f411780(int32_t a, uint32_t b, uint32_t c);
 
+void f403630(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e, uint32_t f);
+void f402f30(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e, uint32_t f);
+uint32_t f401540(uint32_t a, uint32_t b, uint32_t c);
+void f483320(uint32_t a, uint32_t b, uint32_t c, uint32_t d);
+void f406220(uint32_t a, uint32_t b);
+void f423f10(uint32_t a, uint32_t b);
+void f4182f0(uint32_t a);
+void f4857c0(void);
+void f485ba0(void);
+void f42a6a0(void);
+void f42cd40(uint32_t a);
+void f4275e0(uint32_t a);
+void f418fc0(uint32_t a);
+uint32_t f418c20(uint32_t a, uint32_t b, uint32_t c);
+void f41f9d0(uint32_t a);
+void f41fde0(uint32_t a);
+void f422960(uint32_t a, uint32_t b);
+void f4241f0(uint32_t a, uint32_t b);
+void f419af0(uint32_t a);
+void f41f780(uint32_t a);
+void f426fa0(uint32_t a);
+void f421380(void);
+
 /* 0x411af0  Ghidra FUN_00411af0  reference: functions/0x411af0.c */
 void f411af0(void) {
     /* ORIGINAL BUG (docs/original-bugs.md, 0x411af0 settings_load): a word longer than the 1000-byte buffer
@@ -866,10 +889,301 @@ void f413ee0(int32_t param_1, int32_t param_2) {
     }
 }
 
-/* 0x414010  Ghidra FUN_00414010  reference: functions/0x414010.c */
-void f414010(void) {
-    TODO_BODY();
+/* 0x414010  Ghidra FUN_00414010  reference: functions/0x414010.c
+ * One game tick: counts down the timers of the players, moves the walking men (guards 0x34, gold carriers
+ * 0x35), every few ticks updates population mood and tax income, caps the money, and drives the computer
+ * players. */
+#define REC(p) ((uint32_t)(p) * 0x160c)
+#define MODE ((uint32_t)((int8_t)M8(0x2378c77) * 0x144))
+#define PLAYERS MI32(0x534e80)
+#define MW(a) (*(int16_t *)(arena + (a)))
+
+static void money_reset(uint32_t rec) {
+    M32(0x237f4e4 + rec) = 0; M32(0x237f4e8 + rec) = 0; M32(0x237f4dc + rec) = 0; M32(0x237f4e0 + rec) = 0;
 }
+
+/* Position of the man's record rec (stride 0x24) after a step of 40 along heading `a` (12 bits). */
+static int32_t step_x(uint32_t a) { return (MW(M32(0x2385498) + ((a + 0x400) & 0xfff) * 2) * 0x28) >> 0xc; }
+static int32_t step_z(uint32_t a) { return (MW(M32(0x2385498) + a * 2) * 0x28) >> 0xc; }
+
+static void footprints(uint32_t m, uint32_t kind, uint32_t who) {
+    f403630((uint32_t)(int32_t)MW(m + 0x12), (uint32_t)(int32_t)MW(m + 0x14), (uint32_t)(int32_t)MW(m + 0x16), kind,
+            (M16(m + 6) & 0xfff) >> 10, who);
+    f402f30((uint32_t)(int32_t)MW(m + 0xc), (uint32_t)(int32_t)MW(m + 0xe), (uint32_t)(int32_t)MW(m + 0x10), kind,
+            (M16(m + 6) & 0xfff) >> 10, who);
+}
+
+static void walk_guard(uint32_t m, uint32_t p, uint32_t man) {
+    if (M8(m + 0x1c) != 0) M8(m + 0x1c) = M8(m + 0x1c) - 1;
+    M16(m + 0x12) = M16(m + 0xc); M16(m + 0x14) = M16(m + 0xe); M16(m + 0x16) = M16(m + 0x10);
+    if ((M16(m + 6) & 0x1000) == 0 || MW(m + 0x18) != 0x7fff) {
+        int32_t dx = MW(m + 0x18) - MW(m + 0xc);
+        int32_t dz = -(MW(m + 0x1a) - MW(m + 0x10));
+        if (dx <= 0x96 && dx >= -0x96 && dz <= 0x96 && dz >= -0x96) {
+            M16(m + 6) &= 0x1fff;
+        } else {
+            uint16_t h = (uint16_t)f4a02d0(dx, dz);
+            M16(m + 0x1e) &= 0xf000;
+            M16(m + 0x1e) |= h & 0xfff;
+            if ((M16(m + 6) & 0xfff) == (M16(m + 0x1e) & 0xfff)) {
+                M16(m + 6) &= 0xbfff;
+                M16(m + 6) |= 0x2000;
+            }
+        }
+        M16(m + 0x20) = M16(m + 0x1e) & 0xfff;
+    }
+    if ((M16(m + 6) & 0x2000) != 0) {
+        uint32_t a = M16(m + 6) & 0xfff;
+        int32_t x = MW(m + 0xc) + step_x(a);
+        int32_t z = MW(m + 0x10) + step_z(a);
+        if (x < -0x8000) x = -0x8000; else if (x > 0x7ffe) x = 0x7ffe;
+        if (z < -0x8000) z = -0x8000; else if (z > 0x7fff) z = 0x7fff;
+        M16(m + 0xc) = (uint16_t)x;
+        M16(m + 0x10) = (uint16_t)z;
+        int16_t y = (int16_t)f401540((uint32_t)(int32_t)MW(m + 0xc), (uint32_t)(int32_t)MW(m + 0x10), M32(0x2398518));
+        M16(m + 0xe) = (uint16_t)(y - 0xe00);
+        footprints(m, 0x21, p << 0x10 | man);
+    }
+    uint32_t cur = M16(m + 6) & 0xfff;
+    uint32_t want = M16(m + 0x1e) & 0xfff;
+    if (cur < want) {
+        if (want - cur <= 0x800) cur = want - cur < 0x10 ? want : cur + 0x10;
+        else if (want - cur <= 0xff0) cur -= 0x10;
+        else cur = want;
+    } else if (want < cur) {
+        if (cur - want <= 0x800) cur = cur - want < 0x10 ? want : cur - 0x10;
+        else if (cur - want <= 0xff0) cur += 0x10;
+        else cur = want;
+    }
+    M16(m + 6) &= 0xf000;
+    M16(m + 6) |= (uint16_t)cur & 0xfff;
+}
+
+static void walk_carrier(uint32_t m, uint32_t p, uint32_t man) {
+    M16(m + 0x12) = M16(m + 0xc); M16(m + 0x14) = M16(m + 0xe); M16(m + 0x16) = M16(m + 0x10);
+    int32_t dx = MW(m + 0x18) - MW(m + 0xc);
+    int32_t dz = -(MW(m + 0x1a) - MW(m + 0x10));
+    if (dx <= 100 && dx >= -100 && dz <= 100 && dz >= -100) {
+        /* arrived: the gold is moved from the sender to the receiver */
+        uint32_t to = M16(m + 6) >> 0xe;
+        uint32_t gold = M16(m + 6) & 0x3fff;
+        M16(0x23998a4 + to * 2 + p * 8 + MODE) += (uint16_t)(gold / 100);
+        M16(0x23998a4 + p * 2 + to * 8 + MODE) -= (uint16_t)(gold / 100);
+        if (M8(0x237f498 + REC(to)) == 0) {
+            M32(0x237f420 + REC(to)) += gold;
+            if (to == M32(0x2378c6c)) f483320(0xb9, p, gold, 0);
+        } else {
+            M32(0x237f424 + REC(to)) += gold;
+        }
+        f406220(p, man);
+    } else {
+        uint32_t h = (uint32_t)f4a02d0(dx, dz) & 0xfff;
+        M16(m + 0x1e) &= 0xf000;
+        M16(m + 0x1e) |= (uint16_t)h;
+        M16(m + 0xc) += (uint16_t)step_x(h);
+        M16(m + 0x10) += (uint16_t)step_z(h);
+        int16_t y = (int16_t)f401540((uint32_t)(int32_t)MW(m + 0xc), (uint32_t)(int32_t)MW(m + 0x10), M32(0x2398518));
+        M16(m + 0xe) = (uint16_t)(y - 0xe00);
+        footprints(m, 0x1e, p << 0x10 | man);
+    }
+}
+
+void f414010(void) {
+    int32_t p;
+    f412e50();
+    for (p = 0; p < 4; p++) {
+        uint32_t rec = REC(p);
+        if (M16(0x2380a14 + rec) != 0) M16(0x2380a14 + rec) -= 1;
+        if (M16(0x2380a18 + rec) != 0) M16(0x2380a18 + rec) -= 1;
+        if (M16(0x2380a16 + rec) != 0) M16(0x2380a16 + rec) -= 1;
+        if (M16(0x2380a1a + rec) != 0) M16(0x2380a1a + rec) -= 1;
+        if (M8(0x2380a22 + rec) != 0) M8(0x2380a22 + rec) -= 1;
+    }
+    /* the highest of six per-player levels */
+    static const uint32_t top[6] = {0x2378c5c, 0x2378c60, 0x2378c90, 0x2378c94, 0x2378c98, 0x2378c9c};
+    int k;
+    for (k = 0; k < 6; k++) M32(top[k]) = 0;
+    for (p = 0; p < 4; p++)
+        for (k = 0; k < 6; k++)
+            if (MI32(top[k]) < (int32_t)M8(0x2380a23 + k + REC(p))) M32(top[k]) = M8(0x2380a23 + k + REC(p));
+
+    for (p = 0; p < PLAYERS; p++) {
+        uint32_t man = M8(0x237f493 + REC(p));
+        while (man != 0xff) {
+            uint32_t m = 0x237ff00 + man * 0x24 + REC(p);
+            uint32_t next = M8(m + 1);
+            if (M16(m + 4) >> 0xe == 2) {
+                uint16_t w = M16(m + 4);
+                if ((w & 0xfff) != 0) M16(m + 4) -= 1;
+                if ((w & 0xfff) < 2) M16(m + 4) &= 0x3000;
+            }
+            uint32_t type = M16(m + 2) >> 10;
+            if (type == 0x34) walk_guard(m, (uint32_t)p, man);
+            else if (type == 0x35) walk_carrier(m, (uint32_t)p, man);
+            else f423f10((uint32_t)p, man);
+            man = next;
+        }
+    }
+    if ((M32(0x2378c54) & 0xf) == 0)
+        for (p = 0; p < PLAYERS; p++) f4182f0((uint32_t)p);
+    /* the original has an empty loop over 255 indices here */
+    for (p = 0; p < PLAYERS; p++) {
+        f4210e0(p, 0x12, 0);
+        f4210e0(p, 0x1d, 0);
+    }
+    if ((M32(0x2378c54) & 3) == 0) {
+        if ((int8_t)M8(0x23a383f) != -1) f483460(0);
+        if (M8(0x239b377) == 3) f4857c0(); else f485ba0();
+    }
+    if ((M32(0x2378c54) & 0xf) == 0 && MI32(0x2378c54) > 0x20) f42a6a0();
+    if ((M32(0x2378c54) & 0xff) == 0)
+        for (p = 0; p < PLAYERS; p++) f4180a0(p);
+    if ((M32(0x2378c54) & 0x1f) == 1) {
+        for (p = 0; p < PLAYERS; p++) {
+            uint32_t rec = REC(p);
+            M16(0x237f4ac + rec) = (uint16_t)((uint8_t)f4210e0(p, 0x12, 0) * 10);
+            /* the mood approaches the tax level, more slowly the longer the game runs */
+            int32_t q = (uint8_t)((MI32(0x2378c54) >> 4) / 2);
+            int32_t v = MW(0x237f4aa + rec);
+            int32_t step = v >> 3;
+            int32_t d = ((v - q * step) >> 6) - ((v - (q + 1) * step) >> 6);
+            M16(0x237f4a8 + rec) = (uint16_t)(MW(0x237f4a8 + rec) + d);
+            if ((int32_t)M16(0x237f4ac + rec) < MW(0x237f4a8 + rec)) M16(0x237f4a8 + rec) = M16(0x237f4ac + rec);
+            else if (MW(0x237f4a8 + rec) < 0) M16(0x237f4a8 + rec) = 0;
+        }
+        int32_t i;
+        for (i = 0; i < 0xff; i++)
+            if ((M8(0x239792a + i * 0xc) & 7) != 0) f42cd40((uint32_t)i);
+    }
+    if ((M32(0x2378c54) & 0x1f) == 0) {
+        for (p = 0; p < PLAYERS; p++) {
+            uint32_t rec = REC(p);
+            if ((int8_t)M8(0x2380a1d + rec) != -1 && (uint8_t)f4210e0(p, 0x1d, 0) != 0) {
+                int32_t income = M8(0x2399930 + p + MODE) / 2 +
+                                 MW(0x237f4a8 + rec) * (int32_t)M8(0x2399930 + p + MODE) *
+                                     (int32_t)M8(0x237f4b0 + rec) / 800;
+                M32(0x2380a04 + rec) += (uint32_t)income;
+                if (M8(0x237f498 + rec) == 0) M32(0x237f420 + rec) += (uint32_t)income;
+                else M32(0x237f424 + rec) += (uint32_t)income;
+            }
+        }
+        if (M8(0x2378c75) != 6) f4163f0();
+    }
+    if ((M32(0x2378c54) & 3) == 0 && M8(0x237f498 + REC(M32(0x2378c6c))) == 0) f4275e0(M32(0x2378c6c));
+
+    for (p = 0; p < PLAYERS; p++) {
+        uint32_t rec = REC(p);
+        if (M8(MODE + 0x2399882 + p) == 0) {
+            if ((uint8_t)f4210e0(p, 0x18, 0) == 0 && MI32(0x237f420 + rec) > 2000) {
+                M32(0x237f420 + rec) = 2000;
+                if (p == MI32(0x2378c6c) && MW(0x2378c8c) == 0) {
+                    if ((uint8_t)f4210e0(p, 0x18, 1) == 0 && (M32(0x23999b4 + MODE + p * 4) & 0x1000000) != 0)
+                        f483320(0xb7, 0, 0, 0);
+                    M16(0x2378c8c) = 0xf0;
+                }
+            } else if (MI32(0x237f420 + rec) < 0) {
+                M32(0x237f420 + rec) = 0;
+            } else if (MI32(0x237f420 + rec) > 100000) {
+                M32(0x237f420 + rec) = 100000;
+                if (p == MI32(0x2378c6c) && MW(0x2378c8c) == 0) {
+                    f483320(0xf0, 0, 0, 0);
+                    M16(0x2378c8c) = 0x1e0;
+                }
+            }
+        } else if (M32(0x2378c7c) != 2) {
+            int32_t money = (int32_t)(M32(0x237f420 + rec) + M32(0x237f424 + rec));
+            if ((uint8_t)f4210e0(p, 0x18, 0) == 0 && money > 1999) {
+                M32(0x237f424 + rec) = 2000;
+                M32(0x237f420 + rec) = 0;
+                money_reset(rec);
+                f418fc0((uint32_t)p);
+            } else if (money < 0) {
+                M32(0x237f420 + rec) = 0;
+                M32(0x237f424 + rec) = 0;
+                money_reset(rec);
+            } else if (money > 100000) {
+                M32(0x237f424 + rec) = 100000;
+                M32(0x237f420 + rec) = 0;
+                money_reset(rec);
+                f418fc0((uint32_t)p);
+            }
+        }
+    }
+    if (MW(0x2378c8c) > 0) M16(0x2378c8c) -= 1;
+    /* warn the local player when the weakest palace block gets weaker than half a hundred */
+    uint32_t block = (uint8_t)f418c20(M32(0x2378c6c), 0, 0x20000000);
+    if (block != 0xff) {
+        uint8_t hp = M8(0x237f4f2 + block * 0xc + REC(M32(0x2378c6c)));
+        int lower = hp < M8(0x534e98);
+        M8(0x534e98) = hp;
+        if (lower && hp < 0x32) f483320(0xb6, 0, 0, 0);
+    }
+    if (M32(0x2378c7c) != 2) {
+        for (p = 0; p < PLAYERS; p++) {
+            uint32_t rec = REC(p);
+            uint8_t level = M8(MODE + 0x2399882 + p);
+            if (level == 0 || (int8_t)M8(0x2380a1d + rec) == -1) continue;
+            f41f9d0((uint32_t)p);
+            if (MI32(0x2378c54) % (int32_t)((uint32_t)M8(0x519292 + level * 2) << 4) == p * 2 + 1) {
+                f41fde0((uint32_t)p);
+                f415880(p);
+                f418130(p);
+            }
+            if ((M32(0x2378c54) & 0xf) == 0 && (uint8_t)f4210e0(p, 0x12, 1) > 2) {
+                uint32_t man;
+                for (man = M8(0x237f493 + rec); man != 0xff; man = M8(0x237ff01 + man * 0x24 + rec)) {
+                    uint32_t m = 0x237ff00 + man * 0x24 + rec;
+                    if ((M16(m + 0x14) & 0xff) == 0xff) continue;
+                    if (M16(m + 4) >> 0xe == 0) {
+                        f422960((uint32_t)p, man);
+                        f4241f0((uint32_t)p, man);
+                    } else if (M16(m + 2) >> 10 == 0x2b || M16(m + 2) >> 10 == 0x2c) {
+                        f422960((uint32_t)p, man);
+                    }
+                }
+            }
+            if (MI32(0x2378c54) % (int32_t)((uint32_t)M8(0x519293 + level * 2) << 4) == p * 2) {
+                f419af0((uint32_t)p);
+                f41f780((uint32_t)p);
+                f418fc0((uint32_t)p);
+            }
+        }
+    }
+    if ((M32(0x2378c54) & 0x3f) == 3) {
+        if (M32(0x2378c7c) == 0) {
+            for (p = 0; p < PLAYERS; p++)
+                if (M8(0x237f498 + REC(p)) == 0) f426fa0((uint32_t)p);
+        } else {
+            f426fa0(M8(0x2399881 + MODE));
+        }
+    }
+    if ((M32(0x2378c54) & ((1u << (M8(0x2378c80) & 0x1f)) * 0x10 - 1)) == 5) {
+        for (p = 0; p < PLAYERS; p++) f417770(p);
+        M8(0x2378c81) += 1;
+        if (M8(0x2378c81) > 0x31) f417e30();
+    }
+    if (M8(0x2378c75) == 6 && (M32(0x2378c54) & 0xf) == 0) f421380();
+    if (M8(0x2378c75) == 5 && (int8_t)M8(0x2378c76) > 8 &&
+        (MW(0x2378fd4) + 1) * (int32_t)M8(0x536a55) == MI32(0x2378c54) >> 4) {
+        M16(0x2378fd4) += 1;
+        uint32_t me = M8(0x2378c6c);
+        for (p = 0; p < 4; p++) {
+            if (M8(0x239992c + p + MODE) != 0xff && (uint32_t)p != me) {
+                M32(0x2378c6c) = (uint32_t)p;
+                M8(0x2399881 + MODE) = (uint8_t)p;
+            }
+        }
+        M8(0x239b376) = 2;
+        f498cc0(0x12);
+        M8(0x23a3838) = 0xff;
+        M8(0x23a3836) = 0xff;
+    }
+}
+#undef REC
+#undef MODE
+#undef PLAYERS
+#undef MW
+
 
 /* 0x415880  Ghidra FUN_00415880  reference: functions/0x415880.c */
 void f415880(int32_t param_1) {

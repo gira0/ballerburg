@@ -13,7 +13,7 @@
    Floats passed to the original's helpers are passed as their 32-bit pattern (uint32_t). */
 uint32_t f4a1c90(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e, uint32_t f);
 uint32_t f4a1d80(uint32_t a);
-void f4a1c10(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e, uint32_t f, uint32_t g);
+uint32_t f4a1c10(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e, uint32_t f, uint32_t g);
 void f4a1d70(uint32_t a, uint32_t b, uint32_t c);
 void f4a1e00(uint32_t a);
 void f4a2510(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e, uint32_t f);
@@ -1585,9 +1585,493 @@ uint32_t f44a8b0(uint32_t param_1, int32_t param_2) {
     return 0;
 }
 
-/* 0x44af70  Ghidra FUN_0044af70  reference: functions/0x44af70.c (525 lines): not written yet. */
+/* 0x44af70  Ghidra FUN_0044af70  reference: functions/0x44af70.c
+ * Builds the moving parts of a building model: param_1 is the building type, param_3 the parent node, param_4
+ * the parent of the second (shadow) set, built when param_5 asks for it. param_2 selects the player's colour
+ * record. Offsets and angles are float bit patterns. */
 void f44af70(uint32_t param_1, int32_t param_2, int32_t param_3, int32_t param_4, int32_t param_5) {
-    TODO_BODY();
+    uint32_t uVar1 = 0, uVar5 = 0, uVar9 = 0, uVar10 = 0, uVar11 = 0, puVar8 = 0;
+    uint32_t iVar2, iVar3, iVar4, iVar6, iVar7 = 0;
+
+    switch(param_1) {
+  case 0x22:
+    iVar7 = f4a1c90(param_3,0,0xbf88f5c3,0x3ead0e56,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec07e;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(param_3,0,0xbe8bc6a8,0xbfbe147b,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec07d;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(param_3,0,0xbf88f5c3,0x3eac0831,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec07c;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(iVar7,0,0x3ecccccd,0xc019999a,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec040;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    if (param_5 != 1) {
+      return;
+    }
+    iVar7 = f4a1c10(f4a1d80(M32(0x0221db48)),param_4,0,0xbf88f5c3,0x3ead0e56,0,0x461c4000);
+    M32(iVar7 + 0xd8) = M32(iVar7 + 0xd8) | 0x30080;
+    M32(iVar7 + 0xe0) = 0x4304e0;
+    M8(iVar7 + 0xff) = 0x78;
+    puVar8 = 0x218f008 + param_2 * 24;
+    M8(iVar7 + 0xfe) = 0;
+    M32(iVar7 + 0x108) = puVar8;
+    M8(iVar7 + 0xfd) = 0;
+    M8(iVar7 + 0xfc) = 0;
+    iVar7 = f4a1c10(f4a1d80(M32(0x0221db44)),param_4,0,0xbe8bc6a8,0xbfbe147b,0,0x461c4000);
+    M32(iVar7 + 0xe0) = 0x4304e0;
+    uVar11 = 0x3eac0831;
+    M32(iVar7 + 0xd8) = M32(iVar7 + 0xd8) | 0x30080;
+    M32(iVar7 + 0x108) = puVar8;
+    M8(iVar7 + 0xff) = 0x78;
+    M8(iVar7 + 0xfe) = 0;
+    M8(iVar7 + 0xfd) = 0;
+    M8(iVar7 + 0xfc) = 0;
+    uVar10 = 0xbf88f5c3;
+    uVar9 = 0;
+    uVar5 = M32(0x0221db40);
+    goto LAB_0044b38e;
+  case 0x23:
+    iVar7 = f4a1c90(param_3,0,0xbf88f5c3,0x3ead0e56,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec073;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(param_3,0,0xbe8bc6a8,0xbfbe147b,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec072;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(param_3,0,0xbf88f5c3,0x3eac0831,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec071;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(iVar7,0,0x3ecccccd,0xc019999a,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec041;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    if (param_5 != 1) {
+      return;
+    }
+    iVar7 = f4a1c10(f4a1d80(M32(0x0221db1c)),param_4,0,0xbf88f5c3,0x3ead0e56,0,0x461c4000);
+    puVar8 = 0x218f008 + param_2 * 24;
+    M32(iVar7 + 0xd8) = M32(iVar7 + 0xd8) | 0x30080;
+    M32(iVar7 + 0xe0) = 0x4304e0;
+    M32(iVar7 + 0x108) = puVar8;
+    M8(iVar7 + 0xff) = 0x78;
+    M8(iVar7 + 0xfe) = 0;
+    M8(iVar7 + 0xfd) = 0;
+    M8(iVar7 + 0xfc) = 0;
+    iVar7 = f4a1c10(f4a1d80(M32(0x0221db18)),param_4,0,0xbe8bc6a8,0xbfbe147b,0,0x461c4000);
+    M32(iVar7 + 0xe0) = 0x4304e0;
+    M32(iVar7 + 0xd8) = M32(iVar7 + 0xd8) | 0x30080;
+    M32(iVar7 + 0x108) = puVar8;
+    M8(iVar7 + 0xff) = 0x78;
+    M8(iVar7 + 0xfe) = 0;
+    M8(iVar7 + 0xfd) = 0;
+    M8(iVar7 + 0xfc) = 0;
+    uVar11 = 0x3eac0831;
+    uVar10 = 0xbf88f5c3;
+    uVar5 = M32(0x0221db14);
+    goto LAB_0044b38b;
+  case 0x24:
+    iVar7 = f4a1c90(param_3,0,0xbfee76c9,0xbcf5c28f,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec07f;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(param_3,0x3cb43958,0xc039999a,0x400072b0,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec080;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar6 = f4a1c90(iVar7,0,0x3f000000,0xc0733333,0,0x461c4000);
+    M32(iVar6 + 8) = 0xb1ec042;
+    M32(iVar6 + 0x114) = M32(param_3 + 0x114);
+    iVar6 = f4a1c90(iVar7,0,0x3f4ccccd,0xc091999a,0,0x461c4000);
+    M32(iVar6 + 8) = 0xb1ec042;
+    M32(iVar6 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(iVar7,0,0x3f99999a,0xc0a9999a,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec042;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    if (param_5 != 1) {
+      return;
+    }
+    iVar7 = f4a1c10(f4a1d80(M32(0x0221db4c)),param_4,0,0xbfee76c9,0xbcf5c28f,0,0x461c4000);
+    M32(iVar7 + 0xd8) = M32(iVar7 + 0xd8) | 0x30080;
+    puVar8 = 0x218f008 + param_2 * 24;
+    uVar11 = 0x400072b0;
+    M32(iVar7 + 0xe0) = 0x4304e0;
+    M32(iVar7 + 0x108) = puVar8;
+    M8(iVar7 + 0xff) = 0x78;
+    M8(iVar7 + 0xfe) = 0;
+    M8(iVar7 + 0xfd) = 0;
+    M8(iVar7 + 0xfc) = 0;
+    uVar10 = 0xc039999a;
+    uVar9 = 0x3cb43958;
+    uVar5 = M32(0x0221db50);
+    goto LAB_0044b38e;
+  case 0x25:
+    iVar7 = f4a1c90(param_3,0,0xbf851eb8,0xbefa5e35,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec076;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(param_3,0,0x3d872b02,0x402c3958,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec077;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(iVar7,0,0xbf733333,0xc0b7ae14,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec043;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    if (param_5 != 1) {
+      return;
+    }
+    iVar7 = f4a1c10(f4a1d80(M32(0x0221db28)),param_4,0,0xbf851eb8,0xbefa5e35,0,0x461c4000);
+    M32(iVar7 + 0xd8) = M32(iVar7 + 0xd8) | 0x30080;
+    puVar8 = 0x218f008 + param_2 * 24;
+    M32(iVar7 + 0xe0) = 0x4304e0;
+    M32(iVar7 + 0x108) = puVar8;
+    M8(iVar7 + 0xff) = 0x78;
+    M8(iVar7 + 0xfe) = 0;
+    M8(iVar7 + 0xfd) = 0;
+    M8(iVar7 + 0xfc) = 0;
+    uVar11 = 0x402c3958;
+    uVar10 = 0x3d872b02;
+    uVar5 = M32(0x0221db2c);
+    goto LAB_0044b38b;
+  case 0x26:
+    iVar7 = f4a1c90(param_3,0,0xbfb7ced9,0x3fe147ae,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec08e;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(param_3,0,0xc0b8ed91,0x3fe147ae,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec08d;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar6 = f4a1c90(iVar7,0x3e0f5c29,0x4068f5c3,0xc0cb3333,0,0x461c4000);
+    M32(iVar6 + 8) = 0xb1ec044;
+    M32(iVar6 + 0x114) = M32(param_3 + 0x114);
+    iVar6 = f4a1c90(iVar7,0xbe8a3d71,0x405a3d71,0xc0c147ae,0,0x461c4000);
+    M32(iVar6 + 8) = 0xb1ec044;
+    M32(iVar6 + 0x114) = M32(param_3 + 0x114);
+    iVar6 = f4a1c90(iVar7,0x3df5c28f,0x4059999a,0xc0bf0a3d,0,0x461c4000);
+    M32(iVar6 + 8) = 0xb1ec044;
+    M32(iVar6 + 0x114) = M32(param_3 + 0x114);
+    iVar6 = f4a1c90(iVar7,0xbe570a3d,0x405e147b,0xc0cf5c29,0,0x461c4000);
+    M32(iVar6 + 8) = 0xb1ec044;
+    M32(iVar6 + 0x114) = M32(param_3 + 0x114);
+    iVar6 = f4a1c90(iVar7,0xbd4ccccd,0x4043d70a,0xc0c9eb85,0,0x461c4000);
+    M32(iVar6 + 8) = 0xb1ec044;
+    M32(iVar6 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(iVar7,0,0xbfa66666,0x40028f5c,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec08f;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    if (param_5 != 1) {
+      return;
+    }
+    iVar7 = f4a1c10(f4a1d80(M32(0x0221db88)),param_4,0,0xbfb7ced9,0x3fe147ae,0,0x461c4000);
+    M32(iVar7 + 0xd8) = M32(iVar7 + 0xd8) | 0x30080;
+    puVar8 = 0x218f008 + param_2 * 24;
+    M32(iVar7 + 0xe0) = 0x4304e0;
+    M32(iVar7 + 0x108) = puVar8;
+    M8(iVar7 + 0xff) = 0x78;
+    M8(iVar7 + 0xfe) = 0;
+    M8(iVar7 + 0xfd) = 0;
+    M8(iVar7 + 0xfc) = 0;
+    iVar7 = f4a1c10(f4a1d80(M32(0x0221db84)),param_4,0,0xc0b8ed91,0x3fe147ae,0,0x461c4000);
+    M32(iVar7 + 0xe0) = 0x4304e0;
+    M32(iVar7 + 0xd8) = M32(iVar7 + 0xd8) | 0x30080;
+    M32(iVar7 + 0x108) = puVar8;
+    M8(iVar7 + 0xff) = 0x78;
+    M8(iVar7 + 0xfe) = 0;
+    M8(iVar7 + 0xfd) = 0;
+    M8(iVar7 + 0xfc) = 0;
+    iVar7 = f4a1c10(f4a1d80(M32(0x0221db8c)),iVar7,0,0xbfa66666,0x40028f5c,0,0x461c4000);
+    uVar1 = M32(iVar7 + 0xd8);
+    goto LAB_0044c47f;
+  case 0x2b:
+    iVar7 = f4a1c90(param_3,0,0xbfca3d71,0,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec098;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar6 = f4a1c90(iVar7,0,0,0xbfc28f5c,0,0x461c4000);
+    M32(iVar6 + 8) = 0xb1ec099;
+    M32(iVar6 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(iVar7,0,0xbdcccccd,0xbf4ccccd,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec097;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(iVar7,0,0,0x3fab851f,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec049;
+    goto LAB_0044c5e6;
+  case 0x2c:
+    iVar7 = f4a1c90(param_3,0,0xbfca3d71,0,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec06f;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar6 = f4a1c90(iVar7,0,0,0xbfc28f5c,0,0x461c4000);
+    M32(iVar6 + 8) = 0xb1ec070;
+    M32(iVar6 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(iVar7,0,0xbdcccccd,0xbf4ccccd,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec06e;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(iVar7,0,0,0x3fab851f,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec04a;
+    goto LAB_0044c5e6;
+  case 0x2d:
+    iVar7 = f4a1c90(param_3,0xbf208312,0xbf2e147b,0xc025f3b6,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec067;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(param_3,0x3f208312,0xbf2e147b,0xc025f3b6,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec068;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(param_3,0x3f208312,0xbf2e147b,0x40081062,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec069;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(param_3,0xbf208312,0xbf2e147b,0x40081062,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec06a;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(param_3,0,0xbfaa3d71,0xc0033333,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec064;
+    M32(iVar7 + 0x20) = 0x3e051eb8;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar6 = f4a1c90(iVar7,0,0xbe19999a,0x3edc28f6,0,0x461c4000);
+    M32(iVar6 + 8) = 0xb1ec066;
+    M32(iVar6 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(iVar7,0,0xbe051eb8,0xbf000000,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec065;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar6 = f4a1c90(iVar7,0xbe8f5c29,0xbe8f5c29,0x40428f5c,0,0x461c4000);
+    M32(iVar6 + 8) = 0xb1ec04b;
+    M32(iVar6 + 0x114) = M32(param_3 + 0x114);
+    M32(iVar6 + 0x40) = 0;
+    iVar6 = f4a1c90(iVar7,0xbdcccccd,0xbe8f5c29,0x40428f5c,0,0x461c4000);
+    M32(iVar6 + 8) = 0xb1ec04b;
+    uVar5 = M32(param_3 + 0x114);
+    M32(iVar6 + 0x40) = 0x40800000;
+    M32(iVar6 + 0x114) = uVar5;
+    iVar6 = f4a1c90(iVar7,0x3dcccccd,0xbe8f5c29,0x40428f5c,0,0x461c4000);
+    M32(iVar6 + 8) = 0xb1ec04b;
+    M32(iVar6 + 0x114) = M32(param_3 + 0x114);
+    M32(iVar6 + 0x40) = 0x40000000;
+    iVar7 = f4a1c90(iVar7,0x3e8f5c29,0xbe8f5c29,0x40428f5c,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec04b;
+    uVar5 = M32(param_3 + 0x114);
+    M32(iVar7 + 0x40) = 0x3f4ccccd;
+    M32(iVar7 + 0x114) = uVar5;
+    return;
+  case 0x2e:
+    iVar7 = f4a1c90(param_3,0,0xbf7ef9db,0x3d2c0831,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec07b;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(param_3,0,0xbf7e76c9,0x3d2c0831,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec07a;
+    M32(iVar7 + 0x20) = 0x3eb851ec;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    if (param_5 != 0) {
+      iVar7 = f4a1c90(iVar7,0,0,0x3fc28f5c,0,0x461c4000);
+      M32(iVar7 + 8) = 0xb1ec101;
+      M32(iVar7 + 0xd8) = M32(iVar7 + 0xd8) | 0x808010;
+      M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+      return;
+    }
+    break;
+  case 0x2f:
+    iVar7 = f4a1c90(param_3,0,0xbf666666,0,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec06d;
+    M32(iVar7 + 0x20) = 0x3eb851ec;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    if (param_5 == 1) {
+      iVar6 = f4a1c90(iVar7,0x3e800000,0,0x3fc00000,0,0x461c4000);
+      M32(iVar6 + 8) = 0xb1ec101;
+      M32(iVar6 + 0xd8) = M32(iVar6 + 0xd8) | 0x808010;
+      M32(iVar6 + 0x114) = M32(param_3 + 0x114);
+      iVar7 = f4a1c90(iVar7,0xbe800000,0,0x3fc00000,0,0x461c4000);
+      M32(iVar7 + 8) = 0xb1ec101;
+      M32(iVar7 + 0xd8) = M32(iVar7 + 0xd8) | 0x808010;
+      M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+      return;
+    }
+    break;
+  case 0x30:
+    iVar7 = f4a1c90(param_3,0,0xbfbe978d,0xbca3d70a,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec083;
+    M32(iVar7 + 0x20) = 0x3f8ccccd;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar6 = f4a1c90(iVar7,0,0,0x3f2b851f,0,0x461c4000);
+    M32(iVar6 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(iVar7,0,0,0x3e99999a,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec04e;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    return;
+  case 0x31:
+    iVar7 = f4a1c90(param_3,0x3fc00000,0xbfe8f5c3,0x3d75c28f,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec06c;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(param_3,0,0xbfe8f5c3,0x3d75c28f,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec06b;
+    M32(iVar7 + 0x20) = 0x3f0f5c29;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    if (param_5 != 1) {
+      return;
+    }
+    iVar7 = f4a1c90(iVar7,0,0,0x400b851f,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec101;
+    M32(iVar7 + 0xd8) = M32(iVar7 + 0xd8) | 0x808010;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c10(f4a1d80(M32(0x0221db00)),param_4,0x3fc00000,0xbfe8f5c3,0x3d75c28f,0,0x461c4000);
+    M32(iVar7 + 0xd8) = M32(iVar7 + 0xd8) | 0x30080;
+    puVar8 = 0x218f008 + param_2 * 24;
+    M32(iVar7 + 0xe0) = 0x4304e0;
+    M32(iVar7 + 0x108) = puVar8;
+    M8(iVar7 + 0xff) = 0x78;
+    M8(iVar7 + 0xfe) = 0;
+    M8(iVar7 + 0xfd) = 0;
+    M8(iVar7 + 0xfc) = 0;
+    uVar11 = 0x3d75c28f;
+    uVar10 = 0xbfe8f5c3;
+    uVar5 = M32(0x0221dafc);
+LAB_0044b38b:
+    uVar9 = 0;
+LAB_0044b38e:
+    iVar7 = f4a1c10(f4a1d80(uVar5),param_4,uVar9,uVar10,uVar11,0,0x461c4000);
+    uVar1 = M32(iVar7 + 0xd8);
+LAB_0044c47f:
+    M32(iVar7 + 0xd8) = uVar1 | 0x30080;
+    M32(iVar7 + 0xe0) = 0x4304e0;
+    M32(iVar7 + 0x108) = puVar8;
+    M8(iVar7 + 0xff) = 0x78;
+    M8(iVar7 + 0xfe) = 0;
+    M8(iVar7 + 0xfd) = 0;
+    M8(iVar7 + 0xfc) = 0;
+    return;
+  case 0x32:
+    M32(param_3 + 0x20) = 0x3e99999a;
+    iVar7 = f4a1c90(param_3,0,0xbfa28f5c,0xbe8f5c29,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec078;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(param_3,0,0xc00e0419,0x40333333,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec079;
+    M32(iVar7 + 0x40) = 0;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar6 = f4a1c90(param_3,0,0xc00e0419,0x40333333,0,0x461c4000);
+    M32(iVar6 + 8) = 0xb1ec079;
+    M32(iVar6 + 0x40) = 0x3fa0d97c;
+    M32(iVar6 + 0x114) = M32(param_3 + 0x114);
+    iVar2 = f4a1c90(param_3,0,0xc00e0419,0x40333333,0,0x461c4000);
+    M32(iVar2 + 8) = 0xb1ec079;
+    M32(iVar2 + 0x40) = 0x4020d97c;
+    M32(iVar2 + 0x114) = M32(param_3 + 0x114);
+    iVar3 = f4a1c90(param_3,0,0xc00e0419,0x40333333,0,0x461c4000);
+    M32(iVar3 + 8) = 0xb1ec079;
+    M32(iVar3 + 0x40) = 0x4071463a;
+    M32(iVar3 + 0x114) = M32(param_3 + 0x114);
+    iVar4 = f4a1c90(param_3,0,0xc00e0419,0x40333333,0,0x461c4000);
+    M32(iVar4 + 8) = 0xb1ec079;
+    M32(iVar4 + 0x40) = 0x40a0d97c;
+    M32(iVar4 + 0x114) = M32(param_3 + 0x114);
+    if (param_5 == 1) {
+      iVar7 = f4a1c90(iVar7,0,0xbf11eb85,0x3e9eb852,0,0x461c4000);
+      M32(iVar7 + 8) = 0xb1ec101;
+      M32(iVar7 + 0xd8) = M32(iVar7 + 0xd8) | 0x808010;
+      M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+      iVar7 = f4a1c90(iVar6,0,0xbf11eb85,0x3e9eb852,0,0x461c4000);
+      M32(iVar7 + 8) = 0xb1ec101;
+      M32(iVar7 + 0xd8) = M32(iVar7 + 0xd8) | 0x808010;
+      M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+      iVar7 = f4a1c90(iVar2,0,0xbf11eb85,0x3e9eb852,0,0x461c4000);
+      M32(iVar7 + 8) = 0xb1ec101;
+      M32(iVar7 + 0xd8) = M32(iVar7 + 0xd8) | 0x808010;
+      M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+      iVar7 = f4a1c90(iVar3,0,0xbf11eb85,0x3e9eb852,0,0x461c4000);
+      M32(iVar7 + 8) = 0xb1ec101;
+      M32(iVar7 + 0xd8) = M32(iVar7 + 0xd8) | 0x808010;
+      M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+      iVar7 = f4a1c90(iVar4,0,0xbf11eb85,0x3e9eb852,0,0x461c4000);
+      M32(iVar7 + 8) = 0xb1ec101;
+      M32(iVar7 + 0xd8) = M32(iVar7 + 0xd8) | 0x808010;
+      M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+      M32(param_4 + 0x20) = 0x3e99999a;
+      iVar7 = f4a1c10(f4a1d80(M32(0x0221db30)),param_4,0,0xbfa28f5c,0xbe8f5c29,0,0x461c4000);
+      puVar8 = 0x218f008 + param_2 * 24;
+      M32(iVar7 + 0xd8) = M32(iVar7 + 0xd8) | 0x30080;
+      M32(iVar7 + 0xe0) = 0x4304e0;
+      M32(iVar7 + 0x108) = puVar8;
+      M8(iVar7 + 0xff) = 0x78;
+      M8(iVar7 + 0xfe) = 0;
+      M8(iVar7 + 0xfd) = 0;
+      M8(iVar7 + 0xfc) = 0;
+      iVar7 = f4a1c10(f4a1d80(M32(0x0221db34)),param_4,0,0xc00e0419,0x40333333,0,0x461c4000);
+      M32(iVar7 + 0xe0) = 0x4304e0;
+      M32(iVar7 + 0xd8) = M32(iVar7 + 0xd8) | 0x30080;
+      M32(iVar7 + 0x108) = puVar8;
+      M8(iVar7 + 0xff) = 0x78;
+      M8(iVar7 + 0xfe) = 0;
+      M8(iVar7 + 0xfd) = 0;
+      M8(iVar7 + 0xfc) = 0;
+      M32(iVar7 + 0x40) = 0;
+      iVar7 = f4a1c10(f4a1d80(M32(0x0221db34)),param_4,0,0xc00e0419,0x40333333,0,0x461c4000);
+      M32(iVar7 + 0xe0) = 0x4304e0;
+      M32(iVar7 + 0xd8) = M32(iVar7 + 0xd8) | 0x30080;
+      M32(iVar7 + 0x108) = puVar8;
+      M8(iVar7 + 0xff) = 0x78;
+      M8(iVar7 + 0xfe) = 0;
+      M8(iVar7 + 0xfd) = 0;
+      M8(iVar7 + 0xfc) = 0;
+      M32(iVar7 + 0x40) = 0x3fa0d97c;
+      iVar7 = f4a1c10(f4a1d80(M32(0x0221db34)),param_4,0,0xc00e0419,0x40333333,0,0x461c4000);
+      M32(iVar7 + 0xd8) = M32(iVar7 + 0xd8) | 0x30080;
+      M32(iVar7 + 0xe0) = 0x4304e0;
+      M32(iVar7 + 0x108) = puVar8;
+      M8(iVar7 + 0xff) = 0x78;
+      M8(iVar7 + 0xfe) = 0;
+      M8(iVar7 + 0xfd) = 0;
+      M8(iVar7 + 0xfc) = 0;
+      M32(iVar7 + 0x40) = 0x4020d97c;
+      iVar7 = f4a1c10(f4a1d80(M32(0x0221db34)),param_4,0,0xc00e0419,0x40333333,0,0x461c4000);
+      M32(iVar7 + 0xe0) = 0x4304e0;
+      M32(iVar7 + 0xd8) = M32(iVar7 + 0xd8) | 0x30080;
+      M32(iVar7 + 0x108) = puVar8;
+      M8(iVar7 + 0xff) = 0x78;
+      M8(iVar7 + 0xfe) = 0;
+      M8(iVar7 + 0xfd) = 0;
+      M8(iVar7 + 0xfc) = 0;
+      M32(iVar7 + 0x40) = 0x4071463a;
+      iVar7 = f4a1c10(f4a1d80(M32(0x0221db34)),param_4,0,0xc00e0419,0x40333333,0,0x461c4000);
+      M32(iVar7 + 0x108) = puVar8;
+      M32(iVar7 + 0xe0) = 0x4304e0;
+      M8(iVar7 + 0xfe) = 0;
+      M8(iVar7 + 0xfd) = 0;
+      M8(iVar7 + 0xfc) = 0;
+      M32(iVar7 + 0xd8) = M32(iVar7 + 0xd8) | 0x30080;
+      M8(iVar7 + 0xff) = 0x78;
+      M32(iVar7 + 0x40) = 0x40a0d97c;
+      return;
+    }
+    break;
+  case 0x33:
+    iVar7 = f4a1c90(param_3,0,0xbf9f3b64,0,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec081;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(param_3,0,0xbf9f3b64,0,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec082;
+    M32(iVar7 + 0x20) = 0x3f8ccccd;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar6 = f4a1c90(iVar7,0,0,0x3f8ccccd,0,0x461c4000);
+    M32(iVar6 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(iVar7,0,0,0x3e99999a,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec051;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    return;
+  case 0x34:
+    iVar7 = f4a1c90(param_3,0x3fc00000,0xc08e8f5c,0xc0e4a3d7,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec092;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(param_3,0xbfc00000,0xc08e8f5c,0xc0e4a3d7,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec093;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(param_3,0,0xc03be282,0xc0e44189,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec094;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(param_3,0,0xc0c66666,0xc0e4dd2f,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec095;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(param_3,0,0xc08b851f,0xbf9f5c29,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec096;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(param_3,0x3fb9999a,0xbee3d70a,0xbf47ae14,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec090;
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+    iVar7 = f4a1c90(param_3,0xbfb9999a,0xbee3d70a,0xbf47ae14,0,0x461c4000);
+    M32(iVar7 + 8) = 0xb1ec091;
+LAB_0044c5e6:
+    M32(iVar7 + 0x114) = M32(param_3 + 0x114);
+  }
+  return;
 }
 
 /* 0x44c650  Ghidra FUN_0044c650  reference: functions/0x44c650.c */
