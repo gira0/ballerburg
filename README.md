@@ -22,7 +22,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 | P6 Networking & side programs | `██████████████████░░` | 20/22 |
 | P7 Dynamic verification | `███████████████████░` | 14/15 |
 
-**Port (P8): 203 / 223 tasks done (91%)** `███████████████████████████░░░`
+**Port (P8): 204 / 224 tasks done (91%)** `███████████████████████████░░░`
 
 **C reconstruction (P9): 26 / 26 tasks done (100%)** `██████████████████████████████`
 
@@ -626,6 +626,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 - ✅ `P8.4r` Port: the game's own result screen (won/lost picture, statistics table, history graphs, medals)
 - ✅ `P8.4s` Show only the game when the match page is started from the menu (#663)
 - ✅ `P8.4t` Turn the player's weapon as soon as the aim changes (part of #665)
+- ✅ `P8.4u` Port: grey weapon-view numbers for the last shot's aim (issue 665)
 - ⬜ `P8.5` Single-player playable end to end; accept only with golden vectors green plus a headless smoke test that plays a full match
 - ✅ `P8.5a` Port: draw one level in the browser from the user's own converted .hmm data
 - ✅ `P8.5b` Port page: mouse or key input on the drawn level, no game art (follow-up to P8.5a)
