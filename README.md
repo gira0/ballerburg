@@ -22,7 +22,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 | P6 Networking & side programs | `██████████████████░░` | 20/22 |
 | P7 Dynamic verification | `███████████████████░` | 14/15 |
 
-**Port (P8): 204 / 224 tasks done (91%)** `███████████████████████████░░░`
+**Port (P8): 205 / 224 tasks done (91%)** `███████████████████████████░░░`
 
 **C reconstruction (P9): 26 / 26 tasks done (100%)** `██████████████████████████████`
 
@@ -614,7 +614,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 - ✅ `P8.4h` Show the port's menus in the original look: main menu, campaign, free play and profiles
 - ✅ `P8.4ha` Original menus in the port: HotSeat, medals, records, best times, credits, own rules, option values and the question before leaving
 - ✅ `P8.4hb` Original menus in the port: the HotSeat entry, once PR 587 (P8.5h) is merged
-- ⬜ `P8.4hba` Trace the original's HotSeat row (multiplayer page, entry 0x17) and compare its next screen with the port's
+- ✅ `P8.4hba` Trace the original's HotSeat row (multiplayer page, entry 0x17) and compare its next screen with the port's
 - ✅ `P8.4i` 3D match: the original's camera for castle, weapon, zeppelin, opponent, placing and impact views, checked against the emulated camera code
 - ⬜ `P8.4ia` Compare the camera views with the running game; ghost view, impact view timer
 - ✅ `P8.4j` Talking heads in the compass while an advisor speaks
