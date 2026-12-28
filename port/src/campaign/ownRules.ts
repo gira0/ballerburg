@@ -50,12 +50,14 @@ export type OwnRules = Readonly<Record<Switch, boolean>> & Readonly<Record<Amoun
 };
 
 export const DEFAULT_PLAYERS: readonly OwnPlayer[] = [{ level: 0, team: 0, money: 2 }, { level: 5, team: 1, money: 2 }];
-/** Two people on one device (P8.5ha): both castles are persons, in different teams, with the same money. */
+/** Two people on one device (P8.5ha): both castles are persons, in different teams; each has a money factor of its own. */
 export const HOTSEAT_PLAYERS: readonly OwnPlayer[] = [{ level: 0, team: 0, money: 2 }, { level: 0, team: 1, money: 2 }];
 
-/** The rules of a HotSeat match by own rules: the two people and their realms (undefined: random). */
+/** The rules of a HotSeat match by own rules: the two people, their money and their realms (undefined: random). */
 export const hotSeatRules = (r: OwnRules, queens: readonly [number | undefined, number | undefined]): OwnRules => ({
-  ...r, players: HOTSEAT_PLAYERS.map((p, i) => ({ ...p, ...(queens[i] !== undefined && { queen: queens[i] }) })),
+  ...r, players: HOTSEAT_PLAYERS.map((p, i) => ({
+    ...p, money: r.players[i]?.money ?? p.money, ...(queens[i] !== undefined && { queen: queens[i] }),
+  })),
 });
 
 /** What the tab shows after a choice of the preset. */
