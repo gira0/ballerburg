@@ -162,6 +162,8 @@ export type RemovalEvent =
   /** `left` is the owner's weapon counter before the removal. With `demolished` the owner tore it down. */
   | { kind: 'weapon'; owner: number; slot: number; type: number; left: number; demolished?: true }
   | { kind: 'ruin'; owner: number; ruin: number; type: number }
+  /** A lightning bolt strikes a cell (0x4496a0): the picture of Blitz, Gewitter and a falling Statue. */
+  | { kind: 'bolt'; owner: number; type: number; b: number; c: number }
   | LossEvent
   /** The cell explodes on the next tick (sim.ts queueExplosion): types 0x10 and 0x15 only. */
   | { kind: 'effect'; owner: number; cell: number; type: number; b: number; c: number };
@@ -294,6 +296,8 @@ export function cellAfter(castle: Castle, index: number): number {
   return castle.oldCells[index]?.next ?? nextUnused(index);
 }
 
+export const boltOn = (owner: number, { type, b, c }: CastleCell): RemovalEvent => ({ kind: 'bolt', owner, type, b, c });
+
 function statueEffect(w: CastleWorld, events: RemovalEvent[]): void {
   const victim = w.statuePlayer;
   if (victim < 0 || victim > 3) return;
@@ -305,6 +309,7 @@ function statueEffect(w: CastleWorld, events: RemovalEvent[]): void {
     const index = statuePick(castle, w.rng.below(castle.liveBuildings));
     if (index === undefined) continue;
     const cell = castle.cells[index]!;
+    events.push(boltOn(victim, cell));
     if (cell.durability > STATUE_DAMAGE) cell.durability -= STATUE_DAMAGE;
     else removeCell(w, victim, index, true, events);
   }

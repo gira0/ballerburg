@@ -91,7 +91,7 @@ test('a hit burns the trees where it leaves a crater, and none under a shield or
   const { sim } = g.match;
   const tree = (x: number): Tree => ({ x, y: 0, z: 0, halfWidth: 1, halfHeight: 1, picture: 0, corner: 0 });
   const nature = new MatchNature(sim, [tree(0), tree(8), tree(100)]);
-  const effects = new MatchEffects(sim, { level: 0, recorded: [], damageStages: [], weaponModels: () => [], sinceShot: () => undefined,
+  const effects = new MatchEffects(sim, { level: 0, recorded: [], sizes: new Array<number>(64).fill(1), boltHeights: new Array<number>(48).fill(14), damageStages: [], weaponModels: () => [], sinceShot: () => undefined,
     scorch: (...hit) => nature.scorch(...hit) });
   const land = (type: number, end: 'ground' | 'shield', flagged = false) =>
     effects.event({ kind: 'landed', side: 0, slot: 0, type, shot: 1, trail: [], ticks: 1, end, flagged, at: [0, 0, 0], blast: [] });

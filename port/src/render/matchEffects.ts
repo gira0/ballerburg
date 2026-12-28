@@ -10,6 +10,7 @@ import { castleBox } from '../sim/cpuState.js';
 import type { Fire } from '../sim/fires.js';
 import { cellCentre, isBall, type BallRecord, type Sim, type SimCastle, type SimEvent, type SimWeapon } from '../sim/state.js';
 import { windAt } from '../sim/wind.js';
+import { boltAlive, boltAlpha, boltPlacement, boltShape, type BoltShape } from './bolts.js';
 import { buildingSmoke, smokes, weaponSmoke } from './castleSmoke.js';
 import type { Placement, PlacedModel } from './castleModels.js';
 import { Craters } from './craters.js';
@@ -52,6 +53,9 @@ export interface EffectSource {
   /** Models of a weapon as it stands now, and the ticks since its last shot (CastlePainter). */
   weaponModels(side: number, w: SimWeapon): readonly PlacedModel[];
   sinceShot(side: number, w: SimWeapon): number | undefined;
+  /** Footprint and bolt end height per type (exeTables.ts). */
+  readonly sizes: readonly number[];
+  readonly boltHeights: readonly number[];
   /** Told where a hit leaves a crater: trees burn there too (MatchNature.scorch). */
   scorch?(type: number, x: number, z: number, radius: number): void;
 }
@@ -66,6 +70,7 @@ export class MatchEffects {
   private readonly flights = new Map<BallRecord, Flight>();
   private playing: Playing[] = [];
   private flashes: Flash[] = [];
+  private bolts: { readonly shape: BoltShape; readonly since: number }[] = [];
   private readonly clouds: SpellClouds;
 
   constructor(private readonly sim: Sim, private readonly source: EffectSource) {
@@ -90,6 +95,7 @@ export class MatchEffects {
     this.craters.tick(clock);
     this.playing = this.playing.filter((p) => !isOver(p, this.source.recorded, clock));
     this.flashes = this.flashes.filter((f) => clock - f.since < lookOf(f).ticks);
+    this.bolts = this.bolts.filter((b) => boltAlive(clock - b.since));
     this.follow();
     this.burn();
     for (const castle of sim.castles) this.smokeOver(castle);
@@ -140,6 +146,7 @@ export class MatchEffects {
 
   event(e: SimEvent): void {
     this.clouds.event(e);
+    if (e.kind === 'removal' && e.what.kind === 'bolt') this.bolt(e.what);
     if (e.kind === 'explosion') this.strike(e.type, 'ground', e.at);
     if (e.kind !== 'landed' || e.end === 'left') return;
     const type = e.type - FIRST_WEAPON;
@@ -148,6 +155,15 @@ export class MatchEffects {
     else if (e.end === 'air') this.strike(type, 'castle', e.at, false); // a hit in the air leaves no crater
     else if (e.flagged) this.strike(type, hasLava(this.source.level) ? 'lava' : 'liquid', e.at, false);
     else this.strike(type, 'ground', e.at);
+  }
+
+  /** The lightning bolt from above the struck castle's middle onto the cell (0x4496a0). */
+  private bolt({ owner, type, b, c }: { owner: number; type: number; b: number; c: number }): void {
+    const { start, ground } = this.sim.castles[owner]!;
+    const [xmin, xmax, zmin, zmax] = castleBox(start);
+    const shape = boltShape({ type: start.type, col: start.col, row: start.row, ground, x: [xmin, xmax], z: [zmin, zmax] },
+      { type, col: b, row: c }, { size: this.source.sizes[type]!, endHeight: this.source.boltHeights[type]! });
+    this.bolts.push({ shape, since: this.sim.clock });
   }
 
   /** `burns`: a blast leaves no crater under a building that cannot burn. */
@@ -188,13 +204,15 @@ export class MatchEffects {
   }
 
   flashModels(): PlacedFlash[] {
-    return this.flashes.map((f) => {
+    const bolts = this.bolts.map(({ shape, since }): PlacedFlash =>
+      ({ model: 'bolt', at: boltPlacement(shape), light: 1, alpha: boltAlpha(this.sim.clock - since) / 255 }));
+    return bolts.concat(this.flashes.map((f) => {
       const look = lookOf(f), t = this.sim.clock - f.since, size = look.size + look.growth * t;
       const [ct, st, cy, sy] = [Math.cos(f.tilt), Math.sin(f.tilt), Math.cos(f.yaw), Math.sin(f.yaw)];
       const alpha = ((look.bright - look.fade * t) & 0xff) / 255; // the game's byte wraps around
       return { model: f.model, alpha, light: f.model === 'explosion' ? 1 : alpha,
         at: [cy * size, sy * st * size, sy * ct * size, f.x, 0, ct * size, -st * size, f.y, -sy * size, cy * st * size, cy * ct * size, f.z] };
-    });
+    }));
   }
 
   /** Everything that faces the viewer. `castles` are the models drawn now: burning ammunition has a flame. */

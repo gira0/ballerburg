@@ -105,7 +105,7 @@ Evidence, addresses and commands: [P8.4f](../../notes/P8.4f-battle-view-3d.md) (
   `port/scripts/match-day-check.cjs` (a day and a night mission in the match).
 
 ## Open
-- Not drawn: the lightning bolt of Blitz, Gewitter and a falling statue. Its geometry, angles and opacity are in `port/src/render/bolts.ts` (P8.4na); placing it in the match is P8.4nb.
+- The lightning bolt of Blitz, Gewitter and a falling Statue is drawn (P8.4na, [P8.4nb](../../notes/P8.4nb-bolts-in-match.md)); its own sound call is not ported.
 - Known differences: rubble takes its quarter turn from the cell (random in the original), and the shadow of a badly
   damaged windmill does not keep the last wind direction.
 - The camera views were not compared with the running game (P8.4ia).
