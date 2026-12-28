@@ -22,7 +22,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 | P6 Networking & side programs | `██████████████████░░` | 20/22 |
 | P7 Dynamic verification | `███████████████████░` | 14/15 |
 
-**Port (P8): 191 / 216 tasks done (88%)** `███████████████████████████░░░`
+**Port (P8): 198 / 220 tasks done (90%)** `███████████████████████████░░░`
 
 **C reconstruction (P9): 26 / 26 tasks done (100%)** `██████████████████████████████`
 
@@ -584,6 +584,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 - ✅ `P8.4da` Port: campaign hints K*, Genie U101, Magier M101/M107 and the campaign lines of the damage function in the browser match
 - ✅ `P8.4db` Port: D501/B101 weapon-counter lines and C103/C107 research-spending comparisons in the browser match
 - ✅ `P8.4dc` Port: the remaining 87 speech lines (mission starts, buttons and refusals, finished buildings and research, shields, U102-U104, M102-M106)
+- ✅ `P8.4dd` The Genie's Superwaffe line only after its research (#670)
 - ✅ `P8.4e` Port the camera shake: 64 x 64 shake map with its wave step (0x439350, 0x439400, P1.10)
 - ✅ `P8.4ea` Connect the camera shake (port/src/cameraShake.ts) to the match and the 3D view
 - ✅ `P8.4f` 3D battle view in the port: terrain, sky, backdrop and castles in WebGL from the user's own files, with a camera, on all 28 levels
@@ -616,9 +617,12 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 - ✅ `P8.4j` Talking heads in the compass while an advisor speaks
 - ✅ `P8.4n` Compare drawing of castle buildings, weapons, attached parts, ruins and building stages with the emulated original
 - ✅ `P8.4na` Draw the lightning bolt of Blitz, Gewitter and a falling statue (0x4496a0)
-- ⬜ `P8.4nb` Place the lightning bolts in the match: spell and statue events, drawn in the 3D view
+- ✅ `P8.4nb` Place the lightning bolts in the match: spell and statue events, drawn in the 3D view
 - ✅ `P8.4o` Terrain mesh, light and trees of the port against the original in the emulator
+- ✅ `P8.4q` Draw the spell fog, the cloud order and the nearest castle's ground pictures and shadows as the original
 - ✅ `P8.4r` Port: the game's own result screen (won/lost picture, statistics table, history graphs, medals)
+- ✅ `P8.4s` Show only the game when the match page is started from the menu (#663)
+- ✅ `P8.4t` Turn the player's weapon as soon as the aim changes (part of #665)
 - ⬜ `P8.5` Single-player playable end to end; accept only with golden vectors green plus a headless smoke test that plays a full match
 - ✅ `P8.5a` Port: draw one level in the browser from the user's own converted .hmm data
 - ✅ `P8.5b` Port page: mouse or key input on the drawn level, no game art (follow-up to P8.5a)
@@ -642,7 +646,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 - ✅ `P8.5fg` Port: per-side attack delay of the level record (+0x100, 0x41593a) for computer castles
 - ✅ `P8.5fh` Port: keep the score next to the best time of a mission, and medals from it (0x4290b0, notes/P5.9a, notes/P8.5fe-score-and-transporter.md)
 - ✅ `P8.5fha` Records and medals from the HotSeat page, and player names in network records
-- ⬜ `P8.5fhb` Port: player names in network records (name exchange in the LAN handshake, protocol bump; records.ts roundOf)
+- ✅ `P8.5fhb` Port: player names in network records (name exchange in the LAN handshake, protocol bump; records.ts roundOf)
 - ✅ `P8.5g` Port: tutorials 1 to 3 playable (step ladder, prompts and hint speech from the player's own files)
 - ✅ `P8.5ga` Port: tutorial 2 to its end card with the zeppelin on the page (after PR 540: run port/scripts/tutorial-check.cjs)
 - ✅ `P8.5h` Port: HotSeat, two people on one device (turn-change box, view, orders and speech of the side on turn)
@@ -671,7 +675,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 - ✅ `P8.6ag` Multiplayer: chat in lobby and match, and a room survives a relay restart
 - ✅ `P8.6ah` Multiplayer: a seat survives a closed tab or a restarted browser
 - ✅ `P8.6ai` Multiplayer: the network page with everything the solo page can do (orders, lobby, battle screen)
-- ⬜ `P8.6aj` Ghost mode of the network page: a beaten player watches the other castles (notes/P6.5b-ghost-view-reader.md, For the port)
+- ✅ `P8.6aj` Ghost mode of the network page: a beaten player watches the other castles (notes/P6.5b-ghost-view-reader.md, For the port)
 - ⬜ `P8.7` Web build, input for touch, packaging
 - ✅ `P8.7a` Web build loads the user's own converted assets from a chosen folder
 - ✅ `P8.7aa` Level picker uses the loader's names (one-step shift, P2.4e) in the web page
