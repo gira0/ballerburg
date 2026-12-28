@@ -3,6 +3,7 @@
    Memory is the flat arena (arena.h): M8/M16/M32 at the original address. A player record is
    0x160c bytes; PL(p) is its offset. Original bugs keep their code and carry an ORIGINAL BUG comment. */
 #include <stdlib.h>
+#include <string.h>
 #include "arena.h"
 #include "protos.h"
 
@@ -13,7 +14,10 @@
 #define MI8(a) (*(int8_t *)(arena + (a)))
 #endif
 #define PL(p) ((uint32_t)(p) * 0x160cu)
+static int32_t turn_towards(int32_t a, int32_t b);
 /* callees defined later or in other modules */
+uint32_t f41eef0(int32_t param_1, int8_t param_2, int8_t param_3, int8_t param_4);
+int32_t f401540(uint32_t x, uint32_t z, uint32_t heights);
 uint16_t f41efb0(int32_t param_1, uint32_t param_2, uint32_t param_3);
 int16_t f41f420(int32_t param_1, uint32_t param_2, uint32_t param_3);
 uint32_t f406e60(int32_t type, int32_t power, int32_t x, int32_t y, int32_t z, uint32_t heading, uint32_t elevation);
@@ -23,6 +27,10 @@ void f422960(int32_t param_1, uint8_t param_2);
 uint32_t f406c10(uint32_t owner, uint32_t slot);
 uint32_t f42bc60(int32_t param_1, uint32_t param_2, uint32_t param_3, uint32_t param_4);
 void f4a7480(uint32_t a);
+uint8_t f418c20(int32_t param_1, int32_t param_2, uint32_t param_3);
+int8_t f4212d0(int32_t param_1, int8_t param_2);
+void f498cc0(uint32_t a);
+void f4658b0(int32_t param_1);
 uint32_t f406730(int32_t owner, int32_t type, uint32_t x, uint32_t y, uint32_t extra);
 uint32_t f411ef0(void);
 int8_t f41aaa0(int32_t param_1);
@@ -763,12 +771,425 @@ int8_t f41aaa0(int32_t param_1) {
 
 /* 0x41aff0  Ghidra FUN_0041aff0  reference: functions/0x41aff0.c */
 uint32_t f41aff0(uint32_t param_1) {
-    TODO_BODY();
+    /* the computer player buys and places its next building; returns 0 if it must wait for money or has
+       just built, 1 otherwise */
+    uint32_t P = PL(param_1);
+    uint32_t pb = M32(0x5354dc + MI8(0x237f487 + P) * 0x14);   /* this character's building order */
+    uint8_t want = M8(0x237f441 + P);
+    uint8_t n10 = (uint8_t)(10 - M8(0x237f498 + P));
+    uint8_t cnt[256] = {0}, cnt2[256] = {0};
+    uint8_t c, t, n = 0, ok, size, found = 0, done = 0, bx = 0, by = 0, gx, gy;
+    int8_t grid[0x20][0x18];
+    int16_t sum = 0, best = -128, best2 = 0x7f;
+    uint32_t other;
+#define OPT (MI8(0x2378c77) * 0x144)
+
+    if (M8(0x237f48e + P) + M8(0x237f48f + P) >= (int32_t)M8(0x2399978 + OPT) - 1) return 1;
+    if ((MI32(0x2378c54) >> 4) > M8(0x239997d + OPT) * 0x3c) return 1;
+    if ((MI32(0x2378c54) >> 4) == 0) return 0;
+    if (MI32(0x23999b4 + OPT + param_1 * 4) == 0) return 1;
+    if (MI8(0x2378c74) == 1 && M8(0x2399977 + OPT) == 0) return 1;
+
+    /* count what stands, then walk the order until something is missing */
+    for (c = M8(0x237f48c + P); c != 0xff; c = M8(0x237f4ed + c * 0xc + P)) {
+        uint8_t k = (uint8_t)(M16(0x237f4ee + c * 0xc + P) >> 10);
+        if (k >= 0x12 && k < 0x22) cnt[k]++;       /* the original clears only 0x12..0x1e of its counters */
+    }
+    do {
+        t = M8(pb);
+        pb++;
+        n++;
+        if (t == 0x11) {
+            M8(0x237f441 + P) = 0xff;
+            return 1;
+        }
+        ok = 1;
+        if ((uint8_t)f4210e0((int32_t)param_1, 0x14, 0) == 0 && t != 0x12 && t != 0x14) ok = 0;
+        if ((MI32(0x23999b4 + OPT + param_1 * 4) & (int32_t)(1u << (t & 31))) == 0) ok = 0;
+        if (MI8(0x237f443 + P) != 0 && t == 0x1b) ok = 0;
+        if (t == 0x12 && (uint8_t)f4210e0((int32_t)param_1, t, 0) >= M8(0x239997b + OPT)) ok = 0;
+        if (ok == 1) cnt2[t]++;
+    } while ((int32_t)cnt[t] - (int32_t)cnt2[t] >= 0);
+
+    if (n + 2 < want)
+        M8(0x237f441 + P) = n;
+    else if (want - n <= 2 && n < want)
+        t = M8(pb + (want - n) - 1);
+    else if (n > want)
+        M8(0x237f441 + P) = n;
+    if (MI16(0x534f88 + t * 2) > MI32(0x237f420 + P)) return 0;
+
+    /* rate every cell: space next to the own buildings that they would cover (or that they keep clear of) */
+    memset(grid, 0, sizeof grid);
+    for (other = 0; (int32_t)other < MI32(0x534e80); other = (uint8_t)(other + 1)) {
+        uint32_t dir;
+        if (other == param_1) continue;
+        if ((int32_t)(M8(0x237f4b4 + P) & (1u << (other & 31))) >> (other & 31) != 1) continue;
+        dir = (((uint32_t)M16(0x237f484 + P) >> ((other << 2) & 31)) & 0xf) - M8(0x237f486 + P) * 2u;
+        dir &= 7;
+        for (c = M8(0x237f48c + P); c != 0xff; c = M8(0x237f4ed + c * 0xc + P)) {
+            uint32_t cell = 0x237f4ee + c * 0xc + P;
+            uint8_t kind = (uint8_t)(M16(cell) >> 10);
+            int8_t hp = (int8_t)((int32_t)(M8(cell + 4) * 100) / (int32_t)M8(0x53516c + kind));
+            int8_t val = -1, x, y;
+            uint8_t rad = 1, line = 0, ext = 2;
+            int32_t cx, cy;
+
+            if (kind == 0x1d) { val = -2; rad = 2; ext = 4; }
+            else if (kind == 0x19 || kind == 0x1b) ext = 4;
+            else if (kind <= 5) { val = 3; rad = 3; line = 1; ext = 1; }
+            else if ((kind >= 6 && kind <= 0xb) || kind == 0xc) { val = 4; rad = 3; line = 1; ext = 1; }
+            else if (kind >= 0xd && kind <= 0xe) { val = 6; rad = 4; line = 1; ext = 1; }
+            else if (kind == 0x1c) { val = 6; rad = 4; }
+            else if (kind == 0x18) { val = -12; rad = 4; }
+            else if (kind == 0x15) { val = -14; rad = 4; }
+            if (line == 1 && hp <= 0x32) val = (int8_t)(val - val / 2);
+
+            cx = M16(cell) & 0x1f;
+            cy = (M16(cell) & 0x3e0) >> 5;
+            for (x = (int8_t)(cx - rad); x < cx + rad + ext; x++) {
+                for (y = (int8_t)(cy - rad); y < cy + rad + ext; y++) {
+                    uint8_t dx, dy;
+                    int8_t d;
+                    int hit = 0;
+                    if (x < 0 || x >= 0x20 || y < 0 || y >= 0x18) continue;
+                    dx = (uint8_t)abs(cx - x);
+                    dy = (uint8_t)abs(cy - y);
+                    d = (int8_t)((dy > dx ? dy : dx) - 1);
+                    if (line == 1) {                        /* a wall or tower: only on the enemy's side */
+                        if (!((dx < 4 && dy < 4) || dx + dy < 6) || d >= (int32_t)rad) continue;
+                        d = (int8_t)(val - d);
+                        if (d < 1) d = 1;
+                        switch (dir) {
+                        case 0: hit = cy > y && dy > 2 * dx; break;
+                        case 1: hit = cy > y && cx < x && dy == dx; break;
+                        case 2: hit = cx < x && dx > 2 * dy; break;
+                        case 3: hit = cy < y && cx < x && dy == dx; break;
+                        case 4: hit = cy < y && dy > 2 * dx; break;
+                        case 5: hit = cy < y && cx > x && dy == dx; break;
+                        case 6: hit = cx > x && dx > 2 * dy; break;
+                        case 7: hit = cy > y && cx > x && dy == dx; break;
+                        }
+                        if (hit) grid[x][y] = (int8_t)(grid[x][y] + d);
+                    } else if (!done) {                     /* other buildings: once, not per enemy */
+                        if (val > 0) {
+                            d = (int8_t)(val - d);
+                            if (d < 1) d = 1;
+                        } else {
+                            d = (int8_t)(val + d);
+                            if (d > -1) d = -1;
+                        }
+                        grid[x][y] = (int8_t)(grid[x][y] + d);
+                    }
+                }
+            }
+        }
+        done = 1;
+    }
+
+    /* the best free place of the building's size */
+    size = M8(0x536480 + t);
+    {
+        int8_t x, y;
+        for (y = 0; y <= 0x18 - size; y++) {
+            for (x = 0; x <= 0x20 - size; x++) {
+                uint8_t xx, yy;
+                for (yy = (uint8_t)y; yy < y + size; yy++) {
+                    for (xx = (uint8_t)x; xx < x + size; xx++) {
+                        sum = (int16_t)(sum + grid[xx][yy]);
+                        if (M8(0x2380104 + P + xx * 0x18 + yy) <= 0xfe) goto next;
+                        if ((int32_t)f421ca0((int32_t)param_1, xx, yy) > 0) goto next;
+                        if (f421d00((int32_t)param_1, xx, yy) > 0) goto next;
+                        if (f421ec0((int32_t)param_1, xx, yy) > 0) goto next;
+                    }
+                }
+                if (t == 0x1c) {                            /* this one goes where it covers least */
+                    if (sum <= best2) { best2 = sum; bx = (uint8_t)x; by = (uint8_t)y; found = 1; }
+                } else if (sum >= best) {
+                    best = sum; bx = (uint8_t)x; by = (uint8_t)y; found = 1;
+                }
+            next:
+                sum = 0;
+            }
+        }
+    }
+
+    if ((int32_t)f411ef0() % 100 < n10 * n10 / 2) {         /* weaker players place at random */
+        best = 0;
+        best2 = 0;
+    }
+    gx = bx;
+    gy = by;
+    if (!(best > 0 || best2 < 0) && found == 1) {
+        uint8_t bad;
+        found = 50;
+        do {
+            int8_t x, y;
+            gx = (uint8_t)((int32_t)f411ef0() % (0x20 - size - 2));
+            gy = (uint8_t)((int32_t)f411ef0() % (0x18 - size - 2));
+            found--;
+            bad = 0;
+            for (y = (int8_t)gy; y < gy + size + 2; y++) {
+                for (x = (int8_t)gx; x < gx + size + 2; x++) {
+                    if (M8(0x2380104 + P + x * 0x18 + y) <= 0xfe) bad = 1;
+                    if ((int32_t)f421ca0((int32_t)param_1, (uint8_t)x, (uint8_t)y) > 0) bad = 1;
+                    if (f421d00((int32_t)param_1, (uint8_t)x, (uint8_t)y) > 0) bad = 1;
+                    if (f421ec0((int32_t)param_1, (uint8_t)x, (uint8_t)y) > 0) bad = 1;
+                }
+            }
+        } while (bad == 1 && found > 0);
+        if (found > 0) {
+            gx++;
+            gy++;
+            found = 1;
+        }
+    }
+    if (found == 1) {
+        f406730((int32_t)param_1, t, gx, gy, M8(0x237f48e + P) & 3);
+        M8(0x237f441 + P) = 0;
+        return 0;
+    }
+    return 1;
+#undef OPT
 }
 
 /* 0x41c6a0  Ghidra FUN_0041c6a0  reference: functions/0x41c6a0.c */
+/* grid of one cell: how the four orthogonal neighbours count as walls (41eef0 with the walls-only flag) */
+static uint32_t walls_next(int32_t p, int32_t x, int32_t y) {
+    uint32_t s;
+    s  = f41eef0(p, (int8_t)(x - 1), (int8_t)y, 1);
+    s += f41eef0(p, (int8_t)x, (int8_t)(y - 1), 1);
+    s += f41eef0(p, (int8_t)(x + 1), (int8_t)y, 1);
+    s += f41eef0(p, (int8_t)x, (int8_t)(y + 1), 1);
+    return s;
+}
+
 uint32_t f41c6a0(uint32_t param_1) {
-    TODO_BODY();
+    /* the computer player places its next wall or tower; returns 0 if it must wait for money or has just
+       built, 1 otherwise */
+    uint32_t P = PL(param_1), c77 = (uint32_t)(MI8(0x2378c77) * 0x144);
+    int32_t p = (int32_t)param_1;
+    uint8_t early = (MI32(0x2378c54) >> 4) <= M8(0x239997e + c77) * 0x3c;
+    uint8_t character = M8(0x5354d8 + MI8(0x237f487 + P) * 0x14);
+    uint8_t done = 0, found = 0, c, id, mode, rad, val, fx = 0xff, fy = 0, bx = 0xff, by = 0, top = 0;
+    uint8_t dir[256];
+    int8_t grid[0x20][0x18], small[9][9], low = 0x7f, x, y;
+    uint32_t i, flags, f324;
+    int32_t n, cost, X, Y;
+
+    if ((uint8_t)f4210e0(p, 0x14, 0) == 0) return 1;
+    if (M8(0x237f48e + P) + M8(0x237f48f + P) >= (int32_t)M8(0x2399978 + c77) - 1) return 1;
+    if (MI16(0x237f4a8 + P) < (int32_t)M8(0x5353d5 + character)) return 1;
+    if ((MI32(0x2378c54) >> 4) > M8(0x239997c + c77) * 0x3c) return 1;
+    if (MI8(0x2378c74) == 1 && M8(0x2399977 + c77) == 0) return 1;
+
+    /* rate the cells: where would one more wall protect the buildings from the enemies? */
+    memset(grid, 0, sizeof grid);
+    for (i = 0; (int32_t)i < MI32(0x534e80); i = (uint8_t)(i + 1)) {
+        dir[i] = 0xff;
+        if (i == param_1) continue;
+        if ((int32_t)(M8(0x237f4b4 + P) & (1u << (i & 31))) >> (i & 31) != 1) continue;
+        dir[i] = (uint8_t)(((((uint32_t)M16(0x237f484 + P) >> ((i << 2) & 31)) & 0xf) - M8(0x237f486 + P) * 2u) & 7);
+        for (c = M8(0x237f48c + P); c != 0xff; c = M8(0x237f4ed + c * 0xc + P)) {
+            uint32_t cell = 0x237f4ee + c * 0xc + P;
+            uint8_t kind = (uint8_t)(M16(cell) >> 10);
+            uint8_t line = 0, ext = 2, reach = 0;
+            int8_t v = (int8_t)-(MI16(0x534f88 + kind * 2) >> 7);
+            int32_t cx, cy;
+
+            if (kind == 0x1d) { v = -3; if (!early) v = (int8_t)(v * 3); ext = 4; }
+            else if (kind == 0x19 || kind == 0x1b) ext = 4;
+            else if (kind <= 5) { v = 3; reach = 3; line = 1; ext = 1; }
+            else if ((kind >= 6 && kind <= 0xb) || kind == 0xc) { v = 4; reach = 3; line = 1; ext = 1; }
+            else if (kind >= 0xd && kind <= 0xe) { v = 6; reach = 4; line = 1; ext = 1; }
+            else if (kind == 0xf) { v = 2; reach = 2; line = 1; ext = 2; }
+            else if (kind == 0x1c) { v = 5; reach = 2; }
+            else if (kind == 0x18) {
+                int32_t gold = MI32(0x237f420 + P) - 2000;
+                v = (int8_t)(v - (int8_t)((gold / (int32_t)(uint8_t)f4210e0(p, kind, 1)) >> 10));
+                if (!early) v = (int8_t)(v * 2);
+            }
+
+            cx = M16(cell) & 0x1f;
+            cy = (M16(cell) & 0x3e0) >> 5;
+            for (x = (int8_t)(cx - reach); x < cx + reach + ext; x++) {
+                for (y = (int8_t)(cy - reach); y < cy + reach + ext; y++) {
+                    uint8_t dx, dy;
+                    int8_t d;
+                    int hit = 0, behind;
+                    if (x < 0 || x >= 0x20 || y < 0 || y >= 0x18) continue;
+                    dx = (uint8_t)abs(cx - x);
+                    dy = (uint8_t)abs(cy - y);
+                    d = (int8_t)((dy > dx ? dy : dx) - 1);
+                    if (line == 1) {
+                        if (!((dx < 4 && dy < 4) || dx + dy < 6) || d >= (int32_t)reach) continue;
+                        d = (int8_t)(v - d);
+                        if (d < 1) d = 1;
+                        switch (dir[i]) {
+                        case 0: hit = cy > y && dy > 2 * dx; break;
+                        case 1: hit = cy > y && cx < x && dy == dx; break;
+                        case 2: hit = cx < x && dx > 2 * dy; break;
+                        case 3: hit = cy < y && cx < x && dy == dx; break;
+                        case 4: hit = cy < y && dy > 2 * dx; break;
+                        case 5: hit = cy < y && cx > x && dy == dx; break;
+                        case 6: hit = cx > x && dx > 2 * dy; break;
+                        case 7: hit = cy > y && cx > x && dy == dx; break;
+                        }
+                        if (hit) grid[x][y] = (int8_t)(grid[x][y] + d);
+                    } else if (!done) {
+                        behind = (cx < x && cy < y) || (cx < x && dx > dy) || (cy < y && dy > dx);
+                        if (v > 0) {
+                            if (behind) d++;
+                            d = (int8_t)(v - d);
+                            if (d < 1) d = 1;
+                        } else {
+                            if (behind) d--;
+                            d = (int8_t)(v + d);
+                            if (d > -1) d = -1;
+                        }
+                        grid[x][y] = (int8_t)(grid[x][y] + d);
+                    }
+                }
+            }
+        }
+        done = 1;
+    }
+
+    /* which piece: tower 5 or 0xb, wall 0xc or 0xd */
+    flags = M32(0x23999b4 + c77 + param_1 * 4);
+    f324 = M32(0x237f42c + P);
+    n = (uint8_t)f4210e0(p, 0xc, 1);
+    id = 0xff;
+    if (flags & 1) id = 5;
+    if ((f324 & 2) && (flags & 0x40)) id = 0xb;
+    {
+        int32_t a = (uint8_t)f4210e0(p, 0, 1);
+        if ((a > n * ((n >> 1) + 1) || (uint8_t)f4210e0(p, 0xc, 1) == 0) && (flags & 0x1000)) id = 0xc;
+    }
+    if (id == 0xc && (f324 & 2) && !(flags & 0x2000)) id = 0xd;
+    if (id == 5) { mode = 1; val = 3; rad = 2; }
+    else if (id == 0xb) { mode = 1; val = 4; rad = 3; }
+    else if (id == 0xc) { mode = 0; val = 4; rad = 3; }
+    else if (id == 0xd) { mode = 0; val = 5; rad = 4; }
+    else return 1;
+
+    /* what the piece itself would cover, around its own cell */
+    memset(small, 0, sizeof small);
+    for (i = 0; (int32_t)i < MI32(0x534e80); i = (uint8_t)(i + 1)) {
+        int32_t u, w, r = rad;
+        for (u = 0; u < 2 * r + 1; u++) {
+            for (w = 0; w < 2 * r + 1; w++) {
+                uint8_t dx = (uint8_t)abs(u - r), dy = (uint8_t)abs(w - r);
+                int8_t d = (int8_t)((dy > dx ? dy : dx) - 1);
+                int hit = 0;
+                if (!((dx < 4 && dy < 4) || dx + dy < 6) || d >= r) continue;
+                d = (int8_t)(val - d);
+                if (d < 1) d = 1;
+                switch (dir[i]) {
+                case 0: hit = r > w && dy > 3 * dx; break;
+                case 1: hit = r > w && r < u && dy == dx; break;
+                case 2: hit = r < u && dx > 3 * dy; break;
+                case 3: hit = r < w && r < u && dy == dx; break;
+                case 4: hit = r < w && dy > 3 * dx; break;
+                case 5: hit = r < w && r > u && dy == dx; break;
+                case 6: hit = r > u && dx > 3 * dy; break;
+                case 7: hit = r > w && r > u && dy == dx; break;
+                }
+                if (hit) small[u][w] = (int8_t)(small[u][w] + d);
+            }
+        }
+    }
+
+    /* every free cell that joins the walls: how much of the most threatened ground would the piece cover? */
+    for (y = 0; y < 0x18; y++) {
+        for (x = 0; x < 0x20; x++) {
+            uint8_t n1, n2, n3, n4, n5, n6, n7, n8, n9, n10, n11, n12, straight, gaps, corner, score, sum;
+            int occupied = M8(0x2380104 + P + x * 0x18 + y) <= 0xfe;
+            int32_t u, w, r = rad;
+#define AT(ax, ay) (uint8_t)f41eef0(p, (int8_t)(ax), (int8_t)(ay), (int8_t)mode)
+            n1 = AT(x, y - 2);
+            n2 = AT(x - 1, y - 1);
+            n3 = AT(x, y - 1);
+            n4 = AT(x + 1, y - 1);
+            n5 = AT(x - 2, y);
+            n6 = AT(x - 1, y);
+            n7 = AT(x + 1, y);
+            n8 = AT(x + 2, y);
+            n9 = AT(x - 1, y + 1);
+            n10 = AT(x, y + 1);
+            n11 = AT(x + 1, y + 1);
+            n12 = AT(x, y + 2);
+#undef AT
+            straight = (uint8_t)(2 * (n3 + n6 + n7 + n10));
+            gaps = (uint8_t)(n1 * (6 - 2 * n10) * (1 - n3) + n5 * (6 - 2 * n7) * (1 - n6) +
+                             n8 * (6 - 2 * n6) * (1 - n7) + n12 * (6 - 2 * n3) * (1 - n10));
+            corner = (uint8_t)(3 * (n2 * n3 * n6 + n4 * n3 * n7 + n9 * n10 * n6 + n11 * n10 * n7));
+            if (mode == 0) corner = (uint8_t)(corner + 3 * (n2 + n4 + n9 + n11));
+            score = (uint8_t)(straight + corner + gaps);
+            if (occupied) continue;
+            if (!((score >= 2 && score <= 6 && straight > 0) || (straight + corner == 0 && mode == 0))) continue;
+
+            fx = (uint8_t)x;
+            fy = (uint8_t)y;
+            found = 1;
+            sum = 0;
+            for (u = 0; u < 2 * r + 1; u++) {
+                for (w = 0; w < 2 * r + 1; w++) {
+                    uint8_t weight = (uint8_t)small[u][w];
+                    int8_t nx, ny, g;
+                    if (weight == 0) continue;
+                    nx = (int8_t)(x - r + u);
+                    ny = (int8_t)(y - r + w);
+                    if (nx < 0 || nx >= 0x20 || ny < 0 || ny >= 0x18) continue;
+                    g = grid[nx][ny];
+                    if (f421ca0(p, (uint8_t)x, (uint8_t)y) + mode == 2) g = (int8_t)(g - 0x10);
+                    if (g < low) { low = g; sum = 0; top = 0; }
+                    if (g == low) sum = (uint8_t)(sum + weight);
+                    if (sum > top) { top = sum; bx = (uint8_t)x; by = (uint8_t)y; }
+                }
+            }
+        }
+    }
+
+    if (bx != 0xff) { X = bx; Y = by; }
+    else if (fx != 0xff) { X = fx; Y = fy; }
+    else { X = 0; Y = 0; found = 0; }
+    if (found != 1 || low >= -1) return 1;
+
+    if (id > 0xb) {
+        /* a wall: rather extend it from the end of a row that starts here, if one is near enough */
+        uint8_t reach = (uint8_t)(MI16(0x534f88 + id * 2) / (int32_t)MI16(0x534f88)), k, stop;
+        static const int8_t step[4][2] = { {-1, 0}, {0, -1}, {1, 0}, {0, 1} };
+        int w;
+        top = reach;
+        fx = 0xff;
+        for (w = 0; w < 4; w++) {
+            x = (int8_t)X;
+            y = (int8_t)Y;
+            stop = 0;
+            for (k = 0; k < reach && !stop; k++) {
+                if ((w == 0 && x < 0) || (w == 1 && y < 0) || (w == 2 && x >= 0x20) || (w == 3 && y >= 0x18) ||
+                    M8(0x2380104 + P + x * 0x18 + y) <= 0xfe) {
+                    k = 100;
+                } else if (walls_next(p, x, y) != 0) {
+                    stop = 1;
+                    if (k < top) { top = k; fx = (uint8_t)x; fy = (uint8_t)y; }
+                }
+                x = (int8_t)(x + step[w][0]);
+                y = (int8_t)(y + step[w][1]);
+            }
+        }
+        if (top < reach) {
+            if (flags & 1) id = 5;
+            if ((f324 & 2) && (flags & 0x40)) id = 0xb;
+            X = fx;
+            Y = fy;
+        }
+    }
+    cost = MI16(0x534f88 + id * 2);
+    if (cost > MI32(0x237f420 + P)) return 0;
+    f406730(p, id, (uint8_t)X, (uint8_t)Y, 0);
+    return 0;
 }
 
 /* 0x41eef0  Ghidra FUN_0041eef0  reference: functions/0x41eef0.c */
@@ -1090,7 +1511,123 @@ void f4202d0(int32_t param_1, int8_t param_2, int32_t param_3, int32_t param_4) 
 
 /* 0x4204e0  Ghidra FUN_004204e0  reference: functions/0x4204e0.c */
 void f4204e0(int32_t param_1, uint32_t param_2, uint32_t param_3) {
-    TODO_BODY();
+    /* rates cell param_3 of player param_2 as a target for player param_1 and files it with f4222c0 */
+    uint32_t P1 = (uint32_t)param_1 * 0x160c, P2 = param_2 * 0x160c;
+    uint32_t cell = 0x237f4ee + param_3 * 0xc + P2;
+    int32_t palace = 100 - (int32_t)(M8(0x237f4f2 + (uint32_t)M8(0x237f442 + P1) * 0xc + P1) * 100) / (int32_t)M8(0x53516c + 0x1d);
+    uint8_t enemy = M8(0x237f4b1 + P2);
+    uint8_t kind = (uint8_t)(M16(cell) >> 10);
+    uint32_t L = M8(0x5354d8 + MI8(0x237f487 + P1) * 0x14) & 0xf;
+    uint8_t hp, size, i, j;
+    int32_t score, sign = 1, covered = 0, cx, cy;
+
+    if (kind > 0x22) return;
+    hp = (uint8_t)((int32_t)(M8(cell + 4) * 100) / (int32_t)M8(0x53516c + kind));
+    score = M8(0x5352e8 + kind * 3 + L);
+    if ((M16(cell + 2) >> 14) == 3) score = score * 3 / 2;
+    if (kind == 0x1c) sign = -1;
+    size = M8(0x536480 + kind);
+
+    if (kind > 0xf && size < 4) {
+        uint32_t dir = (((uint32_t)M16(0x237f484 + P1) >> ((param_2 << 2) & 31)) & 0xf) - M8(0x237f486 + P2) * 2u;
+        dir &= 7;
+        cx = M16(cell) & 0x1f;
+        cy = (M16(cell) & 0x3e0) >> 5;
+        for (i = 0; i < size; i++) {
+            for (j = 0; j < size; j++) {
+                int8_t x, y;
+                covered = 0;
+                for (x = (int8_t)(cx + i - 4); x <= cx + i + 4; x++) {
+                    for (y = (int8_t)(cy + j - 4); y <= cy + j + 4; y++) {
+                        uint8_t dx = (uint8_t)abs(x - cx), dy = (uint8_t)abs(y - cy), dist = dx, nk, reach = 0;
+                        uint8_t c;
+                        int hit = 0;
+                        if ((int8_t)dy > (int32_t)dx) dist = dy;
+                        c = M8(0x2380104 + P2 + x * 0x18 + y);
+                        if (c == param_3 || c >= 0xfe || x < 0 || x >= 0x20 || y < 0 || y >= 0x18) continue;
+                        nk = (uint8_t)(M16(0x237f4ee + c * 0xc + P2) >> 10);
+                        if (dist < 4 && nk > 0xf) {
+                            uint8_t div = dist <= 2 ? M8(0x5353ab + L) : M8(0x5353ae + L);
+                            score += (M8(0x5352e8 + nk * 3 + L) / (int32_t)div) * sign;
+                        }
+                        if (nk < 6) reach = 2;
+                        else if (nk <= 0xc) reach = 3;
+                        else if (nk <= 0xe) reach = 4;
+                        if (dist > reach) continue;
+                        switch (dir) {                          /* is it in the way of the shot? */
+                        case 0: hit = y < cy && dx == 0; break;
+                        case 1: hit = y < cy && x > cx && (int8_t)dx == (int8_t)dy; break;
+                        case 2: hit = x > cx && dy == 0; break;
+                        case 3: hit = y > cy && x > cx && (int8_t)dx == (int8_t)dy; break;
+                        case 4: hit = y > cy && dx == 0; break;
+                        case 5: hit = y > cy && x < cx && (int8_t)dx == (int8_t)dy; break;
+                        case 6: hit = x < cx && dy == 0; break;
+                        case 7: hit = y < cy && x < cx && (int8_t)dx == (int8_t)dy; break;
+                        }
+                        if (hit) covered = 1;
+                    }
+                }
+            }
+            if (!covered) break;                                /* only the last j counts */
+        }
+    }
+    if (covered) return;
+
+    if (MI8(0x2378c75) >= 1 && MI8(0x2378c75) <= 4 &&
+        param_2 == M8(0x2399881 + MI8(0x2378c77) * 0x144) &&
+        (M16(0x239999a + MI8(0x2378c77) * 0x144 + param_2 * 2) & (1u << ((kind - 0x12) & 31))) != 0) {
+        score <<= 1;
+        if (kind == 0x1c) sign = 1;
+    }
+    if (hp <= 0x42) score = score * M8(0x5353c0 + L) / 100;
+
+    if (kind == 0x12) {
+        int32_t v = (uint8_t)f4210e0((int32_t)param_2, 0x12, 1);
+        if (v > M8(0x5353b1 + L)) score += (v - M8(0x5353b1 + L)) * 3;
+    } else if (kind == 0x18) {
+        int32_t v = (uint8_t)f4210e0((int32_t)param_2, 0x18, 1);
+        if (v > 0) score += ((MI32(0x237f420 + P2) - 2000) / v) / (int32_t)M8(0x5353a8 + L);
+    } else if (kind == 0x14) {
+        if ((uint8_t)f4210e0((int32_t)param_2, 0x14, 1) == 1) score += M8(0x5353b7 + L);
+    } else if (kind == 0x1d) {
+        int32_t v;
+        if (hp <= 0x19) score += M8(0x5353c6 + L);
+        else if (hp <= 0x32) score += M8(0x5353c3 + L);
+        v = (uint8_t)f4210e0((int32_t)param_2, 0x12, 0);
+        if (v < M8(0x5353b4 + L)) score += (M8(0x5353b4 + L) - v) * 5;
+        if ((MI32(0x2378c54) >> 4) > M8(0x239997e + MI8(0x2378c77) * 0x144) * 0x3c ||
+            (uint8_t)f4210e0((int32_t)param_2, 0x14, 0) == 0)
+            score <<= 1;
+    } else if (kind == 0x1a) {
+        if (enemy == 0x5e) score += M8(0x5353cc + L);
+        else if (enemy != 0) score += M8(0x5353c9 + L);
+    }
+
+    cx = M16(cell) & 0x1f;
+    cy = (M16(cell) & 0x3e0) >> 5;
+    if ((MI8(0x2378c75) == 7 || MI8(0x2378c75) == 8) && M8(0x2378ca2) == 0) score /= 100;
+
+    {
+        uint8_t gun = M8(0x2380404 + P2 + cx * 0x18 + cy);
+        if (gun < 0xd) {                                        /* a cannon stands on the cell */
+            int32_t sum = 0;
+            uint32_t n;
+            uint8_t type = (uint8_t)(M16(0x237ff02 + P2 + gun * 0x24) >> 10);
+            score += M8(0x5352e8 + type * 3 + L) * ((palace + 100) / 100);
+            for (n = M8(0x237f493 + P2); n != 0xff;
+                 /* ORIGINAL BUG: the next link is read from the rating player's list, not the rated one */
+                 n = M8(0x237ff01 + n * 0x24 + P1)) {
+                type = (uint8_t)(M16(0x237ff02 + P2 + n * 0x24) >> 10);
+                sum += MI16(0x534f88 + type * 2);
+            }
+            score += sum / (int32_t)(M8(0x5353ba + L) * 10);
+        }
+    }
+
+    score *= sign;
+    if (score < 0) score = 0;
+    if (score > 0xfa) score = 0xfa;
+    f4222c0(param_1, (int8_t)param_2, (uint16_t)(param_3 & 0xff), (uint8_t)score);
 }
 
 /* 0x4210e0  Ghidra FUN_004210e0  reference: functions/0x4210e0.c */
@@ -1136,7 +1673,135 @@ int8_t f4212d0(int32_t param_1, int8_t param_2) {
 
 /* 0x421380  Ghidra FUN_00421380  reference: functions/0x421380.c */
 void f421380(void) {
-    TODO_BODY();
+    uint8_t stage = M8(0x2378c78);
+    int32_t line;
+#define NEXT() (M8(0x2378c78) = (uint8_t)(M8(0x2378c78) + 1))
+#define HAS(p, t) ((uint8_t)f4210e0((p), (t), 0))
+
+    if (M8(0x2378c76) == 1) {
+        if (HAS(2, 0x1d) == 0) M8(0x2378c78) = 11;
+    } else if (M8(0x2378c76) == 2) {
+        if (HAS(3, 0x1d) == 0) M8(0x2378c78) = 11;
+    } else if (M8(0x2378c76) == 3) {
+        int32_t a = HAS(1, 0x1d);
+        int32_t b = HAS(2, 0x1d);
+        int32_t c = HAS(3, 0x1d);
+        if (a + b + c == 0) M8(0x2378c78) = 11;
+    }
+    if (M8(0x2378c76) == 1) {
+        switch (MI8(0x2378c78)) {
+        case 0:
+            if (M8(0x2378fcb) != 0) {
+                NEXT();
+                M8(0x239b376) = 2;
+                f498cc0(2);
+                M8(0x2378fcb) = 0;
+            }
+            break;
+        case 1: {
+            /* bearing from the first player's castle to the second's, in degrees */
+            int32_t dx = (MI16(0x2382094) + MI16(0x2382096)) / 2 - (MI16(0x237f47c) + MI16(0x237f47e)) / 2;
+            int32_t dz = (MI16(0x2382098) + MI16(0x238209a)) / 2 - (MI16(0x237f480) + MI16(0x237f482)) / 2;
+            int32_t a = (int32_t)f4a02d0(dx >> 2, dz >> 2);
+            a = ((a - 0xc00 + M8(0x237f486) * 0x400) & 0xfff) * 0x168 / 0x1000;
+            if (abs(a - MI16(0x2378fc2)) <= 5 || abs((a + 0x168) % 0x168 - (MI16(0x2378fc2) + 0x168) % 0x168) <= 5) {
+                NEXT();
+                M8(0x2378fc7) = 0;
+                M8(0x2378fc8) = 0;
+            }
+            break;
+        }
+        case 2:
+            if (M8(0x2378fc7) != 0 && M8(0x2378fc8) != 0) NEXT();
+            break;
+        case 3:
+            if (M8(0x239b377) == 4) NEXT();
+            break;
+        case 4: {
+            uint8_t cell = (uint8_t)f418c20(2, 0, 0x2000000);
+            int32_t x, z, a, want;
+            if (cell == 0xff) M8(0x2378c78) = 7;
+            x = f41f420(2, cell, 0x4fe288);
+            x -= (int16_t)f41efb0(0, M8(0x23a3838), 0x4fe288);
+            z = f41f420(2, cell, 0x4fe280);
+            z -= (int16_t)f41efb0(0, M8(0x23a3838), 0x4fe280);
+            a = (int32_t)f4a02d0(x >> 2, z >> 2);
+            a = ((a - 0xc00 + M8(0x237f486) * 0x400) & 0xfff) * 0x168 / 0x1000;
+            want = -((M16(0x237ff12 + M8(0x23a3838) * 0x24) & 0x3ff) / 2);
+            if (abs(a - (want + 0x168)) <= 1 || abs((a + 0x168) % 0x168 - (want + 0x2d0) % 0x168) <= 1) NEXT();
+            break;
+        }
+        case 5:
+            if ((M8(0x2378fcc) == 1 || M8(0x2378fcc) == 5) && M8(0x2378caa) != 0) NEXT();
+            break;
+        case 6:
+            if (HAS(2, 0x19) == 0) {
+                NEXT();
+                M8(0x2378fca) = 0;
+            }
+            break;
+        case 7:
+            if (M8(0x2378fca) != 0) {
+                NEXT();
+                M8(0x2378fc6) = 0;
+            }
+            break;
+        case 8:
+            if (M8(0x239b377) == 2 && M8(0x2378fc6) != 0) NEXT();
+            break;
+        case 9:
+            if ((uint8_t)f4212d0(2, 0x22) == 0) NEXT();
+            break;
+        case 11:
+            f498cc0(0xb);
+            break;
+        }
+    } else if (M8(0x2378c76) == 2) {
+        switch (MI8(0x2378c78)) {
+        case 0: if (M8(0x23a383f) == 0xc) NEXT(); break;
+        case 1: if (HAS(0, 0x14) != 0) NEXT(); break;
+        case 2: if (HAS(0, 0x12) > 5) NEXT(); break;
+        case 3: if (HAS(0, 0) > 4) NEXT(); break;
+        case 4: if (M8(0x23a383f) == 0xb) NEXT(); break;
+        case 5: if ((uint8_t)f4212d0(0, 0x22) != 0) NEXT(); break;
+        case 6: if (HAS(0, 0x16) != 0) NEXT(); break;
+        case 7: if ((uint8_t)f4212d0(0, 0x2e) != 0) NEXT(); break;
+        case 8: if ((uint8_t)f4212d0(0, 0x34) != 0) NEXT(); break;
+        case 9: if (M8(0x2378fcc) == 2) NEXT(); break;
+        case 11: f498cc0(0xb); break;
+        }
+    } else if (M8(0x2378c76) == 3) {
+        switch (MI8(0x2378c78)) {
+        case 0: if (HAS(0, 0x1a) != 0) NEXT(); break;
+        case 1: if (M32(0x237f42c) & 0x400) NEXT(); break;
+        case 2: if (M8(0x2378fcc) == 3) NEXT(); break;
+        case 3: if (M32(0x237f42c) & 0x10000) NEXT(); break;
+        case 4: if (M32(0x237f42c) & 0x2000) NEXT(); break;
+        case 5: if (M8(0x2378fcc) == 4) NEXT(); break;
+        case 6: if (HAS(0, 0x1b) != 0) NEXT(); break;
+        case 7: if (M8(0x2378fcd) == 'p') NEXT(); break;
+        case 8: if (M8(0x237f430) & 0x20) NEXT(); break;
+        case 9: if (M8(0x2378fcd) == 's') NEXT(); break;
+        case 11: f498cc0(0xb); break;
+        }
+    }
+    /* the hint of the stage: repeated up to three times, after the delays of the table */
+    line = (MI8(0x2378c76) - 1) * 0x2c + MI8(0x2378c78) * 4;
+    if (stage == M8(0x2378c78)) {
+        if (M8(0x2378fc9) < 3 &&
+            (MI32(0x2378c54) >> 4) - MI16(0x2378fc4) > MI16(0x536560 + (line + M8(0x2378fc9)) * 2) &&
+            MI8(0x2378c78) < 11) {
+            M8(0x2378fc9)++;
+            if (M8(0x2378fc9) == 3) f498cc0(0xb);
+            f4658b0(line + M8(0x2378fc9));
+        }
+    } else {
+        M16(0x2378fc4) = (uint16_t)(MI32(0x2378c54) >> 4);
+        if (M8(0x2378c78) != 11) f4658b0(line);
+        M8(0x2378fc9) = 0;
+    }
+#undef NEXT
+#undef HAS
 }
 
 /* 0x421ca0  Ghidra FUN_00421ca0  reference: functions/0x421ca0.c */
@@ -1360,8 +2025,203 @@ uint32_t f4227a0(int32_t param_1, uint32_t param_2) {
 }
 
 /* 0x422960  Ghidra FUN_00422960  reference: functions/0x422960.c */
+/* the wind of this moment (none while 0x2378c82 is set) */
+static void wind_now(int16_t *wx, int16_t *wz) {
+    uint32_t t = ((uint32_t)(MI32(0x2378c54) >> 5)) & 0xff;
+    *wx = 0;
+    *wz = 0;
+    if (M8(0x2378c82) == 0) {
+        *wx = (int16_t)(M32(0x2384c60 + t * 8) + M32(0x2399868));
+        *wz = (int16_t)(M32(0x2384c64 + t * 8) + M32(0x239986c));
+    }
+}
+
+/* correct the aim of gun K by the deviation d (and the turn already in ang), with the old and the new wind */
+static void aim_again(uint32_t P, uint32_t K, uint32_t type, int32_t d, int32_t ang,
+                      int32_t pct_x, int32_t pct_z, int32_t limit) {
+    uint32_t n = (uint32_t)(ang + M8(0x237f486 + P) * 0x400) & 0xfff;
+    int16_t sx = MI16(0x237ff1e + K), sz = MI16(0x237ff20 + K), wx, wz;
+    int32_t drift, v, m, q, extra, power;
+
+    drift = -f425160((int32_t)n, sx, sz);                   /* what the last wind did */
+    v = -f425200((int32_t)n, sx, sz);
+    wind_now(&wx, &wz);
+    drift += f425160((int32_t)n, wx, wz) * pct_z / 100;
+    v += f425200((int32_t)n, wx, wz) * pct_x / 100;
+    d += v >> 3;
+    ang -= (drift * MI16(0x238541c + type * 2)) >> 9;
+    power = M8(0x237ff0d + K);
+    m = M8(0x2399cfe + type) * d;
+    q = m / 0xa0;
+    extra = abs(m % 0xa0) > limit;
+    if (d < 0) extra = -extra;
+    power += q + extra;
+    if (power > 0xff) power = 0xff;
+    M8(0x237ff0c + K) = (uint8_t)power;
+    ang = (ang + (M16(0x237ff10 + K) & 0x3ff) * 0x5b / 16) & 0xfff;
+    ang = ((ang << 4) / 0x5b) % 0x2d0;
+    M16(0x237ff12 + K) = (uint16_t)((M16(0x237ff12 + K) & 0xfc00) + ang);
+}
+
 void f422960(int32_t param_1, uint8_t param_2) {
-    TODO_BODY();
+    /* the computer player aims gun param_2 */
+    uint32_t P = PL(param_1), K = P + (uint32_t)param_2 * 0x24;
+    uint16_t w2 = M16(0x237ff14 + K), w3 = M16(0x237ff16 + K);
+    uint8_t load = M8(0x237ff0d + K);
+    uint32_t type = M16(0x237ff02 + K) >> 10;
+    uint32_t owner2, owner3, slot2, high;
+    int32_t lvl, spread, pct_x = 100, pct_z = 100, jitter = 0;
+    int16_t wx, wz;
+
+    if (type == 0x34) return;
+    owner2 = w2 >> 14;
+    owner3 = w3 >> 14;
+    slot2 = w2 & 0xff;
+    high = (w2 & 0x100) != 0;                               /* target is a point above the ground list */
+    lvl = M8(0x237f498 + P) * 2 / 3;
+    if (M8(0x2399974 + MI8(0x2378c77) * 0x144) == 0)
+        lvl -= MI8(0x2378c74);
+    else
+        lvl -= MI8(0x2378c74) + 1;
+    spread = (6 - lvl) * (6 - lvl);
+    if (spread > 0) {                                       /* weaker players aim worse */
+        pct_x = (int32_t)f411ef0() % (spread * 2) + 100 - spread;
+        pct_z = (int32_t)f411ef0() % (spread * 2) + 100 - spread;
+        jitter = (int32_t)f411ef0() % (spread * 2) - spread;
+    }
+
+    if (type == 0x2b || type == 0x2c) {                     /* direct aim at a position */
+        uint32_t q = 0x237ff00 + owner2 * 0x160c + slot2 * 0x24;
+        int32_t x = MI16(q + 0xc), y = MI16(q + 0xe), z = MI16(q + 0x10);
+        int32_t dx, dy, dz, ang, el, dist, drift, lo, hi;
+        uint32_t n;
+
+        if (x != MI16(q + 0x12) || z != MI16(q + 0x16)) {   /* it is moving: lead it */
+            uint32_t h = M16(q + 6) & 0xfff, tab = M32(0x2385498);
+            x += (MI16(tab + ((h + 0x400) & 0xfff) * 2) * 0x28) >> 8;
+            z += (MI16(tab + h * 2) * 0x28) >> 8;
+            y = f401540((uint32_t)x, (uint32_t)z, M32(0x2398518)) - 0xe00;
+        }
+        dx = x - (int16_t)f41efb0(param_1, param_2, 0x4fe288);
+        dy = y - (int16_t)f41efb0(param_1, param_2, 0x4fe284);
+        dz = z - (int16_t)f41efb0(param_1, param_2, 0x4fe280);
+        ang = (int32_t)f4a02d0(dx >> 4, dz >> 4) + 0x400 + jitter;
+        dist = (int32_t)f401820((uint32_t)((dx >> 4) * (dx >> 4) + (dz >> 4) * (dz >> 4)));
+        el = (int32_t)f4a02d0(dist, dy >> 4) + 0x21;
+        wind_now(&wx, &wz);
+        n = (uint32_t)(ang + M8(0x237f486 + P) * 0x400) & 0xfff;
+        drift = f425160((int32_t)n, wx, wz) * pct_z / 100;
+        ang -= (drift * MI16(0x238541c + type * 2)) >> 9;
+        M8(0x237ff0c + K) = 0x7f;
+        ang = (M8(0x237f486 + P) * 0x400 - ang) & 0xfff;
+        ang = ((ang << 4) / 0x5b) % 0x2d0;
+        el /= 0xb;
+        if (dy > 0) el = 0;
+        lo = M8(0x535268 + type * 2);
+        hi = M8(0x535269 + type * 2);
+        if (el < lo)
+            el = lo;
+        else if (el > hi)
+            el = hi;
+        M16(0x237ff12 + K) = (uint16_t)((uint32_t)(el - 5) << 10);
+        M16(0x237ff12 + K) = (uint16_t)((M16(0x237ff12 + K) & 0xfc00) + ang);
+        return;
+    }
+
+    if ((w2 == w3 || owner2 == owner3) && load != 0) {
+        if (slot2 != (w3 & 0xffu) && owner2 == owner3) {    /* between two targets of one player */
+            int32_t cx, cz, ax, az, bx, bz, a, b, turn, lat, r1, r2;
+            uint32_t slot3 = w3 & 0xff;
+            cx = (int16_t)f41efb0(param_1, param_2, 0x4fe288) >> 7;
+            cz = (int16_t)f41efb0(param_1, param_2, 0x4fe280) >> 7;
+            if (!high) {
+                ax = (int16_t)f41efb0((int32_t)owner2, slot2, 0x4fe288) >> 7;
+                az = (int16_t)f41efb0((int32_t)owner2, slot2, 0x4fe280) >> 7;
+            } else {
+                ax = f41f420((int32_t)owner2, slot2, 0x4fe288) >> 7;
+                az = f41f420((int32_t)owner2, slot2, 0x4fe280) >> 7;
+            }
+            if ((w3 & 0x100) == 0) {
+                bx = (int16_t)f41efb0((int32_t)owner2, slot3, 0x4fe288) >> 7;
+                bz = (int16_t)f41efb0((int32_t)owner2, slot3, 0x4fe280) >> 7;
+            } else {
+                bx = f41f420((int32_t)owner2, slot3, 0x4fe288) >> 7;
+                bz = f41f420((int32_t)owner2, slot3, 0x4fe280) >> 7;
+            }
+            ax = ax * pct_x / 100;
+            az = az * pct_z / 100;
+            a = (int32_t)f4a02d0((ax - cx) >> 2, (az - cz) >> 2) - 0xc00;
+            b = (int32_t)f4a02d0((bx - cx) >> 2, (bz - cz) >> 2) - 0xc00;
+            turn = turn_towards(a, b);
+            M16(0x237ff06 + K) = (uint16_t)((uint32_t)(turn & 0xff) << 8);
+            r1 = (int32_t)f401820((uint32_t)((ax - cx) * (ax - cx) + (az - cz) * (az - cz)));
+            r2 = (int32_t)f401820((uint32_t)((bx - cx) * (bx - cx) + (bz - cz) * (bz - cz)));
+            lat = r1 - r2;
+            if (lat > 0x7f) lat = 0x7f;
+            if (lat < -0x7f) lat = -0x7f;
+            M16(0x237ff06 + K) = (uint16_t)((M16(0x237ff06 + K) & 0xff00) | (lat & 0xff));
+            aim_again(P, K, type, lat >> 1, -(turn * 4), pct_x, pct_z, 0x50);
+        } else if (w2 == w3) {                              /* the same target again */
+            int16_t tx, tz;
+            int32_t d, ang;
+            if (!high) {
+                tx = (int16_t)f41efb0((int32_t)owner2, slot2, 0x4fe288);
+                tz = (int16_t)f41efb0((int32_t)owner2, slot2, 0x4fe280);
+            } else {
+                tx = f41f420((int32_t)owner2, slot2, 0x4fe288);
+                tz = f41f420((int32_t)owner2, slot2, 0x4fe280);
+            }
+            if (tz != MI16(0x237ff1a + K) || tx != MI16(0x237ff18 + K)) {   /* it moved: start over */
+                M16(0x237ff16 + K) &= 0xff00;
+                M16(0x237ff16 + K) = (uint16_t)(M16(0x237ff16 + K) + 0xff);
+                return;
+            }
+            ang = -(int32_t)(int8_t)(M16(0x237ff06 + K) >> 8) * 4;
+            d = (int8_t)(M16(0x237ff06 + K) & 0xff) >> 1;
+            d = d * pct_x / 100;
+            aim_again(P, K, type, d, ang + jitter, pct_x, pct_z, 0x3c);
+        }
+        return;
+    }
+
+    {                                                       /* first shot at this target */
+        int32_t dx, dy, dz, d, ang, drift, v, m, q, extra, power;
+        uint32_t n;
+        if (!high) {
+            dx = (int16_t)f41efb0((int32_t)owner2, slot2, 0x4fe288);
+            dx -= (int16_t)f41efb0(param_1, param_2, 0x4fe288);
+            dz = (int16_t)f41efb0((int32_t)owner2, slot2, 0x4fe280);
+            dz -= (int16_t)f41efb0(param_1, param_2, 0x4fe280);
+        } else {
+            dx = f41f420((int32_t)owner2, slot2, 0x4fe288);
+            dx -= (int16_t)f41efb0(param_1, param_2, 0x4fe288);
+            dz = f41f420((int32_t)owner2, slot2, 0x4fe280);
+            dz -= (int16_t)f41efb0(param_1, param_2, 0x4fe280);
+        }
+        dy = -(MI16(0x237f47a + owner2 * 0x160c) - MI16(0x237f47a + P));
+        d = (int32_t)f401820((uint32_t)((dx >> 8) * (dx >> 8) + (dz >> 8) * (dz >> 8))) + (dy >> 8);
+        ang = (int32_t)f4a02d0(dx >> 8, dz >> 8) + 0x400;
+        d = d * pct_x / 100;
+        ang += jitter;
+        wind_now(&wx, &wz);
+        n = (uint32_t)(ang + M8(0x237f486 + P) * 0x400) & 0xfff;
+        drift = f425160((int32_t)n, wx, wz) * pct_z / 100;
+        v = f425200((int32_t)n, wx, wz) * pct_x / 100;
+        d += v >> 3;
+        ang -= (drift * MI16(0x238541c + type * 2)) >> 9;
+        m = M8(0x2399cfe + type) * d;
+        q = m / 0xa0;
+        extra = abs(m % 0xa0) > 0x50;
+        /* ORIGINAL BUG (likely): for a negative distance the rounding term is minus the quotient, not
+           minus one as in the two cases above, so the power comes out as 0 */
+        if (d < 0) extra = -q;
+        power = q + extra;
+        if (power > 0xff) power = 0xff;
+        M8(0x237ff0c + K) = (uint8_t)power;
+        ang = (M8(0x237f486 + P) * 0x400 - ang) & 0xfff;
+        ang = ((ang << 4) / 0x5b) % 0x2d0;
+        M16(0x237ff12 + K) = (uint16_t)((M16(0x237ff12 + K) & 0xfc00) + ang);
+    }
 }
 
 /* 0x423f10  Ghidra FUN_00423f10  reference: functions/0x423f10.c */
@@ -1631,8 +2491,153 @@ void f4252c0(int32_t param_1) {
 }
 
 /* 0x4256b0  Ghidra FUN_004256b0  reference: functions/0x4256b0.c */
+/* the shorter way round between two headings, a quarter of it, limited to one signed byte */
+static int32_t turn_towards(int32_t a, int32_t b) {
+    int32_t w1 = (a + 0x1000) % 0x1000, w2 = (b + 0x1000) % 0x1000;
+    int32_t turn = abs(a - b) < abs(w1 - w2) ? (a - b) >> 2 : (w1 - w2) >> 2;
+    if (turn > 0x7f) turn = 0x7f;
+    if (turn < -0x7f) turn = -0x7f;
+    return turn;
+}
+
 void f4256b0(int32_t param_1) {
-    TODO_BODY();
+    uint32_t rec = (uint32_t)param_1 * 0x40;                 /* shot record */
+    uint32_t o = M8(0x23a430e + rec) & 3, slot = M8(0x23a430f + rec);
+    uint32_t K = PL(o) + slot * 0x24;                        /* the cannon that fired it */
+    uint32_t t = M16(0x237ff14 + K) >> 14;
+    uint32_t type = M16(0x237ff02 + K) >> 10;
+    uint32_t P;                                              /* flight data of the shot */
+    int32_t x, z, computer;
+
+    x = (int16_t)f41efb0((int32_t)o, slot, 0x4fe288);
+    z = (int16_t)f41efb0((int32_t)o, slot, 0x4fe280);
+    if (M8(0x2399882 + (int8_t)M8(0x2378c77) * 0x144 + o) != 0) {
+        int32_t speed = ((M16(0x237ff0e + K) >> 10) + 5) * 0xb;
+        int32_t angle = ((-(int32_t)(M16(0x237ff0e + K) & 0x3ff) * 0x5b) / 16 + M8(0x237f486 + PL(o)) * 0x400) & 0xfff;
+        int32_t y = (int16_t)f41efb0((int32_t)o, slot, 0x4fe284);
+        f406e60((int32_t)type, M8(0x237ff0c + K), x, y, z, (uint32_t)angle, (uint32_t)speed);
+        P = 0x23b4334;
+    } else {
+        P = 0x23a4314 + rec;
+    }
+
+    if (((MI32(P + 0x24) >> 28) & 4) != 4) {
+        computer = M8(0x2399882 + (int8_t)M8(0x2378c77) * 0x144 + o) != 0;   /* read again, as the original */
+        if (computer) {
+            int32_t py, ax, ay, az, dy, bx, bz, a, b, d, r1, r2;
+            uint32_t u;
+            x >>= 2;
+            z >>= 2;
+            py = MI16(0x237f47a + t * 0x160c);
+            ax = MI16(P + 0x1e) >> 2;
+            ay = MI16(P + 0x20);
+            az = MI16(P + 0x22) >> 2;
+            dy = ay - py;
+            u = M8(0x237ff14 + K);
+            if ((M16(0x237ff14 + K) & 0x100) == 0) {
+                bx = (int16_t)f41efb0((int32_t)t, u, 0x4fe288) >> 2;
+                bz = (int16_t)f41efb0((int32_t)t, u, 0x4fe280) >> 2;
+            } else {
+                bx = f41f420((int32_t)t, u, 0x4fe288) >> 2;
+                bz = f41f420((int32_t)t, u, 0x4fe280) >> 2;
+            }
+            a = (int32_t)f4a02d0((bx - x) >> 6, (bz - z) >> 6) - 0xc00;
+            b = (int32_t)f4a02d0((ax - x) >> 6, (az - z) >> 6) - 0xc00;
+            M16(0x237ff06 + K) = (uint16_t)((uint32_t)(int32_t)(int8_t)turn_towards(a, b) << 8);
+            r1 = (int32_t)f401820((uint32_t)((bx - x) * (bx - x) + (bz - z) * (bz - z)));
+            r2 = (int32_t)f401820((uint32_t)((ax - x) * (ax - x) + (az - z) * (az - z)));
+            d = (r1 - r2) >> 5;
+            if (d > 0) {
+                if (dy > -0x40) d += dy >> 7;
+            } else if (dy > 0) {
+                d += dy >> 8;
+            }
+            if (d > 0x7f) d = 0x7f;
+            if (d < -0x7f) d = -0x7f;
+            M16(0x237ff06 + K) &= 0xff00;
+            M16(0x237ff06 + K) |= (uint16_t)(d & 0xff);
+        } else {
+            uint32_t n = M8(0x237ff1c + K);
+            M8(0x237ff1c + K) = (uint8_t)(n + 1);
+            if ((MI16(P) == 0xe || MI16(P) == 0x11) && (MI16(P + 0x12) >= 0 || n == 0)) {
+                M8(0x237ff1c + K) = 0;
+                return;
+            }
+            {
+                int32_t u1 = MI16(0x237ff18 + K) * (int32_t)n, u2 = MI16(0x237ff1a + K) * (int32_t)n;
+                M16(0x237ff18 + K) = (uint16_t)((u1 + MI16(P + 0x1e)) / (int32_t)(n + 1));
+                M16(0x237ff1a + K) = (uint16_t)((u2 + MI16(P + 0x22)) / (int32_t)(n + 1));
+            }
+            if (((MI32(P + 0x24) >> 28) & 2) == 2) {
+                uint32_t hit = (M32(P + 0x24) & 0x30000) >> 16;
+                uint32_t cell = M32(P + 0x24) & 0xff;
+                if (hit != o && (M32(P + 0x24) & 0xf00000) == 0x100000)
+                    M16(0x237ff06 + K) = (uint16_t)(M16(0x237ff06 + K) +
+                        MI16(0x534f88 + (M16(0x237f4ee + cell * 0xc + PL(hit)) >> 10) * 2));
+            } else if (M8(0x239b377) == 4) {
+                uint32_t foe = M8(0x237f4b3 + PL(o));
+                if (M8(0x239992c + (int8_t)M8(0x2378c77) * 0x144 + foe) != 0xff && foe != o &&
+                    (int32_t)o == MI32(0x2378c6c)) {
+                    int32_t ax, az, cx, cz, d, r1, r2;
+                    x >>= 2;
+                    z >>= 2;
+                    ax = MI16(P + 0x1e) >> 2;
+                    az = MI16(P + 0x22) >> 2;
+                    cx = (MI16(0x237f47c + PL(foe)) + MI16(0x237f47e + PL(foe))) >> 3;
+                    cz = (MI16(0x237f480 + PL(foe)) + MI16(0x237f482 + PL(foe))) >> 3;
+                    r1 = (int32_t)f401820((uint32_t)((cx - x) * (cx - x) + (cz - z) * (cz - z)));
+                    r2 = (int32_t)f401820((uint32_t)((ax - x) * (ax - x) + (az - z) * (az - z)));
+                    d = (r1 - r2) >> 7;
+                    if (type != 0x2b && type != 0x2c) {
+                        if (d > 0) {
+                            if (d > 0x20) f42bc60(0x9d, 0x519328, 8, 1);
+                            else if (d > 0xc) f42bc60(0x95, 0x519314, 8, 1);
+                        } else if (d < -0x18) {
+                            f42bc60(0x8d, 0x519300, 8, 1);
+                        } else if (d < -8) {
+                            f42bc60(0x84, 0x5192ec, 9, 1);
+                        }
+                    }
+                }
+            }
+        }
+    } else {
+        computer = M8(0x2399882 + (int8_t)M8(0x2378c77) * 0x144 + o) != 0;   /* read again, as the original */
+        if (computer) {
+            int32_t bx = MI16(0x237ff18 + K), py = MI16(0x237f47a + t * 0x160c), bz = MI16(0x237ff1a + K);
+            int32_t ax = MI16(P + 0x18), ay = MI16(P + 0x1a), az = MI16(P + 0x1c);
+            int32_t dy = ay - py, a, b, d, r1, r2;
+            a = (int32_t)f4a02d0((bx - x) >> 6, (bz - z) >> 6) - 0xc00;
+            b = (int32_t)f4a02d0((ax - x) >> 6, (az - z) >> 6) - 0xc00;
+            M16(0x237ff06 + K) = (uint16_t)((uint32_t)(int32_t)(int8_t)turn_towards(a, b) << 8);
+            r1 = (int32_t)f401820((uint32_t)((bx - x) * (bx - x) + (bz - z) * (bz - z)));
+            r2 = (int32_t)f401820((uint32_t)((ax - x) * (ax - x) + (az - z) * (az - z)));
+            d = r1 - r2;
+            if (d <= 0 && dy > 0)
+                d -= dy * 2;
+            else
+                d += dy * 2;
+            d >>= 7;
+            if (d > 0x7f) d = 0x7f;
+            if (d < -0x80) d = -0x80;
+            M16(0x237ff06 + K) &= 0xff00;
+            M16(0x237ff06 + K) |= (uint16_t)(d & 0xff);
+        } else {
+            uint32_t n = M8(0x237ff1c + K);
+            M8(0x237ff1c + K) = (uint8_t)(n + 1);
+            if ((MI16(P) == 0xe || MI16(P) == 0x11) && (MI16(P + 0x12) >= 0 || n == 0)) {
+                M8(0x237ff1c + K) = 0;
+                return;
+            }
+            {
+                int32_t u1 = MI16(0x237ff18 + K) * (int32_t)n, u2 = MI16(0x237ff1a + K) * (int32_t)n;
+                M16(0x237ff18 + K) = (uint16_t)((u1 + MI16(P + 0x18)) / (int32_t)(n + 1));
+                M16(0x237ff1a + K) = (uint16_t)((u2 + MI16(P + 0x1c)) / (int32_t)(n + 1));
+            }
+            if ((int32_t)o == MI32(0x2378c6c) && type != 0x2b && type != 0x2c)
+                f42bc60(0x84, 0x5192ec, 9, 1);
+        }
+    }
 }
 
 /* 0x426630  Ghidra FUN_00426630  reference: functions/0x426630.c */
