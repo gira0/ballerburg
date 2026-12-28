@@ -1094,7 +1094,123 @@ void f4202d0(int32_t param_1, int8_t param_2, int32_t param_3, int32_t param_4) 
 
 /* 0x4204e0  Ghidra FUN_004204e0  reference: functions/0x4204e0.c */
 void f4204e0(int32_t param_1, uint32_t param_2, uint32_t param_3) {
-    TODO_BODY();
+    /* rates cell param_3 of player param_2 as a target for player param_1 and files it with f4222c0 */
+    uint32_t P1 = (uint32_t)param_1 * 0x160c, P2 = param_2 * 0x160c;
+    uint32_t cell = 0x237f4ee + param_3 * 0xc + P2;
+    int32_t palace = 100 - (int32_t)(M8(0x237f4f2 + (uint32_t)M8(0x237f442 + P1) * 0xc + P1) * 100) / (int32_t)M8(0x53516c + 0x1d);
+    uint8_t enemy = M8(0x237f4b1 + P2);
+    uint8_t kind = (uint8_t)(M16(cell) >> 10);
+    uint32_t L = M8(0x5354d8 + MI8(0x237f487 + P1) * 0x14) & 0xf;
+    uint8_t hp, size, i, j;
+    int32_t score, sign = 1, covered = 0, cx, cy;
+
+    if (kind > 0x22) return;
+    hp = (uint8_t)((int32_t)(M8(cell + 4) * 100) / (int32_t)M8(0x53516c + kind));
+    score = M8(0x5352e8 + kind * 3 + L);
+    if ((M16(cell + 2) >> 14) == 3) score = score * 3 / 2;
+    if (kind == 0x1c) sign = -1;
+    size = M8(0x536480 + kind);
+
+    if (kind > 0xf && size < 4) {
+        uint32_t dir = (((uint32_t)M16(0x237f484 + P1) >> ((param_2 << 2) & 31)) & 0xf) - M8(0x237f486 + P2) * 2u;
+        dir &= 7;
+        cx = M16(cell) & 0x1f;
+        cy = (M16(cell) & 0x3e0) >> 5;
+        for (i = 0; i < size; i++) {
+            for (j = 0; j < size; j++) {
+                int8_t x, y;
+                covered = 0;
+                for (x = (int8_t)(cx + i - 4); x <= cx + i + 4; x++) {
+                    for (y = (int8_t)(cy + j - 4); y <= cy + j + 4; y++) {
+                        uint8_t dx = (uint8_t)abs(x - cx), dy = (uint8_t)abs(y - cy), dist = dx, nk, reach = 0;
+                        uint8_t c;
+                        int hit = 0;
+                        if ((int8_t)dy > (int32_t)dx) dist = dy;
+                        c = M8(0x2380104 + P2 + x * 0x18 + y);
+                        if (c == param_3 || c >= 0xfe || x < 0 || x >= 0x20 || y < 0 || y >= 0x18) continue;
+                        nk = (uint8_t)(M16(0x237f4ee + c * 0xc + P2) >> 10);
+                        if (dist < 4 && nk > 0xf) {
+                            uint8_t div = dist <= 2 ? M8(0x5353ab + L) : M8(0x5353ae + L);
+                            score += (M8(0x5352e8 + nk * 3 + L) / (int32_t)div) * sign;
+                        }
+                        if (nk < 6) reach = 2;
+                        else if (nk <= 0xc) reach = 3;
+                        else if (nk <= 0xe) reach = 4;
+                        if (dist > reach) continue;
+                        switch (dir) {                          /* is it in the way of the shot? */
+                        case 0: hit = y < cy && dx == 0; break;
+                        case 1: hit = y < cy && x > cx && (int8_t)dx == (int8_t)dy; break;
+                        case 2: hit = x > cx && dy == 0; break;
+                        case 3: hit = y > cy && x > cx && (int8_t)dx == (int8_t)dy; break;
+                        case 4: hit = y > cy && dx == 0; break;
+                        case 5: hit = y > cy && x < cx && (int8_t)dx == (int8_t)dy; break;
+                        case 6: hit = x < cx && dy == 0; break;
+                        case 7: hit = y < cy && x < cx && (int8_t)dx == (int8_t)dy; break;
+                        }
+                        if (hit) covered = 1;
+                    }
+                }
+            }
+            if (!covered) break;                                /* only the last j counts */
+        }
+    }
+    if (covered) return;
+
+    if (MI8(0x2378c75) >= 1 && MI8(0x2378c75) <= 4 &&
+        param_2 == M8(0x2399881 + MI8(0x2378c77) * 0x144) &&
+        (M16(0x239999a + MI8(0x2378c77) * 0x144 + param_2 * 2) & (1u << ((kind - 0x12) & 31))) != 0) {
+        score <<= 1;
+        if (kind == 0x1c) sign = 1;
+    }
+    if (hp <= 0x42) score = score * M8(0x5353c0 + L) / 100;
+
+    if (kind == 0x12) {
+        int32_t v = (uint8_t)f4210e0((int32_t)param_2, 0x12, 1);
+        if (v > M8(0x5353b1 + L)) score += (v - M8(0x5353b1 + L)) * 3;
+    } else if (kind == 0x18) {
+        int32_t v = (uint8_t)f4210e0((int32_t)param_2, 0x18, 1);
+        if (v > 0) score += ((MI32(0x237f420 + P2) - 2000) / v) / (int32_t)M8(0x5353a8 + L);
+    } else if (kind == 0x14) {
+        if ((uint8_t)f4210e0((int32_t)param_2, 0x14, 1) == 1) score += M8(0x5353b7 + L);
+    } else if (kind == 0x1d) {
+        int32_t v;
+        if (hp <= 0x19) score += M8(0x5353c6 + L);
+        else if (hp <= 0x32) score += M8(0x5353c3 + L);
+        v = (uint8_t)f4210e0((int32_t)param_2, 0x12, 0);
+        if (v < M8(0x5353b4 + L)) score += (M8(0x5353b4 + L) - v) * 5;
+        if ((MI32(0x2378c54) >> 4) > M8(0x239997e + MI8(0x2378c77) * 0x144) * 0x3c ||
+            (uint8_t)f4210e0((int32_t)param_2, 0x14, 0) == 0)
+            score <<= 1;
+    } else if (kind == 0x1a) {
+        if (enemy == 0x5e) score += M8(0x5353cc + L);
+        else if (enemy != 0) score += M8(0x5353c9 + L);
+    }
+
+    cx = M16(cell) & 0x1f;
+    cy = (M16(cell) & 0x3e0) >> 5;
+    if ((MI8(0x2378c75) == 7 || MI8(0x2378c75) == 8) && M8(0x2378ca2) == 0) score /= 100;
+
+    {
+        uint8_t gun = M8(0x2380404 + P2 + cx * 0x18 + cy);
+        if (gun < 0xd) {                                        /* a cannon stands on the cell */
+            int32_t sum = 0;
+            uint32_t n;
+            uint8_t type = (uint8_t)(M16(0x237ff02 + P2 + gun * 0x24) >> 10);
+            score += M8(0x5352e8 + type * 3 + L) * ((palace + 100) / 100);
+            for (n = M8(0x237f493 + P2); n != 0xff;
+                 /* ORIGINAL BUG: the next link is read from the rating player's list, not the rated one */
+                 n = M8(0x237ff01 + n * 0x24 + P1)) {
+                type = (uint8_t)(M16(0x237ff02 + P2 + n * 0x24) >> 10);
+                sum += MI16(0x534f88 + type * 2);
+            }
+            score += sum / (int32_t)(M8(0x5353ba + L) * 10);
+        }
+    }
+
+    score *= sign;
+    if (score < 0) score = 0;
+    if (score > 0xfa) score = 0xfa;
+    f4222c0(param_1, (int8_t)param_2, (uint16_t)(param_3 & 0xff), (uint8_t)score);
 }
 
 /* 0x4210e0  Ghidra FUN_004210e0  reference: functions/0x4210e0.c */
