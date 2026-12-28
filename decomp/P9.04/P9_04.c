@@ -1763,8 +1763,153 @@ void f4252c0(int32_t param_1) {
 }
 
 /* 0x4256b0  Ghidra FUN_004256b0  reference: functions/0x4256b0.c */
+/* the shorter way round between two headings, a quarter of it, limited to one signed byte */
+static int32_t turn_towards(int32_t a, int32_t b) {
+    int32_t w1 = (a + 0x1000) % 0x1000, w2 = (b + 0x1000) % 0x1000;
+    int32_t turn = abs(a - b) < abs(w1 - w2) ? (a - b) >> 2 : (w1 - w2) >> 2;
+    if (turn > 0x7f) turn = 0x7f;
+    if (turn < -0x7f) turn = -0x7f;
+    return turn;
+}
+
 void f4256b0(int32_t param_1) {
-    TODO_BODY();
+    uint32_t rec = (uint32_t)param_1 * 0x40;                 /* shot record */
+    uint32_t o = M8(0x23a430e + rec) & 3, slot = M8(0x23a430f + rec);
+    uint32_t K = PL(o) + slot * 0x24;                        /* the cannon that fired it */
+    uint32_t t = M16(0x237ff14 + K) >> 14;
+    uint32_t type = M16(0x237ff02 + K) >> 10;
+    uint32_t P;                                              /* flight data of the shot */
+    int32_t x, z, computer;
+
+    x = (int16_t)f41efb0((int32_t)o, slot, 0x4fe288);
+    z = (int16_t)f41efb0((int32_t)o, slot, 0x4fe280);
+    if (M8(0x2399882 + (int8_t)M8(0x2378c77) * 0x144 + o) != 0) {
+        int32_t speed = ((M16(0x237ff0e + K) >> 10) + 5) * 0xb;
+        int32_t angle = ((-(int32_t)(M16(0x237ff0e + K) & 0x3ff) * 0x5b) / 16 + M8(0x237f486 + PL(o)) * 0x400) & 0xfff;
+        int32_t y = (int16_t)f41efb0((int32_t)o, slot, 0x4fe284);
+        f406e60((int32_t)type, M8(0x237ff0c + K), x, y, z, (uint32_t)angle, (uint32_t)speed);
+        P = 0x23b4334;
+    } else {
+        P = 0x23a4314 + rec;
+    }
+
+    if (((MI32(P + 0x24) >> 28) & 4) != 4) {
+        computer = M8(0x2399882 + (int8_t)M8(0x2378c77) * 0x144 + o) != 0;   /* read again, as the original */
+        if (computer) {
+            int32_t py, ax, ay, az, dy, bx, bz, a, b, d, r1, r2;
+            uint32_t u;
+            x >>= 2;
+            z >>= 2;
+            py = MI16(0x237f47a + t * 0x160c);
+            ax = MI16(P + 0x1e) >> 2;
+            ay = MI16(P + 0x20);
+            az = MI16(P + 0x22) >> 2;
+            dy = ay - py;
+            u = M8(0x237ff14 + K);
+            if ((M16(0x237ff14 + K) & 0x100) == 0) {
+                bx = (int16_t)f41efb0((int32_t)t, u, 0x4fe288) >> 2;
+                bz = (int16_t)f41efb0((int32_t)t, u, 0x4fe280) >> 2;
+            } else {
+                bx = f41f420((int32_t)t, u, 0x4fe288) >> 2;
+                bz = f41f420((int32_t)t, u, 0x4fe280) >> 2;
+            }
+            a = (int32_t)f4a02d0((bx - x) >> 6, (bz - z) >> 6) - 0xc00;
+            b = (int32_t)f4a02d0((ax - x) >> 6, (az - z) >> 6) - 0xc00;
+            M16(0x237ff06 + K) = (uint16_t)((uint32_t)(int32_t)(int8_t)turn_towards(a, b) << 8);
+            r1 = (int32_t)f401820((uint32_t)((bx - x) * (bx - x) + (bz - z) * (bz - z)));
+            r2 = (int32_t)f401820((uint32_t)((ax - x) * (ax - x) + (az - z) * (az - z)));
+            d = (r1 - r2) >> 5;
+            if (d > 0) {
+                if (dy > -0x40) d += dy >> 7;
+            } else if (dy > 0) {
+                d += dy >> 8;
+            }
+            if (d > 0x7f) d = 0x7f;
+            if (d < -0x7f) d = -0x7f;
+            M16(0x237ff06 + K) &= 0xff00;
+            M16(0x237ff06 + K) |= (uint16_t)(d & 0xff);
+        } else {
+            uint32_t n = M8(0x237ff1c + K);
+            M8(0x237ff1c + K) = (uint8_t)(n + 1);
+            if ((MI16(P) == 0xe || MI16(P) == 0x11) && (MI16(P + 0x12) >= 0 || n == 0)) {
+                M8(0x237ff1c + K) = 0;
+                return;
+            }
+            {
+                int32_t u1 = MI16(0x237ff18 + K) * (int32_t)n, u2 = MI16(0x237ff1a + K) * (int32_t)n;
+                M16(0x237ff18 + K) = (uint16_t)((u1 + MI16(P + 0x1e)) / (int32_t)(n + 1));
+                M16(0x237ff1a + K) = (uint16_t)((u2 + MI16(P + 0x22)) / (int32_t)(n + 1));
+            }
+            if (((MI32(P + 0x24) >> 28) & 2) == 2) {
+                uint32_t hit = (M32(P + 0x24) & 0x30000) >> 16;
+                uint32_t cell = M32(P + 0x24) & 0xff;
+                if (hit != o && (M32(P + 0x24) & 0xf00000) == 0x100000)
+                    M16(0x237ff06 + K) = (uint16_t)(M16(0x237ff06 + K) +
+                        MI16(0x534f88 + (M16(0x237f4ee + cell * 0xc + PL(hit)) >> 10) * 2));
+            } else if (M8(0x239b377) == 4) {
+                uint32_t foe = M8(0x237f4b3 + PL(o));
+                if (M8(0x239992c + (int8_t)M8(0x2378c77) * 0x144 + foe) != 0xff && foe != o &&
+                    (int32_t)o == MI32(0x2378c6c)) {
+                    int32_t ax, az, cx, cz, d, r1, r2;
+                    x >>= 2;
+                    z >>= 2;
+                    ax = MI16(P + 0x1e) >> 2;
+                    az = MI16(P + 0x22) >> 2;
+                    cx = (MI16(0x237f47c + PL(foe)) + MI16(0x237f47e + PL(foe))) >> 3;
+                    cz = (MI16(0x237f480 + PL(foe)) + MI16(0x237f482 + PL(foe))) >> 3;
+                    r1 = (int32_t)f401820((uint32_t)((cx - x) * (cx - x) + (cz - z) * (cz - z)));
+                    r2 = (int32_t)f401820((uint32_t)((ax - x) * (ax - x) + (az - z) * (az - z)));
+                    d = (r1 - r2) >> 7;
+                    if (type != 0x2b && type != 0x2c) {
+                        if (d > 0) {
+                            if (d > 0x20) f42bc60(0x9d, 0x519328, 8, 1);
+                            else if (d > 0xc) f42bc60(0x95, 0x519314, 8, 1);
+                        } else if (d < -0x18) {
+                            f42bc60(0x8d, 0x519300, 8, 1);
+                        } else if (d < -8) {
+                            f42bc60(0x84, 0x5192ec, 9, 1);
+                        }
+                    }
+                }
+            }
+        }
+    } else {
+        computer = M8(0x2399882 + (int8_t)M8(0x2378c77) * 0x144 + o) != 0;   /* read again, as the original */
+        if (computer) {
+            int32_t bx = MI16(0x237ff18 + K), py = MI16(0x237f47a + t * 0x160c), bz = MI16(0x237ff1a + K);
+            int32_t ax = MI16(P + 0x18), ay = MI16(P + 0x1a), az = MI16(P + 0x1c);
+            int32_t dy = ay - py, a, b, d, r1, r2;
+            a = (int32_t)f4a02d0((bx - x) >> 6, (bz - z) >> 6) - 0xc00;
+            b = (int32_t)f4a02d0((ax - x) >> 6, (az - z) >> 6) - 0xc00;
+            M16(0x237ff06 + K) = (uint16_t)((uint32_t)(int32_t)(int8_t)turn_towards(a, b) << 8);
+            r1 = (int32_t)f401820((uint32_t)((bx - x) * (bx - x) + (bz - z) * (bz - z)));
+            r2 = (int32_t)f401820((uint32_t)((ax - x) * (ax - x) + (az - z) * (az - z)));
+            d = r1 - r2;
+            if (d <= 0 && dy > 0)
+                d -= dy * 2;
+            else
+                d += dy * 2;
+            d >>= 7;
+            if (d > 0x7f) d = 0x7f;
+            if (d < -0x80) d = -0x80;
+            M16(0x237ff06 + K) &= 0xff00;
+            M16(0x237ff06 + K) |= (uint16_t)(d & 0xff);
+        } else {
+            uint32_t n = M8(0x237ff1c + K);
+            M8(0x237ff1c + K) = (uint8_t)(n + 1);
+            if ((MI16(P) == 0xe || MI16(P) == 0x11) && (MI16(P + 0x12) >= 0 || n == 0)) {
+                M8(0x237ff1c + K) = 0;
+                return;
+            }
+            {
+                int32_t u1 = MI16(0x237ff18 + K) * (int32_t)n, u2 = MI16(0x237ff1a + K) * (int32_t)n;
+                M16(0x237ff18 + K) = (uint16_t)((u1 + MI16(P + 0x18)) / (int32_t)(n + 1));
+                M16(0x237ff1a + K) = (uint16_t)((u2 + MI16(P + 0x1c)) / (int32_t)(n + 1));
+            }
+            if ((int32_t)o == MI32(0x2378c6c) && type != 0x2b && type != 0x2c)
+                f42bc60(0x84, 0x5192ec, 9, 1);
+        }
+    }
 }
 
 /* 0x426630  Ghidra FUN_00426630  reference: functions/0x426630.c */
