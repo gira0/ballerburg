@@ -51,21 +51,30 @@ the game-folder pick handles them (`src/gameFolder.ts`).
 | Chromium, headless, pick to "Game files loaded" with all inputs set (3 runs, 2 per way) | 1.22 s, 1.53 s | 1.06 s, 1.06 s |
 | `bundle-check.mjs` (Node): open the header | - | 7 ms (median) |
 
-## Compression (deflate, added 2026-12-26)
+## Compression (added 2026-12-26, extended 2026-12-28)
 
-An asset whose zlib (deflate) form is at most 90% of its size is stored compressed: `codec: "deflate"`, `len` = stored
-bytes, `size` = content bytes. The reader decompresses it with `DecompressionStream("deflate")` when the file is handed to
-the page, so the page gets the same bytes as from the folder. Round trip checked for every asset (`bundle-check.mjs`).
+Three codecs, chosen per asset by the builder (`port/src/bundleCli.ts`). `codec` in the header says which:
+
+- `deflate`: an asset whose zlib form is at most 90% of its size. The reader decompresses it with
+  `DecompressionStream("deflate")`; the page gets the same bytes as from the folder.
+- `tga-webp`: an uncompressed TGA picture as lossless WebP of its pixels. The builder keeps the TGA header and footer in
+  the header (`tga`), rebuilds the file byte for byte on load (`port/src/tga.ts`), and only uses WebP when that rebuild
+  matches the file exactly. The WebP is written with PIL's exact mode (`port/scripts/image-webp.py`), because ffmpeg's
+  libwebp changes the colour under alpha 0.
+- `tex-webp`: a texture set (`Graphics/*.tex`). Its 24-bit BMP pictures are lossy WebP at quality 90 (chosen by the
+  project owner, 2026-12-28). On load, each picture is decoded and written back as a 24-bit BMP, so the page reads the
+  same record layout (`port/src/tex.ts`). Not byte-equal to the media; the node check compares the record ids and kinds.
+
+Round trip: deflate assets and TGA files are checked byte for byte (`bundle-check.mjs`); the texture sets are checked by
+record (ids and kinds equal to the media). Headless Chromium checks both ways (`bundle-page-check.cjs`).
 
 | | before | after |
 |---|---|---|
-| bundle file | 470.1 MB | 392.8 MB |
-| headless Chromium pick to loaded (2 runs) | 1.1 s (folder pick 1.1 s) | 2.4 s |
+| bundle file | 470.1 MB (no codec) | 321.0 MB (deflate 392.8 MB, then TGA WebP and q90 textures) |
+| TGA records | 73.8 MB raw, 26.9 MB deflate | 18.7 MB WebP (exact) |
+| texture sets | 118.4 MB raw, about 84 MB deflate | 13.3 MB (pictures as q90 WebP, other records deflate) |
+| headless Chromium pick to loaded (2 runs) | folder pick 1.4-1.6 s | bundle 3.8-4.0 s, remembered after reload |
 
-Where the saving is: the 428 TGA records (73 MB, deflate to 26%), the Graphics textures (118 MB, about 75%), and the
-other records. The 231 JPEG records (101 MB) do not compress further. Lossless WebP of the TGA pixels would be about 16%
-of the TGA size (sample of 20), against 26% for deflate; not done, because the TGA bytes have to be rebuilt exactly.
-
-Not done yet: a format change for the images (JPEG XL or WebP), which needs the page to decode them and rebuild the
-original bytes. Deflate would save about 46 MB of the Main.cpr records (175 MB unique, 128 MB
-deflated), but the page would then inflate each file when it is read, so it is a later codec (`codec` in the header).
+Not done: JPEG records (101 MB, already compressed, would need JPEG XL lossless recompression and a JXL decoder in the
+browser), MP3 (114 MB), videos (VP9, 50 MB). Other compressors (brotli, zstd, xz) were measured on samples: brotli
+is the best of them, a few percent under deflate, but the browser has no native decoder for it, so deflate stays.

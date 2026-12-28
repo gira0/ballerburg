@@ -1,4 +1,5 @@
 import { buildTga } from './tga.js';
+import { unpackTex } from './tex.js';
 // The one-file asset bundle (P8.7e): every converted and copied game file the page reads, in one file the user picks once.
 // Format BBAS, version 1 (see port/docs/asset-bundle.md):
 //   bytes 0-3   "BBAS"
@@ -32,7 +33,7 @@ export interface BundleAsset {
    * How the stored bytes become the content. "deflate" is zlib, read with DecompressionStream("deflate"). "tga-webp" is
    * lossless WebP of the pixels of an uncompressed TGA (src/tga.ts); `tga` holds its header and footer in hex.
    */
-  codec?: 'deflate' | 'tga-webp';
+  codec?: 'deflate' | 'tga-webp' | 'tex-webp';
   tga?: { head: string; foot: string; width: number; height: number; bpp: number };
 }
 
@@ -45,9 +46,10 @@ let imageDecoder: ImageDecoder = async (blob) => {
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
   ctx.drawImage(bitmap, 0, 0);
-  const rgba = ctx.getImageData(0, 0, bitmap.width, bitmap.height).data;
+  const { width, height } = bitmap;
+  const rgba = ctx.getImageData(0, 0, width, height).data;
   bitmap.close();
-  return { width: bitmap.width, height: bitmap.height, rgba };
+  return { width, height, rgba };
 };
 
 export function setImageDecoder(decoder: ImageDecoder): void {
@@ -124,7 +126,7 @@ export async function openBundle(source: BlobSource): Promise<Bundle> {
     const stored = a.len ?? a.size;
     if (!Number.isSafeInteger(a.off) || !Number.isSafeInteger(a.size) || !Number.isSafeInteger(stored) || a.off < 0 || a.size < 0
       || stored < 0 || a.off + stored > source.size - payload) throw new BundleError(`asset ${a.id} lies outside the file`);
-    if (a.codec !== undefined && a.codec !== 'deflate' && a.codec !== 'tga-webp') throw new BundleError(`unknown codec ${String(a.codec)} in ${a.id}`);
+    if (a.codec !== undefined && a.codec !== 'deflate' && a.codec !== 'tga-webp' && a.codec !== 'tex-webp') throw new BundleError(`unknown codec ${String(a.codec)} in ${a.id}`);
     if (a.codec === 'tga-webp' && (a.tga === undefined || typeof a.tga.head !== 'string' || typeof a.tga.foot !== 'string')) throw new BundleError(`no TGA parts in ${a.id}`);
   }
   return { header, source, payload };
@@ -160,6 +162,12 @@ export function resolveBundles(bundles: readonly Bundle[]): ResolvedAsset[] {
           if (file.length !== a.size) throw new BundleError(`${a.id}: ${file.length} bytes rebuilt, expected ${a.size}`);
           return new Blob([file as BlobPart]);
         }
+        if (a.codec === 'tex-webp') {
+          // a texture set with its 24-bit pictures as lossy WebP (src/tex.ts): rebuilt into the file the page reads.
+          // Lossy, so it is not byte-equal to the original: the size is what the header says the rebuilt file has.
+          const file = await unpackTex(new Uint8Array(await bytes.arrayBuffer()), imageDecoder);
+          return new Blob([file as BlobPart]);
+        }
         // zlib stream: the content is the decompressed bytes, checked against the size the header declares
         const out = await new Response(bytes.stream().pipeThrough(new DecompressionStream('deflate'))).blob();
         if (out.size !== a.size) throw new BundleError(`${a.id}: ${out.size} bytes after decompression, expected ${a.size}`);
@@ -186,7 +194,7 @@ export interface SourceFile {
   path: string;
   size: number;
   sha256: string;
-  codec?: { name: 'deflate' | 'tga-webp'; len: number; tga?: BundleAsset['tga'] };
+  codec?: { name: 'deflate' | 'tga-webp' | 'tex-webp'; len: number; tga?: BundleAsset['tga'] };
 }
 
 /** Where one unique content sits in the payload: the first source file with that hash is the one to read from. */
