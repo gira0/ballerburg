@@ -4,13 +4,12 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { FLAG_COUNT, HEIGHT_COUNT } from '../src/collision.js';
 import { orderConstruction, stepConstruction, type BuildableCell } from '../src/construction.js';
-import { PALACE_TYPE, newMatch, orderInMatch, type MatchConfig } from '../src/match.js';
+import { PALACE_TYPE, newMatch, orderInMatch, tickMatch, type MatchConfig } from '../src/match.js';
 import type { ShotTables } from '../src/shotPhysics.js';
 
 // Tearing down an unfinished building (P8.3va): 0x4070c0 refuses while the count byte (cell +5) is not 0, and the menu
 // handler 0x45d5e0 shows nothing then. tools_src/teardown_vectors.py runs the original in an emulator; the golden file has
-// the count and the answer on every case. Only the answer and the count are compared here; the removal after an accepted
-// tear-down is not (see the note).
+// the count and the answer on every case, and for count 0 what is left after the removal (P8.3vb).
 
 const root = fileURLToPath(new URL('../../../', import.meta.url)); // dist/test/ -> repository root
 interface Case {
@@ -21,7 +20,11 @@ interface Case {
   return: number;
   after: { count: number; dur: number; flag: number };
   queued: boolean;
+  /** Count 0 only: the building before the tear-down and after the removal. `live` is the byte 0x237f48e. */
+  there?: Standing;
+  gone?: Standing;
 }
+interface Standing { listed: boolean; tile: number; counted: number; live: number; gold: number }
 const golden: Case[] = JSON.parse(readFileSync(`${root}tools_src/golden/teardown.json`, 'utf8'));
 const ORDER_TICK = 1000;
 
@@ -76,4 +79,29 @@ test('a finished building is taken at once, as before', () => {
   assert.equal(cell.construction, undefined);
   assert.equal(orderInMatch(m, 0, { k: 'demolish', cell: 2 }), undefined);
   assert.equal(cell.demolished, true);
+});
+
+test('the removal of an unfinished building leaves what the emulated original leaves, the count of buildings too', () => {
+  for (const g of golden.filter((c) => c.there !== undefined)) {
+    assert.deepEqual([g.gone!.listed, g.gone!.tile, g.gone!.counted, g.gone!.gold - g.there!.gold], [false, 255, 0, 0]);
+  }
+  const m = newMatch(config());
+  const castle = m.sim.castles[0]!;
+  const before = { live: castle.liveBuildings, cells: castle.cellOrder.length };
+  assert.equal(orderInMatch(m, 0, { k: 'build', type: 12, b: 8, c: 14, turn: 0 }), undefined);
+  const index = (): number | undefined => castle.cellOrder.find((i) => castle.cells[i]!.construction !== undefined);
+  for (let t = 0; t < 400 && (index() === undefined || castle.cells[index()!]!.construction!.countdown !== 0); t++) tickMatch(m);
+  const cell = index()!;
+  const gold = castle.wealth.gold;
+  assert.equal(castle.liveBuildings, before.live + 1);
+  assert.equal(orderInMatch(m, 0, { k: 'demolish', cell }), undefined);
+  tickMatch(m);
+  tickMatch(m);
+  assert.equal(castle.cells[cell], undefined);
+  assert.equal(castle.cellOrder.length, before.cells);
+  assert.equal(castle.wealth.gold, gold);
+  // The game takes it off the count twice: with the cancelled build order and with the removal (1 becomes 255 in the golden).
+  const twice = golden.filter((c) => c.there?.live === 1 && c.gone!.live === 255).length;
+  assert.equal(twice, 27);
+  assert.equal(castle.liveBuildings, before.live - 1);
 });

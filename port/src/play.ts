@@ -367,7 +367,8 @@ export function aimAtPoint(g: Game, slot: number, to: readonly [number, number],
 
 // ---- orders of the player ----
 
-export interface OrderResult { ok: boolean; reason?: string }
+/** `silent`: the game's menu ignores this refusal without a word or a sound. */
+export interface OrderResult { ok: boolean; reason?: string; silent?: boolean }
 
 /** What the page calls a castle: You, Ally, CPU; numbered when there are several. In HotSeat both have their names. */
 export function sideName(g: Game, side: number): string {
@@ -455,7 +456,11 @@ export const setAutoRepair = (g: Game, threshold: number, keep: number): OrderRe
   result(order(g, { k: 'autoRepair', threshold, keep }));
 
 /** The player tears down a building, with the weapons on it. */
-export const tearDownCell = (g: Game, cell: number): OrderResult => result(order(g, { k: 'demolish', cell }));
+export function tearDownCell(g: Game, cell: number): OrderResult {
+  const refusal = order(g, { k: 'demolish', cell });
+  // A building that is being worked on stays, and the menu handler 0x45d5e0 says nothing (P8.3va).
+  return refusal === 'busy' ? { ...result(refusal), silent: true } : result(refusal);
+}
 
 /** The player tears down a weapon; what it stands on stays, except its own platform. */
 export function dismissWeapon(g: Game, slot: number): OrderResult {

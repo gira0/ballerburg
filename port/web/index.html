@@ -953,6 +953,7 @@ buttons to adjust, then tap Fire.</p>
 
   /** Tells the player why an order was refused, or what was done. */
   function answer(result, done) {
+    if (result.silent) return draw();
     if (!result.ok) refused(result.reason);
     logLines([result.ok ? done : result.reason]);
     draw();
