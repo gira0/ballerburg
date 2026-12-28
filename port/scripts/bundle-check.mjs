@@ -6,7 +6,17 @@ import { createHash } from 'node:crypto';
 import { closeSync, existsSync, fstatSync, openSync, readFileSync, readdirSync, readSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { openBundle, resolveBundles } from '../dist/src/bundle.js';
+import { spawnSync } from 'node:child_process';
+import { openBundle, resolveBundles, setImageDecoder } from '../dist/src/bundle.js';
+import { texRecords } from '../dist/src/tex.js';
+
+// Node decoder for the WebP assets (lossless TGA, lossy textures): scripts/image-webp.py decode, which prints u32 w, u32 h, RGBA.
+setImageDecoder(async (blob) => {
+  const r = spawnSync('python3', ['-I', `${port}scripts/image-webp.py`, 'decode'], { input: Buffer.from(await blob.arrayBuffer()), maxBuffer: 1 << 28 });
+  if (r.status !== 0) throw new Error(`image-webp.py decode: ${r.stderr.toString().trim()}`);
+  const width = r.stdout.readUInt32LE(0), height = r.stdout.readUInt32LE(4);
+  return { width, height, rgba: new Uint8ClampedArray(r.stdout.subarray(8)) };
+});
 
 const port = fileURLToPath(new URL('../', import.meta.url));
 const root = `${port}../`;
@@ -73,12 +83,21 @@ for (let run = 0; run < 3; run += 1) {
   openTimes.push(performance.now() - t0);
 }
 let bytes = 0;
+const lossy = new Set(bundle.header.assets.filter((a) => a.codec === 'tex-webp').map((a) => a.id));
+let lossyCount = 0;
 const t1 = performance.now();
 for (const asset of assets) {
   const data = await asset.read();
   bytes += data.length;
-  if (data.length !== asset.size) fail(`${asset.path}: ${data.length} bytes, expected ${asset.size}`);
-  if (sha(data) !== asset.sha256) fail(`${asset.path}: SHA-256 differs from the header`);
+  if (!lossy.has(asset.id) && data.length !== asset.size) fail(`${asset.path}: ${data.length} bytes, expected ${asset.size}`);
+  if (lossy.has(asset.id)) {
+    // lossy textures are not byte-equal to the media: the same texture records (ids, kinds) must come back
+    const original = texRecords(new Uint8Array(readFileSync(`${media}/installer/app/${asset.path}`)));
+    const rebuilt = texRecords(data);
+    const same = original.records.length === rebuilt.records.length && original.records.every((r, i) => r.id === rebuilt.records[i].id && r.kind === rebuilt.records[i].kind);
+    if (!same) fail(`${asset.path}: texture records differ from the media`);
+    lossyCount += 1;
+  } else if (sha(data) !== asset.sha256) fail(`${asset.path}: SHA-256 differs from the header`);
 }
 readTimes.push(performance.now() - t1);
 closeSync(fd);
@@ -86,6 +105,6 @@ closeSync(fd);
 const paths = new Set(assets.map((a) => a.path));
 if (paths.size !== assets.length) fail('two assets share a path');
 if (assets.length !== folderCount) fail(`${assets.length} assets, but ${folderCount} files in the folders`);
-console.log(`bundle: ${assets.length} assets, ${bytes} bytes read back, file ${size} bytes`);
+console.log(`bundle: ${assets.length} assets, ${bytes} bytes read back, file ${size} bytes, ${lossyCount} lossy texture sets checked by record`);
 console.log(`median of 3: folders list+read ${median(folderTimes).toFixed(0)} ms; bundle open ${median(openTimes).toFixed(1)} ms; read all ${median(readTimes).toFixed(0)} ms`);
 if (!process.exitCode) console.log('OK bundle matches the folders');
