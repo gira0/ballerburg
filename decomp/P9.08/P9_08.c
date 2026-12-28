@@ -266,14 +266,257 @@ uint32_t f43d1c0(int32_t param_1) {
     TODO_BODY();
 }
 
-/* 0x43e050  Ghidra FUN_0043e050  reference: functions/0x43e050.c (312 lines): not written yet. */
+/* 0x43e050  Ghidra FUN_0043e050: the loading screen.  A table of 31 names (7 bytes each) is copied from the
+   .data block 0x5297e4..0x52988c onto the stack (here the scratch address TAB), the level byte picks one for
+   the preview picture, five pictures and two fonts are loaded, the screen is drawn twice and all is freed.
+   name is the CString local of the original. */
 uint32_t f43e050(void) {
-    TODO_BODY();
+    extern void f4d0315(uint32_t *obj, uint32_t text, ...), f4a2500(uint32_t), f4a2660(uint32_t, uint32_t),
+        f4a25c0(int32_t, int32_t, int32_t, int32_t, int32_t, int32_t, int32_t, int32_t),
+        f459cc0(int32_t, int32_t, int32_t, int32_t), f4a1e40(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t),
+        f4a1f00(int32_t, int32_t, uint32_t), f4b8b92(uint32_t, uint32_t, ...), f4a2430(uint32_t), f4a2550(uint32_t),
+        f4a2730(void), f4a2620(void), f4a1f80(uint32_t), f4a1fb0(uint32_t), f4a1fa0(uint32_t), f4d2e04(uint32_t);
+    extern uint32_t f4a2100(uint32_t, uint32_t), f4a2720(void),
+        f4a21e0(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t),
+        f4a21f0(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
+    static const struct { uint8_t at; uint32_t from; uint8_t len; } part[] = {{0, 0x529888, 5}, {7, 0x529880, 5}, {14, 0x529878, 5}, {21, 0x529870, 5}, {28, 0x529868, 5}, {35, 0x529860, 5}, {42, 0x52985c, 4}, {49, 0x529854, 5}, {56, 0x52984c, 5}, {63, 0x529844, 5}, {70, 0x52983c, 5}, {77, 0x529834, 5}, {84, 0x52982c, 5}, {91, 0x529828, 4}, {98, 0x529824, 4}, {105, 0x529820, 4}, {112, 0x52981c, 4}, {119, 0x529818, 4}, {126, 0x529814, 4}, {133, 0x529810, 4}, {140, 0x52980c, 4}, {147, 0x529808, 4}, {154, 0x529804, 4}, {161, 0x529800, 4}, {168, 0x5297fc, 4}, {175, 0x5297f8, 4}, {182, 0x5297f4, 4}, {189, 0x5297f0, 4}, {196, 0x5297ec, 4}, {203, 0x5297e8, 4}, {210, 0x5297e4, 4}};
+    const uint32_t TAB = 0x26ffd00, SIZE = 0x26ffc00, TEXT = 0x26ffc80;
+    uint32_t name, level, p;
+    int32_t n;
+    unsigned i;
+#define W ((int32_t)M32(0x51a634))
+#define H ((int32_t)M32(0x51a638))
+#define SCALED(v) f4a2100(name, M32(0x518e30) == 0x20 ? (v) | 0x10000 : (v))
+
+    name = M32(0x53736c);
+    memset(arena + TAB, 0, 0xd9);
+    for (i = 0; i < sizeof part / sizeof part[0]; i++)
+        memcpy(arena + TAB + part[i].at, arena + part[i].from, part[i].len);
+    if (M8(0x2378c75) != 6)
+        level = M8(0x2399880 + (int8_t)M8(0x2378c77) * 0x144);
+    else
+        level = (uint8_t)(M8(0x2378c76) + 0x1b);
+
+    M32(0x21e7124) = f4a2100(0x529330, 0x1000003);
+    M32(0x21e7134) = f4a21e0(M32(0x51a8a4), M32(0x21e7124), 0x14, 0x14, 0, 7);
+    M32(0x21e7128) = f4a2100(0x5287c8, 0x1000003);
+    M32(0x21e7138) = f4a21f0(M32(0x51a8a4), M32(0x21e7128), 0x12, 0x14, 1, 7);
+    f4d0315(&name, 0x5287a4);
+    M32(0x21920e8) = f4a2100(name, 0x10);
+    f4d0315(&name, 0x528778, M32(0x518e30));
+    M32(0x21920ec) = SCALED(0x1000003);
+    f4d0315(&name, 0x5297bc, M32(0x518e30));
+    M32(0x21920f4) = SCALED(0x1000003);
+    f4d0315(&name, 0x529794, M32(0x518e30));
+    M32(0x21920f0) = SCALED(0x1000003);
+    f4d0315(&name, 0x529768, TAB + level * 7);
+    M32(0x21920f8) = f4a2100(name, 0x10);
+    f4a2510(0, 0, M32(0x51a634), M32(0x51a638), M32(0x51a830), M32(0x51a82c));
+
+    for (n = 0; n < 2 && M32(0x51a62c) != 0 && f4a2720() != 0; n++) {
+        f4a23b0(0xffffffff);
+        f4a2660(M32(0x21920e8), SIZE);
+        f4a2500(M32(0x21920e8));
+        f4a25c0(1, 1, 1, 1, 0x31f, 0x257, W - 1, H - 1);
+        f4a25c0(1, 1, 1, 1, 0x31f, 0x257, W, H);
+        f4a25c0(1, 1, 0, 0, 0x31f, 0x257, W - 1, H - 1);
+        f4a25c0(0, 0, 1, 1, 0x320, 600, W - 1, H - 1);
+        f4a25c0(0, 0, 0, 0, 0x320, 600, W, H);
+        f459cc0((W - 0x320) / 2 - 0xb, (H - 600) / 2 - 0xc, 0x336, 0x270);
+        f4a2500(M32(0x21920f8));
+        f4a1e40(0, 0, (W - 0x320) / 2, (H - 600) / 2, 0x320, 600);
+        f4a2430(M32(0x21e7138));
+        f4a23b0(0x80f5f5ff);
+        f4a2550(2);
+        f4a1f00(W - 8, H - 0x18, M32(0x5361f0));
+        f4a23b0(0xffffffff);
+        f4a2500(M32(0x21920f4));
+        f4a1e40(0, 0, (W - 0x127) / 2, (H - 0x84) / 2, 0x127, 0x84);
+        f4a2500(M32(0x21920ec));
+        {
+            int32_t x0 = MI32(0x51fd58), y0 = MI32(0x51fd5c), x1 = MI32(0x51fd60), y1 = MI32(0x51fd64);
+            f4a1e40(x0, y0, (x0 - x1 + W) / 2, (y0 - y1 + H) / 2, x1 - x0, y1 - y0);
+        }
+        f4a2430(M32(0x21e7134));
+        f4a23b0(0xfff5f5ff);
+        f4b8b92(TEXT, 0x52975c);
+        f4a2550(3);
+        f4a1f00(W / 2, H / 2 - 0xa, TEXT);
+        f4a2730();
+        f4a2620();
+        f4a1f80(1);
+    }
+
+    for (p = 0x21920e8; p < 0x21920fc; p += 4)
+        if (M32(p) != 0) {
+            f4a1fb0(M32(p));
+            M32(p) = 0;
+        }
+    f4a1fa0(M32(0x21e7134));
+    p = M32(0x21e7124);
+    M32(0x21e7134) = 0;
+    f4a1fb0(p);
+    p = M32(0x21e7138);
+    M32(0x21e7124) = 0;
+    f4a1fa0(p);
+    p = M32(0x21e7128);
+    M32(0x21e7138) = 0;
+    f4a1fb0(p);
+    M32(0x21e7128) = 0;
+    f4d2e04(name);
+    return 0;
+#undef W
+#undef H
+#undef SCALED
 }
 
-/* 0x43e8c0  Ghidra FUN_0043e8c0  reference: functions/0x43e8c0.c (226 lines): not written yet. */
+/* 0x43e8c0  Ghidra FUN_0043e8c0: draw the battle screen of this frame (and the debug texts while the
+   screen number 0x239b377 is 0).  The original formats into a 96 byte stack buffer; here the buffer is the
+   scratch address TEXT. */
 uint32_t f43e8c0(void) {
-    TODO_BODY();
+    extern void f4513d0(void), f477c90(void), f4a2430(uint32_t), f4a2550(uint32_t), f499c20(void),
+        f45a340(void), f456c40(void), f458d70(void), f45b450(void), f40ceb0(void), f498cc0(uint32_t),
+        f45a890(void), f45b5f0(void), f4580b0(void), f45aaf0(void), f4598c0(void), f454880(void),
+        f452480(void), f454b50(void), f4563d0(void), f45b8c0(void), f45ae70(void), f451e70(void),
+        f455c70(void), f455a00(void), f462260(void), f465ae0(void), f477a10(void),
+        f4a1f00(int32_t, int32_t, uint32_t), f4b8b92(uint32_t, uint32_t, ...);
+    const uint32_t TEXT = 0x26ffe00;
+    uint8_t screen = M8(0x239b377);
+#define SCREEN() f4a2510(0, 0, M32(0x51a634), M32(0x51a638), M32(0x51a830), M32(0x51a82c))
+#define P(o) M32((o) + M32(0x2378c6c) * 0x160c)
+
+    if (screen != 9 && screen != 0x10 && screen != 0) f4513d0();
+    screen = M8(0x239b377);
+    if (screen == 2 || screen == 4 || screen == 0x10 || screen == 6) f477c90();
+    f4a2430(M32(0x21e7130));
+    f4a2550(1);
+    f4a23b0(0x80ffffff);
+    if (M8(0x239b377) == 0) {
+        uint8_t shown = 0, known = 0;
+        int32_t i, y;
+        uint8_t q;
+        f4a23b0(0xffff0000);
+        f4b8b92(TEXT, 0x529994);                                   /* "DEBUG MODE" */
+        f4a1f00(0, 0, TEXT);
+        if (M8(M32(0x2378c6c) + 0x2399882 + (int8_t)M8(0x2378c77) * 0x144) != 0) {
+            uint32_t order, mask, avail, have;
+            f4a23b0(0x80ffffff);
+            f4b8b92(TEXT, 0x52998c, P(0x237f4e0));  f4a1f00(10, 0x96, TEXT);
+            f4b8b92(TEXT, 0x529984, P(0x237f4dc));  f4a1f00(10, 0xaa, TEXT);
+            f4b8b92(TEXT, 0x52997c, P(0x237f4e4));  f4a1f00(10, 0xbe, TEXT);
+            f4b8b92(TEXT, 0x529974, P(0x237f4e8));  f4a1f00(10, 0xd2, TEXT);
+            {
+                uint32_t P1 = M32(0x2378c6c) * 0x160c;
+                int32_t pos = (int8_t)M8(0x237f441 + P1);
+                uint32_t list = M32(0x5354dc + (int8_t)M8(0x237f487 + P1) * 0x14);
+                f4b8b92(TEXT, 0x529964, pos, M32(0x535828 + M8(list + pos) * 4));
+                f4a1f00(10, 0xe6, TEXT);
+            }
+            avail = M32(0x2399934 + (M32(0x2378c6c) + (int8_t)M8(0x2378c77) * 0x51) * 4);
+            have = M32(0x237f42c + M32(0x2378c6c) * 0x160c);
+            order = M32(0x5354c0 + M8(0x237f488 + M32(0x2378c6c) * 0x160c) * 4);
+            do {
+                mask = 1u << ((M8(order) - 0x5a) & 31);
+                order++;
+                if (avail & mask) {
+                    shown++;
+                    if (have & mask) known++;
+                }
+                /* ORIGINAL BUG: the end of the list ('n') is looked for in the bit mask, which is never 0x6e */
+            } while (mask != 0x6e && shown < 4);
+            if (known < 4)
+                f4b8b92(TEXT, 0x529958, known);
+            else
+                f4b8b92(TEXT, 0x529938);
+            f4a1f00(10, 0xfa, TEXT);
+        }
+        f4a23b0(0xffffbe50);
+        f4b8b92(TEXT, 0x529924, (int32_t)(int8_t)M8(0x2378c77),
+                M8(0x5364b7 + (int8_t)M8(0x2378c75) * 8 + (int8_t)M8(0x2378c76)));
+        f4a1f00(10, 0x1e, TEXT);
+        f4b8b92(TEXT, 0x529918, M8(0x239ab9a));  f4a1f00(10, 0x50, TEXT);
+        f4b8b92(TEXT, 0x52990c, M8(0x239ab9b));  f4a1f00(10, 100, TEXT);
+        f4b8b92(TEXT, 0x529900, M8(0x239ab9c));  f4a1f00(10, 0x78, TEXT);
+        f4b8b92(TEXT, 0x5298ec, P(0x23809f0));   f4a1f00(10, 400, TEXT);
+        for (i = 0, y = 300; i < 4; i++, y += 0x14) {
+            f4b8b92(TEXT, 0x5298d8, P(0x237f428));
+            f4a1f00(10, y, TEXT);
+        }
+        SCREEN();
+        q = (uint8_t)((int32_t)(M32(0x2378c54) - M32(0x237f3cc)) / 0xa0);
+        if (q >= 8)
+            f4b8b92(TEXT, 0x5298c0, M32(0x239b354));
+        else if (q >= 4)
+            f4b8b92(TEXT, 0x5298a8, M32(0x239b354));
+        else if (q >= 1)
+            f4b8b92(TEXT, 0x529890, M32(0x239b354));
+        f4a2430(M32(0x21e7138));                /* below 1: the text of the line before is drawn again */
+        f4a1f00(10, 10, TEXT);
+    }
+    SCREEN();
+
+    switch (M8(0x239b377)) {
+    case 0: case 5:
+        f499c20();
+        break;
+    case 1: {
+        uint32_t state;
+        f45a340(); f456c40(); f458d70(); f45b450();
+        state = M8(0x23a383f);
+        if ((state == 0xf && M8(0x237f4d0 + M32(0x2378c6c) * 0x160c) == 0) ||
+            (state == 0x10 && M8(0x237f4ce + M32(0x2378c6c) * 0x160c) == 0)) {
+            f40ceb0();
+            f498cc0(M8(0x239b376));
+        }
+        f499c20(); f45a890(); f45b5f0(); f4580b0(); f451e70();
+        break;
+    }
+    case 2:
+        f45a340(); f456c40(); f458d70(); f45aaf0(); f499c20(); f45a890(); f45ae70(); f451e70();
+        break;
+    case 3:
+        f499c20(); f4598c0();
+        break;
+    case 4: case 6:
+        f45a340(); f458d70(); f45aaf0();
+        SCREEN();
+        if (M8(0x239b377) == 4)
+            f452480();
+        else
+            f454b50();
+        f499c20(); f45a890(); f45ae70(); f451e70();
+        break;
+    case 7:
+        f45aaf0();
+        if (M8(0x237f4c4 + M32(0x2378c6c) * 0x160c) == 0) {
+            f40ceb0();
+            f498cc0(M8(0x239b376));
+        } else {
+            f4563d0();
+        }
+        f499c20(); f45a890(); f45ae70(); f451e70();
+        break;
+    case 10:
+        f45a340(); f454880(); f458d70(); f45aaf0(); f499c20(); f45a890(); f45ae70(); f451e70();
+        break;
+    case 0xb:
+        f45b8c0();
+        break;
+    case 0x11:
+        f45a340(); f456c40(); f458d70(); f45aaf0(); f499c20(); f45a890(); f45ae70(); f451e70(); f455c70();
+        break;
+    case 0x12:
+        f455a00(); f499c20(); f458d70();
+        break;
+    case 0x15:
+        f45aaf0(); f462260(); f499c20(); f45a890(); f45ae70(); f451e70();
+        break;
+    }
+    f465ae0();
+    if (M32(0x2191ee4) == 1) f477a10();
+    return 0;
+#undef SCREEN
+#undef P
 }
 
 /* 0x43f020  Ghidra FUN_0043f020  reference: functions/0x43f020.c */
