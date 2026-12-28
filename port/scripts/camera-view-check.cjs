@@ -176,11 +176,19 @@ async function mouse(browser, errors) {
     return window.ballerburgPlay.game().match.sim.castles[0].cells.some((c) => c?.type === 27);
   });
   assert(directed, 'no magic tower');
+  // On the battle screen the look goes out when a spell for a rival is chosen on the magic page.
   await panel('magic');
-  await expectView(page, 'tower', 'magic menu');
+  await page.waitForTimeout(400);
+  // The page lists the spells the castle knows by the game's own words; the directed one added above is Blitz.
+  await page.locator(hud('entry0')).waitFor();
+  const entry = page.locator('[data-hud^="entry"]', { hasText: /Blitz/ });
+  assert(await entry.count() === 1, 'no lightning spell on the magic page');
+  await entry.click();
+  await expectView(page, 'tower', 'spell chosen');
   await snap(page, 'tower');
-  await page.click('#magic .head button');
-  await expectView(page, 'castle', 'magic menu closed');
+  await page.click(hud('back'));
+  await expectView(page, 'castle', 'spell dropped');
+  await page.click(hud('back'));
 
   // Behind the zeppelin, near and wide.
   await page.evaluate(async (type) => {
