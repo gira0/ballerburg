@@ -14,6 +14,7 @@
      runtime helper lib_ftol are not runnable, so the functions that use it stay at L1 at most.
    UNVERIFIED widths are marked where a global's size was assumed (see notes). */
 #include <math.h>
+#include <string.h>
 #include "arena.h"
 #include "protos.h"
 #include "cstring_model.h"
@@ -32,7 +33,7 @@
 uint32_t f467760();
 
 /* Callees outside this module: their prototypes, from the call sites. */
-uint32_t f471240(void);
+uint32_t f471240();
 uint32_t f471250();   /* also called with no argument (FUN_00471250()): argument not modelled */
 uint32_t f4819d0(void);
 void f4d0315(uint32_t dst, uint32_t fmt, ...);
@@ -47,7 +48,7 @@ void f482760(int32_t a, int32_t b);
 void f499bb0(void);
 uint32_t f499af0(void);
 void f499b40(uint32_t a);
-void f4d2e04(void);
+void f4d2e04();
 void f498cc0(uint32_t a);
 void f483460(int32_t a);
 void f497500(void);
@@ -860,8 +861,305 @@ uint32_t f492400(int32_t param_1) {
     return 0;
 }
 
+/* 0x4889e0: draws the menu page: header pictures, the preview picture or movie frame, the player columns of
+   page 0x19, the title line, the message line and the text lines with their colour codes ('@x') */
+#ifndef MI16
+#define MI16(a) (*(int16_t *)(arena + (a)))
+#endif
+uint32_t f459cc0(), f4a8ae0();
+uint32_t f492e00();
+#define MOVIES 0x26ff000u    /* the original's local table of 81 picture names of 16 bytes */
+#define MPAGE 0x26ff600u     /* the local CString */
+#define LINE 0x2219038u      /* text output buffer */
+static void md_mark(uint32_t cell, int lit) {
+    if (lit)
+        M32(M32(cell) + 4) = 3;
+    else if (M32(M32(cell) + 4) == 3)
+        M32(M32(cell) + 4) = 0;
+}
+static void md_switch(uint32_t cell, uint32_t on) {
+    M32(M32(cell)) = on;
+    M8(M32(cell) + 0x39) = on ? 0 : 0x44;
+}
+static int32_t md_sel(uint32_t table, int32_t i) { return (int32_t)(int8_t)M8(table + i); }
+void f4889e0(void) {
+    static const uint32_t names[71] = { 0x52d6bc, 0x52d6b0, 0x52d6a4, 0x52d698, 0x52d68c, 0x52d680, 0x52d674, 0x52d66c, 0x52d660, 0x52d654, 0x52d648, 0x52d63c, 0x52d630, 0x52d624, 0x52d61c, 0x52d614, 0x52d60c, 0x52d604, 0x52d5fc, 0x52d5f4, 0x52d5ec, 0x52d5e4, 0x52d5dc, 0x52d5d4, 0x52d5cc, 0x52d5c4, 0x52d5bc, 0x52d5b4, 0x52d5ac, 0x52d5a0, 0x52d594, 0x52d588, 0x52d57c, 0x52d574, 0x52d564, 0x52d560, 0x52d55c, 0x52d54c, 0x52d548, 0x52d544, 0x52d540, 0x52d53c, 0x52d538, 0x52d534, 0x52d524, 0x52d514, 0x52d504, 0x52d4f4, 0x52d4f0, 0x52d4ec, 0x52d4e8, 0x52d4e4, 0x52d4e0, 0x52d4dc, 0x52d4cc, 0x52d4bc, 0x52d4ac, 0x52d49c, 0x52d498, 0x52d488, 0x52d478, 0x52d468, 0x52d464, 0x52d454, 0x52d450, 0x52d440, 0x52d430, 0x52d42c, 0x52d424, 0x52d41c, 0x52d414 };
+    uint32_t page, win, scr;
+    int32_t lang, shift, i, k, col;
+
+    page = f4819d0();
+    f471240(MPAGE);
+    memset(arena + MOVIES, 0, 81 * 16);
+    for (i = 0; i < 71; i++)
+        strcpy((char *)(arena + MOVIES + i * 16), (const char *)(arena + names[i]));
+    MF(0x2219718) = (float)((double)MF(0x2219718) + MF(0x53be6c));
+
+    md_mark(0x221967c, (int8_t)M8(0x23a383f) == 0xd);
+    if ((int8_t)M8(0x23a383f) == 0xd)
+        M32(M32(0x221967c)) = 1;
+
+    if (M8(0x23a383f) == 0x19) {
+        md_switch(0x2219654, 0);
+        md_switch(0x2219648, 0);
+        /* the second pair is switched on but stays dark */
+        M32(M32(0x221965c)) = 1;
+        M32(M32(0x2219650)) = 1;
+        M8(M32(0x2219654) + 0x39) = 0x44;
+        M8(M32(0x2219648) + 0x39) = 0x44;
+        M8(M32(0x221965c) + 0x39) = 0;
+        M8(M32(0x2219650) + 0x39) = 0;
+        switch (M8(0x239bd71)) {
+        case 1:
+        case 2:
+            md_switch(0x2219658, 1);
+            md_switch(0x221964c, 1);
+            M8(0x22196f3) = (uint8_t)(M8(0x239bd71) - 1);
+            md_mark(0x2219654, M8(0x22196ec + M8(0x22196f3)) == 0);
+            md_mark(0x2219648, md_sel(0x22196ec, md_sel(0x22196f3, 0)) == md_sel(0x52bbd0, md_sel(0x22196f3, 0)) - 1);
+            break;
+        case 3:
+            md_switch(0x2219658, 0);
+            md_switch(0x221964c, 0);
+            M8(0x22196f3) = 2;
+            md_mark(0x2219654, M8(0x22196ee) == 0);
+            md_mark(0x2219648, md_sel(0x22196ec, md_sel(0x22196f3, 0)) == md_sel(0x52bbd0, md_sel(0x22196f3, 0)) - 1);
+            md_mark(0x2219658, M8(0x22196ed + md_sel(0x22196f3, 0)) == 0);
+            md_mark(0x221964c, md_sel(0x22196ed, md_sel(0x22196f3, 0)) == md_sel(0x52bbd1, md_sel(0x22196f3, 0)) - 1);
+            break;
+        case 4:
+            f4a8ae0();
+            f492e00();
+            md_switch(0x2219658, 0);
+            md_switch(0x221964c, 0);
+            md_switch(0x221965c, 0);
+            md_switch(0x2219650, 0);
+            M8(0x22196f3) = 4;
+            md_mark(0x2219654, M8(0x22196f0) == 0);
+            md_mark(0x2219648, md_sel(0x22196ec, md_sel(0x22196f3, 0)) == md_sel(0x52bbd0, md_sel(0x22196f3, 0)) - 1);
+            md_mark(0x2219658, M8(0x22196ed + md_sel(0x22196f3, 0)) == 0);
+            md_mark(0x221964c, md_sel(0x22196ed, md_sel(0x22196f3, 0)) == md_sel(0x52bbd1, md_sel(0x22196f3, 0)) - 1);
+            md_mark(0x221965c, M8(0x22196ee + md_sel(0x22196f3, 0)) == 0);
+            md_mark(0x2219650, md_sel(0x22196ee, md_sel(0x22196f3, 0)) == md_sel(0x52bbd2, md_sel(0x22196f3, 0)) - 1);
+            break;
+        default:
+            md_switch(0x2219654, 1);
+            md_switch(0x2219648, 1);
+            md_switch(0x2219658, 1);
+            md_switch(0x221964c, 1);
+            M8(0x22196f3) = 0;
+        }
+    }
+
+    MF(0x2219714) = (float)((double)MF(0x2219714) + MF(0x53be6c));
+    lang = (int32_t)M32(0x2191e74);
+    shift = md_sel(0x52b364, (int8_t)M8(0x23a383f)) * (int32_t)M32(0x52bd90 + lang * 4);
+    if ((int16_t)MI16(0x52bbb8) <= 0 || M8(0x23a383f) == 0xff) {
+        f4d2e04(MPAGE);
+        return;
+    }
+    scr = M32(0x51a644 + M32(0x2191e70) * 4) == 0x280 ? 0x51f700 : 0x5205b0;
+    win = (uint32_t)lang * 4;
+#define S(off) ((int32_t)M32(scr + (off)))
+#define T(tab) ((int32_t)M32((tab) + win))
+    f4a2500(M32(0x21920e8));
+    f4a1e40(S(0x5f4), S(0x5f8), 0, 0, S(0x5fc) - S(0x5f4), S(0x600) - S(0x5f8));
+    f4a2500(M32(0x21920ec));
+    f4a1e40(S(0x658), S(0x65c), T(0x52bd18), T(0x52bd30), S(0x660) - S(0x658), S(0x664) - S(0x65c));
+    f4a2500(M32(0x21920f4));
+    f4a1e40(S(0x66c), S(0x670), T(0x52bd48) + shift, ((int32_t)M32(0x51a638) - (S(0x678) - S(0x670))) / 2,
+            S(0x674) - S(0x66c), S(0x678) - S(0x670));
+    f4a2500(M32(0x21920f8));
+    f4a1e40(S(0x680), S(0x684), T(0x52bd60) + shift, ((int32_t)M32(0x51a638) - (S(0x68c) - S(0x684))) / 2,
+            S(0x688) - S(0x680), S(0x68c) - S(0x684));
+    f4a2500(M32(0x2192108));
+    f4a23b0(0xffffffffu);
+    if (M8(0x218fe48) == 3 || M8(0x218fe48) > 0x20 || M8(0x218fe48) == 0 || M8(0x218fe48) == 0x20)
+        f4a25c0(0, 0, T(0x52bd48) + shift - 0x24 + 0x5c / 2,
+                ((int32_t)M32(0x51a638) - (S(0x678) - S(0x670))) / 2 + 0xb8 - 0x5c / 2, 0x5c, 0x5c, 0x5c, 0x5c);
+    else
+        f4a25c0(0, 0, T(0x52bd48) + shift + 0x38 + 0x5c / 2,
+                ((int32_t)M32(0x51a638) - (S(0x678) - S(0x670))) / 2 + 0xb8 - 0x5c / 2, 0x5c, 0x5c, -0x5c, 0x5c);
+    if (shift == 0) {
+        f4a23b0(0xffffffffu);
+        f4a25c0(0, 0, T(0x52bd60) + 0x5e - 0x5c / 2,
+                ((int32_t)M32(0x51a638) - (S(0x68c) - S(0x684))) / 2 + 0xb7 - 0x5c / 2, 0x5c, 0x5c, 0x5c, 0x5c);
+    }
+    if (M8(0x23a383f) != 3 && M8(0x23a383f) != 0xd) {
+        f4a2430(M32(0x21e7134));
+        f4a23b0(0xffffffffu);
+        f4a2550(1);
+        f4a1f00(10, 10, 0x2399d41 + (int8_t)M8(0x2399d40) * 0x10);
+        f4a2500(M32(0x219210c));
+        f4a1e40(0, 0, 2, 0x22, 0x40, 0x40);
+    }
+    if (shift != 0) {
+        f459cc0(T(0x52bdd8), T(0x52bdf0), T(0x52be08) - T(0x52bdd8), T(0x52be20) - T(0x52bdf0));
+        f4a2430(M32(0x21e7130));
+        f482760(M8(0x239bd71), 1);
+        f4a23b0(0xffffffffu);
+        if (M8(0x23a383f) == 0x19) {
+            f4a2500(M32(0x2192104));
+            f4a1e40(0, 0, T(0x52bdd8) + 0xf, T(0x52bdf0) + 0x11, 0x146, 0xba);
+            f458ae0(0x2378cc0, T(0x52bdd8) + 8 + T(0x52be38), T(0x52bdf0) + 10 + T(0x52be50),
+                    T(0x52be08) - T(0x52bdd8) + T(0x52be38) * -2 - 0xb,
+                    T(0x52be20) - T(0x52bdf0) + T(0x52be50) * -2 - 0xb, 0x10, 5);
+        } else if (M8(page + 3) == 0) {
+            f458ae0(0x2378cc0, T(0x52bdd8) + T(0x52be38), T(0x52bdf0) + T(0x52be50),
+                    T(0x52be08) - T(0x52bdd8) + T(0x52be38) * -2,
+                    T(0x52be20) - T(0x52bdf0) + T(0x52be50) * -2, 0x10, 5);
+        } else {
+            if (M8(page + 3) != M32(0x22196f4)) {
+                if (M32(0x2192104) != 0)
+                    f4a1fb0(M32(0x2192104));
+                f4d0315(MPAGE, 0x52d3f8, MOVIES + (uint32_t)M8(page + 3) * 0x10);
+                M32(0x2192104) = f4a2100(f471250(MPAGE, 0x1000000), 0x1000000);
+                M32(0x22196f4) = M8(page + 3);
+            }
+            f4a2500(M32(0x2192104));
+            f4a1e40(0, 0, T(0x52bdd8) + 0x11, T(0x52bdf0) + 0xf, 0x140, 0xe6);
+            f458ae0(0x2378cc0, T(0x52bdd8) + 0x13, T(0x52bdf0) + 0xb, 0x13c, 0xe2, 0x10, 5);
+        }
+    }
+    if (M8(0x23a383a) > 6) {
+        md_mark(0x2219678, M32(0x2219708) == 0);
+        md_mark(0x2219674, (int32_t)M32(0x2219708) == (int32_t)M8(0x23a383a) - 6);
+    }
+    if (M8(0x23a383f) == 0x19) {
+        f4a2500(M32(0x2192100));
+        for (col = 0; col < 3; col++) {
+            uint32_t cell = 0x2219654 + (uint32_t)col * 4;
+            f4a23b0(0xffffffffu);
+            if (M32(M32(cell)) == 0 || M32(M32(cell)) == 3) {
+                uint32_t row = 0x52bbf8 + (uint32_t)(col + 199) * 0x18;
+                f4a25c0(S(0xaa4), S(0xaa8), (S(0xa9c) - S(0xa94)) / 2 + T(0x52cee8), T(row), 2,
+                        S(0xab0) - S(0xaa8), T(0x52cf00) - T(0x52cee8), S(0xab0) - S(0xaa8));
+                f4a2550(3);
+                f4a1f00((T(0x52cf00) - 3 + T(0x52cee8) + S(0xa9c) - S(0xa94)) / 2, T(row) - 0x14,
+                        M32(0x535808 + (uint32_t)(md_sel(0x22196f3, 0) + 0x1f2 + col) * 4));
+                if (M8(0x239bd71) == 0 || M8(0x239bd71) > 3) {
+                    if (M8(0x239bd71) == 4) {
+                        int32_t level;
+                        level = (int32_t)(int64_t)((double)md_sel(0x22196ec, col + md_sel(0x22196f3, 0)) * MF(0x4ee08c));
+                        f4a23b0(0xfff0d469u);
+                        level = (int32_t)(int64_t)((double)md_sel(0x22196ec, col + md_sel(0x22196f3, 0)) * MF(0x4ee088));
+                        f4a1f50(T(0x52cee8) + 0x18, T(row) + 4, level, 0x10);
+                    }
+                } else {
+                    f4a1f00((T(0x52cf00) - 3 + T(0x52cee8) + S(0xa9c) - S(0xa94)) / 2, T(row),
+                            M32(0x535808 + (uint32_t)((int32_t)M32(0x52bbd4 + M8(0x239bd71) * 4) +
+                                                       md_sel(0x22196ec, col + md_sel(0x22196f3, 0))) * 4));
+                }
+            }
+        }
+    }
+    f499c20();
+    f4a2430(M32(0x21e7138));
+    f4a23b0(0x80f5f5ffu);
+    f4a2550(2);
+    f4a1f00(0x318, 0x240, M32(0x5361f0));
+    f4a2430(M32(0x21e7134));
+    f4a23b0(0xfff5f5ffu);
+    f4a2550(3);
+    {
+        uint32_t title;
+        switch ((int8_t)M8(0x23a383f)) {
+        case 3: case 9: title = 0x536220; break;
+        case 5: case 0x20: title = 0x536224; break;
+        case 6: case 7: case 0x11: case 0x12: case 0x16: title = 0x536204; break;
+        case 0xd: title = 0x5361fc; break;
+        case 0x18: title = 0x53620c; break;
+        case 0x19: title = 0x5361f8; break;
+        case 0x1a: title = 0x536200; break;
+        case 0x1b: title = 0x536208; break;
+        case 0x1f: title = 0x536210; break;
+        default: title = 0x5361f4; break;
+        }
+        f4a1f00((int32_t)M32(0x51a634) / 2, T(0x52bd30) + T(0x52bd78), M32(title));
+    }
+    if (M8(0x23a383f) != 3) {
+        k = (int32_t)(M32(M32(0x221967c) + 4) & 0x7fffffff);
+        if (k <= 3)
+            f4a23b0(k == 1 ? 0xffffeb9bu : 0xff000000u);
+        f4b8b92(LINE, M32(M8(0x23a383f) == 0 || M8(0x23a383f) == 3 ? 0x535bcc : 0x535bc4));
+        if (M8(0x23a383f) != 0xd)
+            f4a1f00((int32_t)M32(0x51a634) / 2, T(0x52bca0) + T(0x52bce8), LINE);
+    }
+    {
+        int32_t y, left, x, ty, count;
+        count = (int16_t)MI16(0x52bbb8);
+        y = ((int32_t)M32(0x51a638) - T(0x52bc10) - (count - 1) * ((T(0x52bc40) * 6) / count)) / 2;
+        left = ((int32_t)M32(0x51a634) - T(0x52bbf8)) / 2 + shift;
+        for (i = 0; i < (int16_t)MI16(0x52bbb8); i++) {
+            uint32_t s;
+            int32_t n = 0;
+            f4a23b0(0xffffffffu);
+            s = 0x2219078 + (uint32_t)(i + (int32_t)M32(0x2219708)) * 0x40;
+            x = (int32_t)M32(0x51a634) / 2 + shift;
+            ty = y + T(0x52bce8);
+            k = (int32_t)(M32(M32(0x2219680 + i * 4) + 4) & 0x7fffffff);
+            if (k <= 3)
+                f4a23b0(k == 1 ? 0xffffeb9bu : 0xff000000u);
+            f4a2550(3);
+            while (M8(s) != 0) {
+                if (M8(s) == '@') {
+                    uint8_t c;
+                    if (n != 0) {
+                        M8(LINE + n) = 0;
+                        f4a1f00(x, ty, LINE);
+                        x += (int32_t)f4a25d0(LINE);
+                        n = 0;
+                    }
+                    s++;
+                    c = M8(s);
+                    s++;
+                    switch ((int8_t)c) {
+                    case '@': case 'W': f4a23b0(0xffffffffu); break;
+                    case 'B': f4a23b0(0xff0000ffu); break;
+                    case 'G': f4a23b0(0xff37ff37u); break;
+                    case 'R': f4a23b0(0xffff0000u); break;
+                    case 'Y': f4a23b0(0xffffc837u); break;
+                    case 'n':
+                        ty += T(0x52bd00);
+                        x = left + T(0x52bcd0) + T(0x52bd00);
+                        break;
+                    case 'V': {    /* the player name of this line */
+                        int32_t t = MI16(0x239bda0 + (int8_t)M8(0x23a383f) * 2);
+                        int32_t p = M8(0x52aac2 + 4 * (int32_t)MI16(0x52afba + 2 * (t + (int8_t)M8(0x239bd80 + i + M32(0x2219708)))));
+                        uint32_t from = 0x2399d41 + (uint32_t)p * 0x10;
+                        s--;
+                        if (p == (int8_t)M8(0x2399d40))
+                            f4a23b0(0xffffeb9bu);
+                        for (n = 0; n < 0x10; n++)
+                            M8(LINE + n) = M8(from + n);
+                        break;
+                    }
+                    }
+                } else {
+                    M8(LINE + n) = M8(s);
+                    n++;
+                    s++;
+                }
+            }
+            if (n != 0) {
+                M8(LINE + n) = 0;
+                if ((int32_t)f4a25d0(LINE) < 0x9b) {
+                    f4a2430(M32(0x21e7134));
+                } else {
+                    f4a2430(M32(0x21e7130));
+                    if ((int32_t)f4a25d0(LINE) > 0x9a)
+                        f4a2430(M32(0x21e7138));
+                }
+                f4a1f00(x, ty, LINE);
+            }
+            y += (T(0x52bc40) * 6) / (int16_t)MI16(0x52bbb8);
+        }
+    }
+#undef S
+#undef T
+    f4d2e04(MPAGE);
+}
+
 /* ---- not written yet (see the notes for the reason of each) ---- */
-void f4889e0(void) { TODO_BODY(); }   /* FUN_004889e0 menu page draw, 1407 Ghidra lines */
 void f48b620(void) {
     float t;
     double sum;
