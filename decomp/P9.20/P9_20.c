@@ -3,6 +3,7 @@
    code and carry an ORIGINAL BUG comment (docs/original-bugs.md). */
 #include "arena.h"
 #include "protos.h"
+#include <string.h>
 
 /* ---- other modules and library code (prototypes only; library names carry lib_ or are Ghidra names) ---- */
 uint32_t f411ef0(void);
@@ -419,9 +420,60 @@ void f49e520(void) {
     } while (p < 0x2386240);
 }
 
-/* 0x49e550  Ghidra FUN_0049e550  reference: functions/0x49e550.c */
+/* std::string of the MSVC build (MFC): object s with data pointer at +4, length at +8, capacity at +0xc; the
+   helpers are the P9.12 functions 0x47e6c0 (tidy), 0x47e4c0 (grow), 0x47e4a0 (set length). */
+static void text_append(uint32_t s, uint32_t src) {
+    extern uint32_t f47e4c0(uint32_t self, uint32_t n, int8_t flag);
+    extern void f47e4a0(uint32_t self, uint32_t n), f4cbb10(void);
+    uint32_t n = (uint32_t)strlen((const char *)arena + src), len = M32(s + 8);
+    if (0xffffffffu - len <= n) f4cbb10();
+    if (n != 0 && f47e4c0(s, len + n, 0) != 0) {
+        memcpy(arena + M32(s + 4) + len, arena + src, n);
+        f47e4a0(s, len + n);
+    }
+}
+
+/* 0x49e550  Ghidra FUN_0049e550: build the description of the current game settings (one line per player, the
+   map name, the Schnelltransfer line) in a std::string and hand its text to 0x42ec40.  The string object and the
+   256 byte format buffer are on the stack in the original; here they are the scratch addresses STR and BUF. */
 void f49e550(void) {
-    TODO_BODY();
+    extern uint32_t f47e4c0(uint32_t self, uint32_t n, int8_t flag);
+    extern void f47e6c0(uint32_t self, int8_t flag), f42ec40(uint32_t text);
+    const uint32_t STR = 0x26ff800, BUF = 0x26ff900;
+    uint32_t i, p, n, d;
+
+    f47e6c0(STR, 0);
+    n = (uint32_t)strlen((const char *)arena + 0x52f320);
+    if (f47e4c0(STR, n, 1) != 0) {
+        memcpy(arena + M32(STR + 4), arena + 0x52f320, n);
+        M32(STR + 8) = n;
+        M8(M32(STR + 4) + n) = 0;
+    }
+    for (i = 1, p = 0x2219b97; i - 1 < 4; i++, p += 0x48) {
+        uint8_t c = M8(p);
+        if (c == 0xfe)
+            f4b8b92(BUF, 0x52f2c0, i, p - 0x3f);
+        else if ((int8_t)c >= 0)
+            f4b8b92(BUF, 0x52f2ec, i, (int32_t)(int8_t)c + 1);
+        else if (c == 0xff && M8(p - 1) == 0xff)
+            f4b8b92(BUF, 0x52f2c0, i, M32(0x535ee8));
+        else
+            f4b8b92(BUF, 0x52f2c0, i, M32(0x535e2c));
+        text_append(STR, BUF);
+    }
+    f4b8b92(BUF, 0x52f294, M32(0x535e18 + M32(M32(0x52dcb4) + 0x10) * 4));
+    text_append(STR, BUF);
+    f4b8b92(BUF, M32(0x221d394) == 1 ? 0x52f26c : 0x52f23c);
+    text_append(STR, BUF);
+
+    d = M32(STR + 4);
+    f42ec40(d != 0 ? d : 0x4ededc);
+    d = M32(STR + 4);
+    if (d != 0) {
+        uint8_t c = M8(d - 1);
+        if (c == 0 || c == 0xff) f4d2b68(d - 1);
+        else M8(d - 1) = (uint8_t)(c - 1);
+    }
 }
 
 
