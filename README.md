@@ -22,7 +22,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 | P6 Networking & side programs | `██████████████████░░` | 20/22 |
 | P7 Dynamic verification | `███████████████████░` | 14/15 |
 
-**Port (P8): 201 / 222 tasks done (90%)** `███████████████████████████░░░`
+**Port (P8): 202 / 222 tasks done (90%)** `███████████████████████████░░░`
 
 **C reconstruction (P9): 26 / 26 tasks done (100%)** `██████████████████████████████`
 
@@ -663,7 +663,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 - ✅ `P8.5m` Port: the original's keys and right mouse button
 - ✅ `P8.5ma` Port: rest of the original's input (placing ends without Shift, last-shot aim, weapon list order)
 - ✅ `P8.5mb` Port: the person's limit of Bauernhäuser (level record +0xfb) and of one Superwaffe (0x485aa6, 0x484636)
-- ⬜ `P8.5mba` Port: a Superwaffe refused at the order level, not only in the list (0x484636, 0x485b2e branch)
+- ✅ `P8.5mba` Port: a Superwaffe refused at the order level, not only in the list (0x484636, 0x485b2e branch)
 - ✅ `P8.5n` Fix the random failure of the mission start check: Start during a level load
 - ✅ `P8.5o` Prove the tutorial steps and hints against the original in the emulator
 - ⬜ `P8.6` Multiplayer (WebSocket/WebRTC) if protocol understood
