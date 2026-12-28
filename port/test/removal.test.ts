@@ -109,3 +109,12 @@ test('tables match the local EXE', { skip: !existsSync(exe) && 'no game media' }
   assert.deepEqual(read(FOOTPRINT_TABLE_VA, FOOTPRINT.length), FOOTPRINT);
   assert.deepEqual(read(COUNTER_GROUP_TABLE_VA, COUNTER_GROUP.length), COUNTER_GROUP);
 });
+
+test('a falling Statue reports one bolt for every building it draws', () => {
+  const castle = buildCastle({
+    cells: [[0, 0x1c, 0, 0, 0, 100], [1, 0x12, 10, 10, 0, 100]], weapons: [], ruins: [], liveBuildings: 1, liveWeapons: 0, transporter: 0,
+  });
+  castle.finished.fill(1);
+  const bolts = removeCell(world({ castles: [castle], statuePlayer: 0, clock: 7 }), 0, 0).filter((e) => e.kind === 'bolt');
+  assert.equal(bolts.length, 5);
+});

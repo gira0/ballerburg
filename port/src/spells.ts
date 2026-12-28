@@ -6,7 +6,7 @@
 import {
   COUNTER_GROUP, GRID_COLS, GRID_EMPTY, GRID_ROWS, RUIN_BASE,
   clearRuin, removeCell, removeWeapon, statuePick,
-  type Castle, type CastleWorld, type RemovalEvent,
+  type Castle, type CastleWorld, type RemovalEvent, boltOn,
 } from './removal.js';
 import { SPELL_CHARGE_NONE } from './cpuPlannerTables.js';
 import { fullDurability, isBelowHalfDurability } from './damage.js';
@@ -499,6 +499,7 @@ function strike(w: SpellWorld, target: number, roll: number, events: SpellEvent[
   const index = statuePick(castle, roll % castle.liveBuildings);
   if (index === undefined) return;
   const cell = castle.cells[index]!;
+  events.push(boltOn(target, cell));
   if (cell.durability > THUNDER_DAMAGE) cell.durability -= THUNDER_DAMAGE;
   else removeCell(w.world, target, index, true, events as RemovalEvent[]);
 }
@@ -591,6 +592,7 @@ function lightning(
   const index = castle.cellGrid[weapon.b * GRID_COLS + weapon.c]!;
   const cell = castle.cells[index];
   if (cell === undefined) return;
+  events.push(boltOn(spell.target, cell));
   if (cell.durability <= LIGHTNING_DAMAGE) {
     removeCell(w.world, spell.target, index, true, events as RemovalEvent[]);
     return;

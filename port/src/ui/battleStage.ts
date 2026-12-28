@@ -144,6 +144,7 @@ export class BattleStage {
     painter.alien = themeOf(scene.level) === 'Alien';
     const nature = new MatchNature(sim, scene.trees), shake = new MatchShake(sim, shocks);
     const effects = new MatchEffects(sim, { level: scene.level, recorded, damageStages: scene.tables.damageStages,
+      sizes: scene.tables.sizes, boltHeights: scene.tables.boltHeights,
       weaponModels: (side, w) => painter.weaponModels(side, w), sinceShot: (side, w) => painter.sinceShot(side, w),
       scorch: (type, x, z, radius) => nature.scorch(type, x, z, radius) });
     const hear = game.onEvent; // the speech listens too

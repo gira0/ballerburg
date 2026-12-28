@@ -173,7 +173,7 @@ test('Blitz: nothing until the end, then 37 damage under one weapon', () => {
   });
   assert.equal(castle.cells[1]!.durability, 3);
   assert.equal(castle.weapons[0], undefined);
-  assert.deepEqual(events.map(([t, e]) => [t, e.kind]), [[32, 'weapon']]);
+  assert.deepEqual(events.map(([t, e]) => [t, e.kind]), [[32, 'bolt'], [32, 'weapon']]);
 });
 
 test('Blitz removes a weak cell and everything on it', () => {
