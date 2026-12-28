@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { hotSeatQuery, playerNames, type HotSeatChoice } from '../src/campaign/hotSeat.js';
 import { choiceQuery, parseChoice, planLevel, type LevelSource } from '../src/campaign/setup.js';
 import { entryFiles } from '../src/campaign/userRecords.js';
+import { hotSeatRules, presetRules } from '../src/campaign/ownRules.js';
 import { parseCastleDoc } from '../src/castles.js';
 import { FLAG_COUNT, HEIGHT_COUNT, loadCollisionTables } from '../src/collision.js';
 import { losers, newMatch } from '../src/match.js';
@@ -175,4 +176,9 @@ test('every mode is played to its end by two people, twice with the same state',
     assert.match(status(g).result, /^(Ada|Bo) has (won|lost)\.$/);
     assert.equal(hashSim(play().match.sim), hashSim(g.match.sim));
   }
+});
+
+test('HotSeat by own rules keeps the money factor of each player', () => {
+  const rules = presetRules(0, [{ level: 0, team: 0, money: 4 }, { level: 0, team: 1, money: 6 }]);
+  assert.deepEqual(hotSeatRules(rules, [undefined, 2]).players, [{ level: 0, team: 0, money: 4 }, { level: 0, team: 1, money: 6, queen: 2 }]);
 });

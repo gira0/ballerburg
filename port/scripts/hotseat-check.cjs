@@ -44,6 +44,19 @@ const server = http.createServer((req, res) => {
   await page.selectOption('#seat1', { label: 'Ada' });
   assert.equal(await page.$eval('#seat2', (s) => s.selectedOptions[0].text), 'Bo', 'the other player takes the other place');
   await page.selectOption('#seatMap', '1');
+  // The options of own rules (P8.5ha): the second player's money, then a start by them; back to the menu after.
+  await page.click('#hotseat summary');
+  assert.equal(await page.isVisible('#hotseat [data-player="0"] [data-field="money"]'), true);
+  assert.equal(await page.isVisible('#hotseat [data-field="queen"]'), false);
+  await page.selectOption('#hotseat [data-player="1"] [data-field="money"]', '6');
+  await page.click('#hotseat button:text("Own rules")');
+  await page.click('#brief #start');
+  await page.waitForURL(/index\.html\?hotseat=/);
+  const chosen = new URL(page.url()).searchParams;
+  assert.match(chosen.get('rulePlayers'), /^0-\d-0-2\.0-\d-1-6$/, `the players of own rules: ${page.url()}`);
+  await page.goto(`http://127.0.0.1:${server.address().port}/web/menu.html`);
+  await page.selectOption('#seat1', { label: 'Ada' });
+  await page.selectOption('#seatMap', '1');
   await page.click('#hotseat button:text("Schnellspiel")');
   await page.click('#brief #start');
   await page.waitForURL(/index\.html\?hotseat=1&players=0_1&map=1$/);
@@ -166,7 +179,7 @@ const server = http.createServer((req, res) => {
   s = await look();
   assert.deepEqual([s.box, s.tick, s.me], [true, 0, 0], 'a restart begins with the first player');
   assert.deepEqual(errors, []);
-  console.log(`hotseat ok: ${end.sides.length + 2} turns, ${end.fired.join('/')} shots, ${end.tick} ticks. ${end.result}`);
+  console.log(`own rules start ok; hotseat ok: ${end.sides.length + 2} turns, ${end.fired.join('/')} shots, ${end.tick} ticks. ${end.result}`);
   await browser.close();
   server.close();
 })().catch((e) => { console.error(e); process.exit(1); });
