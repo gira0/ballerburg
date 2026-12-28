@@ -22,7 +22,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 | P6 Networking & side programs | `██████████████████░░` | 20/22 |
 | P7 Dynamic verification | `███████████████████░` | 14/15 |
 
-**Port (P8): 190 / 215 tasks done (88%)** `███████████████████████████░░░`
+**Port (P8): 191 / 216 tasks done (88%)** `███████████████████████████░░░`
 
 **C reconstruction (P9): 26 / 26 tasks done (100%)** `██████████████████████████████`
 
@@ -618,6 +618,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 - ✅ `P8.4na` Draw the lightning bolt of Blitz, Gewitter and a falling statue (0x4496a0)
 - ⬜ `P8.4nb` Place the lightning bolts in the match: spell and statue events, drawn in the 3D view
 - ✅ `P8.4o` Terrain mesh, light and trees of the port against the original in the emulator
+- ✅ `P8.4r` Port: the game's own result screen (won/lost picture, statistics table, history graphs, medals)
 - ⬜ `P8.5` Single-player playable end to end; accept only with golden vectors green plus a headless smoke test that plays a full match
 - ✅ `P8.5a` Port: draw one level in the browser from the user's own converted .hmm data
 - ✅ `P8.5b` Port page: mouse or key input on the drawn level, no game art (follow-up to P8.5a)
