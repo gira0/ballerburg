@@ -56,7 +56,7 @@ void f498cc0(uint32_t a);
 uint32_t f4a1d80(uint32_t a);
 uint32_t f4a1c10(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e, uint32_t f, uint32_t g);
 void f4a1d70(uint32_t a, uint32_t b, uint32_t c);
-void f4a1e00(uint32_t a);
+uint32_t f4a1e00(uint32_t a);
 void f4a2510(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e, uint32_t f);
 void f4a1d10(void);
 void f4a1ee0(uint32_t a);
@@ -297,9 +297,830 @@ void f439a10(void) {
     }
 }
 
-/* 0x439a70  Ghidra FUN_00439a70  reference: functions/0x439a70.c (1423 lines): not written yet. */
+/* 0x439a70  Ghidra FUN_00439a70  reference: functions/0x439a70.c, written from procedure_assembly.
+ * Draws one frame of the 3D battle view: fog and light colour from the weather and the time of day, the camera
+ * for the current view mode, the castles and the objects, the other players' markers, clouds or smoke, the
+ * overlays, and shows the frame. `fade` 0xff draws no fade. Returns 1 when nothing was drawn (game not active
+ * or no scene), else 0. */
+#define SB_OBJ 0x26f0000u     /* the stack object handed to 0x4ab900/0x4ab980/0x4ab940 */
+#define SB_MTX 0x26f0200u     /* 9 floats of the camera matrix, for 0x4a1c00 */
+#define SB_QUAD 0x26f0240u    /* 4 points of 3 floats, for 0x4a1a90 */
+extern void host_Sleep(uint32_t ms);
+void f45b5f0(void);
+void f4a1f00(int32_t x, int32_t y, uint32_t text);
+void f4a2430(uint32_t a);
+void f4a2550(uint32_t a);
+uint32_t f407900(), f41efb0(), f430810(), f4319b0(), f431a60(), f4390c0(), f44d500(), f44e300(), f44e530(), f477db0(), f47b750(), f47f470(), f47f4a0(), f47f650(), f49fba0(), f49fe10(), f4a0010(), f4a1a90(), f4a1b90(), f4a1c00(), f4a1f20(), f4a2030(), f4a23e0(), f4a2410(), f4a2480(), f4a2490(), f4a24a0(), f4a9cd0(), f4aa020(), f4aa8c0(), f4aa940(), f4aa970(), f4aae40(), f4aafb0(), f4ab900(), f4ab940(), f4ab980();
+static uint32_t sb_u(float f) { uint32_t u; memcpy(&u, &f, 4); return u; }
+static int32_t sb_ftol(double v) { return (v > -9.2e18 && v < 9.2e18) ? (int32_t)(int64_t)v : 0; }
+static double sb_s16(uint32_t a) { return (double)(int16_t)M16(a); }
+static double sb_s8(uint32_t a) { return (double)(int8_t)M8(a); }
+#define SB_C ((double)0.01953125f)
+#define SB_2PI 6.2831854820251465
+#define SB_SCREEN() f4a2510(0u, 0u, M32(0x51a634), M32(0x51a638), M32(0x51a830), M32(0x51a82c))
+#define SB_OR(obj, off, v) (M32(M32(obj) + (off)) |= (uint32_t)(v))
+#define SB_AND(obj, off, v) (M32(M32(obj) + (off)) &= (uint32_t)(v))
+/* The light tint of the second player palette. Modes 2 and 3 map the values 1..3 differently. */
+static void sb_tint(uint32_t r, uint32_t g, uint32_t b) { M32(0x51a818) = r; M32(0x51a81c) = g; M32(0x51a820) = b; }
+/* The player's eye point: x (A), height (H), z (B), from the player record. */
+static void sb_eye(uint32_t rec, double *a, double *h, double *b) {
+    *a = sb_s8(rec + 0x237f478) * 20.0;
+    *h = sb_s16(rec + 0x237f47a) * SB_C;
+    *b = sb_s8(rec + 0x237f479) * -20.0;
+}
+static void sb_side(uint32_t rec, double *a, double *b) {
+    switch (M8(rec + 0x237f486)) {
+    case 0: *a += 80; *b -= 60; break;
+    case 1: *a -= 60; *b -= 80; break;
+    case 2: *a -= 80; *b += 60; break;
+    case 3: *a += 60; *b += 80; break;
+    }
+}
+/* The free camera behind the player (modes 2, 0x12, 0x10): only when the angles or the distance changed. */
+static void sb_camera(uint32_t rec) {
+    double A, H, B;
+    float T, x, y, z;
+    sb_eye(rec, &A, &H, &B);
+    sb_side(rec, &A, &B);
+    if (!(MF(0x52bbbc) != MF(0x52bbc4) || MF(0x221970c) != MF(0x2219710) || MF(0x52bbc0) != MF(0x52bbc8)))
+        return;
+    T = (float)(cos((double)MF(0x52bbbc)) * (double)MF(0x52bbc0));
+    z = (float)(B - cos((double)MF(0x221970c)) * (double)T);
+    y = (float)(-(sin((double)MF(0x52bbbc)) * (double)MF(0x52bbc0)) + H);
+    x = (float)(sin((double)MF(0x221970c)) * (double)T + A);
+    f4390c0(sb_u(x), sb_u(y), sb_u(z), M32(0x52bbbc), M32(0x221970c), 0u, 0u);
+    {
+        int32_t v = sb_ftol((double)MF(0x221970c) * (double)57.29578f);
+        int16_t d = (int16_t)(0xb4 - v);
+        M16(0x2378fc2) = (uint16_t)(((int32_t)d + 0x168) % 0x168);
+    }
+}
+/* View from the selected cannon (mode 4), and the shot-follow camera after firing. */
+static void sb_cannon_view(void) {
+    uint32_t rec, off, idx, type, slot;
+    uint32_t w;
+    double A, H, B, C, e, f;
+    float phi, x, y, z;
+    int32_t ang, X, Y;
+    double phid;
+    rec = M32(0x2378c6c) * 0x160c;
+    slot = M8(0x23a3838);
+    off = rec + slot * 0x24;
+    w = M16(off + 0x237ff02);
+    e = (float)(w & 0x1f);
+    f = (float)((w >> 5) & 0x1f);
+    type = w >> 10;
+    sb_eye(rec, &A, &H, &B);
+    C = (float)((double)(int32_t)((uint32_t)(int32_t)(int8_t)M8(0x536480 + type) << 7) * SB_C);
+    switch (M8(rec + 0x237f486)) {
+    case 0: A += e * 5.0 + C; B -= f * 5.0 + C; break;
+    case 1: A -= f * 5.0 + C; B -= e * 5.0 + C; break;
+    case 2: A -= e * 5.0 + C; B += f * 5.0 + C; break;
+    case 3: A += f * 5.0 + C; B += e * 5.0 + C; break;
+    }
+    X = sb_ftol(e);
+    Y = sb_ftol(f);
+    idx = M8(rec + Y + X * 24 + 0x2380104);
+    if (M8(0x536480 + type) == 1) {
+        if (idx < 0xfe)
+            H -= sb_s16(0x534f18 + 2 * (M16(rec + idx * 12 + 0x237f4ee) >> 10)) * SB_C;
+    } else if (type == 0x34 || type == 0x35) {
+        H -= 70.0;
+    }
+    ang = (int32_t)((M16(off + 0x237ff12) & 0x3ff) * 91) / 16 - M8(rec + 0x237f486) * 1024;
+    phid = (double)ang * (double)(1.0f / 4096) * SB_2PI;
+    phi = (float)phid;
+    switch (type) {
+    case 0x22: case 0x23: case 0x24: case 0x25: case 0x26:
+    case 0x2d: case 0x2e: case 0x2f: case 0x31: case 0x32: case 0x33: {
+        uint32_t p = 0x218f218 + 12 * (type <= 0x26 ? type - 0x22 : type <= 0x2f ? type - 0x2d + 11 : type - 0x31 + 15);
+        float s = (float)sin(phid), c = (float)cos((double)phi);
+        double px = MF(p), py = MF(p + 4), pz = MF(p + 8);
+        z = (float)((double)s * px + B - pz * (double)c);
+        y = (float)(H + py);
+        x = (float)((pz * (double)s + px * (double)c) + A);
+        f4390c0(sb_u(x), sb_u(y), sb_u(z), 0u, sb_u(phi), 0u, 0u);
+        break;
+    }
+    case 0x2b: case 0x2c: {
+        uint32_t t = ((M16(off + 0x237ff0e) >> 10) + 5) * 11;
+        double p = (double)(int32_t)t * (double)(1.0f / 4096) * -SB_2PI;
+        float s1 = (float)sin(p);
+        double c1d = cos(p);
+        float c1 = (float)c1d;
+        float v1 = (float)(c1d * 3.0 + (double)s1 * (double)-0.6f);
+        float s2 = (float)sin(phid);
+        int8_t cl = (int8_t)((M16(off + 0x237ff12) >> 10) + 5);
+        float c2 = (float)cos(phid);
+        float k = (float)((double)(-11 * cl) * (double)(1.0f / 4096) * SB_2PI);
+        z = (float)(((double)s2 * 0.0 + B) - (double)v1 * (double)c2);
+        y = (float)((((double)c1 * (double)-0.6f - (double)1.53f) - (double)s1 * 3.0) + H);
+        x = (float)(((double)v1 * (double)s2 + (double)c2 * 0.0) + A);
+        f4390c0(sb_u(x), sb_u(y), sb_u(z), sb_u(k), sb_u(phi), 0u, 0u);
+        break;
+    }
+    case 0x30: {
+        float s = (float)sin(phid), c = (float)cos((double)phi);
+        z = (float)(((double)s * (double)0.68f + B) - (double)c * (double)3.57f);
+        y = (float)(H - (double)2.02f);
+        x = (float)(((double)c * (double)0.68f + (double)s * (double)3.57f) + A);
+        f4390c0(sb_u(x), sb_u(y), sb_u(z), 0u, sb_u(phi), 0u, 0u);
+        break;
+    }
+    }
+    if (M8(0x2378caa) == 1 && MF(0x51a9bc) > 0 &&
+        M8(0x2399974 + (int8_t)M8(0x2378c77) * 0x144) == 0 && M8(0x2378c84 + M32(0x2378c6c)) == 0) {
+        MF(0x51a9bc) = (float)((double)MF(0x51a9bc) - (double)MF(0x53be6c));
+        M32(0x21e7150) = 0x40a00000;
+        if (M16(off + 0x237ff18) != 0x7fff || M16(off + 0x237ff1a) != 0x7fff) {
+            float a, b, px, pz, ry, dzf, len, cr, sr, m;
+            double dx, dz, q, an, S, Cs;
+            int16_t h1, h3;
+            f407900(M32(0x2378c6c), 6u);
+            h1 = (int16_t)f41efb0((int32_t)(int8_t)M8(0x2378c6c), (uint32_t)M8(0x23a3838), 0x4fe288u);
+            a = (float)((double)h1 * SB_C);
+            f41efb0((int32_t)(int8_t)M8(0x2378c6c), (uint32_t)M8(0x23a3838), 0x4fe284u);
+            h3 = (int16_t)f41efb0((int32_t)(int8_t)M8(0x2378c6c), (uint32_t)M8(0x23a3838), 0x4fe280u);
+            b = (float)((double)h3 * SB_C);
+            off = M32(0x2378c6c) * 0x160c + M8(0x23a3838) * 0x24;
+            px = (float)(sb_s16(off + 0x237ff18) * SB_C);
+            {
+                int32_t r = (int32_t)f401540((int32_t)(int16_t)M16(off + 0x237ff18),
+                                             (int32_t)(int16_t)M16(off + 0x237ff1a), M32(0x2398518));
+                ry = (float)((double)r * SB_C);
+            }
+            off = M32(0x2378c6c) * 0x160c + M8(0x23a3838) * 0x24;
+            pz = (float)(sb_s16(off + 0x237ff1a) * SB_C);
+            dx = (double)px - (double)a;
+            dz = (double)pz - (double)b;
+            dzf = (float)dz;
+            len = (float)sqrt(dz * (double)dzf + dx * dx);
+            q = (double)dzf / (double)len * 0.99999;
+            an = dx < 0 ? SB_2PI - acos(q) : acos(q);
+            S = sin(0.3499999940395355);
+            Cs = cos(0.3499999940395355);
+            m = (float)(S * 0.0 - Cs * 170.0);
+            cr = (float)cos(an);
+            sr = (float)sin(an);
+            z = (float)(((double)m * (double)cr + (double)sr * 0.0) + (double)pz);
+            y = (float)((Cs * 0.0 - S * 170.0) + (double)ry);
+            x = (float)(((double)m * (double)sr + (double)cr * 0.0) + (double)px);
+            f4390c0(sb_u(x), sb_u(y), sb_u(z), 0x3eb33333u, sb_u((float)-an), 0u, 1u);
+        }
+    }
+}
+static void sb_crosshair_view(void) {          /* mode 6 */
+    uint32_t slot = M8(0x23a3838), off, p, a4;
+    double px, y0, z0, phid, s, c, k, h;
+    float x, y, z, phi;
+    off = M32(0x2378c6c) * 0x160c + slot * 0x24;
+    if (M8(off + 0x237ff1c) != 0)
+        return;
+    p = M32(0x221fd40 + 4 * (M32(0x2378c6c) * 0x390 + slot));
+    px = MF(p + 0xc0); y0 = MF(p + 0xc4); z0 = MF(p + 0xc8);
+    phid = (double)((M16(off + 0x237ff20) - 0x400) & 0xfff) * (double)(1.0f / 4096) * SB_2PI;
+    phi = (float)phid;
+    s = sin(phid);
+    c = cos((double)phi);
+    if ((M8(off + 0x237ff1f) & 0x10) == 0) { a4 = 0x3ecccccd; k = 21.0; h = 11.0; }
+    else { a4 = 0x3f2147ae; k = 121.0; h = 45.0; }
+    z = (float)((s * 0.0 + z0) - c * k);
+    y = (float)(y0 - h);
+    x = (float)((c * 0.0 + s * k) + px);
+    f4390c0(sb_u(x), sb_u(y), sb_u(z), a4, sb_u(phi), 0u, 0u);
+}
+static void sb_target_view(void) {             /* mode 10 */
+    uint32_t dl = M8(0x23a3836), rec, w, r2, idx2;
+    float e, f, A, B, H, C, dzf, len, angf, x, y, z;
+    double dx, dz, q, an, s, c;
+    if (dl == 0xff)
+        return;
+    rec = M32(0x2378c6c) * 0x160c;
+    w = M16(rec + dl * 12 + 0x237f4ee);
+    e = (float)(w & 0x1f);
+    f = (float)((w >> 5) & 0x1f);
+    if ((w >> 10) != 0x1b)
+        return;
+    A = (float)(sb_s8(rec + 0x237f478) * 20.0);
+    H = (float)(sb_s16(rec + 0x237f47a) * SB_C);
+    B = (float)(sb_s8(rec + 0x237f479) * -20.0);
+    C = (float)((double)(int32_t)((uint32_t)(int32_t)(int8_t)M8(0x53649b) << 7) * SB_C);
+    switch (M8(rec + 0x237f486)) {
+    case 0: A = (float)((double)e * 5.0 + C + A); B = (float)((double)B - ((double)f * 5.0 + C)); break;
+    case 1: A = (float)((double)A - ((double)f * 5.0 + C)); B = (float)((double)B - ((double)e * 5.0 + C)); break;
+    case 2: A = (float)((double)A - ((double)e * 5.0 + C)); B = (float)((double)f * 5.0 + C + B); break;
+    case 3: A = (float)((double)f * 5.0 + C + A); B = (float)((double)e * 5.0 + C + B); break;
+    }
+    idx2 = M8(rec + 0x2380a1e + M8(rec + 0x2380a21));
+    r2 = idx2 * 0x160c;
+    dx = (double)(((int32_t)(int16_t)M16(r2 + 0x237f47c) + (int16_t)M16(r2 + 0x237f47e)) >> 1) * SB_C - (double)A;
+    dz = (double)(((int32_t)(int16_t)M16(r2 + 0x237f480) + (int16_t)M16(r2 + 0x237f482)) >> 1) * SB_C - (double)B;
+    dzf = (float)dz;
+    len = (float)sqrt(dz * (double)dzf + dx * dx);
+    q = (double)dzf / (double)len * (double)0.99999f;
+    an = (dx < 0 || dx == 0) ? acos(q) : SB_2PI - acos(q);
+    angf = (float)an;
+    s = sin((double)angf);
+    c = cos((double)angf);
+    z = (float)((s * 0.0 + (double)B) - c * (double)-2.0f);
+    y = (float)((double)H - (double)16.5f);
+    x = (float)((c * 0.0 - (s + s)) + (double)A);
+    f4390c0(sb_u(x), sb_u(y), sb_u(z), 0u, sb_u(angf), 0u, 0u);
+}
+static void sb_light_matrix(void) {
+    int i;
+    for (i = 0; i < 3; i++) {
+        uint32_t cam = M32(0x2191ff8);
+        M32(SB_MTX + 12 * i) = M32(cam + 0x80 + 16 * i);
+        M32(SB_MTX + 12 * i + 4) = M32(cam + 0x84 + 16 * i);
+        M32(SB_MTX + 12 * i + 8) = M32(cam + 0x88 + 16 * i);
+    }
+    f4a1c00(SB_MTX);
+}
+static void sb_point(int i, float x, float y, float z) {
+    MF(SB_QUAD + 12 * i) = x; MF(SB_QUAD + 12 * i + 4) = y; MF(SB_QUAD + 12 * i + 8) = z;
+}
+/* A solid colour box over the whole screen, then a line of text: the pause and the "waiting" notice. */
+static void sb_notice(uint32_t text) {
+    f4a23b0(0x80000000u);
+    f4a1f50(0u, 0u, M32(0x51a634), M32(0x51a638));
+    f4a23b0(0xffffffffu);
+    f4a2430(M32(0x21e7130));
+    f4a2550(3u);
+    if (text)
+        f4a1f00((int32_t)M32(0x51a634) >> 1, (int32_t)M32(0x51a638) >> 1, M32(text));
+}
+
 uint32_t f439a70(int32_t param_1) {
-    TODO_BODY();
+    uint32_t menu, colour, rgb, fade_colour, near_i, rec, obj, i, ebp;
+    int32_t idx[4], a255, a100, t, ph;
+    float dist[4], inv, nearv, light, wx, wz;
+    if (M32(0x51a62c) == 0 || (uint32_t)f4a2720() == 0) {
+        host_Sleep(5);
+        M32(0x2191ff0) = M32(0x2378c58);
+        return 1;
+    }
+    menu = M32(0x51a644 + M32(0x2191e70) * 4) == 0x280 ? 0x51f700u : 0x5205b0u;
+    f44d500();
+    f49fba0();
+    f49fe10();
+    f4a1e00(M32(0x2191ff8));
+    f4a2510(0u, 0u, 0x280u, 0x1e0u, M32(0x51a830), M32(0x51a828));
+    f438f80();
+    f4a2500(M32(0x21920ec));
+    f4a1e40(0u, 0u, 0u, 0u, 1u, 1u);
+
+    /* weather: fog range and light colour from the four weather amounts */
+    M32(0x218f068) = 0;
+    if (M32(0x2378c90) == 0 && M32(0x2378c94) == 0 && M32(0x2378c98) == 0 && M32(0x2378c9c) == 0) {
+        M32(0x2191ed0) = 0x469c4000;
+        M32(0x51a6a8) = 0x46ea6000;
+        rgb = 0xffffffffu;
+    } else {
+        double sum = MF(0x4edaa0), k;
+        uint32_t R = 0, G = 0, Bl = 0;
+        int32_t maxn = 0;
+        M32(0x2191ed0) = 0;
+        M32(0x51a6a8) = 0x46ea6000;
+        for (i = 0; i < 4; i++) {
+            int32_t n = MI32(0x2378c90 + 4 * i);
+            double d, a, r;
+            float nf, q;
+            if (n == 0)
+                continue;
+            d = (double)MF(0x51a5ec + 4 * i) - (double)MF(0x51a5dc + 4 * i);
+            nf = (float)n;
+            a = -(double)MF(0x51a5dc + 4 * i) / d * (double)nf * (double)MF(0x4eddc8);
+            {
+                double top = 100.0 * a;
+                double u = (100.0 - (double)MF(0x51a5dc + 4 * i)) / d * (double)nf * (double)MF(0x4eddc8);
+                q = (float)-(top / (u - a));
+            }
+            r = (1.0 - a) / (1.0 / d * (double)nf * (double)MF(0x4eddc8));
+            if ((double)q < (double)MF(0x2191ed0))
+                MF(0x2191ed0) = q;
+            if (r < (double)MF(0x51a6a8))
+                MF(0x51a6a8) = (float)r;
+            sum += (double)nf;
+            R += MI32(0x51a5fc + 12 * i) * (uint32_t)n;
+            G += MI32(0x51a600 + 12 * i) * (uint32_t)n;
+            Bl += MI32(0x51a604 + 12 * i) * (uint32_t)n;
+            if (maxn < n)
+                maxn = n;
+        }
+        k = 1.0 / sum;
+        M32(0x218f068) = maxn;
+        rgb = 0xff000000u | ((sb_ftol((double)(int32_t)R * k) & 0xff) << 16) |
+              ((sb_ftol((double)(int32_t)G * k) & 0xff) << 8) | (sb_ftol((double)(int32_t)Bl * k) & 0xff);
+    }
+    M32(0x51a6a4) = rgb;
+
+    /* time of day darkens the light colour */
+    t = MI32(0x2378c58);
+    ph = (t >> 5) & 0xff;
+    {
+        uint32_t cr, cg, cb;
+        if (ph < 0x80) {
+            cr = cg = cb = 0xff;
+        } else if (ph >= 0xa0 && ph < 0xe0) {
+            cr = 0x14; cg = 0x1c; cb = 0x1e;
+        } else {
+            int32_t x = ph < 0xa0 ? 0x1400 - (t & 0x1fff) : (t & 0x1fff) - 0x1c00;
+            cr = (uint8_t)(((x * 235) >> 10) + 0x14);
+            cg = (uint8_t)(((x * 227) >> 10) + 0x1c);
+            cb = (uint8_t)(((x * 225) >> 10) + 0x1e);
+        }
+        colour = 0xff000000u | (((((rgb >> 16) & 0xff) * cr >> 8) & 0xff) << 16) |
+                 (((((rgb >> 8) & 0xff) * cg >> 8) & 0xff) << 8) | (((rgb & 0xff) * cb >> 8) & 0xff);
+    }
+    M32(0x51a6a4) = colour;
+    f4a23e0(colour);
+    f4a2410(M32(0x2191ed0), M32(0x51a6a8));
+    f4a1f20(1u);
+    f4a1d10();
+    M32(M32(0x2191ff8) + 0x18) = 0;
+    f4a1ee0(0u);
+    f4a1f60();
+
+    /* the camera of the current view */
+    switch (M8(0x239b377)) {
+    case 2:
+        sb_camera(M32(0x2378c6c) * 0x160c);
+        switch ((int8_t)M8(0x23a383b)) {
+        case 0: case 1: sb_tint(0xff, 0xff, 0xff); break;
+        case 2: sb_tint(0, 0xff, 0); break;
+        case 3: sb_tint(0xff, 0, 0); break;
+        }
+        break;
+    case 0x12:
+        sb_camera(M32(0x2378c6c) * 0x160c);
+        MF(0x221970c) = (float)((double)MF(0x53be6c) * 0.5 + (double)MF(0x221970c));
+        break;
+    case 0x10:
+        sb_camera(M32(0x2191ee0) * 0x160c);
+        break;
+    case 3: {
+        double A, H, B, T;
+        float phi, Tf, x, y, z;
+        rec = M32(0x2378c6c) * 0x160c;
+        sb_eye(rec, &A, &H, &B);
+        sb_side(rec, &A, &B);
+        phi = (float)((double)M8(rec + 0x237f486) * -SB_2PI * 0.25 + SB_2PI);
+        Tf = (float)(cos(1.5707963705062866) * 200.0);
+        T = Tf;
+        z = (float)(B - cos((double)phi) * T);
+        y = (float)(sin(1.5707963705062866) * -200.0 + H);
+        x = (float)(sin((double)phi) * T + A);
+        f4390c0(sb_u(x), sb_u(y), sb_u(z), 0x3fc90fdbu, sb_u(phi), 0u, 0u);
+        switch ((int8_t)M8(0x23a383b)) {
+        case 0: sb_tint(0xff, 0xff, 0xff); break;
+        case 1: sb_tint(0, 0, 0xff); break;
+        case 2: sb_tint(0, 0xff, 0); break;
+        case 3: sb_tint(0xff, 0, 0); break;
+        }
+        break;
+    }
+    case 4:
+        if (M32(0x561480) == 0)
+            sb_cannon_view();
+        break;
+    case 6:
+        sb_crosshair_view();
+        break;
+    case 10:
+        sb_target_view();
+        break;
+    }
+
+    f4395a0();
+    M32(0x2378c64) = sb_ftol(-(double)MF(0x221970c) * (double)MF(0x4edd54)) & 0xfff;
+    f4a24f0(0xffffffffu);
+    f4a1d70(3u, 0xff000000u, 0u);
+    f4a2590(M32(0x51a824), M32(0x51a824), 0x3f800000u);
+    f4a2030(0x2173a10u);
+    f4a1d10();
+    M32(M32(0x2191ff8) + 0x18) = M32(0x2192000);
+    SB_OR(0x2192064, 0xd8, 0x10);
+    SB_OR(0x219201c, 0xd8, 0x10);
+    SB_OR(0x2192020, 0xd8, 0x10);
+    SB_OR(0x2192024, 0xd8, 0x10);
+    SB_OR(0x2192028, 0xd8, 0x10);
+    MF(M32(0x2192020) + 0x30) = (float)((double)MF(0x53be6c) * (double)MF(0x4edd50) + (double)MF(M32(0x2192020) + 0x30));
+    MF(M32(0x2192024) + 0x30) = (float)((double)MF(0x53be6c) * (double)MF(0x4edd4c) + (double)MF(M32(0x2192024) + 0x30));
+    MF(M32(0x2192028) + 0x30) = (float)((double)MF(0x53be6c) * (double)MF(0x4edd48) + (double)MF(M32(0x2192028) + 0x30));
+    f4a1ee0(0u);
+    f4a1f60();
+
+    /* two lights, placed relative to the camera */
+    light = 0;
+    {
+        int k;
+        for (k = 0; k < 2; k++) {
+            uint32_t cam = M32(0x2192064);
+            double up = k ? 300.0 : (double)MF(0x4edaa0);
+            double v[3], o[3];
+            float out[3];
+            int j;
+            for (j = 0; j < 3; j++) {
+                uint32_t row = cam + 0x80 + 16 * j;
+                double s = k ? (double)MF(row + 8) * up + (double)MF(row + 4) * (double)MF(0x4edaa0)
+                             : ((double)MF(row + 8) + (double)MF(row + 4)) * (double)MF(0x4edaa0);
+                v[j] = s - (double)MF(row) * 1500.0 + (double)MF(cam + 0xb0 + 4 * j);
+            }
+            cam = M32(0x2191ff8);
+            for (j = 0; j < 3; j++)
+                o[j] = ((v[2] * (double)MF(cam + 0xa0 + 4 * j) + v[1] * (double)MF(cam + 0x90 + 4 * j)) +
+                        v[0] * (double)MF(cam + 0x80 + 4 * j)) + (double)MF(cam + 0xc0 + 4 * j);
+            out[0] = (float)-o[0];
+            out[1] = k ? -(float)o[1] : (float)-o[1];
+            out[2] = (float)-o[2];
+            if (k)
+                light = (float)o[1];
+            f4a24a0(M32(k ? 0x2191ebc : 0x2191eb8), sb_u(out[0]), sb_u(out[1]), sb_u(out[2]));
+        }
+    }
+    f47f4a0(M32(0x2191ff8), 0x2173a10u);
+
+    /* the sky object's turn, by the kind of the current level */
+    switch (M8(0x2399975 + (int8_t)M8(0x2378c77) * 0x144)) {
+    case 0: MF(M32(0x2192064) + 0x40) = (float)((double)(int32_t)(M32(0x2378c58) & 0x1fff) * (double)MF(0x4edd3c)); break;
+    case 1: M32(M32(0x2192064) + 0x40) = 0x40bc7edd; break;
+    case 2: M32(M32(0x2192064) + 0x40) = 0x3fc90fdb; break;
+    case 3: M32(M32(0x2192064) + 0x40) = 0x4096cbe4; break;
+    case 4: MF(M32(0x2192064) + 0x40) = (float)((double)(int32_t)((M32(0x2378c58) & 0x1fff) << 3) * (double)MF(0x4edd3c)); break;
+    }
+    f4a1d10();
+    M32(M32(0x2191ff8) + 0x18) = M32(0x2192000);
+    SB_AND(0x2192064, 0xd8, 0xffffffef);
+    SB_AND(0x219201c, 0xd8, 0xffffffef);
+    SB_AND(0x219201c, 0xd8, 0xfffffe3f);
+    SB_OR(0x219201c, 0xd8, 0x40);
+    SB_OR(0x219201c, 0xd8, 0x200);
+    M32(M32(M32(0x219201c) + 0x144)) = M32(0x2173af0) | 0xff000000u;
+    for (i = 0; i < 3; i++) {
+        uint32_t o = 0x2192020 + 4 * i;
+        SB_AND(o, 0xd8, 0xffffffef);
+        SB_AND(o, 0xd8, 0xfffffe3f);
+        SB_OR(o, 0xd8, 0x40);
+        SB_OR(o, 0xd8, 0x200);
+    }
+    f4a1ee0(0u);
+    f4a1f60();
+    f4a1f20(0u);
+    f4ab900(SB_OBJ);
+    f4ab980(SB_OBJ, M32(0x2192064));
+    fade_colour = M32(0x51a684);
+    M32(0x56122c) = 0x10;
+    if (!(light <= (double)MF(0x4edaa0))) {
+        if (!(light <= (double)MF(0x4edab4))) {
+            fade_colour = 0;
+        } else {
+            uint32_t a = 0xff - (uint32_t)sb_ftol(light), e = fade_colour >> 8, d, m;
+            d = (e & 0xff0000) * a;
+            m = (e & 0xff00) * a;
+            e = (e & 0xff) * a;
+            d = ((d & 0xff00ffffu) | m) & 0xffff00ffu;
+            d = (d | e) & 0xffffff00u;
+            fade_colour = d | (((fade_colour & 0xff) * a) >> 8);
+        }
+    }
+    f4a24f0(0xffffffffu);
+    f4a2580(0u);
+    f4a2570(1u);
+    M32(0x561220) = 0x27100;
+    M32(0x561224) = 0x64;
+    M32(0x561214) = SB_OBJ;
+    M32(0x561228) = 0x4a559f80;
+    M32(0x56121c) = 0;
+    f4a2580(0u);
+    f4a2570(0u);
+    M32(0x561228) = 0x42700000;
+    M32(0x56122c) = 0x11;
+    f4aa020(0x561210u, 0xc4bb8000u, 0u, 0u, 0xd5u, M32(0x51a688));
+    f4a1f20(1u);
+    f4a2510(0u, 0u, 0x280u, 0x1e0u, M32(0x51a830), M32(0x51a82c));
+    f47f470(M32(0x2191ff8), 0x2173a10u);
+
+    /* the four players, nearest first */
+    for (i = 0; i < 4; i++) {
+        uint32_t cam = M32(0x2191ff8), r = i * 0x160c;
+        double x = (double)(((int32_t)(int16_t)M16(r + 0x237f47c) + (int16_t)M16(r + 0x237f47e)) >> 1) * SB_C - (double)MF(cam + 0xc0);
+        double y = sb_s16(r + 0x237f47a) * SB_C - (double)MF(cam + 0xc4);
+        double z = (double)(((int32_t)(int16_t)M16(r + 0x237f480) + (int16_t)M16(r + 0x237f482)) >> 1) * SB_C - (double)MF(cam + 0xc8);
+        idx[i] = i;
+        dist[i] = (float)sqrt((z * z + y * y) + x * x);
+    }
+    {
+        int p, j;
+        for (p = 0; p < 2; p++)
+            for (j = 2; j >= p; j--)
+                if (dist[j] > dist[j + 1]) {
+                    float d = dist[j];
+                    int32_t n = idx[j];
+                    dist[j] = dist[j + 1]; dist[j + 1] = d;
+                    idx[j] = idx[j + 1]; idx[j + 1] = n;
+                }
+    }
+    for (i = 0; i < 4; i++)
+        if ((int32_t)M32(0x2378c54) > (int32_t)(M32(0x2378c6c) * 300 + 0x3fd) && M32(0x2191fec) != 0)
+            M32(0x237f420 + M32(0x2378c6c) * 0x160c) = 0x8f;
+    {
+        float s = (float)((double)dist[1] + (double)dist[0]);
+        double nr = 310.0, fr = 510.0;
+        if ((double)dist[1] + (double)dist[0] < 1020.0) {
+            double mu = (double)s * (double)MF(0x4edd2c);
+            float mr = (float)mu;
+            nr = mu * 310.0;
+            fr = (double)mr * 510.0;
+        }
+        inv = (float)(1.0 / (fr - nr));
+        nearv = (float)(nr - (double)dist[0]);
+    }
+    a255 = sb_ftol((double)inv * 255.0 * (double)nearv + 255.0);
+    if (a255 < 0) a255 = 0; else if (a255 > 0xff) a255 = 0xff;
+    f4a1d10();
+    f4a2580(0u);
+    f4a2570(1u);
+    f4a23b0(0xffffffffu);
+    f4a22e0(1u);
+    sb_light_matrix();
+    f4a2480(M32(0x2191eb8), M32(0x51a68c) & 0xffffff);
+    f4a2490((M32(0x51a690) & 0xffffff) | ((uint32_t)a255 << 24));
+    near_i = idx[0];
+    rec = near_i * 0x160c;
+    if (M8(rec + 0x2380a22) != 0) {
+        uint32_t k = ((M8(rec + 0x2380a22) - 1) & 3) * 20;
+        uint32_t c = f44e300(M32(0x51a690), k);
+        f4a2490((c & 0xffffff) | ((uint32_t)a255 << 24));
+    }
+    SB_AND(0x2191eb8, 8, 0xfffffffe);
+    SB_OR(0x2191ebc, 8, 1);
+    SB_OR(0x2191ec0, 8, 1);
+    SB_OR(0x2191ec4, 8, 1);
+    SB_OR(0x2191ec8, 8, 1);
+    SB_OR(0x2191ecc, 8, 1);
+    if (M32(M32(0x219204c + near_i * 4) + 0x18) != 0)
+        f431a60(M32(M32(0x219204c + near_i * 4) + 0x18));
+    f4a1f60();
+    f430810(near_i, (uint32_t)a255);
+    SB_OR(0x2191eb8, 8, 1);
+    SB_AND(0x2191ecc, 8, 0xfffffffe);
+    M32(M32(0x219206c) + 0x108) = 0x218f008 + near_i * 24;
+    MF(M32(0x219206c) + 0xc0) = (float)((double)(((int32_t)(int16_t)M16(rec + 0x237f47c) + (int16_t)M16(rec + 0x237f47e)) >> 1) * SB_C);
+    MF(M32(0x219206c) + 0xc4) = (float)(sb_s16(rec + 0x237f47a) * SB_C);
+    MF(M32(0x219206c) + 0xc8) = (float)((double)(((int32_t)(int16_t)M16(rec + 0x237f480) + (int16_t)M16(rec + 0x237f482)) >> 1) * SB_C);
+    MF(M32(0x219206c) + 0x30) = (float)((double)M8(rec + 0x237f486) * (double)1.5707964f);
+    M32(M32(0x2191ff8) + 0x18) = M32(0x219206c);
+    f4a1d10();
+    f4a1ee0(0u);
+    f4a1f60();
+    SB_OR(0x2191ecc, 8, 1);
+    SB_AND(0x2191ebc, 8, 0xfffffffe);
+    a100 = sb_ftol((double)inv * 100.0 * (double)nearv + 100.0);
+    if (a100 < 0) a100 = 0; else if (a100 > 100) a100 = 100;
+    {
+        uint32_t v = (uint32_t)((int32_t)(M8(0x51a83d) * (uint32_t)a100) >> 8);
+        v = (uint32_t)((int32_t)(v * (0x100 - M32(0x218f068))) >> 8);
+        f4a23e0(0u);
+        M8(0x51a83c) = (uint8_t)v;
+    }
+    {
+        static const uint32_t off[9] = { 0xc0, 0xc4, 0xc8, 0xcc, 0xd0, 0xd4, 0x20, 0x30, 0x40 };
+        int k;
+        for (k = 0; k < 9; k++)
+            M32(M32(0x219203c + near_i * 4) + off[k]) = M32(M32(0x2191ff8) + off[k]);
+    }
+    obj = f4a1e00(M32(0x219203c + near_i * 4));
+    f4a1d10();
+    f4a1ee0(0u);
+    f4a1f60();
+    f4a1e00(obj);
+    f4a2480(M32(0x2191eb8), M32(0x51a68c) | 0xff000000u);
+    f4a2490(M32(0x51a690) | 0xff000000u);
+    f4a23e0(M32(0x51a6a4));
+    SB_OR(0x2191ebc, 8, 1);
+    ebp = 1;
+    SB_AND(0x2191eb8, 8, 0xfffffffe);
+
+    /* the frame around the selected building */
+    if (M32(0x21e71a0) != 0) {
+        f4a1d10();
+        f4a1b90(M32(0x2191ff8));
+        f4a2570(1u);
+        f4a2580(1u);
+        f4a22e0(3u);
+        f4a23b0(M8(0x23a383b) == 2 ? M32(0x51a9c4) : M32(0x51a9c8));
+        {
+            uint8_t w = M8(0x239bd72);
+            if (!(M8(0x23a383b) == 2 && (w == 0x2b || w == 0x2c || w == 0x2e || w == 0x2f || w == 0x30 || w == 0x33))) {
+                uint32_t m = M32(0x21e71a0);
+                double r = (double)(int8_t)M8(0x536480 + w) * (double)2.5f;
+                float x0 = (float)((double)MF(m + 0xc0) - r), x1 = (float)(r + (double)MF(m + 0xc0));
+                float z0 = (float)((double)MF(m + 0xc8) - r), z1 = (float)(r + (double)MF(m + 0xc8));
+                float yy = MF(m + 0xc4);
+                sb_point(0, x0, yy, z0);
+                sb_point(1, x0, yy, z1);
+                sb_point(2, x1, yy, z1);
+                sb_point(3, x1, yy, z0);
+                f4a1a90(SB_QUAD, 4u);
+            }
+        }
+    }
+    f4a1d10();
+    f4a1b90(M32(0x2191ff8));
+    f4a2570(1u);
+    f4a2580(1u);
+    f4a23b0(0u);
+    {
+        float x0 = (float)(sb_s16(rec + 0x237f47c) * SB_C - 20.0);
+        float yy = (float)(sb_s16(rec + 0x237f47a) * SB_C);
+        float z0 = (float)(sb_s16(rec + 0x237f480) * SB_C - 20.0);
+        float z1 = (float)(sb_s16(rec + 0x237f482) * SB_C + 20.0);
+        float x1 = (float)(sb_s16(rec + 0x237f47e) * SB_C + 20.0);
+        sb_point(0, x0, yy, z0);
+        sb_point(1, x0, yy, z1);
+        sb_point(2, x1, yy, z1);
+        sb_point(3, x1, yy, z0);
+        f4a1a90(SB_QUAD, 4u);
+        x0 = (float)(sb_s16(rec + 0x237f47c) * SB_C - 20.0);
+        yy = (float)(sb_s16(rec + 0x237f47a) * SB_C);
+        z0 = (float)(sb_s16(rec + 0x237f480) * SB_C - 20.0);
+        x1 = (float)(sb_s16(rec + 0x237f47e) * SB_C + 20.0);
+        z1 = (float)(sb_s16(rec + 0x237f482) * SB_C + 20.0);
+        sb_point(0, x0, yy, z0);
+        sb_point(1, x1, yy, z0);
+        sb_point(2, x1, yy, z1);
+        sb_point(3, x0, yy, z1);
+        f4a1a90(SB_QUAD, 4u);
+    }
+    f4a1f60();
+    f4a1d10();
+    f4a2580(1u);
+    f4a2570(0u);
+    f4a23b0(0xffffffffu);
+    f4a22e0(1u);
+    f4a24f0(0xffffffffu);
+    sb_light_matrix();
+
+    for (i = 0; i < 4; i++) {
+        uint32_t st = 0x2380a22 + i * 0x160c, o;
+        if (M8(st) != 0) {
+            uint32_t c = f44e300(M32(0x51a690), ((M8(st) - 1) & 3) * 20);
+            f4a2490(c | 0xff000000u);
+        }
+        o = M32(0x219202c + i * 4);
+        if (M32(o + 0x18) != 0) {
+            M32(0x21e714c) = i;
+            f431610(M32(o + 0x18));
+        }
+        f47b750(i);
+        f4a2490(M32(0x51a690) | 0xff000000u);
+    }
+    if (M32(M32(0x219205c) + 0x18) != 0)
+        f431610(M32(M32(0x219205c) + 0x18));
+    f44e530();
+
+    /* the small window that looks through another camera */
+    if (M32(0x21e71a0) != 0 && M32(0x21e71a4) == ebp) {
+        int32_t sel, x, y, w, h;
+        uint32_t box;
+        SB_SCREEN();
+        f4a2570(1u);
+        f4a2580(0u);
+        f4a22e0(1u);
+        f4a23b0(0xffff0000u);
+        f4a2500(M32(0x21920e8 + M32(menu + 0x488) * 4));
+        sel = (int8_t)M8(0x239b37a);
+        y = M32(0x5606c4);
+        x = M32(0x5606c0);
+        switch ((uint32_t)sel) {
+        case 0: x -= 0x28; break;
+        case 1: y += 0x28; break;
+        case 2: x += 0x28; break;
+        case 3: y -= 0x28; break;
+        }
+        box = menu + (uint32_t)(sel * 5 + 0x122) * 4;
+        w = M32(box + 0xc) - M32(box + 4);
+        h = M32(box + 0x10) - M32(box + 8);
+        f4a1e40(M32(box + 4), M32(box + 8), (uint32_t)(y - (w >> 1)), (uint32_t)(x - (h >> 1)), (uint32_t)w, (uint32_t)h);
+        f4a2510(0u, 0u, 0x280u, 0x1e0u, M32(0x51a830), M32(0x51a82c));
+        ebp = 1;
+    }
+    f4a1f60();
+    if (M8(0x239b377) == 3) {
+        SB_OR(0x2378a6c, 0xd8, 0x10);
+    } else {
+        SB_AND(0x2378a6c, 0xd8, 0xffffffef);
+        SB_AND(0x2378a70, 0xd8, 0xffffffef);
+    }
+    f4a1d10();
+    M32(M32(0x2191ff8) + 0x18) = M32(0x2192004);
+    f4a1ee0(0u);
+    f4a1f60();
+    f4a1f20(0u);
+    f4a2580(1u);
+    f4a22e0(1u);
+    f4a1d10();
+    f4a2580(0u);
+    f4a2570(0u);
+    f4a23b0(0xffffffffu);
+    f4a22e0(1u);
+    f4a24f0(0xffffffffu);
+    sb_light_matrix();
+    for (i = 0x219202c; i < 0x219203c; i += 4)
+        if (M32(M32(i) + 0x18) != 0)
+            f4319b0(M32(M32(i) + 0x18));
+    f4a2490(M32(0x51a690) | 0xff000000u);
+    f4a1f60();
+    f47f650(M32(0x2191ff8), 0x2173a10u);
+    f4a1d10();
+
+    /* clouds or smoke, carried by the wind */
+    f4ab980(SB_OBJ, M32(0x2192064));
+    M32(0x56122c) = !(light <= (double)MF(0x4edaa0)) ? 0x15 : 0x17;
+    f4a24f0(0xffffffffu);
+    f4a2580(0u);
+    f4a2570(1u);
+    M32(0x561220) = 0x27100;
+    M32(0x561224) = 0x64;
+    M32(0x561214) = SB_OBJ;
+    M32(0x561228) = 0x49742400;
+    M32(0x56121c) = 0;
+    f4a9cd0(0x561210u, 0xc4bb8000u, 0u, 0u, fade_colour);
+    {
+        double fd = MF(0x4edaa0);
+        int32_t q, snow;
+        uint32_t e8;
+        uint8_t lv;
+        if (M8(near_i + 0x2378c88) != 0) {
+            fd = 35520.0 / ((double)dist[0] + 16.0);
+            if (fd > 255.0)
+                fd = 255.0;
+        }
+        q = (int32_t)((uint32_t)sb_ftol(fd * fd) * M32(0x2378c60)) / 65535 - 10;
+        snow = q < 0 ? 0 : q;
+        lv = M8(0x2399880 + (int8_t)M8(0x2378c77) * 0x144);
+        if (lv > 0xd && lv < 0x14 && snow < 0x3c)
+            snow = 0x3c;
+        e8 = (uint32_t)(MI32(0x2378c54) >> 5) & 0xff;
+        wx = -(float)(int32_t)(M32(0x2384c60 + e8 * 8) + M32(0x2399868));
+        wz = -(float)(int32_t)(M32(0x2384c64 + e8 * 8) + M32(0x239986c));
+        f4aa8c0(0x5611a8u, sb_u((float)((double)wx * (double)MF(0x4edd1c))), 0xbf800000u,
+                sb_u((float)((double)wz * (double)MF(0x4edd1c))), 0x41c80000u, M32(0x2378c5c));
+        f4aa940(0x5611a8u, 0u, 0x46282d32u);
+        f4ab980(SB_OBJ, M32(0x2191ff8));
+        f4aa970(0x5611a8u, SB_OBJ, M32(0x53be6c));
+        f4aae40(0x561118u, sb_u((float)((double)wx * (double)MF(0x4edd14))), 0xbf800000u,
+                sb_u((float)((double)wz * (double)MF(0x4edd14))),
+                sb_u((float)(sqrt((double)wz * (double)wz + (double)wx * (double)wx) * (double)MF(0x4edd18) + 2.5)),
+                (uint32_t)snow);
+    }
+    f4ab980(SB_OBJ, M32(0x2191ff8));
+    f4aafb0(0x561118u, SB_OBJ, M32(0x53be6c));
+    f4a1f60();
+
+    /* overlays */
+    SB_OR(0x2191ec8, 8, 1);
+    f4a24f0(0xffffffffu);
+    f4a2580(1u);
+    f4a2570(1u);
+    f4a23d0(0x40000000u);
+    SB_SCREEN();
+    f4a1f20(0u);
+    f43e8c0();
+    f4a2490(0xff3c3c3cu);
+    if (M8(0x534e99) != 1 && M8(0x239b377) == 1)
+        f45b5f0();
+    f4a2490(M32(0x51a690) | 0xff000000u);
+    SB_AND(0x2191eb8, 8, 0xfffffffe);
+    f45a330();
+    f4a1f60();
+    f4a23b0(0xffffffffu);
+    f4a2570(1u);
+    f4a2580(0u);
+    f4a24f0(0xffffffffu);
+    f4a0010();
+    if (M32(0x2378c54) == 0)
+        sb_notice(M32(0x2378c7c) == 1 ? 0x535f68u : M32(0x2378c7c) == 2 ? 0x535f6cu : 0u);
+    if (M8(0x239b377) == 0x10)
+        f477db0();
+    if (M8(0x2378c44) != 0 && M8(0x239b377) != 0x12 && M8(0x239b377) != 0 && M8(0x239b377) != 0xb)
+        sb_notice(0x536228u);
+    SB_SCREEN();
+    f438f80();
+    f4a2580(1u);
+    f4a23d0(0x40000000u);
+    if (param_1 != 0xff) {
+        f4a23b0((((0xff - (uint32_t)param_1) & 0xff) << 24) | 0xffffff);
+        f4a1f50(0u, 0u, M32(0x51a634), M32(0x51a638));
+    }
+    f4a2730();
+    f4a2620();
+    f4a1f80(1u);
+    host_Sleep(0);
+    M32(0x2191ff0) = M32(0x2378c58);
+    f4ab940(SB_OBJ);
+    return 0;
 }
 
 /* 0x43d1c0  Ghidra FUN_0043d1c0  reference: functions/0x43d1c0.c
