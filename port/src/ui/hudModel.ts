@@ -31,6 +31,23 @@ export function counters(aim: Aim, type: number, mode: number): { heading: numbe
   };
 }
 
+/** The colour the game draws a counter in while it shows the last shot's aim: 0xc0c0c0, against white. */
+export const SHOT_GREY = 0xc0 / 0xff;
+
+/**
+ * Which counters are grey (0x452813..0x4529fc): the direction when it is that of the weapon's last shot and the angle is
+ * too, the second counter when its powder or angle is. A last angle of 0, as before the first shot, counts as equal.
+ */
+export function greyCounters(
+  aim: Aim, lastShot: { readonly heading: number; readonly elevation: number; readonly power: number }, type: number, mode: number,
+): { direction: boolean; value: boolean } {
+  const sameElevation = lastShot.elevation === 0 || Math.round(aim.elevation / 11) === lastShot.elevation;
+  return {
+    direction: headingStep(aim.heading, mode) === lastShot.heading && sameElevation,
+    value: usesElevation(type) ? sameElevation : aim.power === lastShot.power,
+  };
+}
+
 export const digits = (value: number): number[] => String(Math.min(999, Math.max(0, value))).padStart(3, '0').split('').map(Number);
 
 /** Cell of a castle's grid under a point of the own map, or undefined outside the grid. */

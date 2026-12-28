@@ -33,7 +33,7 @@ import { clockBeeps, cutToWidth, supportOpen, supportRows } from './hudPages.js'
 import { addHudStyle } from './hudStyle.js';
 import { condition, cssColour, facedCastle, gridLines, gridToMap, hiddenCells, mapToGrid, mapTurn, otherSquares, ownSquares,
   targetMark, weaponCondition, weaponSpot, type Square, type TargetMark } from './hudMaps.js';
-import { counters, digits, ownMapCell, stepWeapon } from './hudModel.js';
+import { counters, digits, greyCounters, ownMapCell, SHOT_GREY, stepWeapon } from './hudModel.js';
 import { castleName, realmPhrase, teamColour } from './hudNames.js';
 import { TextLine, canvasOf, drawTextBox, stoneWindow, tinted, type Picture, type TextLook } from './hudText.js';
 import { LOG_LINES, fading, type MessageLog } from './messages.js';
@@ -610,10 +610,13 @@ export class BattleHud {
       fire.disabled = isOver(game) || game.waiting.has(this.host.slot()) || !['turning', 'night', undefined].includes(view?.refusal);
       const { heading, roll, value } = counters(this.host.aim(), w.type, castleOf(game, this.me).start.type);
       // The last direction digit is a drum: it turns between digits with the half degrees (roll, in digit heights).
+      const record = castleOf(game, this.me).weapons[this.host.slot()]!;
+      const grey = greyCounters(this.host.aim(), record.lastShot, w.type, castleOf(game, this.me).start.type);
       [...digits(heading), ...digits(value)].forEach((d, i) => {
         const [, x, y] = L.DIGITS.part;
         const at = i === 2 ? roll : d;
         wheels[i]!.style.backgroundPosition = `${-x}px ${-(y + at * L.DIGITS.step)}px`;
+        wheels[i]!.style.filter = (i < 3 ? grey.direction : grey.value) ? `brightness(${SHOT_GREY})` : '';
       });
     });
   }
