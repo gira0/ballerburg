@@ -15,6 +15,7 @@ const MAGIC_TOWER = 0x1b;
 const SUPERWEAPON = 0x11;
 /** Mauerausbau. */
 const WALL_RESEARCH = 0x5b;
+const SUPERWEAPON_RESEARCH = 0x5e;
 /** Research that turns weapons into better ones. */
 const WEAPON_UPGRADES: ReadonlySet<number> = new Set([0x5d, 0x62, 0x63, 0x64, 0x66]);
 /** A weapon finished in the first five ticks has no line (0x409329). */
@@ -135,8 +136,10 @@ export function builtLines(sim: Sim, me: number, side: number, type: number): Sp
 /** A research is finished (0x409bf0). */
 export function researchedLines(sim: Sim, me: number, side: number, id: number): SpeechEvent[] {
   if (side !== me) return id === WALL_RESEARCH && hasPub(sim, me) ? [E511] : [];
-  // The game asks for U103 right after U104, which the gate then refuses while U104 runs: it is all but never heard.
-  return WEAPON_UPGRADES.has(id) ? [U102] : [U104, U103];
+  if (WEAPON_UPGRADES.has(id)) return [U102];
+  // Only the Superwaffe's research reaches U104 (switch 0x409ce7, case 0x409e9d). The game asks for U103 right after it,
+  // which the gate refuses while U104 runs.
+  return id === SUPERWEAPON_RESEARCH ? [U104, U103] : [U103];
 }
 
 /** A spell is learnt, begins or ends (0x4182f0, 0x40aed0, 0x40c480). */
