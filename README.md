@@ -22,7 +22,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 | P6 Networking & side programs | `██████████████████░░` | 20/22 |
 | P7 Dynamic verification | `███████████████████░` | 14/15 |
 
-**Port (P8): 205 / 224 tasks done (91%)** `███████████████████████████░░░`
+**Port (P8): 206 / 224 tasks done (91%)** `████████████████████████████░░`
 
 **C reconstruction (P9): 26 / 26 tasks done (100%)** `██████████████████████████████`
 
@@ -655,7 +655,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 - ✅ `P8.5ga` Port: tutorial 2 to its end card with the zeppelin on the page (after PR 540: run port/scripts/tutorial-check.cjs)
 - ✅ `P8.5h` Port: HotSeat, two people on one device (turn-change box, view, orders and speech of the side on turn)
 - ✅ `P8.5ha` Port: the game's options page (own rules) for HotSeat, after P8.5fb
-- ⬜ `P8.5haa` Port: browser check of the HotSeat options box and its Own rules start (menu page)
+- ✅ `P8.5haa` Port: browser check of the HotSeat options box and its Own rules start (menu page)
 - ✅ `P8.5i` Port: options page (effects, music and speech volume in 8 steps, picture detail, key choice, kept in the browser)
 - ✅ `P8.5ia` Port: films follow the effect volume of the options page
 - ✅ `P8.5ib` Port: find which volume the original uses for films (effect, speech or music)
