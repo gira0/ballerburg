@@ -3,6 +3,7 @@
    code and carry an ORIGINAL BUG comment (docs/original-bugs.md). */
 #include "arena.h"
 #include "protos.h"
+#include <string.h>
 
 /* ---- other modules and library code (prototypes only; library names carry lib_ or are Ghidra names) ---- */
 uint32_t f411ef0(void);
@@ -419,9 +420,60 @@ void f49e520(void) {
     } while (p < 0x2386240);
 }
 
-/* 0x49e550  Ghidra FUN_0049e550  reference: functions/0x49e550.c */
+/* std::string of the MSVC build (MFC): object s with data pointer at +4, length at +8, capacity at +0xc; the
+   helpers are the P9.12 functions 0x47e6c0 (tidy), 0x47e4c0 (grow), 0x47e4a0 (set length). */
+static void text_append(uint32_t s, uint32_t src) {
+    extern uint32_t f47e4c0(uint32_t self, uint32_t n, int8_t flag);
+    extern void f47e4a0(uint32_t self, uint32_t n), f4cbb10(void);
+    uint32_t n = (uint32_t)strlen((const char *)arena + src), len = M32(s + 8);
+    if (0xffffffffu - len <= n) f4cbb10();
+    if (n != 0 && f47e4c0(s, len + n, 0) != 0) {
+        memcpy(arena + M32(s + 4) + len, arena + src, n);
+        f47e4a0(s, len + n);
+    }
+}
+
+/* 0x49e550  Ghidra FUN_0049e550: build the description of the current game settings (one line per player, the
+   map name, the Schnelltransfer line) in a std::string and hand its text to 0x42ec40.  The string object and the
+   256 byte format buffer are on the stack in the original; here they are the scratch addresses STR and BUF. */
 void f49e550(void) {
-    TODO_BODY();
+    extern uint32_t f47e4c0(uint32_t self, uint32_t n, int8_t flag);
+    extern void f47e6c0(uint32_t self, int8_t flag), f42ec40(uint32_t text);
+    const uint32_t STR = 0x26ff800, BUF = 0x26ff900;
+    uint32_t i, p, n, d;
+
+    f47e6c0(STR, 0);
+    n = (uint32_t)strlen((const char *)arena + 0x52f320);
+    if (f47e4c0(STR, n, 1) != 0) {
+        memcpy(arena + M32(STR + 4), arena + 0x52f320, n);
+        M32(STR + 8) = n;
+        M8(M32(STR + 4) + n) = 0;
+    }
+    for (i = 1, p = 0x2219b97; i - 1 < 4; i++, p += 0x48) {
+        uint8_t c = M8(p);
+        if (c == 0xfe)
+            f4b8b92(BUF, 0x52f2c0, i, p - 0x3f);
+        else if ((int8_t)c >= 0)
+            f4b8b92(BUF, 0x52f2ec, i, (int32_t)(int8_t)c + 1);
+        else if (c == 0xff && M8(p - 1) == 0xff)
+            f4b8b92(BUF, 0x52f2c0, i, M32(0x535ee8));
+        else
+            f4b8b92(BUF, 0x52f2c0, i, M32(0x535e2c));
+        text_append(STR, BUF);
+    }
+    f4b8b92(BUF, 0x52f294, M32(0x535e18 + M32(M32(0x52dcb4) + 0x10) * 4));
+    text_append(STR, BUF);
+    f4b8b92(BUF, M32(0x221d394) == 1 ? 0x52f26c : 0x52f23c);
+    text_append(STR, BUF);
+
+    d = M32(STR + 4);
+    f42ec40(d != 0 ? d : 0x4ededc);
+    d = M32(STR + 4);
+    if (d != 0) {
+        uint8_t c = M8(d - 1);
+        if (c == 0 || c == 0xff) f4d2b68(d - 1);
+        else M8(d - 1) = (uint8_t)(c - 1);
+    }
 }
 
 
@@ -673,10 +725,129 @@ uint32_t f49ede0(uint32_t self) {
     return 0;
 }
 
-/* 0x49ee60  Ghidra FUN_0049ee60  reference: functions/0x49ee60.c */
-void f49ee60(void) {
-    TODO_BODY();
+/* 0x49ee60  Ghidra FUN_0049ee60: read the command line 0x2222948 word by word.
+     word 0x52fccc (8 bytes compared)  -> 0x221d364 = 1
+     word 0x52fcc4 + address a.b.c.d   -> 0x221d364 = 2, address in 0x52e0bc (0 in 0x221d364 when a part is bad)
+     word 0x52fcbc + number            -> port 0x52e0ba
+     word 0x52fcb4 + name + quote      -> player name 0x52f068 (15 characters; the name may hold spaces)
+     word 0x52fca8 + text + quote      -> 0x221d36c
+   rest and word are the two CString locals (4 byte MFC strings, data pointer; length at data-8). The MFC
+   calls: 0x4d2f8d assign a C string, 0x4d2f3d assign, 0x4cfe9f Left, 0x4cfe23 Right, 0x4d3325 Find,
+   0x4d3207 / 0x4d321c append a character / a string, 0x4d3234 GetBuffer, 0x4d3283 ReleaseBuffer,
+   0x4d2e04 destructor. */
+extern void f4d2f8d(uint32_t s, uint32_t text), f4d2f3d(uint32_t s, uint32_t from), f4d3207(uint32_t s, uint32_t c),
+    f4d321c(uint32_t s, uint32_t from), f4d3283(uint32_t s, int32_t n);
+extern uint32_t f4cfe9f(uint32_t s, uint32_t out, int32_t n), f4cfe23(uint32_t s, uint32_t out, int32_t n);
+#define CS_REST 0x26ffa00u              /* the two CString locals and the temporary (stack in the original) */
+#define CS_WORD 0x26ffa04u
+#define CS_TMP 0x26ffa08u
+#define CS_LEN(obj) MI32(M32(obj) - 8)
+
+/* s = s.Right(n) / to = from.Left(n), with the temporary of the original */
+static void cs_right(uint32_t to, uint32_t from, int32_t n) {
+    f4d2f3d(to, f4cfe23(from, CS_TMP, n));
+    f4d2e04(CS_TMP);
 }
+static int cs_starts(uint32_t word, int32_t n, uint32_t with) {
+    int same = memcmp(arena + M32(f4cfe9f(word, CS_TMP, n)), arena + with, (size_t)n + 1) == 0;
+    f4d2e04(CS_TMP);
+    return same;
+}
+/* copy at most 15 of the first count characters of the word to dst and terminate it */
+static void cs_store(uint32_t word, int32_t count, uint32_t dst) {
+    extern uint32_t f4d3234(uint32_t s, int32_t n);
+    uint32_t src = f4d3234(word, 0xf);
+    int32_t done = 0;
+    while (count > 0) {
+        count--;
+        if (++done > 0xf) break;
+        M8(dst++) = M8(src++);
+    }
+    M8(dst) = 0;
+    f4d3283(word, -1);
+}
+
+void f49ee60(void) {
+    extern int32_t f4d3325(uint32_t s, uint32_t c);
+    const uint32_t word = CS_WORD, rest = CS_REST, tmp = CS_TMP;
+    uint32_t ip = 0;
+    int32_t i, k, v;
+
+    M32(rest) = M32(0x53736c);
+    M32(word) = M32(0x53736c);
+    M32(0x221d364) = 0;
+    M16(0x52e0b8) = 0x1311;
+    M16(0x52e0ba) = 0x1310;
+    M32(0x52e0bc) = 0xffffffff;
+    f4d2f8d(rest, M32(0x2222948));
+    while (CS_LEN(rest) != 0) {
+        i = f4d3325(rest, 0x20);
+        if (i != -1) {
+            f4d2f3d(word, f4cfe9f(rest, tmp, i));
+            f4d2e04(tmp);
+            cs_right(rest, rest, CS_LEN(rest) - i - 1);
+        } else {
+            f4d2f3d(word, f4cfe9f(rest, tmp, CS_LEN(rest)));
+            f4d2e04(tmp);
+            cs_right(rest, rest, 0);
+        }
+        if (cs_starts(word, 7, 0x52fccc)) {
+            M32(0x221d364) = 1;
+        } else if (cs_starts(word, 4, 0x52fcc4)) {
+            cs_right(word, word, CS_LEN(word) - 4);
+            M32(0x221d364) = 2;
+            for (k = 0; k < 4; k++) {
+                i = k == 3 ? CS_LEN(word) : f4d3325(word, 0x2e);
+                if (i == -1) {
+                    M32(0x221d364) = 0;
+                    continue;
+                }
+                v = (int32_t)f4b8d22(M32(f4cfe9f(word, tmp, i)));
+                f4d2e04(tmp);
+                cs_right(word, word, CS_LEN(word) - i - 1);
+                if (v < 0 || v > 0xff)
+                    M32(0x221d364) = 0;
+                else
+                    ip |= (uint32_t)v << ((k * 8) & 0x1f);
+            }
+            M32(0x52e0bc) = ip;
+        } else if (cs_starts(word, 6, 0x52fcbc)) {
+            cs_right(word, word, CS_LEN(word) - 6);
+            v = (int32_t)f4b8d22(M32(f4cfe9f(word, tmp, CS_LEN(word))));
+            f4d2e04(tmp);
+            if (v < 0 || v > 0xffff)
+                M32(0x221d364) = 0;
+            else
+                M16(0x52e0ba) = (uint16_t)v;
+        } else if (cs_starts(word, 7, 0x52fcb4)) {
+            cs_right(word, word, CS_LEN(word) - 7);
+            if (f4d3325(word, 0x22) != -1) {
+                cs_store(word, CS_LEN(word) - 1, 0x52f068);
+            } else if ((i = f4d3325(rest, 0x22)) == -1) {
+                M8(0x52f068) = 0;
+            } else {
+                f4d3207(word, 0x20);
+                f4d321c(word, f4cfe9f(rest, tmp, i));
+                f4d2e04(tmp);
+                cs_right(rest, rest, CS_LEN(rest) - i - 1);
+                f4d3325(word, 0x22);
+                cs_store(word, CS_LEN(word) + 1, 0x52f068);
+            }
+        } else if (cs_starts(word, 0xb, 0x52fca8)) {
+            cs_right(word, word, CS_LEN(word) - 0xb);
+            if (f4d3325(word, 0x22) == -1)
+                M8(0x52f068) = 0;   /* ORIGINAL BUG: a missing quote here clears the player name */
+            else
+                cs_store(word, CS_LEN(word) - 1, 0x221d36c);
+        }
+    }
+    f4d2e04(word);
+    f4d2e04(rest);
+}
+#undef CS_LEN
+#undef CS_REST
+#undef CS_WORD
+#undef CS_TMP
 
 
 /* 0x49f4a0  Ghidra FUN_0049f4a0  reference: functions/0x49f4a0.c */
