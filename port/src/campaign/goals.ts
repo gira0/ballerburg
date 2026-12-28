@@ -71,8 +71,13 @@ export function judge(rec: LevelRecord, state: GoalState, chapter: number, level
     if (i !== human && goalOf(i).met) return { outcome: 'lost', reason: 'enemy-goal' };
   }
 
-  // Campaign and free play: the only palace left wins at once, whatever else the level asks.
-  if ((chapter < 5 || chapter === FREE_CHAPTER) && palaces === 1 << human) return { outcome: 'won', reason: 'last-palace' };
+  // Campaign and free play: the only palace left wins at once, whatever else the level asks. From chapter 5 the side
+  // that holds the only palace wins, also a computer's.
+  if (chapter < 5 || chapter === FREE_CHAPTER) {
+    if (palaces === 1 << human) return { outcome: 'won', reason: 'last-palace' };
+  } else if (palaces !== 0 && (palaces & (palaces - 1)) === 0) {
+    return { outcome: palaces === 1 << human ? 'won' : 'lost', reason: 'last-palace' };
+  }
 
   let beaten = 0;
   for (let i = 0; i < SIDES; i++) {
