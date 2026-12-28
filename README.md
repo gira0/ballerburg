@@ -22,7 +22,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 | P6 Networking & side programs | `██████████████████░░` | 20/22 |
 | P7 Dynamic verification | `███████████████████░` | 14/15 |
 
-**Port (P8): 199 / 221 tasks done (90%)** `███████████████████████████░░░`
+**Port (P8): 200 / 222 tasks done (90%)** `███████████████████████████░░░`
 
 **C reconstruction (P9): 26 / 26 tasks done (100%)** `██████████████████████████████`
 
@@ -563,7 +563,8 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 - ✅ `P8.3rh` Allowed spells and magic delay of each level record (0x239995c, 0x2399980) passed into the match
 - ✅ `P8.3s` Whole-tick comparison: the port's match against the emulated original, tick by tick (two human sides)
 - ✅ `P8.3sa` Whole-tick comparison with computer castles: planner, pots and payment at the start tick (follow-up of P8.3s; after PRs 568 and 570)
-- ⬜ `P8.3sb` Whole-tick comparison with computer castles: spells and gifts of computers, round end (follow-up of P8.3sa)
+- ✅ `P8.3sb` Whole-tick comparison with computer castles: spells and gifts of computers, round end (follow-up of P8.3sa)
+- ⬜ `P8.3sc` Whole-tick comparison of a round end: a scene with a level record
 - ✅ `P8.3t` Automatic repair window: threshold, gold reserve and priorities, set by order (F5, panel button, form for touch)
 - ✅ `P8.3u` Port: Magischer Sand also pays for damage by explosions
 - ✅ `P8.3v` All 13 spells against the emulated original, from cast to end (2 to 4 castles)
