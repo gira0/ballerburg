@@ -26,12 +26,11 @@ const server = http.createServer((req, res) => {
   const errors = [];
   async function newPage(setup) {
     const context = await browser.newContext();
-    await context.addInitScript(() => localStorage.setItem('ballerburg.menu.plain', '1')); // the plain page, not the game's own menus
     if (setup) await context.addInitScript(setup);
     const page = await context.newPage();
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GL Driver Message/.test(m.text())) errors.push(m.text()); });
-    await page.goto(`${web}/menu.html`);
+    await page.goto(`${web}/menu.html?plain`);
     await page.fill('#name', 'Tester');
     await page.click('#new-profile button');
     return page;
@@ -77,8 +76,7 @@ const server = http.createServer((req, res) => {
   await battleReady();
 
   // Back in the menu the goals are there, and the free play starts too.
-  await page.click('#chosenLevel a');
-  await page.waitForURL(/menu\.html$/);
+  await page.goto(`${web}/menu.html?plain`); // the match page shows no Menu link of its own here (#663)
   await page.waitForFunction(() => /loaded/.test(document.getElementById('status').textContent));
   await page.locator('#campaigns button').first().click();
   await page.waitForSelector('#brief li');
@@ -90,7 +88,7 @@ const server = http.createServer((req, res) => {
   await battleReady();
 
   // A new pick wins over the kept one, on this page and on the next. A wrong folder is not stored.
-  await page.goto(`${web}/menu.html`);
+  await page.goto(`${web}/menu.html?plain`);
   await page.waitForFunction(() => /loaded/.test(document.getElementById('status').textContent));
   await idle(page);
   const before = await keptText(page);
@@ -115,7 +113,7 @@ const server = http.createServer((req, res) => {
   await page.setInputFiles('#exe', exe);
   await canStart(page);
   await idle(page);
-  await page.goto(`${web}/menu.html`);
+  await page.goto(`${web}/menu.html?plain`);
   await page.waitForFunction(() => /loaded/.test(document.getElementById('status').textContent));
   await page.context().close();
   assert.deepEqual(errors, []);
