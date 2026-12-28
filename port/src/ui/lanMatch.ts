@@ -89,6 +89,26 @@ export function mountLanMatch(page: LanMatchPage): LanMatch {
   const castle = () => castleOf(page.game()!, page.game()!.me);
   const chosen = () => (page.game() ? castle().weapons[slot()] : undefined);
 
+  // Ghost mode (screen 0x10, notes/P6.5b): a beaten player watches the castles until the round ends.
+  let watched: number | undefined;
+  function watch(by: number): void {
+    if (watched === undefined) return;
+    const count = page.game()!.match.sim.castles.length;
+    watched = (watched + by + count) % count;
+    page.stage()?.lookAtCastle(watched);
+  }
+  function followDefeat(game: Game): void {
+    const out = !isOver(game) && castleOf(game, game.me).lost;
+    document.body.classList.toggle('ghost', out);
+    if (!out) watched = undefined;
+    else if (watched === undefined) {
+      watched = game.me;
+      menus.close();
+      page.stage()?.lookAtCastle(watched);
+      page.say('Your castle has fallen. You can watch: a click on the picture, Page Up or Page Down changes the castle.');
+    }
+  }
+
   function refused(reason: string): void {
     page.errorSound();
     page.say(`Cannot do that: ${reason}`);
@@ -319,7 +339,7 @@ export function mountLanMatch(page: LanMatchPage): LanMatch {
 
   function updateHud(game: Game): void {
     const offered = art !== null && page.stage() !== undefined;
-    const wanted = offered && !plain && hudFits();
+    const wanted = offered && !plain && hudFits() && watched === undefined; // a ghost has no controls
     byId('hudBtn').hidden = !offered || !hudFits();
     document.body.classList.toggle('hud', wanted);
     if (!wanted) {
@@ -370,6 +390,7 @@ export function mountLanMatch(page: LanMatchPage): LanMatch {
       return;
     }
     for (const line of freshEvents(game)) page.log(line);
+    followDefeat(game);
     listWeapons(game);
     listBuys(game);
     const playing = page.playing();
@@ -464,6 +485,7 @@ export function mountLanMatch(page: LanMatchPage): LanMatch {
   mountGestures(battle, {
     views,
     tap(x, y, pointer, shift) {
+      if (watched !== undefined) return watch(1);
       const hit = page.stage()?.pickAt(x, y);
       if (hit) tapPlace(hit, pointer, shift);
     },
@@ -576,6 +598,13 @@ export function mountLanMatch(page: LanMatchPage): LanMatch {
       event.preventDefault();
       said.focus();
       return;
+    }
+    if (watched !== undefined) {
+      const by = ['PageDown', 'Numpad3'].includes(event.code) ? 1 : ['PageUp', 'Numpad9'].includes(event.code) ? -1 : 0;
+      if (by !== 0) {
+        event.preventDefault();
+        return watch(by);
+      }
     }
     if (page.game() && !isOver(page.game()!)) handleKey(event, keys);
   });
