@@ -22,7 +22,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 | P6 Networking & side programs | `██████████████████░░` | 20/22 |
 | P7 Dynamic verification | `███████████████████░` | 14/15 |
 
-**Port (P8): 200 / 222 tasks done (90%)** `███████████████████████████░░░`
+**Port (P8): 201 / 222 tasks done (90%)** `███████████████████████████░░░`
 
 **C reconstruction (P9): 26 / 26 tasks done (100%)** `██████████████████████████████`
 
@@ -569,7 +569,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 - ✅ `P8.3u` Port: Magischer Sand also pays for damage by explosions
 - ✅ `P8.3v` All 13 spells against the emulated original, from cast to end (2 to 4 castles)
 - ✅ `P8.3va` Tearing down an unfinished building: 0x4070c0 refuses unless the count to the next durability point is 0; what does the menu do?
-- ⬜ `P8.3vb` Unfinished building torn down: its removal in the emulator (harness leaves the cell), and the menu's silent refusal in the port UI
+- ✅ `P8.3vb` Unfinished building torn down: its removal in the emulator (harness leaves the cell), and the menu's silent refusal in the port UI
 - ✅ `P8.3x` Start state of every mission and mode equals the emulated original (cells, weapons, gold, people, masks, wind at tick 0)
 - ⬜ `P8.3xa` Port: scripted player wins 4_2 and 4_7 against the true start castles; quarter turns in LAN matches and demo castles; trees after the level load (0x436330) compared
 - ⬜ `P8.4` Rendering, UI, audio
