@@ -67,7 +67,8 @@ export function mountHotSeat(section: HTMLElement, open: (name: string, choice: 
   ownButton.type = 'button';
   ownButton.textContent = 'Own rules';
   ownButton.addEventListener('click', () => open('Own rules', () => choiceOf(ownMode(own!), own)));
-  modes.append(...FREE_CHAPTER_LEVELS.map(({ mode, name }) => {
+  // The original's HotSeat screen (0x4782e0) has no Action tab.
+  modes.append(...FREE_CHAPTER_LEVELS.filter(({ mode }) => mode !== 0).map(({ mode, name }) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = name;
