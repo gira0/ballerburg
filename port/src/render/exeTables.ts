@@ -9,6 +9,7 @@ const STAGE_NAMES = 0x51a8c8; // char* per level: name of the backdrop model and
 const CORNERS = 0x52a9c0; // 8 records of 8 u32: texture corner per cell corner (FUN_00480370)
 const DAMAGE_STAGES = 0x52f750; // 2 x i32 per type 0..33: first damaged model, number of damaged models (FUN_00464490)
 const RISE_HEIGHTS = 0x51d7a8; // float per type 0..33: how far a building starts below the ground (0x464490)
+const BOLT_HEIGHTS = 0x51d830;
 const FARTHEST = 0x536410; // byte per level and castle: greatest distance of the castle view (P8.4i)
 const RELOADS = 0x535192; // byte per type: reload time in 16 ticks (FUN_0044f2a0)
 const LIGHT_KEYS = 0x51a6c8; // 8 records of 10 u32: the light over the day (FUN_0044d500)
@@ -52,6 +53,8 @@ export interface RenderTables {
   readonly damageStages: readonly number[];
   /** Render units a building of a type rises out of the ground while it is built. */
   readonly riseHeights: readonly number[];
+  /** Height above the castle's ground at which a lightning bolt ends, per type (0x51d830). */
+  readonly boltHeights: readonly number[];
   /** Ticks from a shot to the next, per type. */
   readonly reloads: readonly number[];
   /** Greatest distance of the castle view, per level and castle, in render units. */
@@ -91,6 +94,7 @@ export function readRenderTables(exe: Uint8Array): RenderTables {
     }),
     damageStages: range(CELL_TYPES, (t) => u32(DAMAGE_STAGES + 8 * t + 4)),
     riseHeights: range(CELL_TYPES, (t) => v.getFloat32(RISE_HEIGHTS + 4 * t - BASE, true)),
+    boltHeights: range(CELL_TYPES, (t) => v.getFloat32(BOLT_HEIGHTS + 4 * t - BASE, true)),
     reloads: range(TYPES, (t) => 16 * exe[RELOADS + t - BASE]!),
     farthest: range(LEVELS, (lv) => range(4, (p) => exe[FARTHEST + 4 * lv + p - BASE]!)),
   };

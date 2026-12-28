@@ -29,6 +29,7 @@ export function notReady({ players, computers }: LobbyRoom): string | undefined 
 /** `colours` and `names` are those of the castles on the page's map; `choose` tells the relay. */
 export function mountLobby(
   panel: HTMLElement, colours: readonly string[], names: readonly string[], choose: (choice: string, ready: boolean) => void,
+  myName: () => string | undefined = () => undefined,
 ): Lobby {
   const title = document.createElement('h2');
   title.textContent = 'Lobby';
@@ -54,7 +55,10 @@ export function mountLobby(
   panel.append(title, list, own, note);
   panel.hidden = true;
   let isReady = false;
-  const tell = (): void => choose(encodeChoice({ realm: Number(realm.value), team: Number(team.value) }), isReady);
+  const tell = (): void => {
+    const name = myName();
+    choose(encodeChoice({ realm: Number(realm.value), team: Number(team.value), ...(name !== undefined && { name }) }), isReady);
+  };
   for (const box of [realm, team]) {
     box.addEventListener('change', () => {
       isReady = false; // a new choice has to be confirmed
@@ -78,9 +82,9 @@ export function mountLobby(
       list.replaceChildren(...room.players.map((p, seat) => {
         const line = document.createElement('li');
         line.style.color = colours[seat]!;
-        const { realm: r, team: t } = choiceOf(p, seat);
+        const { realm: r, team: t, name } = choiceOf(p, seat);
         line.textContent = p === null ? `${names[seat]}: free`
-          : `${names[seat]}${seat === room.seat ? ' (you)' : ''}: ${CAMPAIGNS[r]}, team ${t + 1}${p.ready ? ', ready' : ''}`;
+          : `${names[seat]}${name === undefined ? '' : ` ${name}`}${seat === room.seat ? ' (you)' : ''}: ${CAMPAIGNS[r]}, team ${t + 1}${p.ready ? ', ready' : ''}`;
         return line;
       }), ...Array.from({ length: room.computers }, (_, i) => {
         const line = document.createElement('li');

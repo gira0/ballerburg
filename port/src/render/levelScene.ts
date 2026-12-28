@@ -2,7 +2,7 @@
 import { castleGridToWorld } from '../castles.js';
 import { loadCollisionTables, type CollisionTables } from '../collision.js';
 import { parseHmm, type HmmGrid } from '../levelFiles.js';
-import { castleModelNames, castleScene, parseLevelRecord, parsePlateau, type CastleInput, type PlacedModel } from './castleModels.js';
+import { castleModelNames, castleScene, flatOf, parseLevelRecord, parsePlateau, type CastleInput, type PlacedModel } from './castleModels.js';
 import { LEVELS, readRenderTables, type RenderTables } from './exeTables.js';
 import { type GameFiles } from './gameFiles.js';
 import { parseModel, type MeshPart } from './models.js';
@@ -123,7 +123,7 @@ export function castleGroup(scene: LevelScene, models: CastleModels, castles: re
   const alien = themeOf(scene.level) === 'Alien';
   for (const castle of castles) {
     const part = castleScene(castle, castleGround(scene, castle), scene.tables, { motion, alien });
-    placed.push(...part.models);
+    placed.push(...flatOf(castle.player, part.models));
     for (const [type, n] of part.unknown) unknown.set(type, (unknown.get(type) ?? 0) + n);
   }
   return { placed, models, unknown };

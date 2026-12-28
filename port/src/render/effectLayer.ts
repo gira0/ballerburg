@@ -1,7 +1,8 @@
 // Draws sprites, flashes, craters and stars into BattleView's canvas (P8.4fg, P8.4fl). Smoke lies over the picture by its
 // alpha; fire, explosions and stars add their light. Unlike ground and castles, they are not doubled: the top byte of
 // their texture flags is 0 (alpha) or 3 (add), not 4 (d3d_Dll 0x502a340).
-import type { BattleView } from './battleView.js';
+import { FOG_FRAGMENT, FOG_VERTEX, type BattleView } from './battleView.js';
+import { NO_FOG, type Fog } from './fog.js';
 import { addsLight } from './effectFiles.js';
 import { CORNER, mergeAdding, spriteRuns, type Run } from './effectMesh.js';
 import { starSky, starsAt } from './stars.js';
@@ -14,16 +15,18 @@ layout(location = 1) in vec2 corner;
 layout(location = 2) in vec4 tint;
 out vec2 uv;
 out vec4 light;
-void main() { uv = corner; light = tint; gl_Position = view * vec4(position, 1.0); }`;
+${FOG_VERTEX}
+void main() { uv = corner; light = tint; gl_Position = view * vec4(position, 1.0); fogged(); }`;
 const FRAGMENT = `#version 300 es
 precision mediump float;
 uniform sampler2D picture;
 in vec2 uv;
 in vec4 light;
+${FOG_FRAGMENT}
 out vec4 colour;
 void main() {
-  vec4 t = texture(picture, uv);
-  colour = t * light;
+  vec4 t = texture(picture, uv) * light;
+  colour = vec4(mix(fogColour, t.rgb, clear), t.a);
 }`;
 
 /** How a layer meets what is there: stars lie behind everything, craters on the ground, the rest in the open. */
@@ -83,7 +86,7 @@ export class EffectLayer {
    * leaves culling and depth writes on after a frame. Both are put back without asking WebGL: a query makes the page wait
    * for the graphics card (P8.7d).
    */
-  draw(view: Float32Array, runs: readonly Run[], depth: Depth): void {
+  draw(view: Float32Array, runs: readonly Run[], depth: Depth, fog: Fog = NO_FOG): void {
     const { gl } = this;
     const shown = mergeAdding(runs.filter((r) => r.corners.length > 0 && this.textures.has(r.picture)),
       (picture) => this.textures.get(picture)!.adds);
@@ -96,6 +99,8 @@ export class EffectLayer {
     }
     gl.useProgram(this.program);
     gl.uniformMatrix4fv(this.view, false, view);
+    gl.uniform2f(gl.getUniformLocation(this.program, 'fogRange'), fog.start, fog.end);
+    const colour = gl.getUniformLocation(this.program, 'fogColour');
     gl.bindVertexArray(this.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW);
@@ -110,6 +115,8 @@ export class EffectLayer {
     for (const { picture, corners } of shown) {
       const { texture, adds } = this.textures.get(picture)!, count = corners.length / CORNER;
       gl.bindTexture(gl.TEXTURE_2D, texture);
+      // Added light fades out: black fog (blend mode 3, 0x50200a0).
+      gl.uniform3f(colour, ...(adds ? [0, 0, 0] as const : fog.colour));
       if (adds) gl.blendFunc(gl.ONE, gl.ONE);
       else gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.drawArrays(gl.TRIANGLES, first, count);
@@ -129,6 +136,6 @@ export class EffectLayer {
 /** The effects of a view, with stars in its sky at night once setPictures has their pictures. */
 export function effectsFor(view: BattleView, canvas: HTMLCanvasElement): EffectLayer {
   const layer = new EffectLayer(canvas), sky = starSky();
-  view.drawSky = (matrix, hour) => layer.draw(matrix, spriteRuns(starsAt(sky, hour), view.camera), 'sky');
+  view.drawSky = (matrix, hour, fog) => layer.draw(matrix, spriteRuns(starsAt(sky, hour), view.camera), 'sky', fog);
   return layer;
 }

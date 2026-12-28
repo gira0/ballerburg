@@ -467,6 +467,17 @@ export function dismissWeapon(g: Game, slot: number): OrderResult {
 export const steerZeppelin = (g: Game, o: SteerOrder): OrderResult => result(order(g, o));
 
 /**
+ * The weapon starts to turn as soon as the player changes its aim: the aim buttons write the wanted aim at once
+ * (0x45c8be) and 0x423f10 turns the weapon a step per tick. A weapon that waits to fire keeps the aim it was fired
+ * with, and a zeppelin is steered instead. A match on the network sends the aim with the shot (lanPlayer.ts).
+ */
+export function aimWeapon(g: Game, slot: number, aim: Aim): void {
+  const castle = castleOf(g, g.me), w = castle.weapons[slot];
+  if (g.remote || isOver(g) || g.waiting.has(slot) || w === undefined || w.flight) return;
+  order(g, { k: 'aim', slot, ...stepsOf(castle, w, aim) });
+}
+
+/**
  * The player's weapon turns to the aim and fires once it points there. Refused while it reloads. A zeppelin takes a bomb
  * on board, or drops it.
  */

@@ -1,5 +1,6 @@
 // Pictures and models of the effects from the user's own files (P8.4fg, P8.4fl). Whatever is missing is left out of the
 // picture; nothing here stops a level from loading.
+import { BOLT_MODEL } from './bolts.js';
 import type { GameFiles } from './gameFiles.js';
 import type { ModelCache } from './levelScene.js';
 import type { MeshPart } from './models.js';
@@ -15,7 +16,7 @@ export const CRATER_PICTURE = 0x110;
 
 /** File per picture number: table 0x51d5c8, then the port's own numbers for sky and craters. */
 const PICTURES: ReadonlyMap<number, string> = new Map([
-  [0, `${S}rauch3.tga`], [1, `${S}rauch4.tga`], [3, `${S}pestwolke.tga`], [4, `${S}regenwolke.tga`], [7, `${S}schildtreffer2.tga`], [8, `${S}schildtreffer1.tga`], [16, `${S}rauch4.tga`],
+  [0, `${S}rauch3.tga`], [1, `${S}rauch4.tga`], [3, `${S}pestwolke.tga`], [4, `${S}regenwolke.tga`], [5, `${S}blitz_tex.tga`], [7, `${S}schildtreffer2.tga`], [8, `${S}schildtreffer1.tga`], [16, `${S}rauch4.tga`],
   [20, `${P}erdbrocken.tga`], [23, `${P}streakexplo.tga`], [24, `${P}woelkchen.tga`], [44, `${P}wassergischt.tga`], [45, `${P}wasserstamm.tga`],
   ...Array.from({ length: 11 }, (_, i): [number, string] => [33 + i, `${P}exp.00${two(i)}.bmp`]),
   ...Array.from({ length: 4 }, (_, i): [number, string] => [46 + i, `${P}stein.00${two(i)}.tga`]),
@@ -26,10 +27,10 @@ const PICTURES: ReadonlyMap<number, string> = new Map([
 /** Models name their picture by this number plus the picture's. */
 const MODEL_TEXTURES = 100;
 
-/** Flash of an explosion, and what a shield shows for a catapult's shot and a gun's. */
-export type FlashModel = 'explosion' | 'shield0' | 'shield1';
+/** Flash of an explosion, what a shield shows for a catapult's shot and a gun's, and the lightning bolt. */
+export type FlashModel = 'explosion' | 'shield0' | 'shield1' | 'bolt';
 const FLASHES: Readonly<Record<FlashModel, string>> = {
-  explosion: 'objects\\misc\\streakexplo.6do', shield0: 'objects\\misc\\schildtreffer1.6do', shield1: 'objects\\misc\\schildtreffer2.6do',
+  bolt: BOLT_MODEL, explosion: 'objects\\misc\\streakexplo.6do', shield0: 'objects\\misc\\schildtreffer1.6do', shield1: 'objects\\misc\\schildtreffer2.6do',
 };
 
 export interface EffectFiles {

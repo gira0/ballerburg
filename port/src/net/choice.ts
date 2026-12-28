@@ -1,7 +1,10 @@
 // What each player of a network match chooses in the lobby (P8.6ai; docs/spec/network.md): the realm, whose queen gives the
 // castle its own weapon, research and spell, and the team. The relay only passes the text on.
 
-import { MAX_SEATS } from './protocol.js';
+import { MAX_SEATS, cleanChat } from './protocol.js';
+
+/** Longest player name; with realm and team it stays within MAX_NAME. */
+export const MAX_PLAYER_NAME = 16;
 
 export const REALMS = 4;
 
@@ -10,18 +13,27 @@ export interface LanChoice {
   readonly realm: number;
   /** 0..3. Players of one team are allies; a computer castle is always on its own. */
   readonly team: number;
+  /** The player's profile name (P8.5fhb); absent without one. */
+  readonly name?: string;
 }
 
 /** What a player has who chose nothing. */
 export const defaultChoice = (seat: number): LanChoice => ({ realm: seat % REALMS, team: seat });
 
-export const encodeChoice = ({ realm, team }: LanChoice): string => `${realm},${team}`;
+/** A name as it may travel and be shown: as a chat line, cut to MAX_PLAYER_NAME. */
+export const playerNameOf = (name: unknown): string => cleanChat(name).slice(0, MAX_PLAYER_NAME).replace(/\p{Surrogate}/gu, '').trim();
+
+export function encodeChoice({ realm, team, name }: LanChoice): string {
+  const clean = playerNameOf(name);
+  return clean === '' ? `${realm},${team}` : `${realm},${team},${clean}`;
+}
 
 /** Reads a choice back, or undefined when the text is not one. */
 export function parseChoice(text: unknown): LanChoice | undefined {
-  if (typeof text !== 'string' || !/^\d,\d$/.test(text)) return undefined;
-  const [realm, team] = text.split(',').map(Number) as [number, number];
-  return realm < REALMS && team < MAX_SEATS ? { realm, team } : undefined;
+  const parts = typeof text === 'string' ? /^(\d),(\d)(?:,(.+))?$/s.exec(text) : null;
+  if (!parts) return undefined;
+  const realm = Number(parts[1]), team = Number(parts[2]), name = playerNameOf(parts[3]);
+  return realm < REALMS && team < MAX_SEATS ? { realm, team, ...(name !== '' && { name }) } : undefined;
 }
 
 /** True when these players could not fight anybody: they are all in one team and no computer castle is there. */

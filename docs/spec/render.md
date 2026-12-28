@@ -105,13 +105,14 @@ Evidence, addresses and commands: [P8.4f](../../notes/P8.4f-battle-view-3d.md) (
   `port/scripts/match-day-check.cjs` (a day and a night mission in the match).
 
 ## Open
-- Not drawn: the lightning bolt of Blitz, Gewitter and a falling statue. Its geometry, angles and opacity are in `port/src/render/bolts.ts` (P8.4na); placing it in the match is P8.4nb.
+- The lightning bolt of Blitz, Gewitter and a falling Statue is drawn (P8.4na, [P8.4nb](../../notes/P8.4nb-bolts-in-match.md)); its own sound call is not ported.
 - Known differences: rubble takes its quarter turn from the cell (random in the original), and the shadow of a badly
   damaged windmill does not keep the last wind direction.
 - The camera views were not compared with the running game (P8.4ia).
 - Only exception of the texture check: id 0 on some faces of the zeppelin's gondola. It is drawn untextured.
-- The port differs from the order and fog above (P8.4q): it draws cloud layer 01 first, has no fog, draws trees before other see-through
-  things instead of sorted with the particles, and gives every castle ground pictures and shadows.
+- Port (P8.4q): the fog, the cloud order and the one castle with ground pictures and shadows are built
+  (`port/src/render/fog.ts`, [notes](../../notes/P8.4q-fog-and-sky.md)). Still different: craters show at every castle,
+  and trees are not sorted together with the particles. Not compared with the running game.
 - Unverified against the running game (P8.4ff): the mirror direction of shiny parts.
 - Also unverified there: that trees tilt with the camera, the turning sense of aim and wind, the pace of the flags (the
   game counts drawn frames), and the blending of lit windows. The shadow's darkness by viewing angle is not ported.

@@ -57,7 +57,8 @@ test('finished weapons: your own after tick 5, an enemy one through the pub', ()
 
 test('finished research', () => {
   assert.deepEqual(names(researchedLines(world(), 0, 0, 0x64)), ['U102']);
-  assert.deepEqual(names(researchedLines(world(), 0, 0, 0x5b)), ['U104', 'U103']);
+  assert.deepEqual(names(researchedLines(world(), 0, 0, 0x5b)), ['U103']);
+  assert.deepEqual(names(researchedLines(world(), 0, 0, 0x5e)), ['U104', 'U103']);
   assert.deepEqual(researchedLines(world(), 0, 1, 0x5b), []);
   assert.deepEqual(names(researchedLines(world([PUB]), 0, 1, 0x5b)), ['E511']);
 });
