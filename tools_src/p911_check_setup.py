@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""0x46d9e0 (building of the game set-up screen): the calls of the C, with their arguments and string objects,
+"""0x46d9e0 and 0x474560 (building of the game set-up screen, alone and in a network game): the calls of the C, with their arguments and string objects,
 and every global, widget record and menu structure equal those of the original.
 
   python3 -I tools_src/p911_check_setup.py --selfcheck
@@ -29,7 +29,8 @@ C = {0x4a1fb0: (1, 0, False), 0x4d0315: (3, 0, False), 0x4a2100: (2, 0, False), 
      0x4d2e04: (0, 0, False), 0x4674b0: (2, 0, False), 0x4693a0: (2, 0, False), 0x4b9630: (3, 0, False),
      0x4cbb10: (0, 0, False), 0x49af30: (0, 0, False), 0x499450: (0, 0, False), 0x42e100: (0, 0, False),
      0x46d740: (0, 0, False), 0x466560: (0, 0, False), 0x466640: (0, 0, False), 0x468e20: (0, 0, False),
-     0x47c6c0: (0, 0, False), TIME: (0, 0, False)}
+     0x47c6c0: (0, 0, False), TIME: (0, 0, False), 0x473140: (2, 0, False), 0x466720: (1, 0, False),
+     0x4668a0: (1, 0, False), 0x466a20: (0, 0, False), 0x466bb0: (0, 0, False)}
 
 def local(v):                  # a stack local of the original or its stand-in in the C
     return M if v >= 0x26ff000 else v
@@ -89,20 +90,25 @@ class Check(cc.Check):
 
 RANGES = [(HEAP, 0x20000), (MENU, 0x1000), (FAKE, 0x2000), (0x518000, 0x1000), (0x520000, 0x3000),
           (0x52a000, 0x1000), (0x52c000, 0x4000), (0x535000, 0x3000), (0x218f000, 0x1000), (0x2191000, 0x2000),
-          (0x21e7000, 0x1000), (0x2219000, 0x2000), (0x221d000, 0x1000), (0x4ed000, 0x1000)]
+          (0x21e7000, 0x1000), (0x2219000, 0x2000), (0x221d000, 0x1000), (0x4ed000, 0x1000),
+          (0x2378000, 0x1000), (0x2399000, 0x1000), (0x534000, 0x1000)]
 helpers = open(cc.R + 'decomp/P9.11/P9_11.c').read()
 def cut(a, b):
     i = helpers.index(a); return helpers[i:helpers.index(b, i)]
-text = cc.block('P9.11', 0x46d9e0)
-prelude = ''.join('uint32_t f%x();\n' % a for a in C) + '''#define lib_malloc f4b9124
-#define lib_timeGetTime f2591100
-''' + cut('static void str_assign_k(uint32_t obj, uint32_t src) {', '\n/* ') + \
-    cut('#define SCR_STR', '/* 0x46d9e0') + '\n'
-chk = Check('P9.11', text, {a: (n, None) for a, (n, p, t) in C.items()}, RANGES, prelude=prelude)
-chk.m.MOST = 10**9
+def build(addr, extra):
+    text = cc.block('P9.11', addr)
+    prelude = ''.join('uint32_t f%x();\n' % a for a in C) + '#define lib_malloc f4b9124\n#define lib_timeGetTime f2591100\n' + \
+        ''.join(l + '\n' for l in helpers.split('\n') if l.startswith('#define DAT_')) + \
+        cut('static void str_assign_k(uint32_t obj, uint32_t src) {', '\n/* ') + cut('#define SCR_STR', '/* 0x46d9e0') + extra
+    chk = Check('P9.11', text, {a: (n, None) for a, (n, p, t) in C.items()}, RANGES, prelude=prelude)
+    chk.m.MOST = 10**9
+    return chk
 
-def case(n):
+CHECKS = {a: build(a, '\n') for a in (0x46d9e0, 0x474560)}
+
+def case(addr, n):
     global SEED
+    chk = CHECKS[addr]
     r = random.Random(n); chk.reset(); w = chk.w; SEED = r.getrandbits(31); heap.clear()
     w(0x4ed800, 'I', TIME)
     for a in (0x2192104, 0x2192108, 0x219210c):
@@ -122,7 +128,24 @@ def case(n):
     for k in range(5):                               # player slots
         for o in (0x94, 0x95, 0x96, 0x97, 0x99, 0x9b, 0x367):
             w(0x2219b00 + 0x48 * k + o, 'B', r.choice([0xff, 0xfe, 0, 1, 2]))
-    return chk.run(0x46d9e0, ()), chk
+    for k in range(0x100):                            # strings of random length
+        chk.u.mem_write(FAKE + 0x20 * k, bytes(r.randrange(65, 91) for _ in range(r.choice([0, 1, 5, 17, 31]))) + b'\0')
+    for a in (0x535e04, 0x535e08, 0x535e0c, 0x535e10, 0x535e14, 0x535e20, 0x535e24, 0x535e2c, 0x535ee8, 0x535eec):
+        w(a, 'I', FAKE + 0x20 * r.randrange(64))
+    for k in range(29):
+        w(0x535d88 + 4 * k, 'I', FAKE + 0x20 * r.randrange(64))
+    for k in range(32):                               # string pointer tables read in loops
+        w(0x536260 + 4 * k, 'I', FAKE + 0x20 * r.randrange(64))
+    if addr == 0x474560:                              # the session: mode, own name, players and their names
+        w(0x2378ca2, 'B', r.randrange(5))
+        w(0x2399d40, 'B', r.randrange(4))
+        w(0x534e9a, 'BB', r.randrange(4), r.randrange(8))
+        for k in range(4):
+            w(0x2219b00 + 0x48 * k + 0xa0 + 0x2c, 'I', r.choice([0, 1]))
+    return chk.run(addr, ()), chk
 
 if __name__ == '__main__':
-    sys.exit(cc.report('0x46d9e0', 300, case))
+    bad = 0
+    for addr in CHECKS:
+        bad |= cc.report('0x%x' % addr, 300, lambda n: case(addr, n))
+    sys.exit(bad)
