@@ -13,7 +13,9 @@
 #define MI8(a) (*(int8_t *)(arena + (a)))
 #endif
 #define PL(p) ((uint32_t)(p) * 0x160cu)
+static int32_t turn_towards(int32_t a, int32_t b);
 /* callees defined later or in other modules */
+int32_t f401540(uint32_t x, uint32_t z, uint32_t heights);
 uint16_t f41efb0(int32_t param_1, uint32_t param_2, uint32_t param_3);
 int16_t f41f420(int32_t param_1, uint32_t param_2, uint32_t param_3);
 uint32_t f406e60(int32_t type, int32_t power, int32_t x, int32_t y, int32_t z, uint32_t heading, uint32_t elevation);
@@ -1608,8 +1610,203 @@ uint32_t f4227a0(int32_t param_1, uint32_t param_2) {
 }
 
 /* 0x422960  Ghidra FUN_00422960  reference: functions/0x422960.c */
+/* the wind of this moment (none while 0x2378c82 is set) */
+static void wind_now(int16_t *wx, int16_t *wz) {
+    uint32_t t = ((uint32_t)(MI32(0x2378c54) >> 5)) & 0xff;
+    *wx = 0;
+    *wz = 0;
+    if (M8(0x2378c82) == 0) {
+        *wx = (int16_t)(M32(0x2384c60 + t * 8) + M32(0x2399868));
+        *wz = (int16_t)(M32(0x2384c64 + t * 8) + M32(0x239986c));
+    }
+}
+
+/* correct the aim of gun K by the deviation d (and the turn already in ang), with the old and the new wind */
+static void aim_again(uint32_t P, uint32_t K, uint32_t type, int32_t d, int32_t ang,
+                      int32_t pct_x, int32_t pct_z, int32_t limit) {
+    uint32_t n = (uint32_t)(ang + M8(0x237f486 + P) * 0x400) & 0xfff;
+    int16_t sx = MI16(0x237ff1e + K), sz = MI16(0x237ff20 + K), wx, wz;
+    int32_t drift, v, m, q, extra, power;
+
+    drift = -f425160((int32_t)n, sx, sz);                   /* what the last wind did */
+    v = -f425200((int32_t)n, sx, sz);
+    wind_now(&wx, &wz);
+    drift += f425160((int32_t)n, wx, wz) * pct_z / 100;
+    v += f425200((int32_t)n, wx, wz) * pct_x / 100;
+    d += v >> 3;
+    ang -= (drift * MI16(0x238541c + type * 2)) >> 9;
+    power = M8(0x237ff0d + K);
+    m = M8(0x2399cfe + type) * d;
+    q = m / 0xa0;
+    extra = abs(m % 0xa0) > limit;
+    if (d < 0) extra = -extra;
+    power += q + extra;
+    if (power > 0xff) power = 0xff;
+    M8(0x237ff0c + K) = (uint8_t)power;
+    ang = (ang + (M16(0x237ff10 + K) & 0x3ff) * 0x5b / 16) & 0xfff;
+    ang = ((ang << 4) / 0x5b) % 0x2d0;
+    M16(0x237ff12 + K) = (uint16_t)((M16(0x237ff12 + K) & 0xfc00) + ang);
+}
+
 void f422960(int32_t param_1, uint8_t param_2) {
-    TODO_BODY();
+    /* the computer player aims gun param_2 */
+    uint32_t P = PL(param_1), K = P + (uint32_t)param_2 * 0x24;
+    uint16_t w2 = M16(0x237ff14 + K), w3 = M16(0x237ff16 + K);
+    uint8_t load = M8(0x237ff0d + K);
+    uint32_t type = M16(0x237ff02 + K) >> 10;
+    uint32_t owner2, owner3, slot2, high;
+    int32_t lvl, spread, pct_x = 100, pct_z = 100, jitter = 0;
+    int16_t wx, wz;
+
+    if (type == 0x34) return;
+    owner2 = w2 >> 14;
+    owner3 = w3 >> 14;
+    slot2 = w2 & 0xff;
+    high = (w2 & 0x100) != 0;                               /* target is a point above the ground list */
+    lvl = M8(0x237f498 + P) * 2 / 3;
+    if (M8(0x2399974 + MI8(0x2378c77) * 0x144) == 0)
+        lvl -= MI8(0x2378c74);
+    else
+        lvl -= MI8(0x2378c74) + 1;
+    spread = (6 - lvl) * (6 - lvl);
+    if (spread > 0) {                                       /* weaker players aim worse */
+        pct_x = (int32_t)f411ef0() % (spread * 2) + 100 - spread;
+        pct_z = (int32_t)f411ef0() % (spread * 2) + 100 - spread;
+        jitter = (int32_t)f411ef0() % (spread * 2) - spread;
+    }
+
+    if (type == 0x2b || type == 0x2c) {                     /* direct aim at a position */
+        uint32_t q = 0x237ff00 + owner2 * 0x160c + slot2 * 0x24;
+        int32_t x = MI16(q + 0xc), y = MI16(q + 0xe), z = MI16(q + 0x10);
+        int32_t dx, dy, dz, ang, el, dist, drift, lo, hi;
+        uint32_t n;
+
+        if (x != MI16(q + 0x12) || z != MI16(q + 0x16)) {   /* it is moving: lead it */
+            uint32_t h = M16(q + 6) & 0xfff, tab = M32(0x2385498);
+            x += (MI16(tab + ((h + 0x400) & 0xfff) * 2) * 0x28) >> 8;
+            z += (MI16(tab + h * 2) * 0x28) >> 8;
+            y = f401540((uint32_t)x, (uint32_t)z, M32(0x2398518)) - 0xe00;
+        }
+        dx = x - (int16_t)f41efb0(param_1, param_2, 0x4fe288);
+        dy = y - (int16_t)f41efb0(param_1, param_2, 0x4fe284);
+        dz = z - (int16_t)f41efb0(param_1, param_2, 0x4fe280);
+        ang = (int32_t)f4a02d0(dx >> 4, dz >> 4) + 0x400 + jitter;
+        dist = (int32_t)f401820((uint32_t)((dx >> 4) * (dx >> 4) + (dz >> 4) * (dz >> 4)));
+        el = (int32_t)f4a02d0(dist, dy >> 4) + 0x21;
+        wind_now(&wx, &wz);
+        n = (uint32_t)(ang + M8(0x237f486 + P) * 0x400) & 0xfff;
+        drift = f425160((int32_t)n, wx, wz) * pct_z / 100;
+        ang -= (drift * MI16(0x238541c + type * 2)) >> 9;
+        M8(0x237ff0c + K) = 0x7f;
+        ang = (M8(0x237f486 + P) * 0x400 - ang) & 0xfff;
+        ang = ((ang << 4) / 0x5b) % 0x2d0;
+        el /= 0xb;
+        if (dy > 0) el = 0;
+        lo = M8(0x535268 + type * 2);
+        hi = M8(0x535269 + type * 2);
+        if (el < lo)
+            el = lo;
+        else if (el > hi)
+            el = hi;
+        M16(0x237ff12 + K) = (uint16_t)((uint32_t)(el - 5) << 10);
+        M16(0x237ff12 + K) = (uint16_t)((M16(0x237ff12 + K) & 0xfc00) + ang);
+        return;
+    }
+
+    if ((w2 == w3 || owner2 == owner3) && load != 0) {
+        if (slot2 != (w3 & 0xffu) && owner2 == owner3) {    /* between two targets of one player */
+            int32_t cx, cz, ax, az, bx, bz, a, b, turn, lat, r1, r2;
+            uint32_t slot3 = w3 & 0xff;
+            cx = (int16_t)f41efb0(param_1, param_2, 0x4fe288) >> 7;
+            cz = (int16_t)f41efb0(param_1, param_2, 0x4fe280) >> 7;
+            if (!high) {
+                ax = (int16_t)f41efb0((int32_t)owner2, slot2, 0x4fe288) >> 7;
+                az = (int16_t)f41efb0((int32_t)owner2, slot2, 0x4fe280) >> 7;
+            } else {
+                ax = f41f420((int32_t)owner2, slot2, 0x4fe288) >> 7;
+                az = f41f420((int32_t)owner2, slot2, 0x4fe280) >> 7;
+            }
+            if ((w3 & 0x100) == 0) {
+                bx = (int16_t)f41efb0((int32_t)owner2, slot3, 0x4fe288) >> 7;
+                bz = (int16_t)f41efb0((int32_t)owner2, slot3, 0x4fe280) >> 7;
+            } else {
+                bx = f41f420((int32_t)owner2, slot3, 0x4fe288) >> 7;
+                bz = f41f420((int32_t)owner2, slot3, 0x4fe280) >> 7;
+            }
+            ax = ax * pct_x / 100;
+            az = az * pct_z / 100;
+            a = (int32_t)f4a02d0((ax - cx) >> 2, (az - cz) >> 2) - 0xc00;
+            b = (int32_t)f4a02d0((bx - cx) >> 2, (bz - cz) >> 2) - 0xc00;
+            turn = turn_towards(a, b);
+            M16(0x237ff06 + K) = (uint16_t)((uint32_t)(turn & 0xff) << 8);
+            r1 = (int32_t)f401820((uint32_t)((ax - cx) * (ax - cx) + (az - cz) * (az - cz)));
+            r2 = (int32_t)f401820((uint32_t)((bx - cx) * (bx - cx) + (bz - cz) * (bz - cz)));
+            lat = r1 - r2;
+            if (lat > 0x7f) lat = 0x7f;
+            if (lat < -0x7f) lat = -0x7f;
+            M16(0x237ff06 + K) = (uint16_t)((M16(0x237ff06 + K) & 0xff00) | (lat & 0xff));
+            aim_again(P, K, type, lat >> 1, -(turn * 4), pct_x, pct_z, 0x50);
+        } else if (w2 == w3) {                              /* the same target again */
+            int16_t tx, tz;
+            int32_t d, ang;
+            if (!high) {
+                tx = (int16_t)f41efb0((int32_t)owner2, slot2, 0x4fe288);
+                tz = (int16_t)f41efb0((int32_t)owner2, slot2, 0x4fe280);
+            } else {
+                tx = f41f420((int32_t)owner2, slot2, 0x4fe288);
+                tz = f41f420((int32_t)owner2, slot2, 0x4fe280);
+            }
+            if (tz != MI16(0x237ff1a + K) || tx != MI16(0x237ff18 + K)) {   /* it moved: start over */
+                M16(0x237ff16 + K) &= 0xff00;
+                M16(0x237ff16 + K) = (uint16_t)(M16(0x237ff16 + K) + 0xff);
+                return;
+            }
+            ang = -(int32_t)(int8_t)(M16(0x237ff06 + K) >> 8) * 4;
+            d = (int8_t)(M16(0x237ff06 + K) & 0xff) >> 1;
+            d = d * pct_x / 100;
+            aim_again(P, K, type, d, ang + jitter, pct_x, pct_z, 0x3c);
+        }
+        return;
+    }
+
+    {                                                       /* first shot at this target */
+        int32_t dx, dy, dz, d, ang, drift, v, m, q, extra, power;
+        uint32_t n;
+        if (!high) {
+            dx = (int16_t)f41efb0((int32_t)owner2, slot2, 0x4fe288);
+            dx -= (int16_t)f41efb0(param_1, param_2, 0x4fe288);
+            dz = (int16_t)f41efb0((int32_t)owner2, slot2, 0x4fe280);
+            dz -= (int16_t)f41efb0(param_1, param_2, 0x4fe280);
+        } else {
+            dx = f41f420((int32_t)owner2, slot2, 0x4fe288);
+            dx -= (int16_t)f41efb0(param_1, param_2, 0x4fe288);
+            dz = f41f420((int32_t)owner2, slot2, 0x4fe280);
+            dz -= (int16_t)f41efb0(param_1, param_2, 0x4fe280);
+        }
+        dy = -(MI16(0x237f47a + owner2 * 0x160c) - MI16(0x237f47a + P));
+        d = (int32_t)f401820((uint32_t)((dx >> 8) * (dx >> 8) + (dz >> 8) * (dz >> 8))) + (dy >> 8);
+        ang = (int32_t)f4a02d0(dx >> 8, dz >> 8) + 0x400;
+        d = d * pct_x / 100;
+        ang += jitter;
+        wind_now(&wx, &wz);
+        n = (uint32_t)(ang + M8(0x237f486 + P) * 0x400) & 0xfff;
+        drift = f425160((int32_t)n, wx, wz) * pct_z / 100;
+        v = f425200((int32_t)n, wx, wz) * pct_x / 100;
+        d += v >> 3;
+        ang -= (drift * MI16(0x238541c + type * 2)) >> 9;
+        m = M8(0x2399cfe + type) * d;
+        q = m / 0xa0;
+        extra = abs(m % 0xa0) > 0x50;
+        /* ORIGINAL BUG (likely): for a negative distance the rounding term is minus the quotient, not
+           minus one as in the two cases above, so the power comes out as 0 */
+        if (d < 0) extra = -q;
+        power = q + extra;
+        if (power > 0xff) power = 0xff;
+        M8(0x237ff0c + K) = (uint8_t)power;
+        ang = (M8(0x237f486 + P) * 0x400 - ang) & 0xfff;
+        ang = ((ang << 4) / 0x5b) % 0x2d0;
+        M16(0x237ff12 + K) = (uint16_t)((M16(0x237ff12 + K) & 0xfc00) + ang);
+    }
 }
 
 /* 0x423f10  Ghidra FUN_00423f10  reference: functions/0x423f10.c */
