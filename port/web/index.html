@@ -256,7 +256,7 @@ buttons to adjust, then tap Fire.</p>
   import { goBack, handleKey, handleKeyUp } from '../src/ui/originalKeys.js';
   import { mountOptionsButton } from '../src/ui/optionsPanel.js';
   import {
-    HUMAN, MATCH_START, aimAt, buy, castleOf, cellsOf, currentAim, fireWeapon, freshEvents, isOver, lastShotAim, newGame, pieceName, preview,
+    HUMAN, MATCH_START, aimAt, aimWeapon, buy, castleOf, cellsOf, currentAim, fireWeapon, freshEvents, isOver, lastShotAim, newGame, pieceName, preview,
     sideName, status as matchStatus, steerZeppelin, takeTurn, tickGame, viewCellOf, weaponAim, weaponsOf,
   } from '../src/play.js';
   import { Helm, flightAction, flightText } from '../src/flightControls.js';
@@ -396,7 +396,10 @@ buttons to adjust, then tap Fire.</p>
   /** Takes a new aim, in a match in the steps and limits of the chosen weapon. */
   function setAim(next) {
     aim = chosen() ? weaponAim(game, slot(), next) : clampAim(next);
-    if (game && chosen() && !zeppelin()) aims.set(slot(), aim);
+    if (game && chosen() && !zeppelin()) {
+      aims.set(slot(), aim);
+      aimWeapon(game, slot(), aim);
+    }
     draw();
   }
 

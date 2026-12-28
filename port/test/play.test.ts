@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { FLAG_COUNT, HEIGHT_COUNT, type CollisionTables } from '../src/collision.js';
 import { PALACE_TYPE } from '../src/match.js';
 import {
-  CPU, HUMAN, MATCH_START, aimAt, buildChoices, buy, castleOf, cellsOf, currentAim, describeEvent, fireWeapon, freshEvents,
+  CPU, HUMAN, MATCH_START, aimAt, aimWeapon, buildChoices, buy, castleOf, cellsOf, currentAim, describeEvent, fireWeapon, freshEvents,
   isOver, newGame, preview, status, tickGame, weaponAim, weaponsOf, type Game,
 } from '../src/play.js';
 import type { ShotTables } from '../src/shotPhysics.js';
@@ -54,6 +54,18 @@ test('a weapon turns to the aim, fires once and reloads', () => {
   tickGame(g, 300);
   assert.equal(g.fired[HUMAN], 1, 'one order, one shot');
   assert.equal(weaponsOf(g).find((w) => w.slot === slot)!.refusal, undefined);
+});
+
+test('a weapon turns as soon as its aim changes, so that it fires at once later', () => {
+  const g = newGame(flat(), shots);
+  const slot = slotOf(g, TREBUCHET);
+  const start = currentAim(g, slot)!, to = { ...start, heading: (start.heading + 512) & 4095 };
+  aimWeapon(g, slot, to);
+  tickGame(g, 600); // the turn (90 steps) and the first reload
+  assert.equal(g.fired[HUMAN], 0, 'aiming alone does not fire');
+  assert.deepEqual(fireWeapon(g, slot, to), { ok: true });
+  tickGame(g, 2);
+  assert.equal(g.fired[HUMAN], 1, 'no turning left to wait for');
 });
 
 test('the preview uses the steps and limits of the weapon and ends where its shot is aimed', () => {
