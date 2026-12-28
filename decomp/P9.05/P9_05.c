@@ -26,7 +26,7 @@ void f4126a0(void); /* 0x4126a0, other module */
 void f412630(void); /* 0x412630, other module */
 uint32_t f401820(uint32_t param_1); /* 0x401820: Ghidra gives void, but the caller uses the result */
 void f465930(int32_t param_1, int32_t param_2, uint32_t param_3); /* 0x465930, other module */
-void f42ef00(uint32_t param_1); /* 0x42ef00, not written here (other module) */
+void f42ef00(uint32_t self, uint32_t allocator);   /* deque of bytes: construct (P9.06) */
 int32_t GetSystemMetrics(int32_t i);
 uint32_t GetSysColor(int32_t i);
 void SetSysColors(int32_t n, uint32_t elems, uint32_t colors);
@@ -1917,8 +1917,8 @@ void f42d810(void) {
 
 /* 0x42d840  Ghidra FUN_0042d840  reference: functions/0x42d840.c */
 void f42d840(void) {
-    /* the callee writes a byte into a local; the local lives in the scratch area 0x2600040 */
-    f42ef00(0x02600040u);
+    /* constructs the global byte queue; the allocator byte is a stack local (scratch 0x2600040) */
+    f42ef00(0x53c3d0u, 0x02600040u);
 }
 
 /* 0x42d860  Ghidra FUN_0042d860  reference: functions/0x42d860.c */
@@ -2095,16 +2095,133 @@ uint8_t f42e000(void) {
     return v;
 }
 
-/* 0x42e100  Ghidra FUN_0042e100  reference: functions/0x42e100.c
-   NOT WRITTEN (blocked). A deque-style merge on stack-local iterator objects: the helpers are
-   thiscall with ECX pointing at a stack local (LEA ECX,[ESP+x]) or at a global (0x53c3d0 ...):
-   0x42ef00 (stack arg), 0x42f550, 0x42f560, 0x42f580, 0x42f5f0, 0x42f6a0, 0x42f740, 0x42f7c0,
-   0x42f840, 0x42f870, 0x42f8a0, 0x42ef30, 0x42f2c0, and 0x42d880 (self, this module). Writing it
-   needs the layout of those objects (in other modules) and a model for stack locals in the arena.
-   Decision needed before writing: model the locals as a scratch arena frame, or keep the helpers
-   opaque with explicit self values. Until then this body stays a trap. */
+/* 0x42e100  Ghidra FUN_0042e100  reference: functions/0x42e100.c, written from procedure_assembly.
+ * Empties the byte queue at 0x53c3d0 (the text typed so far): it constructs an empty local queue and assigns it
+ * to the global one. The assignment is inlined MSVC deque code: copy the other queue's bytes over the front and
+ * remove the rest, or append when the other queue is longer. With an empty local queue only the removal runs.
+ * The iterators on the stack live in a scratch frame here (FR + the offset from ESP). */
+#define FR 0x26fd000u
+#define Q  0x53c3d0u     /* the global queue object; +4 front iterator, +0x14 back iterator, +0x2c count */
+void f42f550(uint32_t self);
+void f42f560(uint32_t self, uint32_t src);
+uint32_t f42f580(uint32_t self, uint32_t result, int32_t n);
+int32_t f42f5f0(uint32_t self, uint32_t other);
+void f42f6a0(uint32_t self, int32_t n);
+void f42f740(uint32_t result, uint32_t a_f, uint32_t a_l, uint32_t a_c, uint32_t a_n, uint32_t b_f, uint32_t b_l,
+             uint32_t b_c, uint32_t b_n, uint32_t c_f, uint32_t c_l, uint32_t c_c, uint32_t c_n);
+void f42f7c0(uint32_t result, uint32_t a_f, uint32_t a_l, uint32_t a_c, uint32_t a_n, uint32_t b_f, uint32_t b_l,
+             uint32_t b_c, uint32_t b_n, uint32_t c_f, uint32_t c_l, uint32_t c_c, uint32_t c_n);
+void f42f840(uint32_t self);
+void f42f870(uint32_t self);
+uint32_t f42f8a0(uint32_t self, uint32_t value);
+void f42ef30(uint32_t self);
+void f42f2c0(uint32_t self);
+static void it_load(uint32_t to, uint32_t from) {
+    M32(to) = M32(from); M32(to + 4) = M32(from + 4); M32(to + 8) = M32(from + 8); M32(to + 12) = M32(from + 12);
+}
 void f42e100(void) {
-    TODO_BODY();
+    uint32_t p, limit, i;
+    f42ef00(FR + 0x80, FR + 0x43);                 /* the local queue */
+    p = FR + 0x80;
+    f42f550(FR + 0x70);
+    limit = M32(0x53c3fc);
+    if (M32(p + 0x2c) <= limit) {
+        uint32_t end, src, dst, before, after, n;
+        f42f560(FR + 0x44, p + 0x14);
+        f42f560(FR + 0x5c, p + 4);
+        end = M32(FR + 0x4c);                      /* local back: cur */
+        it_load(FR + 0x10, Q + 4);                 /* destination: front of the global queue */
+        it_load(FR + 0x20, FR + 0x44);
+        M32(FR + 0x2c) = M32(FR + 0x50);
+        it_load(FR + 0x30, FR + 0x5c);             /* source: front of the local queue */
+        M32(FR + 0x28) = end;
+        if (M32(FR + 0x38) != end) {
+            src = M32(FR + 0x38);
+            do {
+                M8(M32(FR + 0x18)) = M8(src);
+                f42f870(FR + 0x10);
+                f42f840(FR + 0x30);
+                src = M32(FR + 0x38);
+            } while (src != end);
+        }
+        dst = M32(FR + 0x18);
+        M32(FR + 0x70) = M32(FR + 0x10); M32(FR + 0x74) = M32(FR + 0x14);
+        M32(FR + 0x78) = dst;            M32(FR + 0x7c) = M32(FR + 0x1c);
+        it_load(FR + 0x30, FR + 0x70);             /* where the copy stopped */
+        it_load(FR + 0x10, Q + 0x14);              /* back of the global queue */
+        after = f42f5f0(FR + 0x10, FR + 0x30);
+        it_load(FR + 0x20, Q + 4);
+        before = f42f5f0(FR + 0x30, FR + 0x20);
+        it_load(FR + 0x20, Q + 0x14);
+        M32(FR + 0x58) = before;
+        n = f42f5f0(FR + 0x20, FR + 0x10);
+        if (before < n) {                          /* move the front up and drop bytes there */
+            f42f740(FR + 0x20, M32(Q + 4), M32(Q + 8), M32(Q + 0xc), M32(Q + 0x10),
+                    M32(FR + 0x30), M32(FR + 0x34), M32(FR + 0x38), M32(FR + 0x3c),
+                    M32(FR + 0x10), M32(FR + 0x14), M32(FR + 0x18), M32(FR + 0x1c));
+            for (i = after; i != 0; i--)
+                f42ef30(Q);
+        } else {                                   /* move the back down and drop bytes there */
+            f42f7c0(FR + 0x20, M32(FR + 0x10), M32(FR + 0x14), M32(FR + 0x18), M32(FR + 0x1c),
+                    M32(Q + 0x14), M32(Q + 0x18), M32(Q + 0x1c), M32(Q + 0x20),
+                    M32(FR + 0x30), M32(FR + 0x34), M32(FR + 0x38), M32(FR + 0x3c));
+            for (i = after; i != 0; i--)
+                f42f2c0(Q);
+            before = M32(FR + 0x58);
+        }
+        if (before != 0) {
+            it_load(FR + 0x20, Q + 4);
+            f42f580(FR + 0x20, FR + 0x44, (int32_t)before);
+        }
+    } else {
+        uint32_t cur, stop, src, dst, back, node, block_end;
+        f42f560(FR + 0x20, p + 4);
+        it_load(FR + 0x30, FR + 0x20);
+        f42f6a0(FR + 0x30, (int32_t)limit);        /* the first byte past the limit */
+        cur = M32(p + 0xc);
+        M32(FR + 0x44) = M32(p + 4); M32(FR + 0x48) = M32(p + 8); M32(FR + 0x50) = M32(p + 0x10);
+        it_load(FR + 0x10, Q + 4);
+        M32(FR + 0x5c) = M32(FR + 0x44); M32(FR + 0x60) = M32(FR + 0x48); M32(FR + 0x68) = M32(FR + 0x50);
+        M32(FR + 0x64) = cur;
+        stop = M32(FR + 0x38);
+        dst = M32(FR + 0x18);
+        if (cur != stop) {
+            src = cur;
+            do {
+                M8(dst) = M8(src);
+                f42f870(FR + 0x10);
+                f42f840(FR + 0x5c);
+                src = M32(FR + 0x64);
+                dst = M32(FR + 0x18);
+            } while (src != stop);
+        }
+        back = M32(p + 0x1c);
+        M32(FR + 0x70) = M32(FR + 0x10); M32(FR + 0x78) = dst;
+        M32(FR + 0x48) = M32(FR + 0x10); M32(FR + 0x50) = dst;
+        M32(FR + 0x44) = Q;
+        M32(FR + 0x4c) = M32(FR + 0x14);
+        M32(FR + 0x54) = M32(FR + 0x1c);
+        M32(FR + 0x74) = M32(FR + 0x14);
+        block_end = M32(FR + 0x34);
+        for (i = 0; i < 20; i += 4) M32(FR + 0x5c + i) = M32(FR + 0x44 + i);   /* the appending iterator */
+        node = M32(FR + 0x3c);
+        M32(FR + 0x7c) = M32(FR + 0x1c);
+        M32(FR + 0x28) = back;
+        M32(FR + 0x44) = M32(FR + 0x30);
+        if (stop != back) {
+            src = stop;
+            do {
+                f42f8a0(FR + 0x5c, src);
+                src++;
+                if (src == block_end) {
+                    src = M32(node + 4);
+                    node += 4;
+                    block_end = src + 0x1000;
+                }
+            } while (src != M32(FR + 0x28));
+        }
+    }
+    f42d880(FR + 0x80);
 }
 
 /* 0x42e710  Ghidra FUN_0042e710  reference: functions/0x42e710.c */

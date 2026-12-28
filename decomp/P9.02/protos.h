@@ -33,7 +33,7 @@ void f40ceb0(void);
 void f40cf20(void);
 void f40cfd0(void);
 uint32_t f40d060(void);
-uint32_t f40d413(void);
+uint32_t f40d413(uint32_t ebp);
 void f40e900(int32_t param_1);
 void f40e970(void);
 void f4114e0(void);
