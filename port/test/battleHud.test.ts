@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { parsePhrases } from '../src/ui/hudArt.js';
 import { MIN_SCALE, hudScale } from '../src/ui/hudLayout.js';
 import { castleMarker, letterSpot, windArrow, LETTERS_AT } from '../src/ui/hudCompass.js';
+import { greyCounters } from '../src/ui/hudModel.js';
 import { BAR_WIDTH, READY_COLOUR, RELOADING_COLOUR, TEAM_COLOURS, TRACK_COLOUR, conditionBar, progressBar, shownCountdown, type Bar } from '../src/ui/hudGauges.js';
 import { colourTables, condition, facedCastle, gridToMap, hiddenCells, mapToGrid, mapTurn, otherSquares, ownSquares, weaponCondition,
   weaponSpot, type Square } from '../src/ui/hudMaps.js';
@@ -231,4 +232,16 @@ test('the screen scales down to a least size, and the words come from their offs
   const text = new Uint8Array([65, 0, 0xfc, 0]);
   const pointers = new Uint8Array(new Uint32Array([0, 2, 9]).buffer);
   assert.deepEqual(parsePhrases(text, pointers), ['A', 'ü', '']);
+});
+
+test('a counter is grey while it shows the aim of the last shot (0x452813, 0x4529e1)', () => {
+  const aim = (step: number, elevation: number, power: number) => ({ heading: stepHeading(step), elevation: elevation * 11, power });
+  const last = { heading: 100, elevation: 0, power: 40 };
+  // A catapult: powder is the second counter. A last angle of 0 counts as equal.
+  assert.deepEqual(greyCounters(aim(100, 20, 40), last, 0x22, 0), { direction: true, value: true });
+  assert.deepEqual(greyCounters(aim(101, 20, 41), last, 0x22, 0), { direction: false, value: false });
+  assert.deepEqual(greyCounters(aim(100, 20, 40), { ...last, elevation: 21 }, 0x22, 0), { direction: false, value: true });
+  // A gun: the angle is the second counter.
+  assert.equal(greyCounters(aim(5, 12, 90), { ...last, elevation: 12 }, 0x2b, 0).value, true);
+  assert.equal(greyCounters(aim(5, 13, 90), { ...last, elevation: 12 }, 0x2b, 0).value, false);
 });
