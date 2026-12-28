@@ -3,6 +3,7 @@
    code and carry an ORIGINAL BUG comment (docs/original-bugs.md). */
 #include "arena.h"
 #include "protos.h"
+#include <string.h>
 
 /* Indirect call through a dword of the original (target not modelled yet, see notes). */
 void icall_void(uint32_t target);
@@ -1091,10 +1092,169 @@ uint32_t f416270(int32_t param_1, int32_t param_2) {
     return local_8;
 }
 
-/* 0x4163f0  Ghidra FUN_004163f0  reference: functions/0x4163f0.c */
-void f4163f0(void) {
-    TODO_BODY();
+/* 0x4163f0  Ghidra FUN_004163f0: the victory and defeat check.  Per player record (0x160c bytes): +team byte
+   0x2380a1c, result 0x2380a1d (0 playing, 1 won, -1 lost), previous result 0x2380a29, time 0x2380a08, count
+   0x237f495 (a team is out when all its counts are 0).  Two paths: a single computer (0x2378c7c == 0, with
+   the mission goals of the level record c77) and the network game.  The per team byte arrays are indexed by
+   the team number; the original only has room for 4 teams on its stack. */
+#define PLR(a, q) ((a) + (uint32_t)(q) * 0x160c)
+static void set_result(uint32_t q, uint8_t v) {
+    M8(PLR(0x2380a29, q)) = M8(PLR(0x2380a1d, q));
+    M8(PLR(0x2380a1d, q)) = v;
 }
+/* "lost" (-1): the time is stored only when the result changed */
+static void set_lost(uint32_t q, uint32_t time) {
+    set_result(q, 0xff);
+    if (M8(PLR(0x2380a1d, q)) != M8(PLR(0x2380a29, q))) M32(PLR(0x2380a08, q)) = time;
+}
+/* per team sums of the counts; a player with count 0 has lost */
+static void count_teams(uint8_t *team, uint32_t time) {
+    uint32_t q;
+    for (q = 0; q < 4; q++) {
+        uint8_t t = M8(PLR(0x2380a1c, q));
+        team[t] = (uint8_t)(team[t] + M8(PLR(0x237f495, q)));
+        if (M8(PLR(0x237f495, q)) == 0)
+            set_lost(q, time);
+        else
+            M32(PLR(0x2380a08, q)) = time;
+    }
+}
+
+void f4163f0(void) {
+    uint8_t team[256], alive[256], mask = 0, flag = 0, counter = 0;
+    uint32_t time, me, L, q, k, masks[4], neg = 0;
+    uint16_t built[4], missing[4];
+
+    memset(team, 0, sizeof team);
+    memset(alive, 0, sizeof alive);
+    if (M8(0x534e84) != 0) return;
+    time = (uint32_t)(MI32(0x2378c54) >> 4);
+
+    if (M32(0x2378c7c) == 0) {
+        L = (uint32_t)((int8_t)M8(0x2378c77) * 0x144);
+        me = M8(0x2399881 + L);
+        M8(PLR(0x2380a1d, me)) = 0;
+        if (M8(0x2378ca2) == 0 && (((int8_t)M8(0x2378c75) == 5 && (int8_t)M8(0x2378c76) > 8) ||
+                                   M8(0x2378c75) == 7 || M8(0x2378c75) == 8)) {
+            count_teams(team, time);
+            if (team[0] + team[1] + team[2] + team[3] - team[M8(PLR(0x2380a1c, me))] == 0) set_result(me, 1);
+            if (M8(PLR(0x2380a1d, me)) == 0xff || M8(PLR(0x2380a1d, me)) == 1) f4174b0();
+            return;
+        }
+        for (q = 0; q < 4; q++) {
+            masks[q] = M16(0x2399992 + q * 2 + L);
+            if (f4210e0((int32_t)q, 0x1d, 0) != 0) {
+                mask = (uint8_t)(mask + (1u << q));
+                M32(PLR(0x2380a08, q)) = time;
+            }
+            built[q] = 0;
+            if ((masks[q] == 0 && q != me) || M8(0x239992c + q + L) == 0xff) masks[q] = 0x8000;
+            for (k = 0; k < 12; k++)
+                if (f4210e0((int32_t)me, (int32_t)(k + 0x12), 0) != 0)     /* buildings of me, for every q */
+                    built[q] = (uint16_t)(built[q] + (1u << k));
+            built[q] &= (uint16_t)masks[q];
+            if (built[q] == masks[q] && q != me) flag = 1;
+            if (q == me && M8(0x2378c75) == 1 && M8(0x2378c76) == 2 && (M32(PLR(0x237f42c, me)) & 0x400) == 0)
+                built[q] = 0;
+        }
+        {
+            uint8_t left = mask & M8(0x2399989 + L);
+            uint16_t want = M16(0x239999a + me * 2 + L);
+            if (want != 0) {
+                missing[me] = 0;
+                for (k = 0; k < 12; k++)
+                    if (f4210e0((int32_t)me, (int32_t)(k + 0x12), 0) == 0)
+                        missing[me] = (uint16_t)(missing[me] + (1u << k));
+                missing[me] &= M16(0x239999a + me * 2 + L);
+            } else {
+                missing[me] = 0xffff;
+            }
+            if ((int32_t)time > M8(0x239997f + L) * 0x3c || left != M8(0x2399989 + L) ||
+                missing[me] == M16(0x239999a + me * 2 + L) || flag == 1) {
+                set_lost(me, time);
+                f4174b0();
+                return;
+            }
+        }
+        if ((int8_t)M8(0x2378c75) < 5 || M8(0x2378c75) == 8) {
+            if (mask == 1u << (me & 31)) {
+                set_result(me, 1);
+                f4174b0();
+                return;
+            }
+        } else {
+            for (q = 0; q < 4; q++)
+                if (mask == 1u << q) {
+                    for (k = 0; k < 4; k++) M8(PLR(0x2380a1d, k)) = 0xff;
+                    M8(PLR(0x2380a1d, q)) = 1;
+                    for (k = 0; k < 4; k++) M32(PLR(0x2380a08, k)) = time;
+                    f4174b0();
+                    return;
+                }
+        }
+        for (q = 0; q < 4; q++) {
+            missing[q] = 0;
+            if (q == me) continue;
+            for (k = 0; k < 12; k++)
+                if (f4210e0((int32_t)q, (int32_t)(k + 0x12), 0) == 0)
+                    missing[q] = (uint16_t)(missing[q] + (1u << k));
+            missing[q] &= M16(0x239999a + q * 2 + L);
+            if (missing[q] == M16(0x239999a + q * 2 + L) || M8(PLR(0x2380a1c, q)) == M8(PLR(0x2380a1c, me)))
+                counter++;
+        }
+        for (q = 0; q < 4; q++)
+            if ((int16_t)M16(0x23998a4 + L + me * 8 + q * 2) < 0) neg++;
+        if (MI32(PLR(0x237f420, me)) >= MI32(0x239998c + L) &&
+            (int16_t)M16(PLR(0x237f4a8, me)) >= M8(0x2399990 + L) &&
+            (int32_t)time >= M8(0x2399991 + L) * 0x3c && built[me] == masks[me] && counter == 3 && neg == 0) {
+            set_result(me, 1);
+            f4174b0();
+        }
+        return;
+    }
+
+    if (M8(0x2378ca2) == 0) {
+        count_teams(team, time);
+        for (q = 0; q < 4; q++) {
+            uint8_t t = M8(PLR(0x2380a1c, q));
+            if (team[0] + team[1] + team[2] + team[3] - team[t] != 0) continue;
+            if (M8(0x239992c + (uint32_t)((int8_t)M8(0x2378c77) * 0x144) + q) == 0xff) continue;
+            for (k = 0; k < 4; k++) {
+                if (M8(PLR(0x2380a1c, k)) == M8(PLR(0x2380a1c, q)))
+                    set_result(k, 1);
+                else
+                    set_lost(k, time);
+            }
+        }
+    } else {
+        for (q = 0; q < 4; q++) {
+            uint8_t t = M8(PLR(0x2380a1c, q));
+            int32_t v = f4210e0((int32_t)q, 0x1d, 0);
+            if (M8(0x239992c + (uint32_t)((int8_t)M8(0x2378c77) * 0x144) + q) == 0xff) v = 0;
+            if (v != 0) {
+                set_result(q, 0);
+                M32(PLR(0x2380a08, q)) = time;
+                alive[t]++;
+            } else {
+                set_lost(q, time);
+                counter++;
+            }
+        }
+        for (q = 0; q < 4; q++) {
+            uint8_t t = M8(PLR(0x2380a1c, q));
+            if (M8(PLR(0x2380a1d, q)) == 0 && counter == 3) set_result(q, 1);
+            if (alive[t] != 0 && alive[0] + alive[1] + alive[2] + alive[3] == alive[t])
+                for (k = 0; k < 4; k++)
+                    if (M8(PLR(0x2380a1c, k)) == t) set_result(k, 1);
+        }
+    }
+    me = M8(0x2399881 + (uint32_t)((int8_t)M8(0x2378c77) * 0x144));
+    if (M8(PLR(0x2380a1d, me)) == 0xff && M8(0x239b377) != 0x10) f498cc0(0x10);
+    if ((int32_t)((uint32_t)(int8_t)M8(0x2380a1d) * (uint32_t)(int8_t)M8(0x2382029) *
+                  (uint32_t)(int8_t)M8(0x2383635) * (uint32_t)(int8_t)M8(0x2384c41)) != 0)
+        f4174b0();
+}
+#undef PLR
 
 /* 0x4174b0  Ghidra FUN_004174b0  reference: functions/0x4174b0.c */
 void f4174b0(void) {

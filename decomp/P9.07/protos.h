@@ -14,7 +14,7 @@ int32_t f4306ee(void);
 void f430740(int32_t param_1, int32_t param_2);
 void f4307a0(void);
 void f430810(int32_t param_1, int32_t param_2);
-void f430a80(int32_t param_1, float param_2, uint32_t param_3);
+void f430a80(int32_t param_1, int32_t param_2, uint32_t param_3);
 void f431610(int32_t param_1);
 void f4319b0(int32_t param_1);
 void f431a60(int32_t param_1);

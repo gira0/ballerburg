@@ -3,6 +3,7 @@
    code and carry an ORIGINAL BUG comment (docs/original-bugs.md). */
 #include "arena.h"
 #include "protos.h"
+#include <string.h>
 
 /* externs-begin */
 /* Other modules and library calls used by this module (prototypes only; see docs/decompile-c.md). */
@@ -1576,9 +1577,211 @@ void f4674b0(uint32_t param_1, uint32_t param_2) {
     M8(param_1) = 0;
 }
 
-/* 0x467760  Ghidra FUN_00467760  reference: functions/0x467760.c */
-void f467760(uint32_t param_1, int32_t param_2) {
-    TODO_BODY();
+/* std::string of the MSVC build (data +4, length +8, capacity +0xc), helpers of P9.12.  The assignment the
+   original inlines twice: share the block when its count is below 0xfe, else copy.  setlen selects whether the
+   copy ends in a call of 0x47e4a0 (first use) or in the inlined stores (second use). */
+static void item_text(uint32_t s, uint32_t item, int setlen) {
+    extern uint32_t f47e4c0(uint32_t self, uint32_t n, int8_t flag);
+    extern void f47e4a0(uint32_t self, uint32_t n), f47e6c0(uint32_t self, int8_t flag);
+    uint32_t len = M32(item + 8), d = M32(item + 4);
+    if (d == 0) d = 0x4ededc;
+    if (len != 0 && M8(d - 1) < 0xfe) {
+        f47e6c0(s, 1);
+        d = M32(item + 4);
+        if (d == 0) d = 0x4ededc;
+        M32(s + 4) = d;
+        M32(s + 8) = M32(item + 8);
+        M32(s + 0xc) = M32(item + 0xc);
+        M8(d - 1) = (uint8_t)(M8(d - 1) + 1);
+    } else if (f47e4c0(s, len, 1) != 0) {
+        d = M32(item + 4);
+        if (d == 0) d = 0x4ededc;
+        memcpy(arena + M32(s + 4), arena + d, len);
+        if (setlen) {
+            f47e4a0(s, len);
+        } else {
+            M32(s + 8) = len;
+            M8(M32(s + 4) + len) = 0;
+        }
+    }
+}
+
+/* the destructor the original inlines */
+static void text_free(uint32_t s) {
+    uint32_t d = M32(s + 4);
+    if (d != 0) {
+        uint8_t c = M8(d - 1);
+        if (c == 0 || c == 0xff) f4d2b68(d - 1);
+        else M8(d - 1) = (uint8_t)(c - 1);
+    }
+    M32(s + 4) = 0;
+    M32(s + 8) = 0;
+    M32(s + 0xc) = 0;
+}
+
+/* draw the string s at (x, y), cut with 0x47e060 when its pixel width is above the limit */
+static void draw_cut(uint32_t s, int32_t x, int32_t y, int32_t width, int32_t limit) {
+    extern uint32_t f47e060(uint32_t self, uint32_t out, uint32_t first, uint32_t count);
+    const uint32_t OUT = 0x26ffb40;
+    uint32_t d;
+    if (width > limit) {
+        uint32_t len = M32(s + 8);
+        int32_t over = width - limit;
+        int32_t n = (int32_t)(int64_t)((double)over / ((double)width / (double)(int32_t)len));
+        d = M32(f47e060(s, OUT, 0, len - (uint32_t)n - 2) + 4);
+        f4a1f00(x, y, d != 0 ? d : 0x4ededc);
+        text_free(OUT);
+    } else {
+        d = M32(s + 4);
+        f4a1f00(x, y, d != 0 ? d : 0x4ededc);
+    }
+}
+
+/* 0x467760  Ghidra FUN_00467760: draw one menu widget.  self: +0 frame flag (byte), +8 kind (0..3), +0xc x,
+   +0x10 y, +0x14 width, +0x18 list height above, +0x1c list height, +0x20 selected item, +0x24 list object,
+   +0x28 scroll object.  The skin rectangles are the words 0x520320..0x520368; param_2 != 0 opens the list
+   (kind 1).  The two string locals are the scratch addresses TXT and SEL. */
+void f467760(uint32_t self, int32_t param_2) {
+    extern int32_t f4a25d0(uint32_t text);
+    extern void f466090(uint32_t a, int32_t b, int32_t c, int8_t d);
+    const uint32_t TXT = 0x26ffb00, SEL = 0x26ffb20;
+    int32_t x, y, ix, i;
+#define D(a) MI32(0x520000 + (a))
+#define W MI32(self + 0x14)
+#define X MI32(self + 0xc)
+#define Y MI32(self + 0x10)
+/* the left cap, the middle tiled up to the right cap's place */
+#define CAP_LEFT(sx, sy) f4a1e40(D(0x334), D(sy), X, Y, D(0x33c) - D(0x334), D(0x340) - D(0x338))
+#define TILE(sy, stop_a, stop_b)                                                                        \
+    for (ix = X - D(0x334) + D(0x33c); ix < X - D(stop_a) + W + D(stop_b); ix += D(0x350) - D(0x348))     \
+    f4a1e40(D(0x348), D(sy), ix, Y, D(0x350) - D(0x348), D(0x354) - D(0x34c))
+
+    f4a23b0(0xffffffff);
+    f4a2500(M32(0x21920e8 + M32(0x52031c) * 4));
+
+    switch (M32(self + 8)) {
+    case 0:
+    case 3:
+        CAP_LEFT(0x340, 0x340);
+        TILE(0x354, 0x364, 0x35c);
+        f4a1e40(D(0x35c), D(0x368), W - D(0x364) + D(0x35c) + X, Y, D(0x364) - D(0x35c), D(0x368) - D(0x360));
+        if (M32(self + 8) == 0) return;
+        break;
+    case 1: {
+        int32_t y2, list_y, half, i2;
+        double bottom;
+        uint32_t obj;
+        if ((int8_t)param_2 == 0) return;
+        y2 = MI32(self + 0x1c) - ((D(0x368) - D(0x360)) >> 1) + Y + MI32(self + 0x18);
+        list_y = y2;
+        f4a25c0(D(0x348), D(0x34c) + 4, D(0x33c) - D(0x334) + X, Y - D(0x338) + D(0x340),
+                D(0x350) - D(0x348), D(0x354) - D(0x34c) - 8, W + 2 + (D(0x334) - D(0x33c)) * 2,
+                MI32(self + 0x1c) - ((D(0x340) - D(0x338)) >> 1));
+#define BOTTOM ((double)MI32(self + 0x18) * 0.5 + (double)Y)
+        bottom = (double)(float)y2;
+        if (BOTTOM < bottom) {
+            i2 = y2;
+            do {
+                f4a1e40(D(0x334), (int32_t)((double)(D(0x340) - D(0x338)) * 0.5 + (double)D(0x338) - 2.0), X, i2,
+                        D(0x33c) - D(0x334), 3);
+                i2 -= 3;
+            } while (BOTTOM < (double)i2);
+        }
+        if (BOTTOM < bottom) {
+            i2 = y2;
+            do {
+                f4a1e40(D(0x35c), (int32_t)((double)(D(0x368) - D(0x360)) * 0.5 + (double)D(0x360) - 2.0),
+                        W - D(0x364) + D(0x35c) + X, i2, D(0x364) - D(0x35c), 3);
+                i2 -= 3;
+            } while (BOTTOM < (double)i2);
+        }
+        half = (int32_t)((double)(D(0x340) - D(0x338)) * 0.5);
+        f4a1e40(D(0x334), (int32_t)((double)(D(0x340) - D(0x338)) * 0.5 + (double)D(0x338)), X, y2,
+                D(0x33c) - D(0x334), half);
+        for (ix = X - D(0x334) + D(0x33c); ix < X - D(0x364) + W + D(0x35c); ix += D(0x350) - D(0x348)) {
+            half = (int32_t)((double)(D(0x354) - D(0x34c)) * 0.5);
+            f4a1e40(D(0x348), (int32_t)((double)(D(0x354) - D(0x34c)) * 0.5 + (double)D(0x34c)), ix, y2,
+                    D(0x350) - D(0x348), half);
+        }
+        half = (int32_t)((double)(D(0x368) - D(0x360)) * 0.5);
+        f4a1e40(D(0x35c), (int32_t)((double)(D(0x368) - D(0x360)) * 0.5 + (double)D(0x360)),
+                W - D(0x364) + D(0x35c) + X, y2, D(0x364) - D(0x35c), half);
+        if (M8(self) != 0) {
+            uint32_t pic, flags, from;
+            f466090(W - D(0x148) + D(0x140) + X, Y - 2 + MI32(self + 0x18), MI32(self + 0x1c) + 1, 0);
+            pic = M32(M32(self + 0x24) + 0x20);
+            flags = M32(pic + 4);
+            if ((int32_t)flags < 0)
+                from = M32(pic + 0x28) + M32(pic + 0x1c);
+            else
+                from = (flags & 0xfffffff) * M32(pic + 0x1c) + M32(pic + 0x28);
+            f4a1e40(MI32(pic + 0x24), (int32_t)from, MI32(pic + 0x10), MI32(pic + 0x14), MI32(pic + 0x18),
+                    MI32(pic + 0x1c));
+        }
+        CAP_LEFT(0x338, 0x338);
+        TILE(0x34c, 0x328, 0x320);
+        f4a1e40(D(0x320), (int32_t)((M32(M32(self + 0x28) + 4) & 0xfffffff) * (uint32_t)(D(0x32c) - D(0x324)))
+                              + D(0x324),
+                W - D(0x328) + D(0x320) + X, Y, D(0x328) - D(0x320), D(0x32c) - D(0x324));
+        f4a2550(3);
+        x = ((W - D(0x328) + D(0x320)) >> 1) + 3 + X;
+        y = Y + MI32(self + 0x18) - 3;
+        f4a2430(MI32(0x21e7130));
+        M8(TXT) = (uint8_t)list_y;          /* the allocator byte: the original takes the low byte of the slot */
+        M32(TXT + 4) = 0;
+        M32(TXT + 8) = 0;
+        M32(TXT + 0xc) = 0;
+        obj = M32(self + 0x24);
+        if (MI32(obj + 0x1c) > 0) {
+            for (i = 0; i < MI32(M32(self + 0x24) + 0x1c); i++, y += 0xf) {
+                uint32_t d;
+                int32_t width;
+                obj = M32(self + 0x24);
+                item_text(TXT, (M32(obj + 0x14) + (uint32_t)i) * 0x10 + M32(obj + 4), 1);
+                d = M32(TXT + 4);
+                width = f4a25d0(d != 0 ? d : 0x4ededc);
+                obj = M32(self + 0x24);
+                if (i == MI32(obj + 0x2c) - MI32(obj + 0x14)) f4a23b0(0xffffff69);
+                draw_cut(TXT, x, y, width, W - D(0x364) + D(0x35c));
+                f4a23b0(0xffffffff);
+            }
+            text_free(TXT);
+        }
+        break;
+    }
+    case 2:
+        CAP_LEFT(0x338, 0x338);
+        TILE(0x34c, 0x328, 0x320);
+        break;
+    default:
+        break;
+    }
+
+    f4a2430(MI32(0x21e7130));
+    f4a2550(3);
+    f4a23b0(0xffffffff);
+    M8(SEL) = (uint8_t)param_2;
+    M32(SEL + 4) = 0;
+    M32(SEL + 8) = 0;
+    M32(SEL + 0xc) = 0;
+    if (M32(self + 0x20) == 0xffffffff) return;
+    item_text(SEL, M32(self + 0x20) * 0x10 + M32(M32(self + 0x24) + 4), 0);
+    {
+        uint32_t d = M32(SEL + 4);
+        int32_t width;
+        f4a25d0(d != 0 ? d : 0x4ededc);
+        d = M32(SEL + 4);
+        width = f4a25d0(d != 0 ? d : 0x4ededc);
+        draw_cut(SEL, ((W - D(0x328) + D(0x320)) >> 1) + 3 + X, Y + 1, width, W - D(0x364) - 10 + D(0x35c));
+    }
+    text_free(SEL);
+#undef D
+#undef W
+#undef X
+#undef Y
+#undef CAP_LEFT
+#undef TILE
+#undef BOTTOM
 }
 
 /* 0x4663a0  Ghidra FUN_004663a0  reference: functions/0x4663a0.c
