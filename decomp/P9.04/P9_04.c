@@ -23,6 +23,10 @@ void f422960(int32_t param_1, uint8_t param_2);
 uint32_t f406c10(uint32_t owner, uint32_t slot);
 uint32_t f42bc60(int32_t param_1, uint32_t param_2, uint32_t param_3, uint32_t param_4);
 void f4a7480(uint32_t a);
+uint8_t f418c20(int32_t param_1, int32_t param_2, uint32_t param_3);
+int8_t f4212d0(int32_t param_1, int8_t param_2);
+void f498cc0(uint32_t a);
+void f4658b0(int32_t param_1);
 uint32_t f406730(int32_t owner, int32_t type, uint32_t x, uint32_t y, uint32_t extra);
 uint32_t f411ef0(void);
 int8_t f41aaa0(int32_t param_1);
@@ -1136,7 +1140,135 @@ int8_t f4212d0(int32_t param_1, int8_t param_2) {
 
 /* 0x421380  Ghidra FUN_00421380  reference: functions/0x421380.c */
 void f421380(void) {
-    TODO_BODY();
+    uint8_t stage = M8(0x2378c78);
+    int32_t line;
+#define NEXT() (M8(0x2378c78) = (uint8_t)(M8(0x2378c78) + 1))
+#define HAS(p, t) ((uint8_t)f4210e0((p), (t), 0))
+
+    if (M8(0x2378c76) == 1) {
+        if (HAS(2, 0x1d) == 0) M8(0x2378c78) = 11;
+    } else if (M8(0x2378c76) == 2) {
+        if (HAS(3, 0x1d) == 0) M8(0x2378c78) = 11;
+    } else if (M8(0x2378c76) == 3) {
+        int32_t a = HAS(1, 0x1d);
+        int32_t b = HAS(2, 0x1d);
+        int32_t c = HAS(3, 0x1d);
+        if (a + b + c == 0) M8(0x2378c78) = 11;
+    }
+    if (M8(0x2378c76) == 1) {
+        switch (MI8(0x2378c78)) {
+        case 0:
+            if (M8(0x2378fcb) != 0) {
+                NEXT();
+                M8(0x239b376) = 2;
+                f498cc0(2);
+                M8(0x2378fcb) = 0;
+            }
+            break;
+        case 1: {
+            /* bearing from the first player's castle to the second's, in degrees */
+            int32_t dx = (MI16(0x2382094) + MI16(0x2382096)) / 2 - (MI16(0x237f47c) + MI16(0x237f47e)) / 2;
+            int32_t dz = (MI16(0x2382098) + MI16(0x238209a)) / 2 - (MI16(0x237f480) + MI16(0x237f482)) / 2;
+            int32_t a = (int32_t)f4a02d0(dx >> 2, dz >> 2);
+            a = ((a - 0xc00 + M8(0x237f486) * 0x400) & 0xfff) * 0x168 / 0x1000;
+            if (abs(a - MI16(0x2378fc2)) <= 5 || abs((a + 0x168) % 0x168 - (MI16(0x2378fc2) + 0x168) % 0x168) <= 5) {
+                NEXT();
+                M8(0x2378fc7) = 0;
+                M8(0x2378fc8) = 0;
+            }
+            break;
+        }
+        case 2:
+            if (M8(0x2378fc7) != 0 && M8(0x2378fc8) != 0) NEXT();
+            break;
+        case 3:
+            if (M8(0x239b377) == 4) NEXT();
+            break;
+        case 4: {
+            uint8_t cell = (uint8_t)f418c20(2, 0, 0x2000000);
+            int32_t x, z, a, want;
+            if (cell == 0xff) M8(0x2378c78) = 7;
+            x = f41f420(2, cell, 0x4fe288);
+            x -= (int16_t)f41efb0(0, M8(0x23a3838), 0x4fe288);
+            z = f41f420(2, cell, 0x4fe280);
+            z -= (int16_t)f41efb0(0, M8(0x23a3838), 0x4fe280);
+            a = (int32_t)f4a02d0(x >> 2, z >> 2);
+            a = ((a - 0xc00 + M8(0x237f486) * 0x400) & 0xfff) * 0x168 / 0x1000;
+            want = -((M16(0x237ff12 + M8(0x23a3838) * 0x24) & 0x3ff) / 2);
+            if (abs(a - (want + 0x168)) <= 1 || abs((a + 0x168) % 0x168 - (want + 0x2d0) % 0x168) <= 1) NEXT();
+            break;
+        }
+        case 5:
+            if ((M8(0x2378fcc) == 1 || M8(0x2378fcc) == 5) && M8(0x2378caa) != 0) NEXT();
+            break;
+        case 6:
+            if (HAS(2, 0x19) == 0) {
+                NEXT();
+                M8(0x2378fca) = 0;
+            }
+            break;
+        case 7:
+            if (M8(0x2378fca) != 0) {
+                NEXT();
+                M8(0x2378fc6) = 0;
+            }
+            break;
+        case 8:
+            if (M8(0x239b377) == 2 && M8(0x2378fc6) != 0) NEXT();
+            break;
+        case 9:
+            if ((uint8_t)f4212d0(2, 0x22) == 0) NEXT();
+            break;
+        case 11:
+            f498cc0(0xb);
+            break;
+        }
+    } else if (M8(0x2378c76) == 2) {
+        switch (MI8(0x2378c78)) {
+        case 0: if (M8(0x23a383f) == 0xc) NEXT(); break;
+        case 1: if (HAS(0, 0x14) != 0) NEXT(); break;
+        case 2: if (HAS(0, 0x12) > 5) NEXT(); break;
+        case 3: if (HAS(0, 0) > 4) NEXT(); break;
+        case 4: if (M8(0x23a383f) == 0xb) NEXT(); break;
+        case 5: if ((uint8_t)f4212d0(0, 0x22) != 0) NEXT(); break;
+        case 6: if (HAS(0, 0x16) != 0) NEXT(); break;
+        case 7: if ((uint8_t)f4212d0(0, 0x2e) != 0) NEXT(); break;
+        case 8: if ((uint8_t)f4212d0(0, 0x34) != 0) NEXT(); break;
+        case 9: if (M8(0x2378fcc) == 2) NEXT(); break;
+        case 11: f498cc0(0xb); break;
+        }
+    } else if (M8(0x2378c76) == 3) {
+        switch (MI8(0x2378c78)) {
+        case 0: if (HAS(0, 0x1a) != 0) NEXT(); break;
+        case 1: if (M32(0x237f42c) & 0x400) NEXT(); break;
+        case 2: if (M8(0x2378fcc) == 3) NEXT(); break;
+        case 3: if (M32(0x237f42c) & 0x10000) NEXT(); break;
+        case 4: if (M32(0x237f42c) & 0x2000) NEXT(); break;
+        case 5: if (M8(0x2378fcc) == 4) NEXT(); break;
+        case 6: if (HAS(0, 0x1b) != 0) NEXT(); break;
+        case 7: if (M8(0x2378fcd) == 'p') NEXT(); break;
+        case 8: if (M8(0x237f430) & 0x20) NEXT(); break;
+        case 9: if (M8(0x2378fcd) == 's') NEXT(); break;
+        case 11: f498cc0(0xb); break;
+        }
+    }
+    /* the hint of the stage: repeated up to three times, after the delays of the table */
+    line = (MI8(0x2378c76) - 1) * 0x2c + MI8(0x2378c78) * 4;
+    if (stage == M8(0x2378c78)) {
+        if (M8(0x2378fc9) < 3 &&
+            (MI32(0x2378c54) >> 4) - MI16(0x2378fc4) > MI16(0x536560 + (line + M8(0x2378fc9)) * 2) &&
+            MI8(0x2378c78) < 11) {
+            M8(0x2378fc9)++;
+            if (M8(0x2378fc9) == 3) f498cc0(0xb);
+            f4658b0(line + M8(0x2378fc9));
+        }
+    } else {
+        M16(0x2378fc4) = (uint16_t)(MI32(0x2378c54) >> 4);
+        if (M8(0x2378c78) != 11) f4658b0(line);
+        M8(0x2378fc9) = 0;
+    }
+#undef NEXT
+#undef HAS
 }
 
 /* 0x421ca0  Ghidra FUN_00421ca0  reference: functions/0x421ca0.c */
