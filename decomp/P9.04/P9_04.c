@@ -3,6 +3,7 @@
    Memory is the flat arena (arena.h): M8/M16/M32 at the original address. A player record is
    0x160c bytes; PL(p) is its offset. Original bugs keep their code and carry an ORIGINAL BUG comment. */
 #include <stdlib.h>
+#include <string.h>
 #include "arena.h"
 #include "protos.h"
 
@@ -769,7 +770,186 @@ int8_t f41aaa0(int32_t param_1) {
 
 /* 0x41aff0  Ghidra FUN_0041aff0  reference: functions/0x41aff0.c */
 uint32_t f41aff0(uint32_t param_1) {
-    TODO_BODY();
+    /* the computer player buys and places its next building; returns 0 if it must wait for money or has
+       just built, 1 otherwise */
+    uint32_t P = PL(param_1);
+    uint32_t pb = M32(0x5354dc + MI8(0x237f487 + P) * 0x14);   /* this character's building order */
+    uint8_t want = M8(0x237f441 + P);
+    uint8_t n10 = (uint8_t)(10 - M8(0x237f498 + P));
+    uint8_t cnt[256] = {0}, cnt2[256] = {0};
+    uint8_t c, t, n = 0, ok, size, found = 0, done = 0, bx = 0, by = 0, gx, gy;
+    int8_t grid[0x20][0x18];
+    int16_t sum = 0, best = -128, best2 = 0x7f;
+    uint32_t other;
+#define OPT (MI8(0x2378c77) * 0x144)
+
+    if (M8(0x237f48e + P) + M8(0x237f48f + P) >= (int32_t)M8(0x2399978 + OPT) - 1) return 1;
+    if ((MI32(0x2378c54) >> 4) > M8(0x239997d + OPT) * 0x3c) return 1;
+    if ((MI32(0x2378c54) >> 4) == 0) return 0;
+    if (MI32(0x23999b4 + OPT + param_1 * 4) == 0) return 1;
+    if (MI8(0x2378c74) == 1 && M8(0x2399977 + OPT) == 0) return 1;
+
+    /* count what stands, then walk the order until something is missing */
+    for (c = M8(0x237f48c + P); c != 0xff; c = M8(0x237f4ed + c * 0xc + P)) {
+        uint8_t k = (uint8_t)(M16(0x237f4ee + c * 0xc + P) >> 10);
+        if (k >= 0x12 && k < 0x22) cnt[k]++;       /* the original clears only 0x12..0x1e of its counters */
+    }
+    do {
+        t = M8(pb);
+        pb++;
+        n++;
+        if (t == 0x11) {
+            M8(0x237f441 + P) = 0xff;
+            return 1;
+        }
+        ok = 1;
+        if ((uint8_t)f4210e0((int32_t)param_1, 0x14, 0) == 0 && t != 0x12 && t != 0x14) ok = 0;
+        if ((MI32(0x23999b4 + OPT + param_1 * 4) & (int32_t)(1u << (t & 31))) == 0) ok = 0;
+        if (MI8(0x237f443 + P) != 0 && t == 0x1b) ok = 0;
+        if (t == 0x12 && (uint8_t)f4210e0((int32_t)param_1, t, 0) >= M8(0x239997b + OPT)) ok = 0;
+        if (ok == 1) cnt2[t]++;
+    } while ((int32_t)cnt[t] - (int32_t)cnt2[t] >= 0);
+
+    if (n + 2 < want)
+        M8(0x237f441 + P) = n;
+    else if (want - n <= 2 && n < want)
+        t = M8(pb + (want - n) - 1);
+    else if (n > want)
+        M8(0x237f441 + P) = n;
+    if (MI16(0x534f88 + t * 2) > MI32(0x237f420 + P)) return 0;
+
+    /* rate every cell: space next to the own buildings that they would cover (or that they keep clear of) */
+    memset(grid, 0, sizeof grid);
+    for (other = 0; (int32_t)other < MI32(0x534e80); other = (uint8_t)(other + 1)) {
+        uint32_t dir;
+        if (other == param_1) continue;
+        if ((int32_t)(M8(0x237f4b4 + P) & (1u << (other & 31))) >> (other & 31) != 1) continue;
+        dir = (((uint32_t)M16(0x237f484 + P) >> ((other << 2) & 31)) & 0xf) - M8(0x237f486 + P) * 2u;
+        dir &= 7;
+        for (c = M8(0x237f48c + P); c != 0xff; c = M8(0x237f4ed + c * 0xc + P)) {
+            uint32_t cell = 0x237f4ee + c * 0xc + P;
+            uint8_t kind = (uint8_t)(M16(cell) >> 10);
+            int8_t hp = (int8_t)((int32_t)(M8(cell + 4) * 100) / (int32_t)M8(0x53516c + kind));
+            int8_t val = -1, x, y;
+            uint8_t rad = 1, line = 0, ext = 2;
+            int32_t cx, cy;
+
+            if (kind == 0x1d) { val = -2; rad = 2; ext = 4; }
+            else if (kind == 0x19 || kind == 0x1b) ext = 4;
+            else if (kind <= 5) { val = 3; rad = 3; line = 1; ext = 1; }
+            else if ((kind >= 6 && kind <= 0xb) || kind == 0xc) { val = 4; rad = 3; line = 1; ext = 1; }
+            else if (kind >= 0xd && kind <= 0xe) { val = 6; rad = 4; line = 1; ext = 1; }
+            else if (kind == 0x1c) { val = 6; rad = 4; }
+            else if (kind == 0x18) { val = -12; rad = 4; }
+            else if (kind == 0x15) { val = -14; rad = 4; }
+            if (line == 1 && hp <= 0x32) val = (int8_t)(val - val / 2);
+
+            cx = M16(cell) & 0x1f;
+            cy = (M16(cell) & 0x3e0) >> 5;
+            for (x = (int8_t)(cx - rad); x < cx + rad + ext; x++) {
+                for (y = (int8_t)(cy - rad); y < cy + rad + ext; y++) {
+                    uint8_t dx, dy;
+                    int8_t d;
+                    int hit = 0;
+                    if (x < 0 || x >= 0x20 || y < 0 || y >= 0x18) continue;
+                    dx = (uint8_t)abs(cx - x);
+                    dy = (uint8_t)abs(cy - y);
+                    d = (int8_t)((dy > dx ? dy : dx) - 1);
+                    if (line == 1) {                        /* a wall or tower: only on the enemy's side */
+                        if (!((dx < 4 && dy < 4) || dx + dy < 6) || d >= (int32_t)rad) continue;
+                        d = (int8_t)(val - d);
+                        if (d < 1) d = 1;
+                        switch (dir) {
+                        case 0: hit = cy > y && dy > 2 * dx; break;
+                        case 1: hit = cy > y && cx < x && dy == dx; break;
+                        case 2: hit = cx < x && dx > 2 * dy; break;
+                        case 3: hit = cy < y && cx < x && dy == dx; break;
+                        case 4: hit = cy < y && dy > 2 * dx; break;
+                        case 5: hit = cy < y && cx > x && dy == dx; break;
+                        case 6: hit = cx > x && dx > 2 * dy; break;
+                        case 7: hit = cy > y && cx > x && dy == dx; break;
+                        }
+                        if (hit) grid[x][y] = (int8_t)(grid[x][y] + d);
+                    } else if (!done) {                     /* other buildings: once, not per enemy */
+                        if (val > 0) {
+                            d = (int8_t)(val - d);
+                            if (d < 1) d = 1;
+                        } else {
+                            d = (int8_t)(val + d);
+                            if (d > -1) d = -1;
+                        }
+                        grid[x][y] = (int8_t)(grid[x][y] + d);
+                    }
+                }
+            }
+        }
+        done = 1;
+    }
+
+    /* the best free place of the building's size */
+    size = M8(0x536480 + t);
+    {
+        int8_t x, y;
+        for (y = 0; y <= 0x18 - size; y++) {
+            for (x = 0; x <= 0x20 - size; x++) {
+                uint8_t xx, yy;
+                for (yy = (uint8_t)y; yy < y + size; yy++) {
+                    for (xx = (uint8_t)x; xx < x + size; xx++) {
+                        sum = (int16_t)(sum + grid[xx][yy]);
+                        if (M8(0x2380104 + P + xx * 0x18 + yy) <= 0xfe) goto next;
+                        if ((int32_t)f421ca0((int32_t)param_1, xx, yy) > 0) goto next;
+                        if (f421d00((int32_t)param_1, xx, yy) > 0) goto next;
+                        if (f421ec0((int32_t)param_1, xx, yy) > 0) goto next;
+                    }
+                }
+                if (t == 0x1c) {                            /* this one goes where it covers least */
+                    if (sum <= best2) { best2 = sum; bx = (uint8_t)x; by = (uint8_t)y; found = 1; }
+                } else if (sum >= best) {
+                    best = sum; bx = (uint8_t)x; by = (uint8_t)y; found = 1;
+                }
+            next:
+                sum = 0;
+            }
+        }
+    }
+
+    if ((int32_t)f411ef0() % 100 < n10 * n10 / 2) {         /* weaker players place at random */
+        best = 0;
+        best2 = 0;
+    }
+    gx = bx;
+    gy = by;
+    if (!(best > 0 || best2 < 0) && found == 1) {
+        uint8_t bad;
+        found = 50;
+        do {
+            int8_t x, y;
+            gx = (uint8_t)((int32_t)f411ef0() % (0x20 - size - 2));
+            gy = (uint8_t)((int32_t)f411ef0() % (0x18 - size - 2));
+            found--;
+            bad = 0;
+            for (y = (int8_t)gy; y < gy + size + 2; y++) {
+                for (x = (int8_t)gx; x < gx + size + 2; x++) {
+                    if (M8(0x2380104 + P + x * 0x18 + y) <= 0xfe) bad = 1;
+                    if ((int32_t)f421ca0((int32_t)param_1, (uint8_t)x, (uint8_t)y) > 0) bad = 1;
+                    if (f421d00((int32_t)param_1, (uint8_t)x, (uint8_t)y) > 0) bad = 1;
+                    if (f421ec0((int32_t)param_1, (uint8_t)x, (uint8_t)y) > 0) bad = 1;
+                }
+            }
+        } while (bad == 1 && found > 0);
+        if (found > 0) {
+            gx++;
+            gy++;
+            found = 1;
+        }
+    }
+    if (found == 1) {
+        f406730((int32_t)param_1, t, gx, gy, M8(0x237f48e + P) & 3);
+        M8(0x237f441 + P) = 0;
+        return 0;
+    }
+    return 1;
+#undef OPT
 }
 
 /* 0x41c6a0  Ghidra FUN_0041c6a0  reference: functions/0x41c6a0.c */
