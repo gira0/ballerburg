@@ -112,6 +112,11 @@
   body.touch #hudBtn { display: none; }
   body.hud #stage { height: 100dvh; margin: 0; overflow: hidden; }
   body.hud #view, body.hud #news, body.hud .panel:not(.menu):not(#sound):not(#chosenLevel):not(#score), body.hud #hud, body.hud #readout { display: none; }
+  /* Started from the menu, the battle screen is the whole page (#663). Without a choice in the address the page is used
+     by hand and keeps its setup; the Game screen button leads back to the panel either way. */
+  body.hud.chosen { margin: 0; }
+  body.hud.chosen > h1, body.hud.chosen #setup, body.hud.chosen #status, body.hud.chosen #start, body.hud.chosen #restart,
+  body.hud.chosen #help, body.hud.chosen #log, body.hud.chosen #chosenLevel { display: none; }
   body.hud #views { right: auto; max-width: 18rem; }
   body.hud #weaponLook, body.hud #hitLook { display: none; }
   body.hud .menu { bottom: 16rem; max-height: calc(100dvh - 18rem); right: 15rem; }
@@ -330,6 +335,7 @@ buttons to adjust, then tap Fire.</p>
     }));
   });
   $('chosenLevel').hidden = location.search === '';
+  document.body.classList.toggle('chosen', location.search !== '');
   $('setup').open = location.search === ''; // from the menu the files are already kept (P8.5fd); by hand they are shown
   const degrees = (turns) => (((turns * 360) % 360) + 360) % 360;
   const tutorial = mountTutorial({ // P8.5g
