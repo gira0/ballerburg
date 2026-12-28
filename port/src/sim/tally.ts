@@ -11,7 +11,7 @@ import { TYPE_PALACE, count, type Sim, type SimCastle } from './state.js';
 import { BALLS, WEAPON_COST, of } from './tables.js';
 
 /** Values of one sample, as the game rounds them for its graphs. */
-export interface Sample { strength: number; buildings: number; weapons: number; research: number; magic: number }
+export interface Sample { strength: number; buildings: number; weapons: number; research: number; magic: number; people: number }
 
 export interface CastleTally {
   /** 0x23809ea: balls fired. */
@@ -94,7 +94,7 @@ export function sampleOf(sim: Sim, owner: number): Sample {
   const castle = sim.castles[owner]!;
   const t = sim.tally.castles[owner]!;
   if (!stands(sim, castle)) {
-    return { ...(t.samples.at(-1) ?? { buildings: 0, weapons: 0, research: 0, magic: 0 }), strength: 0 };
+    return { ...(t.samples.at(-1) ?? { buildings: 0, weapons: 0, research: 0, magic: 0, people: 0 }), strength: 0 };
   }
   const weapons = weaponWorth(castle);
   const buildings = castle.cells.reduce((sum, c) => sum + (c === undefined ? 0
@@ -110,6 +110,8 @@ export function sampleOf(sim: Sim, owner: number): Sample {
     weapons: Math.trunc(weapons / 100) & 0xff,
     research: Math.trunc(t.research / 100) & 0xff,
     magic: Math.trunc(magic / 10) & 0xffff,
+    // Only the low byte is kept, so the graph of a town of more than 255 people starts again at 0 (0x417770).
+    people: people & 0xff,
   };
 }
 
@@ -124,7 +126,7 @@ export function takeSamples(sim: Sim): void {
       const mean = (key: keyof Sample): number => (a[key] + b[key]) >> 1;
       return {
         strength: mean('strength'), buildings: mean('buildings'), weapons: mean('weapons'), research: mean('research'),
-        magic: mean('magic'),
+        magic: mean('magic'), people: mean('people'),
       };
     });
   }
