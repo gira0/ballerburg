@@ -15,6 +15,9 @@
 #include <math.h>
 #include "arena.h"
 #include "protos.h"
+#ifndef MI16
+#define MI16(a) (*(int16_t *)(arena + (a)))
+#endif
 
 /* ---- bridges: other modules, renderer, CRT, imports (no prototypes; L1 only) ---- */
 uint32_t f44cf90();
@@ -985,10 +988,331 @@ uint32_t f438d00(void) {
     return 0;
 }
 
-/* ---- not translated yet: trap when run (see the notes file for why each is open) ---- */
-void f430a80(int32_t param_1, float param_2, uint32_t param_3) {
-    TODO_BODY();
+/* 0x430a80  Ghidra FUN_00430a80: lay a mark on the ground: the square of half side param_3 around
+   (param_1, param_2) is cut along the 0x400 grid; each piece gets two trail records (type 0 and 1) with
+   their vertices (x, z, xi, zi, u, v), appended to the list of the nearest player's castle.  param_2 is an
+   integer (Ghidra shows a float).  tv is the stack slot the original reuses for the floats it carries on. */
+void f430a80(int32_t param_1, int32_t param_2, uint32_t param_3) {
+    uint32_t uVar1, uVar9, uVar10, uVar11, uVar12, uVar13, uVar14, uVar15, uVar16, uVar17, uVar18, uVar21,
+        uVar24, uVar26, uVar27, uVar28, right = 0;
+    int32_t iVar19, iVar20, iVar23, iVar25, iVar29, local_28, local_30, local_40 = 0;
+    int bVar2, bVar7, bVar8, bVar30;
+    float fVar3, fVar4, fVar5, fVar6, local_68 = 0, local_50 = 0, local_4c = 0, tv = 0;
+    uint32_t local_64;
+
+  iVar29 = param_2;
+  uVar21 = param_2 - param_3;
+  uVar26 = param_1 - param_3;
+  uVar1 = param_1 + param_3;
+  uVar11 = param_3 + param_2;
+  if ((((-0x8001 < (int)uVar26) && (-0x8001 < (int)uVar21)) && ((int)uVar1 < 0x8000)) &&
+     ((int)uVar11 < 0x8000)) {
+    local_30 = 0;
+    fVar3 = (float)(1.0 / (double)(int)(uVar1 - uVar26));
+    {
+        int32_t dx = (((int)MI16(0x237f47e) + (int)MI16(0x237f47c)) >> 1) - param_1;
+        int32_t dy = (((int)MI16(0x237f482) + (int)MI16(0x237f480)) >> 1) - iVar29;
+        uint32_t p;
+        int32_t k = 1;
+        float best = (float)((double)dx * dx + (double)dy * dy);
+        for (p = 0x2380a88; p < 0x2384cac; p += 0x160c, k++) {
+            double d;
+            dx = ((MI16(p + 2) + MI16(p)) >> 1) - param_1;
+            dy = ((MI16(p + 6) + MI16(p + 4)) >> 1) - iVar29;
+            d = (double)dx * dx + (double)dy * dy;
+            if (d < best) {
+                local_30 = k;
+                best = (float)d;
+            }
+        }
+    }
+    uVar9 = uVar21;
+    while ((int)uVar9 < (int)uVar11) {
+      uVar12 = uVar9 & 0xfffffc00;
+      uVar13 = uVar12 + 0x400;
+      uVar10 = uVar26;
+      local_64 = uVar13;
+      if ((int)uVar11 < (int)uVar13) {
+        local_64 = uVar11;
+      }
+      while ((int)uVar10 < (int)uVar1) {
+        uVar14 = uVar10 & 0xfffffc00;
+        uVar15 = uVar14 + 0x400;
+        right = uVar15;
+        if ((int)uVar1 < (int)uVar15) {
+          right = uVar1;
+        }
+        iVar29 = -1;
+        uVar16 = (uVar10 ^ uVar9) & 0x3ff;
+        iVar25 = -1;
+        uVar17 = uVar16 ^ uVar9;
+        if ((int)((uVar17 - local_64) + 0x400) < 0x401) {
+          bVar8 = true;
+          iVar29 = f4306b0();
+          if (iVar29 == -1) {
+            return;
+          }
+          iVar23 = iVar29 * 0x90;
+          M32(0x53c6b0 + iVar23) = M32(0x2378c54);
+          M32(0x53c6b8 + iVar23) = 0xff;
+          M32(0x53c6bc + iVar23) = 0;
+          MI32(0x53c6c0 + iVar23) =
+               ((int)(uVar9 + 0x8000 & 0xfffffc07 | (int)(uVar10 + 0x8000) >> 7) >> 3) + 0x1020;
+        }
+        else {
+          bVar8 = false;
+        }
+        uVar27 = uVar10 & 0x3ff;
+        uVar18 = uVar9 & 0x3ff;
+        iVar23 = right - uVar14;
+        if ((int)((iVar23 - uVar18) + 0x400) < 0x401) {
+          bVar7 = true;
+        }
+        else {
+          bVar7 = false;
+          iVar25 = f4306b0();
+          if (iVar25 == -1) {
+            return;
+          }
+          iVar19 = iVar25 * 0x90;
+          M32(0x53c6b0 + iVar19) = M32(0x2378c54);
+          M32(0x53c6b8 + iVar19) = 0xff;
+          M32(0x53c6bc + iVar19) = 1;
+          MI32(0x53c6c0 + iVar19) =
+               ((int)(uVar9 + 0x8000 & 0xfffffc07 | (int)(uVar10 + 0x8000) >> 7) >> 3) + 0x1020;
+        }
+        iVar19 = uVar12 - uVar14;
+        fVar4 = (float)(int)uVar10 * 0.01953125;
+        bVar2 = (int)((iVar19 - local_64) + 0x400 + right) < 0x401;
+        bVar30 = bVar8 != true;
+        if (bVar30) {
+          iVar20 = iVar25 * 0x90;
+          MF(0x53c6c8 + iVar20) = fVar4;
+          M32(0x53c6d0 + iVar20) = uVar27;
+          local_50 = (float)(int)local_64 * 0.01953125;
+          MF(0x53c6cc + iVar20) = local_50;
+          local_68 = (float)(int)(uVar10 - uVar26) * fVar3;
+          MF(0x53c6d8 + iVar20) = local_68;
+          local_40 = local_64 - uVar12;
+          MI32(0x53c6d4 + iVar20) = local_40;
+          local_4c = (float)(int)(local_64 - uVar21) * fVar3;
+          MF(0x53c6dc + iVar20) = local_4c;
+        }
+        else {
+          iVar20 = iVar29 * 0x90;
+          MF(0x53c6c8 + iVar20) = fVar4;
+          M32(0x53c6d0 + iVar20) = uVar27;
+          local_50 = (float)(int)local_64 * 0.01953125;
+          MF(0x53c6cc + iVar20) = local_50;
+          local_68 = (float)(int)(uVar10 - uVar26) * fVar3;
+          MF(0x53c6d8 + iVar20) = local_68;
+          local_40 = local_64 - uVar12;
+          MI32(0x53c6d4 + iVar20) = local_40;
+          local_4c = (float)(int)(local_64 - uVar21) * fVar3;
+          MF(0x53c6dc + iVar20) = local_4c;
+        }
+        uVar28 = (uint32_t)bVar30;
+        uVar24 = (uint32_t)!bVar30;
+        bVar30 = !bVar30;
+        if ((int)((uVar27 - uVar18) + 0x400) < 0x401) {
+          iVar20 = (uVar24 + iVar29 * 6) * 0x18;
+          MF(0x53c6c8 + iVar20) = fVar4;
+          tv = (float)(int)uVar9 * 0.01953125;
+          MF(0x53c6cc + iVar20) = tv;
+          MF(0x53c6d8 + iVar20) = local_68;
+          uVar24 = uVar24 + 1;
+          M32(0x53c6d0 + iVar20) = uVar27;
+          local_68 = (float)(int)(uVar9 - uVar21) * fVar3;
+          MF(0x53c6dc + iVar20) = local_68;
+          M32(0x53c6d4 + iVar20) = uVar18;
+        }
+        else {
+          if (bVar30) {
+            iVar20 = (iVar29 * 6 + 1) * 0x18;
+            MF(0x53c6c8 + iVar20) = fVar4;
+            MF(0x53c6d8 + iVar20) = local_68;
+            MF(0x53c6cc + iVar20) = (float)(int)uVar17 * 0.01953125;
+            M32(0x53c6d0 + iVar20) = uVar27;
+            M32(0x53c6d4 + iVar20) = uVar27;
+            fVar5 = (float)(int)(uVar17 - uVar21) * fVar3;
+            MF(0x53c6dc + iVar20) = fVar5;
+            if (uVar27 != 0) {
+              uVar24 = 2;
+            }
+            iVar20 = iVar25 * 0x90;
+            uVar28 = 1;
+            MF(0x53c6c8 + iVar20) = fVar4;
+            MF(0x53c6cc + iVar20) = (float)(int)uVar17 * 0.01953125;
+            MF(0x53c6d8 + iVar20) = local_68;
+            M32(0x53c6d0 + iVar20) = uVar27;
+            MF(0x53c6dc + iVar20) = fVar5;
+            M32(0x53c6d4 + iVar20) = uVar27;
+            iVar20 = (iVar25 * 6 + 1) * 0x18;
+            MF(0x53c6c8 + iVar20) = fVar4;
+            tv = (float)(int)uVar9 * 0.01953125;
+            MF(0x53c6cc + iVar20) = tv;
+            MF(0x53c6d8 + iVar20) = local_68;
+          }
+          else {
+            iVar20 = (uVar28 + iVar25 * 6) * 0x18;
+            MF(0x53c6c8 + iVar20) = fVar4;
+            tv = (float)(int)uVar9 * 0.01953125;
+            MF(0x53c6cc + iVar20) = tv;
+            MF(0x53c6d8 + iVar20) = local_68;
+          }
+          local_28 = uVar9 - uVar21;
+          local_68 = (float)local_28 * fVar3;
+          uVar28 = uVar28 + 1;
+          MF(0x53c6dc + iVar20) = local_68;
+          M32(0x53c6d0 + iVar20) = uVar27;
+          M32(0x53c6d4 + iVar20) = uVar18;
+          bVar30 = false;
+        }
+        if (bVar7) {
+          fVar4 = (float)(int)right * 0.01953125;
+          iVar20 = (uVar24 + iVar29 * 6) * 0x18;
+          MF(0x53c6c8 + iVar20) = fVar4;
+          MF(0x53c6cc + iVar20) = tv;
+          M32(0x53c6d4 + iVar20) = uVar18;
+          uVar24 = uVar24 + 1;
+          tv = (float)(int)(right - uVar26) * fVar3;
+          MF(0x53c6d8 + iVar20) = tv;
+          MF(0x53c6dc + iVar20) = local_68;
+          MI32(0x53c6d0 + iVar20) = iVar23;
+          bVar7 = true;
+        }
+        else {
+          if (bVar30) {
+            uVar16 = uVar16 ^ uVar10;
+            fVar4 = (float)(int)uVar16 * 0.01953125;
+            iVar20 = (uVar24 + iVar29 * 6) * 0x18;
+            MF(0x53c6c8 + iVar20) = fVar4;
+            MF(0x53c6cc + iVar20) = tv;
+            M32(0x53c6d0 + iVar20) = uVar18;
+            MF(0x53c6dc + iVar20) = local_68;
+            M32(0x53c6d4 + iVar20) = uVar18;
+            fVar5 = (float)(int)(uVar16 - uVar26) * fVar3;
+            MF(0x53c6d8 + iVar20) = fVar5;
+            if (uVar18 != 0) {
+              uVar24 = uVar24 + 1;
+            }
+            iVar20 = (iVar25 * 6 + uVar28) * 0x18;
+            uVar28 = uVar28 + 1;
+            MF(0x53c6c8 + iVar20) = fVar4;
+            MF(0x53c6cc + iVar20) = tv;
+            MF(0x53c6d8 + iVar20) = fVar5;
+            M32(0x53c6d0 + iVar20) = uVar18;
+            M32(0x53c6d4 + iVar20) = uVar18;
+            MF(0x53c6dc + iVar20) = local_68;
+            fVar4 = (float)(int)right * 0.01953125;
+            iVar20 = (iVar25 * 6 + uVar28) * 0x18;
+            MF(0x53c6c8 + iVar20) = fVar4;
+            MF(0x53c6cc + iVar20) = tv;
+            tv = (float)(int)(right - uVar26) * fVar3;
+            MF(0x53c6d8 + iVar20) = tv;
+            MF(0x53c6dc + iVar20) = local_68;
+            MI32(0x53c6d0 + iVar20) = iVar23;
+          }
+          else {
+            fVar4 = (float)(int)right * 0.01953125;
+            iVar20 = (uVar28 + iVar25 * 6) * 0x18;
+            MF(0x53c6c8 + iVar20) = fVar4;
+            MF(0x53c6cc + iVar20) = tv;
+            tv = (float)(int)(right - uVar26) * fVar3;
+            MF(0x53c6d8 + iVar20) = tv;
+            MF(0x53c6dc + iVar20) = local_68;
+            MI32(0x53c6d0 + iVar20) = iVar23;
+          }
+          M32(0x53c6d4 + iVar20) = uVar18;
+          uVar28 = uVar28 + 1;
+          bVar7 = false;
+        }
+        if (bVar2) {
+          if (bVar7) {
+            iVar19 = uVar24 + iVar29 * 6;
+            uVar24 = uVar24 + 1;
+            goto LAB_0043146c;
+          }
+          iVar20 = (iVar29 * 6 + uVar24) * 0x18;
+          MF(0x53c6c8 + iVar20) = fVar4;
+          MF(0x53c6d8 + iVar20) = tv;
+          fVar5 = (float)(int)(right + iVar19) * 0.01953125;
+          MI32(0x53c6d0 + iVar20) = iVar23;
+          MF(0x53c6cc + iVar20) = fVar5;
+          MI32(0x53c6d4 + iVar20) = iVar23;
+          fVar6 = (float)(int)((iVar19 - uVar21) + right) * fVar3;
+          MF(0x53c6dc + iVar20) = fVar6;
+          if (iVar23 != 0x400) {
+            uVar24 = uVar24 + 1;
+          }
+          iVar19 = (uVar28 + iVar25 * 6) * 0x18;
+          uVar28 = uVar28 + 1;
+          MF(0x53c6c8 + iVar19) = fVar4;
+          MF(0x53c6cc + iVar19) = fVar5;
+          MF(0x53c6d8 + iVar19) = tv;
+          MF(0x53c6dc + iVar19) = fVar6;
+          MI32(0x53c6d0 + iVar19) = iVar23;
+          MI32(0x53c6d4 + iVar19) = iVar23;
+          iVar19 = (iVar29 * 6 + uVar24) * 0x18;
+          uVar24 = uVar24 + 1;
+          MF(0x53c6c8 + iVar19) = fVar4;
+          MF(0x53c6cc + iVar19) = local_50;
+          MF(0x53c6d8 + iVar19) = tv;
+          MF(0x53c6dc + iVar19) = local_4c;
+          MI32(0x53c6d0 + iVar19) = iVar23;
+        }
+        else {
+          iVar19 = uVar28 + iVar25 * 6;
+          uVar28 = uVar28 + 1;
+LAB_0043146c:
+          iVar19 = iVar19 * 0x18;
+          MF(0x53c6c8 + iVar19) = fVar4;
+          MF(0x53c6cc + iVar19) = local_50;
+          MF(0x53c6d8 + iVar19) = tv;
+          MF(0x53c6dc + iVar19) = local_4c;
+          MI32(0x53c6d0 + iVar19) = iVar23;
+        }
+        MI32(0x53c6d4 + iVar19) = local_40;
+        if (bVar8 != bVar2) {
+          fVar4 = (float)(int)(local_64 + (uVar14 - uVar12)) * 0.01953125;
+          iVar23 = (uVar24 + iVar29 * 6) * 0x18;
+          MF(0x53c6c8 + iVar23) = fVar4;
+          MF(0x53c6cc + iVar23) = local_50;
+          fVar5 = (float)(int)(((uVar14 - uVar12) - uVar26) + local_64) * fVar3;
+          MF(0x53c6d8 + iVar23) = fVar5;
+          MF(0x53c6dc + iVar23) = local_4c;
+          MI32(0x53c6d0 + iVar23) = local_40;
+          MI32(0x53c6d4 + iVar23) = local_40;
+          if ((MI32(0x53c6d0 + iVar23) != 0x400) || (local_40 != 0x400)) {
+            uVar24 = uVar24 + 1;
+          }
+          iVar23 = (uVar28 + iVar25 * 6) * 0x18;
+          MF(0x53c6c8 + iVar23) = fVar4;
+          MF(0x53c6cc + iVar23) = local_50;
+          MF(0x53c6d8 + iVar23) = fVar5;
+          MF(0x53c6dc + iVar23) = local_4c;
+          MI32(0x53c6d0 + iVar23) = local_40;
+          MI32(0x53c6d4 + iVar23) = local_40;
+          if ((MI32(0x53c6d0 + iVar23) != 0x400) || (local_40 != 0x400)) {
+            uVar28 = uVar28 + 1;
+          }
+        }
+        if (iVar29 != -1) {
+          M32(0x53c6c4 + iVar29 * 0x90) = uVar24;
+          f430740(local_30,iVar29);
+        }
+        uVar10 = uVar15;
+        if (iVar25 != -1) {
+          M32(0x53c6c4 + iVar25 * 0x90) = uVar28;
+          f430740(local_30,iVar25);
+        }
+      }
+      uVar9 = uVar13;
+    }
+  }
 }
+
+/* ---- not translated yet: trap when run (see the notes file for why each is open) ---- */
 
 uint32_t f4a2480();
 /* 0x431610  Ghidra FUN_00431610 : walks a node tree (sibling +0x10, child +0x18) and draws the textured
