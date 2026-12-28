@@ -89,7 +89,7 @@ export function mountOwnRules(root: HTMLElement, seat?: HotSeatOptions): void {
   const seated = HOTSEAT_PLAYERS;
   let { rules, map } = load(seat?.store ?? OWN_RULES_KEY, seat ? seated : DEFAULT_PLAYERS, seat !== undefined);
   // The rows keep what was set in them, also while an opponent is switched off.
-  const rows: OwnPlayer[] = seat ? [...seated] : Array.from({ length: SIDES }, (_, i) => rules.players[i] ?? { ...DEFAULT_PLAYERS[1]!, level: 0 });
+  const rows: OwnPlayer[] = seat ? [...rules.players] : Array.from({ length: SIDES }, (_, i) => rules.players[i] ?? { ...DEFAULT_PLAYERS[1]!, level: 0 });
 
   const style = document.createElement('style');
   style.textContent = STYLE;
@@ -110,8 +110,14 @@ export function mountOwnRules(root: HTMLElement, seat?: HotSeatOptions): void {
   root.classList.add('own-rules');
   root.append(style, form);
   if (seat) {
-    // Two persons: their rows are not castle rows, and the menu starts the match.
-    form.querySelector<HTMLElement>('[data-castles]')!.hidden = true;
+    // Two persons: of a castle row only the money is theirs to set here (the menu has the realms), and the menu starts the match.
+    const castles = form.querySelector<HTMLElement>('[data-castles]')!;
+    castles.querySelector('legend')!.textContent = 'Money of the two players';
+    castles.querySelector('p')!.remove();
+    castles.querySelectorAll<HTMLElement>('[data-player] label').forEach((label) => {
+      if (label.querySelector('[data-field="money"]') === null) label.hidden = true;
+    });
+    castles.querySelectorAll('[data-player] b').forEach((name, i) => { name.textContent = `Player ${i + 1}`; });
     form.querySelector<HTMLElement>('[data-landscape]')!.hidden = true;
     form.querySelector<HTMLElement>('[data-start]')!.hidden = true;
     form.querySelector<HTMLElement>('[data-note]')!.hidden = true;
@@ -126,7 +132,7 @@ export function mountOwnRules(root: HTMLElement, seat?: HotSeatOptions): void {
   const fresh = (preset: 0 | 1): OwnRules => presetRules(preset, seat ? seated : DEFAULT_PLAYERS);
 
   function set(next: OwnRules): void {
-    rules = seat ? { ...next, players: seated } : { ...next, players: rows.filter((p, i) => i === 0 || p.level > 0) };
+    rules = { ...next, players: seat ? [...rows] : rows.filter((p, i) => i === 0 || p.level > 0) };
     show();
     const problem = seat ? undefined : playersProblem(rules.players);
     one('[data-problem]').textContent = problem ?? '';
@@ -146,7 +152,7 @@ export function mountOwnRules(root: HTMLElement, seat?: HotSeatOptions): void {
       const row = Number(field.closest<HTMLElement>('[data-player]')!.dataset.player);
       const name = field.dataset.field as keyof OwnPlayer;
       field.value = String(rows[row]![name] ?? '');
-      if (name !== 'level') field.disabled = row > 0 && rows[row]!.level === 0;
+      if (name !== 'level') field.disabled = !seat && row > 0 && rows[row]!.level === 0;
     }
   }
 
