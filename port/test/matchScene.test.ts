@@ -180,7 +180,7 @@ test('a whole match by pointer: choose a weapon, choose the palace, fire, until 
   const g = newGame(flat(), shots);
   const controls = new MatchControls(g), painter = painterOf(g);
   const effects = new MatchEffects(g.match.sim, { level: 0, recorded: Array.from({ length: 11 }, () => [Float32Array.of(0, 1, 0, 1, 1, 255, 0)]),
-    damageStages: tables.damageStages, weaponModels: (side, w) => painter.weaponModels(side, w), sinceShot: (side, w) => painter.sinceShot(side, w) });
+    sizes: new Array<number>(64).fill(1), boltHeights: new Array<number>(48).fill(14), damageStages: tables.damageStages, weaponModels: (side, w) => painter.weaponModels(side, w), sinceShot: (side, w) => painter.sinceShot(side, w) });
   let flying = 0, impacts = 0, shown = 0, smoke = 0;
   g.onEvent = (e) => {
     effects.event(e);

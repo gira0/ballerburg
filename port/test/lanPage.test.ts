@@ -21,7 +21,10 @@ const world = (options = {}): World<LanSim> =>
 
 test('lobby choices: canonical wire form, bad ones refused', () => {
   assert.deepEqual(parseChoice(encodeChoice({ realm: 2, team: 3 })), { realm: 2, team: 3 });
-  for (const text of [undefined, null, '', '4,0', '0,4', '1', '01,0', '1,1,1']) assert.equal(parseChoice(text), undefined, String(text));
+  assert.deepEqual(parseChoice(encodeChoice({ realm: 1, team: 0, name: '  Ada\u202e Lovelace the First ' })),
+    { realm: 1, team: 0, name: 'Ada  Lovelace th' });
+  assert.deepEqual(parseChoice(encodeChoice({ realm: 1, team: 0, name: '\n' })), { realm: 1, team: 0 });
+  for (const text of [undefined, null, '', '4,0', '0,4', '1', '01,0', '1,1,']) assert.equal(parseChoice(text), undefined, String(text));
 });
 
 test('sides: teams are named by their first castle, computers are alone, a match without foes is everybody for themselves', () => {
