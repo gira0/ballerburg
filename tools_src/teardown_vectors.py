@@ -47,6 +47,18 @@ def cell_state(m):
     return {"dur": dur, "flag": flag, "count": count}
 
 
+FINISHED = 0x237F4B6                          # a finished and a started count for each group of building types, 36 bytes
+HEAD = 0x237F48C                               # first cell of the castle's list
+GOLD = 0x237F420
+
+
+def standing(m):
+    """What is left of the building at tile (10, 10): in the list, on the tile, counted; and the gold."""
+    return {"listed": m.uc.mem_read(HEAD, 1)[0] != 255, "tile": m.uc.mem_read(rc.GRID_CELL + 24 * 10 + 10, 1)[0],
+            "counted": sum(m.uc.mem_read(FINISHED, 36)), "live": m.uc.mem_read(rc.LIVE_B, 1)[0],
+            "gold": struct.unpack("<i", m.uc.mem_read(GOLD, 4))[0]}
+
+
 def fresh(exe, typ):
     m = bp.Machine(exe)
     m.reset()
@@ -80,9 +92,6 @@ def seek(m, want, limit=4096):
     raise AssertionError("no tick with count %s" % want)
 
 
-INFO = []
-
-
 def case(exe, typ, want):
     """want: 'zero' (first tick with count 0), 'nonzero' (first tick with count not 0), or 'finished'."""
     m = fresh(exe, typ)
@@ -92,6 +101,7 @@ def case(exe, typ, want):
     else:
         n = seek(m, want)
     before, queue_before = cell_state(m), m.uc.mem_read(rc.QUEUE, QUEUE_BYTES)
+    there = standing(m)
     ret = m.call(TEARDOWN, 0, typ, 0)            # type word passed as the ordered type (the same branch below 0x22)
     after, queue_after = cell_state(m), m.uc.mem_read(rc.QUEUE, QUEUE_BYTES)
     rec = {"ordered": typ, "case": want, "tick": n, "before": before, "return": ret, "after": after,
@@ -99,8 +109,9 @@ def case(exe, typ, want):
     if ret != 0:
         # A refusal writes nothing: the cell and the queue are as before.
         assert not rec["queued"] and after == before, "a refusal changed the cell or the queue"
-    # Not compared (see the note): where the queue and the cell are when the queue is empty again.
-    INFO.append({"ordered": typ, "case": want, "queue_empty_at": run_out(m, n), "end": cell_state(m)})
+    elif want == "zero":                         # the removal comes on the next tick (0x40a1c0, 0x405c20 with mode 1)
+        step(m, n + 1)
+        rec["there"], rec["gone"] = there, standing(m)
     return rec
 
 
@@ -149,11 +160,12 @@ def main(argv):
             assert c["return"] == 0 and c["queued"] and c["before"]["count"] == 0, c
     assert all(h["return"] == 0 for h in handlers), handlers
     assert all(h["queued"] == (h["case"] == "zero") for h in handlers), handlers
-    left = [i for i in INFO if i["case"] == "zero" and i["end"]["dur"] > 0]
-    # Harness limit: a cell ordered through 0x406730 is still standing when the queue empties, finished or not, so
-    # what the removal does after an accepted tear-down is not compared here (follow-up P8.3vb).
-    print("info (not compared): the queue empties after an accepted tear-down in %d of %d runs; the cell still stands in %d of them" % (
-        sum(i["case"] == "zero" for i in INFO), sum(i["case"] == "zero" for i in INFO), len(left)))
+    for c in cases:
+        if c["case"] == "zero":
+            there, gone = c["there"], c["gone"]
+            assert there["listed"] and there["counted"] == 1 and there["tile"] != 255, c
+            assert not gone["listed"] and gone["counted"] == 0 and gone["tile"] == 255, c
+            assert gone["gold"] == there["gold"], c
     zero = sum(c["case"] == "zero" for c in cases)
     nonzero = sum(c["case"] == "nonzero" for c in cases)
     print("%d building types with a build time; count not 0: %d refused; count 0: %d torn down; finished: %d torn down" % (
