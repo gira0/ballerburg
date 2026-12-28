@@ -55,7 +55,7 @@ export function parseLayoutDoc(json: unknown): LayoutDoc {
     throw new TypeError('castle_layouts.json: sizes, levels or plateaus missing');
   }
   for (const [id, words] of Object.entries(doc.plateaus)) {
-    const ok = Array.isArray(words) && words.every((w) => ints(w, 3) && doc.sizes[w[0]] !== undefined)
+    const ok = Array.isArray(words) && words.every((w) => ints(w) && (w.length === 3 || w.length === 4) && doc.sizes[w[0]] !== undefined)
       && words.filter((w) => w[0] === PALACE_TYPE).length === 1;
     if (!ok) throw new TypeError(`castle_layouts.json: bad plateau ${id}`);
   }

@@ -84,3 +84,11 @@ test('small weapons go on walls and towers, large ones on free ground, until the
   castle.cellGrid.fill(0);
   assert.equal(freePlace(castle, 0x26), undefined);
 });
+
+test('a fourth number of a piece is its quarter turns (0x480a40)', () => {
+  const turned = structuredClone(doc) as unknown as { plateaus: Record<number, number[][]> };
+  turned.plateaus[5]![1]!.push(1);
+  const g = newGame(terrain, shots, 1, castlesForLevel(parseLayoutDoc(turned), 3)!);
+  const cell = cellsOf(g, HUMAN).find((c) => c.type === 18)!;
+  assert.equal(cell.flags >> 12 & 3, 1);
+});

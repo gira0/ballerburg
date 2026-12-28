@@ -77,7 +77,9 @@ def match_doc(rows):
     """Per level the first requested record of chapters 1..4, or DEFAULT_PLATEAU for all four castles without one."""
     exe, sizes, flags = frame.load_exe(os.path.join(ROOT, frame.start.DEFAULT_EXE))
     _, records = frame.load_archive(os.path.join(ROOT, 'extracted', 'Data', 'Main.cpr'))
-    lists = {int(r['name'].rsplit('.', 1)[1]): layout_of(r['words'])[1] for r in rows}
+    # The low two bits of a word are the quarter turns of its piece (0x480a40, notes/P8.3x-level-start.md).
+    lists = {int(r['name'].rsplit('.', 1)[1]): [(f['x'], f['y'], f['op'], f['lo'] & 3) for f in map(pw.fields, r['words'])]
+             for r in rows}
     levels = []
     for level in range(frame.anchors.LEVELS):
         key = next((k for k, r in sorted(records.items()) if 1 <= k[0] <= 4 and r[0] == level
@@ -90,7 +92,7 @@ def match_doc(rows):
                        'human': human_slot(records[key]) if key else 0, 'castles': castles})
     used = sorted({c['plateau'] for lv in levels for c in lv['castles']})
     return {'sizes': sizes, 'levels': levels,
-            'plateaus': {str(i): [[op, x, y] for x, y, op in lists[i]] for i in used}}
+            'plateaus': {str(i): [[op, x, y, turn] for x, y, op, turn in lists[i]] for i in used}}
 
 
 def selfcheck(rows):
@@ -112,11 +114,13 @@ def selfcheck(rows):
     assert (len(asked), odd) == (42, [(4, 1, 2)]), (len(asked), odd)
     doc = match_doc(rows)
     assert [lv['level'] for lv in doc['levels'] if lv['record'] is None] == [6, 7, 11, 13, 20, 27]
+    turned = sum(p[3] != 0 for pieces in doc['plateaus'].values() for p in pieces)
+    assert turned > 0, 'no turned piece'
     assert all(len(lv['castles']) >= 2 and lv['human'] in [c['player'] for c in lv['castles']] for lv in doc['levels'])
     print('selfcheck ok: %d plateau lists, each terminated, one palace (op 0x1d), all cells on the 32x24 grid; '
-          'human slot in %d of %d campaign records; match layouts for %d levels, %d from a record, %d lists'
+          'human slot in %d of %d campaign records; match layouts for %d levels, %d from a record, %d lists, %d pieces turned'
           % (len(rows), len(asked) - len(odd), len(asked), len(doc['levels']),
-             sum(lv['record'] is not None for lv in doc['levels']), len(doc['plateaus'])))
+             sum(lv['record'] is not None for lv in doc['levels']), len(doc['plateaus']), turned))
 
 
 DEFAULT_OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'extracted_out', 'cpr', 'Main')
