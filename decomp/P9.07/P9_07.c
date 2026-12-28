@@ -47,6 +47,43 @@ uint32_t f4a1f50();
 uint32_t f4a1f60();
 uint32_t f4a1f80();
 uint32_t f4a1fa0();
+uint32_t f4013f0();
+uint32_t f44cf40();
+uint32_t f473160();
+uint32_t f480a40();
+uint32_t f49ea10();
+uint32_t f49f870();
+uint32_t f4a02d0();
+uint32_t f4a1c10();
+uint32_t f4a1c60();
+uint32_t f4a1c90();
+uint32_t f4a1d30();
+uint32_t f4a1db0();
+uint32_t f4a1dc0();
+uint32_t f4a20f0();
+uint32_t f4a2110();
+uint32_t f4a2160();
+uint32_t f4a2180();
+uint32_t f4a21d0();
+uint32_t f4a22a0();
+uint32_t f4a22f0();
+uint32_t f4a2440();
+uint32_t f4a2450();
+uint32_t f4a2540();
+uint32_t f4a2560();
+uint32_t f4a25c0();
+uint32_t f4a2640();
+uint32_t f4a2650();
+uint32_t f4a2660();
+uint32_t f4a8c30();
+uint32_t f4ac566();
+uint32_t f4ac56c();
+uint32_t f4ac572();
+uint32_t f4cff8f();
+uint32_t f4d2b3f();
+uint32_t f4d2b68();
+uint32_t f4d2e72();
+uint32_t f4d3380();
 uint32_t f4a1fb0();
 uint32_t f4a2060();
 uint32_t f4a2100();
@@ -1425,7 +1462,385 @@ void f435ea0(void) {
     f4d2e04();
 }
 
-uint32_t f436330(int32_t param_1) {
-    TODO_BODY();
+/* 0x436330  Ghidra FUN_00436330  reference: functions/0x436330.c
+ * Sets up a match on level `level`: fonts, menu pictures, the stage and cloud models, the node tree, the height
+ * and texture data of the level, the ground texture atlas, trees, player coats of arms, special textures, the
+ * tile set of the level's landscape and the lights. */
+#define RS_NAME 0x26ffc00u     /* the CString the file names are formatted into */
+#define RS_DESC 0x26ffc20u     /* texture description filled by the renderer */
+#define RS_GLYPH 0x26ffc40u    /* glyph description: height, character pair */
+#define RS_JPG 0x26ffc50u      /* pointer to the decoded level picture */
+#define NAME M32(RS_NAME)
+#define WIDE640 (M32(0x51a644 + M32(0x2191e70) * 4) == 0x280)
+
+static void rs_name(uint32_t fmt, uint32_t a) { f4d0315(RS_NAME, fmt, a); }
+
+/* Index of the picture set and tile set by level number; levels 6, 13 and 20 fall to the default. */
+static int rs_set(int32_t level) {
+    if (level < 6) return 0;
+    if (level >= 7 && level <= 0xc) return 1;
+    if (level >= 0xe && level <= 0x13) return 2;
+    if (level >= 0x15 && level <= 0x1a) return 3;
+    return 4;
 }
+
+static uint32_t rs_picture(uint32_t fmt) {
+    rs_name(fmt, M32(0x518e30));
+    return f4a2100(NAME, M32(0x518e30) == 0x20 ? 0x1010003 : 0x1000003);
+}
+
+/* Loads a backdrop model, hangs it under the root and switches its flag 0x20000 on. */
+static uint32_t rs_model(uint32_t id, uint32_t slot, uint32_t height) {
+    M32(slot) = f4a2110(NAME, id, 0, 0x40c38800);
+    f4a1c10(M32(slot), M32(0x2192000), 0, height, 0, 0, 0x461c4000);
+    M32(M32(slot) + 0xf0) = 0x461c4000;
+    M32(M32(slot) + 0xd8) |= 0x20000;
+    return M32(slot);
+}
+
+static uint32_t rs_node(uint32_t parent) { return f4a1c90(parent, 0, 0, 0, 0, 0x461c4000); }
+
+/* Copies one glyph table of font `from` into font `to`. */
+static void rs_glyphs(uint32_t from, uint32_t to_addr) {
+    int32_t hi, lo;
+    M32(RS_GLYPH) = 8;
+    for (hi = 1; hi < 0x100; hi++) {
+        for (lo = 1; lo < 0x100; lo++) {
+            M8(RS_GLYPH + 4) = (uint8_t)hi;
+            M8(RS_GLYPH + 5) = (uint8_t)lo;
+            f4a2430(from);
+            f4a2440(RS_GLYPH);
+            f4a2430(M32(to_addr));
+            f4a2450(RS_GLYPH);
+        }
+    }
+}
+
+static void rs_font_outlined(uint32_t file, uint32_t size, uint32_t a, uint32_t to_addr) {
+    uint32_t tex = f4a2100(file, 0x1000003);
+    uint32_t font = f4a21e0(M32(0x51a8a4), tex, size, size, 0, a);
+    rs_glyphs(font, to_addr);
+    if (tex != 0) f4a1fb0(tex);
+    if (font != 0) f4a1fa0(font);
+}
+
+/* Reads a level file into dst; does nothing when the archive has no such file. */
+static void rs_load(uint32_t fmt, int32_t level, uint32_t dst, uint32_t size) {
+    rs_name(fmt, (uint32_t)level);
+    uint32_t f = f4ac572(M32(0x2191e50), NAME);
+    if (f != 0) {
+        f4ac56c(f, dst, size);
+        f4ac566(f);
+    }
+}
+
+uint32_t f436330(int32_t param_1) {
+    int32_t i, k;
+    NAME = M32(0x53736c);
+    M32(0x2378c5c) = 0; M32(0x2378c60) = 0; M32(0x2378c90) = 0; M32(0x2378c94) = 0; M32(0x2378c98) = 0;
+    M32(0x2378c9c) = 0; M32(0x2191ff0) = 0; M32(0x2191ed8) = 0; M32(0x51a6c0) = 0x200; M32(0x2191edc) = 0;
+    M32(0x56148c) = 0xffffffffu; M32(0x561488) = 0xff; M32(0x561484) = 0xffffffffu; M32(0x221971c) = 0;
+    M32(0x52bbcc) = 0x41200000; M32(0x52bbbc) = 0x3f000000; M32(0x221970c) = 0; M32(0x52bbc0) = 0x43160000;
+    M32(0x52bbc4) = 0x3f4ccccd; M32(0x2219710) = 0; M32(0x52bbc8) = 0x44160000;
+    uint32_t rec = M32(0x2378c6c) * 0x160c;
+    int32_t heading = (int32_t)f4a02d0((uint32_t)((MI16(0x237f47e + rec) + MI16(0x237f47c + rec)) >> 1),
+                                       (uint32_t)-((MI16(0x237f482 + rec) + MI16(0x237f480 + rec)) >> 1));
+    M32(0x2191ee4) = 0; M8(0x2191ee8) = 0; M32(0x2191fe8) = 0; M8(0x2378c44) = 0;
+    M8(0x23a3838) = 0xff; M8(0x23a3836) = 0xff; M32(0x51a80c) = 0xffffffffu;
+    for (i = 0; i < 4; i++) M32(0x561254 + i * 0x14) = 0xbf800000;
+    float ang = (float)((double)heading * (double)MF(0x4edd04) * (double)MF(0x4edad0) + (double)MF(0x4edd00));
+    MF(0x221970c) = ang;
+    MF(0x2219710) = ang;
+    f49ea10();
+    f4305b0();
+    f49f870();
+    f473160((uint32_t)param_1);
+    if (M32(0x2191e5c) == 0) {
+        /* two rows of eight colours are brightened to twice their value */
+        uint32_t p;
+        for (p = 0x51a6cc; p < 0x51a6f0; p += 4) {
+            if (p != 0x51a6d4 && p != 0x51a6dc) continue;
+            for (k = 0; k < 8; k++) {
+                uint32_t a = p + k * 0x28, c = M32(a);
+                uint32_t r = (c & 0xff) * 2, g = (c >> 8 & 0xff) * 2, b = (c >> 16 & 0xff) * 2;
+                if (r > 0xff) r = 0xff;
+                if (g > 0xff) g = 0xff;
+                if (b > 0xff) b = 0xff;
+                M32(a) = (b << 8 | g) << 8 | (c & 0xff000000u) | r;
+            }
+        }
+    }
+    f4a2560(1);
+    M32(0x51bfb8) = 0xffffffffu;
+    {
+        uint32_t sz = WIDE640 ? 0x50 : 0x80;
+        M32(0x21e7198) = f4a1db0(sz, sz, 0x1000043);
+    }
+    if (WIDE640) {
+        M32(0x21e7120) = f4a2100(0x5293cc, 0x1000003);
+        M32(0x21e7130) = f4a21f0(M32(0x51a8a4), M32(0x21e7120), 0x12, 0x14, 0, 5);
+        M32(0x21e7124) = f4a2100(0x5293a0, 0x1000003);
+        M32(0x21e7134) = f4a21f0(M32(0x51a8a4), M32(0x21e7124), 0x12, 0x14, 0, 5);
+        M32(0x21e7128) = f4a2100(0x529378, 0x1000003);
+        M32(0x21e7138) = f4a21e0(M32(0x51a8a8), M32(0x21e7128), 0xc, 0xc, 1, 3);
+        M32(0x21e712c) = f4a2100(0x529358, 0x1000003);
+        M32(0x21e713c) = f4a21d0(M32(0x51a8a0), M32(0x21e712c), 0x11, 0x18, 0x11);
+    } else {
+        M32(0x21e7120) = f4a2100(0x529330, 0x1000003);
+        M32(0x21e7130) = f4a21e0(M32(0x51a8a4), M32(0x21e7120), 0x14, 0x14, 0, 7);
+        rs_font_outlined(0x529330, 0x14, 7, 0x21e7130);
+        M32(0x21e7124) = f4a2100(0x529308, 0x1000003);
+        M32(0x21e7134) = f4a21e0(M32(0x51a8a4), M32(0x21e7124), 0x19, 0x19, 1, 8);
+        rs_font_outlined(0x529308, 0x19, 8, 0x21e7134);
+        M32(0x21e7128) = f4a2100(0x528804, 0x1000003);
+        M32(0x21e7138) = f4a21e0(M32(0x51a8a4), M32(0x21e7128), 0x14, 0x14, 1, 7);
+        M32(0x21e712c) = f4a2100(0x5292e8, 0x1000003);
+        M32(0x21e713c) = f4a21d0(M32(0x51a8a0), M32(0x21e712c), 0x1c, 0x28, 0x1c);
+    }
+    {
+        static const uint32_t narrow[5] = {0x5292b4, 0x529280, 0x52924c, 0x529218, 0x5291e4};
+        static const uint32_t wide[5] = {0x5290b4, 0x529080, 0x52904c, 0x529018, 0x528fe4};
+        static const uint32_t narrow_items[7] = {0x5291b8, 0x528750, 0x528750, 0x529190, 0x529168, 0x52913c, 0x52910c};
+        static const uint32_t wide_items[7] = {0x528fb8, 0x528f90, 0x528f68, 0x528f40, 0x528f18, 0x528eec, 0x528ebc};
+        int small = WIDE640;
+        M32(0x21920e8) = rs_picture((small ? narrow : wide)[rs_set(param_1)]);
+        for (i = 0; i < 7; i++) M32(0x21920ec + i * 4) = rs_picture((small ? narrow_items : wide_items)[i]);
+        M32(0x21e7140) = f4a2100(small ? 0x5290e8 : 0x528e98, 0x1000003);
+    }
+    rs_name(0x528e80, M32(0x51a8c8 + (uint32_t)param_1 * 4));
+    rs_model(5000, 0x219201c, 0);
+    rs_name(0x528e58, (uint32_t)(int32_t)(int8_t)M8(0x51a8ac + param_1));
+    rs_model(0x1389, 0x2192020, 0xc2c80000);
+    rs_name(0x528e30, (uint32_t)(int32_t)(int8_t)M8(0x51a8ac + param_1));
+    rs_model(0x138a, 0x2192024, 0xc2c80000);
+    rs_name(0x528e08, (uint32_t)(int32_t)(int8_t)M8(0x51a8ac + param_1));
+    rs_model(0x1389, 0x2192028, 0xc2c80000);
+    M32(M32(0x2192028) + 0xe0) = 0x4303e0;
+    M32(M32(0x219201c) + 0xe0) = 0x430470;
+    M32(0x2192018) = rs_node(M32(0x2192000));
+    M32(M32(0x2192018) + 0x20) = 0x3f15dcc6;
+    M32(0x2192064) = rs_node(M32(0x2192018));
+    M8(M32(0x2192064)) = 0x65;
+    M32(M32(0x2192064) + 0xf0) = 0x49742400;
+    M32(M32(0x2192064) + 0x100) = 0x49742400;
+    M32(M32(0x2192064) + 0xd8) |= 4;
+    M32(M32(0x2192064) + 0xd8) |= 0x200;
+    M32(M32(0x2192064) + 0xd8) &= 0xfffffe3fu;
+    M32(M32(0x2192064) + 0xd8) |= 0x40;
+    M32(M32(0x2192064) + 0xd8) |= 0x20000;
+    M32(M32(0x2192064) + 0x110) = 0x51a888;
+    M32(M32(0x2192064) + 0x120) = 0x4cbebc20;
+    M32(M32(0x2192064) + 0x140) = 0x21d6120;
+    for (i = 0; i < 4; i++) M32(0x219202c + i * 4) = rs_node(M32(0x2192000));
+    for (i = 0; i < 4; i++) M32(0x219204c + i * 4) = rs_node(M32(0x2192000));
+
+    rs_name(0x528df4, (uint32_t)param_1);
+    uint32_t f = f4ac572(M32(0x2191e50), NAME);
+    if (f != 0) {
+        f4ac56c(f, RS_DESC, 4);
+        f4ac56c(f, 0x569490, 0x8000);
+        f4ac56c(f, 0x561490, 0x8000);
+        f4ac566(f);
+    }
+    M32(0x237f3d0) = 0x561490;
+    M32(0x2398518) = 0x569490;
+    for (i = 0; i < 0x8000; i += 2) M16(M32(0x2398518) + i) = (uint16_t)-M16(M32(0x2398518) + i);
+    rs_load(0x528de0, param_1, 0x2183af0, 0x4000);
+
+    /* the level picture, 2048 x 2048, stored bottom up as 128 x 128 tiles */
+    rs_name(0x528dcc, (uint32_t)param_1);
+    uint32_t jpg = f4a2100(NAME, 0x1000000);
+    if (f4a2640(jpg, RS_JPG, 1) == 1) {
+        uint32_t src = M32(RS_JPG);
+        int bright = M32(0x2191e5c) != 1;
+        int32_t y, x;
+        for (y = 0x7ff; y >= 0; y--) {
+            for (x = 0; x < 0x800; x++) {
+                uint32_t c = M32(src);
+                src += 4;
+                uint32_t at = 0x573a10 + 3u * (uint32_t)((((x >> 7) + (y >> 7) * 0x10) * 0x80 + (y & 0x7f)) * 0x80 +
+                                                          (x & 0x7f));
+                for (k = 0; k < 3; k++) {
+                    uint32_t v = c >> (8 * k);
+                    if (bright) {
+                        v = (v & 0xff) * 2;
+                        if (v > 0xff) v = 0xff;
+                    }
+                    M8(at + k) = (uint8_t)v;
+                }
+            }
+        }
+        f4a2650(jpg);
+    }
+    f4a1fb0(jpg);
+    rs_load(0x528db8, param_1, 0x572210, 0x1800);
+    f4a2510(0, 0, 0x280, 0x1e0, M32(0x51a830), M32(0x51a82c));
+    rs_name(0x528da8, M32(0x51a8c8 + (uint32_t)param_1 * 4));
+    f4a2180(NAME);
+    rs_name(0x528d94, 0);
+    f4a2180(NAME);
+
+    /* the ground textures: packed into square pages when the renderer's maximum size allows it */
+    rs_name(0x528d7c, (uint32_t)param_1);
+    int32_t count = (int32_t)f4a2180(NAME);
+    f4a2660(f4a2060(1000), RS_DESC);
+    if (MI32(0x218fcb8) > 0x400) M32(0x218fcb8) = 0x400;
+    f4d2e72(RS_NAME, M32(0x218fc90));
+    f4d3380(RS_NAME);
+    M32(0x51a67c) = M32(0x218fcb8);
+    M32(0x51a680) = M32(RS_DESC);
+    int32_t side = MI32(0x218fcb8) / (MI32(RS_DESC) + 0x10);
+    if (side == 1 || (int32_t)f4cff8f(RS_NAME, 0x528d74) != -1) {
+        M32(0x51a67c) = M32(0x51a680);
+        for (i = 0; i < count; i++) {
+            M32(0x218f688 + i * 12) = f4a2060((uint32_t)i + 1000);
+            M32(0x218f68c + i * 12) = 0;
+            M32(0x218f690 + i * 12) = 0;
+        }
+    } else {
+        f4a22a0(0);
+        int32_t used = 0, page, w;
+        M32(0x2191eb4) = (uint32_t)((count - 1) / (side * side) + 1);
+        for (page = 0; page < MI32(0x2191eb4); page++) {
+            uint32_t tex = f4a1dc0(M32(0x51a67c), M32(0x51a67c), 0x4000018, (uint32_t)page + 0x4b0);
+            f4a22f0(tex, 3);
+            f4a24f0(tex);
+            w = MI32(RS_DESC);
+            int32_t row, col, x, y = 8;
+            for (row = 0; row < side; row++) {
+                for (col = 0, x = 8; col < side; col++, x += w + 0x10) {
+                    uint32_t h = f4a2060((uint32_t)used + 1000);
+                    f4a2660(h, RS_DESC);    /* the size read before the loop is kept */
+                    f4a2500(h);
+                    f4a1e40(0, 0, x, y, w, w);
+                    /* a border of eight pixels around every texture */
+                    f4a25c0(0, 0, x, y - 8, w, 1, w, 8);
+                    f4a25c0(0, w - 1, x, y + w, w, 1, w, 8);
+                    f4a25c0(0, 0, x - 8, y, 1, w, 8, w);
+                    f4a25c0(w - 1, 0, w + x, y, 1, w, 8, w);
+                    f4a25c0(0, 0, x - 8, y - 8, 1, 1, 8, 8);
+                    f4a25c0(w - 1, 0, w + x, y - 8, 1, 1, 8, 8);
+                    f4a25c0(0, w - 1, x - 8, y + w, 1, 1, 8, 8);
+                    f4a25c0(w - 1, w - 1, w + x, y + w, 1, 1, 8, 8);
+                    f4a1fb0(h);
+                    M32(0x218f68c + used * 12) = (uint32_t)col;
+                    M32(0x218f690 + used * 12) = (uint32_t)row;
+                    M32(0x218f688 + used * 12) = tex;
+                    used++;
+                    if (used == count) goto packed;
+                }
+                y += w + 0x10;
+            }
+            f4a22f0(tex, 3);
+        }
+    packed:;
+    }
+
+    {
+        static const uint32_t trees[9] = {0x528d54, 0x528d34, 0x528d14, 0x528cf4, 0x528cd4, 0x528cb4, 0x528c94,
+                                          0x528c74, 0x528c54};
+        for (i = 0; i < 9; i++) {
+            rs_name(trees[i], (uint32_t)param_1);
+            M32(0x219208c + i * 4) = f4a2160(NAME, 0x28 + i, 0x400001b);
+        }
+    }
+    uint32_t flag = f4a2100(0x528c30, 1);
+    for (i = 0; i < 4; i++) {
+        rs_name(0x528c10, (M8(0x237f49b + i * 0x160c) & 0xf) + 1);
+        uint32_t arms = f4a2100(NAME, 0x1000003);
+        uint32_t colour = M8(0x2399948 + (uint32_t)((int8_t)M8(0x2378c77) * 0x144) + i);
+        f4a23b0(M32(0x51a488 + colour * 0x14));
+        f4a2500(flag);
+        f4a22e0(1);
+        M32(0x21920c8 + i * 4) = f4a1dc0(0x80, 0x40, 0x4000018, (uint32_t)i + 0x3c);
+        f4a24f0(M32(0x21920c8 + i * 4));
+        f4a1e40(0, 0, 0, 0, 0x80, 0x40);
+        f4a23b0(0xffffffffu);
+        f4a2500(arms);
+        f4a25c0(0, 0, 0x22, 8, 0x40, 0x40, 0x30, 0x30);
+        f4a22f0(M32(0x21920c8 + i * 4), 3);
+        f4a1fb0(arms);
+    }
+    f4a1fb0(flag);
+    for (i = 0; i < 4; i++) {
+        rs_name(0x528c10, (M8(0x237f49b + i * 0x160c) & 0xf) + 1);
+        M32(0x21920d8 + i * 4) = f4a2100(NAME, 0x1000003);
+    }
+    rs_name(0x528be8, 0);
+    M32(0x21920b0) = f4a2160(NAME, 0x40, M32(0x518e30) == 0x20 ? 0x1019b : 0x19b);
+    {
+        static const uint32_t shields[4] = {0x528bcc, 0x528bb0, 0x528b94, 0x528b78};
+        for (i = 0; i < 4; i++) {
+            rs_name(shields[i], 0);
+            M32(0x21920b4 + i * 4) = f4a2160(NAME, 0x41 + i, M32(0x518e30) == 0x20 ? 0x1001b : 0x1b);
+        }
+    }
+    M32(0x21920c4) = f4a2100(WIDE640 ? 0x528b54 : 0x528b30, 0x1b);
+    {
+        static const uint32_t set[5][2] = {{0x528b10, 0x528af4}, {0x528ad4, 0x528ab4}, {0x528a94, 0x528a74},
+                                           {0x528a54, 0x528a34}, {0x528a14, 0x5289f8}};
+        f4a2180(set[rs_set(param_1)][0]);
+        f4a2180(set[rs_set(param_1)][1]);
+    }
+    f4a2160(0x5289d8, 0x63f, 0x3000010);
+    f4a2180(0x5289c4);
+    f4a2180(0x5289ac);
+    {
+        uint32_t h = f4a2060(0x208);
+        uint32_t v = f4a1d30(h, 0);
+        f4a1d30(h, v | 0x8000);
+    }
+    f4a20f0(0xf, 0x100000);
+    f4a2540(0x41c80000);
+    M32(0x21d6118) = 0;
+    M32(M32(0x2192060) + 0xd8) |= 0x10;
+    M32(M32(0x2192060) + 0x140) = 0;
+    for (i = 0; i < 0x1000; i++) M32(0x218aef0 + i * 4) = 0;
+    {
+        uint32_t q;
+        for (q = 0x219213c; q < 0x21d613c; q += 0x44) {
+            M8(q - 0x24) = 8;
+            M32(q) = 0; M32(q + 4) = 0; M32(q + 8) = 0x3f800000; M32(q + 0xc) = 0; M32(q + 0x10) = 0x3f800000;
+            M32(q + 0x14) = 0x3f800000; M32(q + 0x18) = 0; M32(q + 0x1c) = 0x3f800000;
+        }
+    }
+    f480a40((uint32_t)param_1);
+    f4a8c30();
+    f44cf40();
+    uint32_t raw = f4d2b3f(0x3000);
+    uint32_t tmp = f4d2b3f(40000);
+    rs_load(0x528998, param_1, raw, 0x3000);
+    f4013f0(raw, tmp, 2000);
+    f4d2b68(raw);
+    f4d2b68(tmp);
+    rs_load(0x528984, param_1, 0x2187af0, 0x1000);
+    M32(0x2399870) = 0x2187af0;
+    for (i = 0; i < 4; i++) {
+        uint32_t q = 0x218f00c + i * 0x18;
+        M32(q - 4) = 0; M32(q) = 0xbf800000; M32(q + 4) = 0; M32(q + 8) = 0; M32(q + 0x10) = 0;
+        MF(q + 0xc) = (float)((double)MI16(0x237f47a + i * 0x160c) * 0.01953125);
+    }
+    f4a2490(0xff3c3c3cu);
+    M32(0x2191eb8) = f4a1c60(0x3f800000, 0x3f800000, 0x3f800000, 0xffa0a0a0u, 0x44fa0000);
+    M32(0x2191ebc) = f4a1c60(0x3f800000, 0x3f800000, 0x3f800000, 0xffa0a0a0u, 0x452f0000);
+    M32(0x2191ec0) = f4a1c60(0, 0x3f800000, 0, 0xffffffffu, 0x44fa0000);
+    M32(M32(0x2191ec0) + 8) |= 1;
+    M32(0x2191ec4) = f4a1c60(0, 0xbf800000, 0, 0xffffffffu, 0x44fa0000);
+    M32(M32(0x2191ec4) + 8) |= 1;
+    M32(0x2191ec8) = f4a1c60(0x3f800000, 0x3f800000, 0x3f800000, 0xffffffffu, 0x40800000);
+    M32(M32(0x2191ec8) + 8) |= 1;
+    M32(0x2191ecc) = f4a1c60(0, 0x3f800000, 0, 0xffffffffu, 0x45354000);
+    M32(M32(0x2191ecc) + 8) |= 1;
+    if (M8(0x2378c75) == 6) f438540();
+    f4d2e04(RS_DESC);
+    f4d2e04(RS_NAME);
+    return 0;
+}
+#undef RS_NAME
+#undef RS_DESC
+#undef RS_GLYPH
+#undef RS_JPG
+#undef NAME
+#undef WIDE640
+
 
