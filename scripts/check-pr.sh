@@ -38,18 +38,17 @@ else
 fi
 
 # 1. Game media and derivatives must not be in the change
-bad="$(printf '%s\n' "$added" | grep -E '^(ballerburg|extracted|extracted_out|tools|site)/' || true)"
-[ -z "$bad" ] && ok "no files under ballerburg/ extracted/ extracted_out/ tools/ site/" || fail "forbidden paths in change:"$'\n'"$bad"
-tracked_bad="$(git ls-files | grep -E '^(ballerburg|extracted|extracted_out|tools|site)/' || true)"
+bad="$(printf '%s\n' "$added" | grep -E '^(ballerburg|extracted|extracted_out|tools|site|decomp)/' || true)"
+[ -z "$bad" ] && ok "no files under ballerburg/ extracted/ extracted_out/ tools/ site/ decomp/" || fail "forbidden paths in change:"$'\n'"$bad"
+tracked_bad="$(git ls-files | grep -E '^(ballerburg|extracted|extracted_out|tools|site|decomp)/' || true)"
 [ -z "$tracked_bad" ] || fail "forbidden paths are tracked in git:"$'\n'"$tracked_bad"
 big="$(printf '%s\n' "$added" | while read -r f; do [ -f "$f" ] && [ "$(stat -c %s "$f")" -gt 1048576 ] && echo "$f"; done || true)"
 [ -z "$big" ] && ok "no added file over 1 MiB" || fail "added files over 1 MiB (game data?):"$'\n'"$big"
 binary="$(printf '%s\n' "$added" | while read -r f; do
   [ -f "$f" ] || continue
-  case "$f" in docs/pr/*.png|docs/pr/*.svg) continue ;; esac
   if [ -s "$f" ] && ! grep -Iq . "$f"; then echo "$f"; fi
 done || true)"
-[ -z "$binary" ] && ok "no binary files outside docs/pr/" || fail "binary files outside docs/pr/ (only PNG/SVG allowed there):"$'\n'"$binary"
+[ -z "$binary" ] && ok "no binary files" || fail "binary files (the repo keeps no images or data):"$'\n'"$binary"
 
 # 2. Secrets and identities
 secret_hits="$(printf '%s\n' "$added" | grep -v '^scripts/check-pr.sh$' | while read -r f; do [ -f "$f" ] && grep -IlE '(ghp_|github_pat_|gho_|sk-ant-|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY)' "$f" || true; done)"

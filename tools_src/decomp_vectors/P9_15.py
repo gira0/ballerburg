@@ -2,7 +2,7 @@
 
 Read by tools_src/decomp_check.py P9.15. Memory the vectors touch is in tracker/decomp/P9.15.json "ranges".
 The 38 slot entries divide the byte k (0..0x12) by the dword divisor at 0x52bbec. The vectors use only nonzero
-divisors: a zero divisor makes IDIV raise a divide error in the original (kept, see decomp/P9.15/P9_15.c).
+divisors: a zero divisor makes IDIV raise a divide error in the original (kept, see P9.15 in ballerburg-og).
 Entries B (odd addresses) call FUN_00498c30 (other module): they run here but stay at L1 (no L2 without that module).
 """
 import random

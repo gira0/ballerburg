@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """L2 check of a P9 module's C reconstruction against the emulated original. Shared by all P9 modules.
 
-  python3 -I tools_src/decomp_check.py P9.01                  # build decomp/P9.01/, run its vectors, print the levels
+  python3 -I tools_src/decomp_check.py P9.01                  # build module P9.01, run its vectors, print the levels
   python3 -I tools_src/decomp_check.py P9.01 --verbose        # one line per function (addresses and counts only)
   python3 -I tools_src/decomp_check.py P9.01 --record         # write the l1 / l2 lists into tracker/decomp/P9.01.json
   python3 -I tools_src/decomp_check.py P9.01 --c-dir DIR      # use another folder of C (for tests)
@@ -20,7 +20,8 @@ Levels (per function, docs/decompile-c.md):
   Float parameters (C type float) are passed as float: the vector gives their 32-bit pattern. Functions that
   return float are not run (L1 only).
 
-The C comes from decomp/<task>/ (committed, game-derived; decision by Simon 2026-12-27). The original runs in the emulator
+The C is game-derived and comes from a checkout of the private repo gira0/ballerburg-og (next to this repo, or
+$BALLERBURG_OG); its manifest.json lists the files of each module. The original runs in the emulator
 (tools_src/removal_callees.py Machine, made-up inputs from the vectors). Vectors of a module are
 tools_src/decomp_vectors/P9_NN.py, with:
   STUBS = {address: argc}          optional: leaf calls the emulator stubs (their return value is not set).
@@ -32,6 +33,7 @@ tools_src/decomp_vectors/P9_NN.py, with:
 Only the module's "ranges" are compared and copied to the C arena, so a read outside them is a mismatch by design.
 Counts and addresses only; no game bytes are printed or stored.
 """
+import atexit
 import ctypes
 import importlib.util
 import json
@@ -46,7 +48,8 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-DECOMP_ROOT = os.path.join(ROOT, "decomp")
+# checkout of the private repo gira0/ballerburg-og, which holds the C (default: next to this repo)
+OG = os.environ.get("BALLERBURG_OG") or os.path.join(os.path.dirname(ROOT), "ballerburg-og")
 TRACKER = os.path.join(ROOT, "tracker", "decomp")
 VECTORS = os.path.join(HERE, "decomp_vectors")
 EXE = os.path.join(ROOT, "extracted", "exe", "Ballerburg.exe")
@@ -379,14 +382,30 @@ def run_module(label, cdir, ranges, listed, vec_mod):
     return check([entry], {label})[label]
 
 
+def module_dir(name, files, tmp):
+    """The C of one module in a folder of its own, gathered from ballerburg-og's per-subsystem layout."""
+    d = os.path.join(tmp, name)
+    shutil.copytree(os.path.join(OG, "include"), d)
+    for rel in files:
+        shutil.copy(os.path.join(OG, rel), d)
+    return d
+
+
 def entries_all(override=None):
     """Every P9 module with a tracker record: its C folder, ranges, functions and vectors."""
     out = []
-    for name in sorted(os.listdir(DECOMP_ROOT)):
-        if not name.startswith("P9.") or not os.path.isfile(os.path.join(TRACKER, name + ".json")):
+    manifest_path = os.path.join(OG, "manifest.json")
+    if not os.path.isfile(manifest_path):
+        sys.exit("missing " + manifest_path + ": clone gira0/ballerburg-og there or set BALLERBURG_OG")
+    with open(manifest_path) as f:
+        manifest = json.load(f)
+    tmp = tempfile.mkdtemp(prefix="decomp-og-")
+    atexit.register(shutil.rmtree, tmp, ignore_errors=True)
+    for name in sorted(manifest):
+        if not os.path.isfile(os.path.join(TRACKER, name + ".json")):
             continue
         ranges, data = read_ranges(name)
-        cdir = os.path.join(DECOMP_ROOT, name)
+        cdir = module_dir(name, manifest[name], tmp)
         if override and override[0] == name:
             cdir = override[1]
         out.append({"task": name, "cdir": cdir, "ranges": ranges, "listed": [int(a, 16) for a in data["functions"]],

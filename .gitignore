@@ -3,6 +3,8 @@ ballerburg/
 extracted/
 tools/
 extracted_out/
+# game-derived C lives in the private repo gira0/ballerburg-og
+decomp/
 site/
 __pycache__/
 tracker/tracker.html

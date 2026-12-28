@@ -12,9 +12,9 @@ Goal: reverse-engineer the 2001 Ascaron PC game Ballerburg (32-bit x86 MFC/C++ P
 - Game DLLs: `extracted/installer/app/` (renderer `d3d_Dll.dll`, network `Schnelltransfer.dll`, plus `Vto.dll`, `aim.dll`, `mss32.dll`, `Geometry.dll`). They are packed inside `Setup.exe`; `scripts/extract-installer.sh` unpacks them (`setup.sh` runs it). Older notes that call them "not on the media" are outdated.
 - Findings: one file per task in `notes/` (`ls notes/` is the index); `NOTES.md` is the short overview.
 - Plan: `tracker/phases.json` + one file per task in `tracker/tasks/`; use `python3 tracker/tasks.py --help`.
-- C reconstruction (approved 2026-12-27, tasks P9.01-P9.26): one module per task. Exception decided by Simon
-  (2026-12-27): the module C is committed under `decomp/<task id>/` (public repo). Nothing else decompiled goes in git:
-  the raw Ghidra dump stays in `extracted_out/` (gitignored). Method: `docs/decompile-c.md`.
+- C reconstruction (tasks P9.01-P9.26): the C is game-derived and lives only in the **private** repo
+  `gira0/ballerburg-og` (Simon, 2026-12-28; it was in `decomp/` here before and was removed from history). Never
+  commit decompiled C to this repo. Clone it next to this repo (or set `BALLERBURG_OG`). Method: `docs/decompile-c.md`.
 - Function explanations: before writing or changing one, follow `.claude/skills/explain-game-code/SKILL.md`
   (format, levels, how bugs of the original are marked, checks). Bugs found so far: `docs/original-bugs.md`.
 - System specs: `docs/spec/<system>.md` (the current truth, with links to the evidence). Port: `port/`.

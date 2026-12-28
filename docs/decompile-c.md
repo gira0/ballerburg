@@ -6,11 +6,11 @@ this file is the working method for a module worker. Plan: `/mnt/project-files/p
 
 ## Where the C lives (read first)
 
-- **The reconstructed C is committed under `decomp/<task id>/` (public repo, decision by Simon, 2026-12-27).** It is
-  game-derived. Only the module's own C goes in: `arena.h`, `arena.c`, the module file. The raw Ghidra dump stays in
-  `extracted_out/decomp/` (gitignored) and is regenerated from the media. Example: `decomp/P9.03/P9_03.c`.
-- The Ghidra dump and the skeletons stay in `extracted_out/decomp/` (gitignored) and can be rebuilt from the media.
-- Only addresses, counts and notes go into git: `tracker/decomp/P9.NN.json`, `tools_src/decomp_vectors/P9_NN.py`
+- **The reconstructed C is in the private repo `gira0/ballerburg-og`** (Simon, 2026-12-28). It is game-derived and is
+  never committed here. It is grouped by subsystem, one file per function; `manifest.json` there maps each module
+  P9.NN to its files. `tools_src/decomp_check.py` reads it from `../ballerburg-og` or `$BALLERBURG_OG`.
+- The raw Ghidra dump and the skeletons stay in `extracted_out/decomp/` (gitignored) and are rebuilt from the media.
+- Only addresses, counts and notes go into git here: `tracker/decomp/P9.NN.json`, `tools_src/decomp_vectors/P9_NN.py`
   (RANGES only, no code), `notes/P9.NN-*.md`.
 
 ## Module workers (P9.01..P9.26)
@@ -20,7 +20,7 @@ described in AGENTS.md, and then:
 
 1. **Dump** (once per container): `python3 tools_src/decompile_dump.py --run` (about 5 min). Check with
    `python3 -I tools_src/decompile_dump.py --selfcheck` (3989 procedures = 3404 bodies + 585 external).
-2. **Skeleton**: `python3 -I tools_src/decomp_skeleton.py P9.NN --out decomp/P9.NN`.
+2. **Skeleton**: `python3 -I tools_src/decomp_skeleton.py P9.NN --out extracted_out/decomp/skeleton/P9.NN`.
    It writes `arena.h`, `arena.c`, `protos.h` and `P9_NN.c`, one `f<address>` function per game function, with
    Ghidra's parameter names and fixed-width types. Every body is `TODO_BODY();`, which traps when run, so an
    unwritten body cannot pass a check. The tool never overwrites a file (`--force` to do that), so your C is safe.
@@ -43,7 +43,7 @@ described in AGENTS.md, and then:
    module vectors is not written yet: the first module worker that needs it adds `tools_src/decomp_check.py`
    (in its own PR, and says so). Until then, the pilot harness is the model. Target: L2 vectors with 0 mismatches.
    **Written (2026-12-27):** `tools_src/decomp_check.py P9.NN` is the shared runner. It reads the C from
-   `decomp/P9.NN/`, the vectors from `tools_src/decomp_vectors/P9_NN.py` (`cases(m)`, `STUBS`) and
+   ballerburg-og, the vectors from `tools_src/decomp_vectors/P9_NN.py` (`cases(m)`, `STUBS`) and
    the ranges from `tracker/decomp/P9.NN.json`. `--record` writes the l1/l2 lists. `--selfcheck` checks a correct and a
    wrong isqrt against the emulator. Functions that call bridge_/lib_ code or other modules stay at L1.
 6. **Notes and PR**: `notes/P9.NN-<slug>.md` with the level reached per function (L1 compiles, L2 matches),
@@ -60,7 +60,7 @@ described in AGENTS.md, and then:
 | 3. Relation to `port/` | separate track, nothing imported yet | `port/` is TypeScript; L2 results may feed its tests later |
 | 4. Original bugs | kept, marked `/* ORIGINAL BUG */` with its row in `docs/original-bugs.md` | no fixes in the reconstruction |
 | 5. Byte-exact | not planned | needs VC6 on Simon's PC; a different project |
-| 6. Licence / publishing | the module C is committed under `decomp/` (public repo, Simon's decision 2026-12-27); the raw dump stays in `extracted_out/` | Simon decided to publish the C; the dump is regenerable |
+| 6. Licence / publishing | private: the C is only in `gira0/ballerburg-og` | Simon, 2026-12-28 (replaces the publication of 2026-12-27) |
 
 ## Files
 
@@ -73,7 +73,7 @@ described in AGENTS.md, and then:
 | `tools_src/decomp_pilot.py` | yes | pilot vectors (10 functions, plus three bug grids of the scatter) against the emulator |
 | `tools_src/state_vectors.py` | yes (existing) | emulator `Machine`, made-up inputs, the bug grids and their asserts |
 | `extracted_out/decomp/` | **no** | raw Ghidra C and skeletons of the whole EXE |
-| `decomp/<task id>/` | **yes** | the reconstructed C of each module (game-derived, Simon's decision 2026-12-27) |
+| `gira0/ballerburg-og` (private) | **not here** | the reconstructed C, grouped by subsystem |
 
 ## Ghidra output: what to check first
 
