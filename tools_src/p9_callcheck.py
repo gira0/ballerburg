@@ -20,20 +20,22 @@ def block(module, addr, until=None):
     return src[a:b]
 
 class Check:
-    def __init__(self, module, text, callees, ranges, prelude=''):
+    def __init__(self, module, text, callees, ranges, prelude='', this=()):
         """callees: address -> (nargs, ret) or (nargs, ret, masks, pop). ret is None (returns 0) or a function
-        (call_number, args) -> value. pop: bytes of arguments the callee removes itself (thiscall/stdcall)."""
+        (call_number, args) -> value. pop: bytes of arguments the callee removes itself (thiscall/stdcall). this: the addresses whose C
+        version takes the object as an extra first argument, which is not compared."""
         import removal_callees as rc, unicorn
         from unicorn import x86_const as X
         self.unicorn, self.X = unicorn, X
         self.callees, self.ranges = callees, ranges
+        self.this = set(this)
         T = tempfile.mkdtemp()
         stubs = ['#include <stdint.h>', '#include "arena.h"', 'uint8_t arena[ARENA_SIZE];',
                  'uint32_t cc_h, cc_calls;',
                  'uint32_t (*cc_cb)(uint32_t, const uint32_t *);']
         protos = []
         for ad, c in callees.items():
-            n = c[0]
+            n = c[0] + (ad in self.this)
             ps = ', '.join('uint32_t a%d' % i for i in range(n)) or 'void'
             protos.append('uint32_t f%x(%s);' % (ad, ps))
             stubs.append('uint32_t f%x(%s){ uint32_t a[%d] = {%s}; return cc_cb(0x%x, a); }'
@@ -60,7 +62,7 @@ class Check:
         masks = c[2] if len(c) > 2 and c[2] else [0xffffffff] * c[0]
         vals = tuple(a & mk for a, mk in zip(args, masks))
         log.append((ad,) + vals)
-        return 0 if c[1] is None else c[1](len(log), vals, mem_read, mem_write) & 0xffffffff
+        return 0 if c[1] is None else (c[1](len(log), vals, mem_read, mem_write) or 0) & 0xffffffff
 
     def _o_call(self, uc, addr, size, _):
         X = self.X
@@ -73,8 +75,8 @@ class Check:
         uc.reg_write(X.UC_X86_REG_EIP, s[0]); uc.reg_write(X.UC_X86_REG_ESP, esp + 4 + pop)
 
     def _c_call(self, ad, args):
-        n = self.callees[ad][0]
-        return self._ret(self.clog, ad, [args[i] for i in range(n)],
+        n = self.callees[ad][0]; k = int(ad in self.this)
+        return self._ret(self.clog, ad, [args[i] for i in range(k, n + k)],
                          lambda a, k: ctypes.string_at(self.base + a, k),
                          lambda a, b: ctypes.memmove(self.base + a, b, len(b)))
 
