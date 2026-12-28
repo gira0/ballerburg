@@ -118,7 +118,7 @@ export function mountLanMatch(page: LanMatchPage): LanMatch {
   /** Tells the player why an order was refused, or what was done. */
   function answer(result: OrderResult, done: string): void {
     if (result.ok) page.say(done);
-    else refused(result.reason!);
+    else if (!result.silent) refused(result.reason!);
     page.redraw();
   }
 
