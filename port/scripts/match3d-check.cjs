@@ -188,10 +188,12 @@ async function shoot(page, touch) {
     return { side: 1, b: cell.b + 2, c: cell.c + 2 };
   }, PALACE);
   await press(page, await pointOf(page, palace), touch);
-  const miss = await page.evaluate(() => {
-    const track = window.ballerburgPlay.stage().path, p = window.ballerburgPlay.game().match.sim.castles[1].cells.find((x) => x?.type === 29);
+  // The picture draws no flight path (the original has none), so the shot's end is asked of the match itself.
+  const miss = await page.evaluate(async (slot) => {
+    const { preview } = await import('../src/play.js');
+    const track = preview(window.ballerburgPlay.game(), 0, slot)?.track, p = window.ballerburgPlay.game().match.sim.castles[1].cells.find((x) => x?.type === 29);
     return track ? Math.hypot(track.at(-1)[0] - p.x - 512, track.at(-1)[2] - p.z - 512) / 1024 : null;
-  });
+  }, weapon);
   assert(miss !== null && miss < 4, `the aim ends ${miss} cells from the palace`);
   await page.selectOption('#buy', String(WALL)); // the panel must not swallow the next press
   await button(page, '#fire', touch);
