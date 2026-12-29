@@ -9,6 +9,7 @@ this file is the working method for a module worker. Plan: `/mnt/project-files/p
 - **The reconstructed C is in the private repo `gira0/ballerburg-og`** (Simon, 2026-12-28). It is game-derived and is
   never committed here. It is grouped by subsystem, one file per function; `manifest.json` there maps each module
   P9.NN to its files. `tools_src/decomp_check.py` reads it from `../ballerburg-og` or `$BALLERBURG_OG`.
+- Byte matching with Visual C++ 6 is being tried there too; see its `AGENTS.md`.
 - The raw Ghidra dump and the skeletons stay in `extracted_out/decomp/` (gitignored) and are rebuilt from the media.
 - Only addresses, counts and notes go into git here: `tracker/decomp/P9.NN.json`, `tools_src/decomp_vectors/P9_NN.py`
   (RANGES only, no code), `notes/P9.NN-*.md`.
@@ -59,7 +60,7 @@ described in AGENTS.md, and then:
 | 2. Language | **C99, gcc**, one module file per task | Simon approved the C decompile. Also builds to WebAssembly later |
 | 3. Relation to `port/` | separate track, nothing imported yet | `port/` is TypeScript; L2 results may feed its tests later |
 | 4. Original bugs | kept, marked `/* ORIGINAL BUG */` with its row in `docs/original-bugs.md` | no fixes in the reconstruction |
-| 5. Byte-exact | not planned | needs VC6 on Simon's PC; a different project |
+| 5. Byte-exact | being explored (2026-12-29) | first six functions match with VC6 under Wine; see `AGENTS.md` in `gira0/ballerburg-og` |
 | 6. Licence / publishing | private: the C is only in `gira0/ballerburg-og` | Simon, 2026-12-28 (replaces the publication of 2026-12-27) |
 
 ## Files
