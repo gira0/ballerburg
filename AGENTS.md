@@ -15,6 +15,7 @@ Goal: reverse-engineer the 2001 Ascaron PC game Ballerburg (32-bit x86 MFC/C++ P
 - C reconstruction (tasks P9.01-P9.26): the C is game-derived and lives only in the **private** repo
   `gira0/ballerburg-og` (Simon, 2026-12-28; it was in `decomp/` here before and was removed from history). Never
   commit decompiled C to this repo. Clone it next to this repo (or set `BALLERBURG_OG`). Method: `docs/decompile-c.md`.
+  Its own `AGENTS.md` covers byte matching with Visual C++ 6 (toolchain, downloads, compare script).
 - Function explanations: before writing or changing one, follow `.claude/skills/explain-game-code/SKILL.md`
   (format, levels, how bugs of the original are marked, checks). Bugs found so far: `docs/original-bugs.md`.
 - System specs: `docs/spec/<system>.md` (the current truth, with links to the evidence). Port: `port/`.

@@ -2,6 +2,8 @@
 
 Reverse engineering of the 2001 Ascaron PC game Ballerburg, aiming at a port to modern hardware and the web. No game media is included in this repository.
 
+The C reconstructed from the game (and the work on rebuilding the original EXE from it) is game-derived and lives in the private repository `gira0/ballerburg-og`, not here.
+
 <!-- TRACKER:START -->
 ## Progress
 
