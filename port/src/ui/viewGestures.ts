@@ -18,8 +18,8 @@ export interface ViewHandlers {
 const PINCH = 0.08, SLIDE = 0.08;
 
 /**
- * One finger or a mouse button turns the view, both buttons, wheel or two fingers zoom. Shift or two fingers move it over
- * the map, which leaves the game's views for the free one.
+ * The right mouse button or one finger turns the view, both buttons, wheel or two fingers zoom. The left mouse button
+ * (not behind a weapon), Shift or two fingers move it over the map, which leaves the game's views for the free one.
  */
 export function mountGestures(canvas: HTMLCanvasElement, on: ViewHandlers): void {
   const pointers = new Map<number, readonly [number, number]>();
@@ -57,7 +57,8 @@ export function mountGestures(canvas: HTMLCanvasElement, on: ViewHandlers): void
       if (views.name !== 'free') pair ??= Math.abs(pinch) > PINCH ? 'zoom' : Math.hypot(...slide) > SLIDE ? 'move' : undefined;
       if (pair !== 'zoom' && (pair === 'move' || views.name === 'free')) views.pan(-dx / 2 / height, dy / 2 / height);
       if (pair !== 'move' || views.name === 'free') views.zoom(factor);
-    } else if (e.shiftKey) {
+    } else if (e.shiftKey || (e.pointerType === 'mouse' && e.buttons === 1 && views.name !== 'weapon')) {
+      // The port's own: the left button alone moves over the map as WASD does; the original only turns, on the right one.
       views.pan(-dx / height, dy / height);
     } else if (!several || e.pointerType === 'mouse') {
       views.drag(dx, dy, height, (e.buttons & 3) === 3);
