@@ -11,6 +11,8 @@ export const BOTTOM_Y = 544;
 export const SHEETS = {
   stone: '1024Steinblende_', middle: '1024Mittelblende', map: '1024Karte', compass: '1024Kompass',
   left: '1024Buttons1', right: '1024Buttons2', magic: '1024Magieblende',
+  // The tutorial's question mark, and the title plate and buttons of its card.
+  tutor: '1024tutorial', plates: 'mainbuttons01', buttons: 'mainbuttons05',
 } as const;
 export type SheetName = keyof typeof SHEETS;
 

@@ -119,6 +119,7 @@
   body.hud.chosen #help, body.hud.chosen #log, body.hud.chosen #chosenLevel { display: none; }
   body.hud #views { right: auto; max-width: 18rem; }
   body.hud #weaponLook, body.hud #hitLook { display: none; }
+  body.hud #tutorial { display: none; } /* the battle screen has the game's own (src/ui/tutorialHud.ts) */
   body.hud .menu { bottom: 16rem; max-height: calc(100dvh - 18rem); right: 15rem; }
 </style>
 </head>
@@ -263,6 +264,7 @@ buttons to adjust, then tap Fire.</p>
   import { TYPE_ZEPPELIN } from '../src/sim/zeppelin.js';
   import { WORLD_PER_UNIT } from '../src/render/terrainMesh.js';
   import { mountSounds } from '../src/soundPlayer.js';
+  import { mountVolume } from '../src/ui/volumeControl.js';
   import { mountVideos } from '../src/videoPlayer.js';
   import { mountHeads } from '../src/ui/headView.js';
   import { chapterEndClip } from '../src/videos.js';
@@ -273,6 +275,7 @@ buttons to adjust, then tap Fire.</p>
   import { teamColour } from '../src/ui/hudNames.js';
   import { SHAPE_TRANSPORTER, airTargets } from '../src/sim/airTargets.js';
   import { keepFiles } from '../src/fileShelf.js';
+  import { useHostedFiles } from '../src/hostedPage.js';
   import { GameFiles } from '../src/render/gameFiles.js';
   import { BattleStage } from '../src/ui/battleStage.js';
   import { effectsText, paintMagic } from '../src/ui/magicMenu.js';
@@ -320,6 +323,7 @@ buttons to adjust, then tap Fire.</p>
   const weaponSelect = $('weapon');
   const buySelect = $('buy');
   const sounds = mountSounds($('sound'), folderInput, exeInput); // P8.4b
+  mountVolume();
   const videos = mountVideos($('videos')); // P8.4g
   const options = mountOptionsButton($('sound')); // P8.5i
   settings.follow((s) => {
@@ -342,6 +346,7 @@ buttons to adjust, then tap Fire.</p>
     panel: $('tutorial'), exeInput, search: location.search, slot: () => slot(), aim: () => degrees(aim.heading / 4096),
     look: () => (three() && stage?.camera ? degrees(stage.camera.yaw / (2 * Math.PI)) : undefined),
     say: (clip) => sounds.speech.say(clip), open: (href) => shelf.open(href),
+    screen: () => (document.body.classList.contains('hud') ? hud?.screen : undefined),
   });
   const score = mountScore($('score')); // P8.5ff
   const gameFiles = new GameFiles(); // the 3D picture's files, from all three inputs
@@ -655,6 +660,7 @@ buttons to adjust, then tap Fire.</p>
     controls: () => stage?.controls,
     slot,
     chooseSlot(at) {
+      if (at !== slot()) tutorial.did('weapon');
       weaponSelect.value = String(at);
       chooseWeapon();
       draw();
@@ -665,10 +671,20 @@ buttons to adjust, then tap Fire.</p>
     fire,
     answer,
     redraw: () => draw(),
-    lookAtCastle: (side) => stage?.lookAtCastle(side),
+    lookAtCastle(side) {
+      stage?.lookAtCastle(side);
+      tutorial.did(side === (game?.me ?? HUMAN) ? 'castle' : 'hit view');
+    },
+    mapPressed: () => tutorial.did('map'),
     lookAt: (x, z) => stage?.camera?.lookAt(x / WORLD_PER_UNIT, z / WORLD_PER_UNIT),
-    lookAtWeapon: () => stage?.views?.weapon(slot()),
-    showHit: (on) => stage?.showHit(slot(), on),
+    lookAtWeapon() {
+      stage?.views?.weapon(slot());
+      tutorial.did('weapon view');
+    },
+    showHit(on) {
+      stage?.showHit(slot(), on);
+      if (on) tutorial.did('hit view');
+    },
     wideView: () => stage?.views?.wide ?? false,
     switchWide() {
       if (stage?.views) stage.views.wide = !stage.views.wide;
@@ -681,6 +697,7 @@ buttons to adjust, then tap Fire.</p>
     },
     preview: (wish) => { if (stage) stage.preview.wish = wish; },
     lookFromTower: (rival) => (rival === undefined ? stage?.views?.back() : stage?.views?.tower(rival)),
+    tutorial: () => tutorial.face(),
     goal: () => ($('chosenLevel').hidden ? '' : $('chosenLevel').textContent.trim()),
     get log() { return logs[game?.me ?? HUMAN]; },
     person: (side) => (!game.names && side === HUMAN && playerName()) || sideName(game, side),
@@ -697,8 +714,7 @@ buttons to adjust, then tap Fire.</p>
 
   /** Shows the battle screen while a match is on, on a screen that has room for it. */
   function updateHud() {
-    // A tutorial follows the page's own buttons, so it keeps the panel view.
-    const offered = game !== null && hudArt !== null && !tutorial.state();
+    const offered = game !== null && hudArt !== null;
     const wanted = offered && three() && !plain && hudFits();
     document.body.classList.toggle('playing', offered);
     document.body.classList.toggle('hud', wanted);
@@ -1383,6 +1399,14 @@ buttons to adjust, then tap Fire.</p>
     folder: folderInput, exe: exeInput, graphics: $('graphics'), sound: $('sound').querySelector('[data-sound="folder"]'),
     videos: $('videos'), heads: $('heads'),
   }, $('kept'));
+  // The hosted site offers the files itself (scripts/pages.mjs).
+  if (document.documentElement.hasAttribute('data-hosted')) {
+    await shelf.restored;
+    await useHostedFiles({
+      folder: folderInput, exe: exeInput, graphics: $('graphics'), sound: $('sound').querySelector('[data-sound="folder"]'),
+      videos: $('videos'), heads: $('heads'),
+    });
+  }
 </script>
 </body>
 </html>

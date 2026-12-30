@@ -80,6 +80,8 @@
   import { keepFiles } from '../src/fileShelf.js';
   import { routeGameFolder } from '../src/gameFolder.js';
   import { bundleFiles } from '../src/bundleFiles.js'; // P8.7e
+  import { useHostedFiles } from '../src/hostedPage.js';
+  import { mountVolume } from '../src/ui/volumeControl.js';
   import { mountVideos } from '../src/videoPlayer.js';
   import { INTRO, missionClip } from '../src/videos.js';
   import { mountMenuLook } from '../src/menu/menuLook.js';
@@ -249,7 +251,39 @@
       $('status').textContent = `That is not a Ballerburg bundle: ${error.message}`;
     }
   });
+  // A bundle offered by the server (scripts/pages.mjs) is loaded by itself, once per browser and bundle.
+  // The hosted build starts with the plain page covered (scripts/pages.mjs), so that it does not flash up.
+  const uncover = () => document.documentElement.removeAttribute('data-cover');
+  async function menuUp() {
+    // The player, or a row of the game's menu (HotSeat), asked for the plain page.
+    if (sessionStorage.getItem('ballerburg.menu.plain') || new URLSearchParams(location.search).has('plain')) return;
+    for (let n = 0; n < 600 && !window.ballerburgMenu.menu?.shown; n++) await new Promise((r) => setTimeout(r, 100));
+  }
+  async function loadHosted() {
+    if (!document.documentElement.hasAttribute('data-hosted')) return; // any other server is not asked
+    // Covers the page until the game's menu is there, so that nobody takes the plain page for the game.
+    const screen = el('div');
+    screen.id = 'hosted';
+    screen.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;padding:1rem;background:#1b1d22;color:#fff;text-align:center';
+    const bar = el('progress');
+    bar.setAttribute('aria-label', 'Loading the game');
+    bar.style.cssText = 'width:min(28rem,80vw);height:1.4rem';
+    const title = el('h2', 'Loading the game');
+    screen.append(title, bar);
+    document.body.append(screen);
+    try {
+      await shelf.restored;
+      if (await useHostedFiles(slots)) await menuUp();
+      screen.remove();
+      uncover();
+    } catch (error) {
+      bar.remove();
+      title.textContent = `The game did not load (${error.message}).`;
+    }
+  }
+  loadHosted();
   // P8.4g: the intro, once per browser session, as soon as the clips are there.
+  mountVolume();
   const videos = mountVideos($('videos'));
   async function intro() {
     if (sessionStorage.getItem('ballerburg.intro')) return;

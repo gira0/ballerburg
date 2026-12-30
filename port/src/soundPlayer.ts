@@ -2,6 +2,7 @@
 // mountSounds() adds its own panel and listens to the page's folder and EXE pickers itself, so the page only
 // reports what happens in the match. Without files, or before the first click, everything stays silent.
 
+import { mediaUrl } from './hostedBundle.js';
 import { cprRecords, relativeKey } from './assetFolder.js';
 import { VIEW_CENTRE } from './castles.js';
 import type { FiredShot, Game } from './play.js';
@@ -9,7 +10,7 @@ import {
   MENU_TRACK, SOUND, VOLUME_STEPS, effectGain, lossCue, readSoundTables, shotCues, soundFiles, streamGain, trackFile,
   type Cue, type SoundTables,
 } from './sounds.js';
-import { settings } from './settings.js';
+import { settings, masterGain } from './settings.js';
 import { mountSpeech, type PageSpeech } from './speechPlayer.js';
 
 export interface PageSounds {
@@ -89,8 +90,9 @@ export function mountSounds(
   function setVolumes(): void {
     const effectStep = Number(effectSlider.value);
     const musicStep = Number(musicSlider.value);
-    if (effects) effects.gain.value = effectGain(effectStep);
-    stream.volume = streamGain(musicStep, effectStep);
+    const master = masterGain(settings.current.volume);
+    if (effects) effects.gain.value = master * effectGain(effectStep);
+    stream.volume = master * streamGain(musicStep, effectStep);
     updateStream();
   }
 
@@ -100,9 +102,9 @@ export function mountSounds(
     const name = filming ? null : trackFile(track, Number(musicSlider.value) > 0);
     const file = (name && musicFiles.get(name.toLowerCase())) || null;
     if (file !== streamFile) {
-      if (stream.src) URL.revokeObjectURL(stream.src);
+      if (stream.src.startsWith('blob:')) URL.revokeObjectURL(stream.src);
       streamFile = file;
-      if (file) stream.src = URL.createObjectURL(file);
+      if (file) stream.src = mediaUrl(file);
       else {
         stream.pause();
         stream.removeAttribute('src');
@@ -217,7 +219,8 @@ export function mountSounds(
   musicInput.addEventListener('change', () => {
     musicFiles = new Map();
     for (const f of musicInput.files ?? []) {
-      const key = relativeKey(f.webkitRelativePath).toLowerCase();
+      // Picked alone, the Sound folder is the root; the bundle and the game folder have it as a folder.
+      const key = relativeKey(f.webkitRelativePath).toLowerCase().replace(/^sound\//, '');
       if (/^(atmos\/)?[^/]+\.mp3$/.test(key)) musicFiles.set(key, f);
     }
     showStatus();

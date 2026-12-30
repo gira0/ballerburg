@@ -1,0 +1,25 @@
+/* Added to the battle page of the hosted test site only (scripts/pages.mjs): opened from the menu, it shows the game
+   and not the port's own setup page around it. #restart is disabled until a match runs. */
+body.chosen { margin: 0; }
+body.chosen > h1, body.chosen #setup, body.chosen #restart, body.chosen #help, body.chosen #log,
+body.chosen #chosenLevel { display: none; }
+body.chosen:not(:has(#restart:disabled)) #status { display: none; }
+body.chosen.hud { overflow: hidden; }
+body.chosen.hud #result { display: none; }
+body.chosen #end:not([hidden]) { position: fixed; top: 50%; left: 50%; translate: -50% -50%; z-index: 20; margin: 0;
+  padding: 1.5rem 2rem; background: #22252bf2; border: 1px solid #555; border-radius: 8px; text-align: center; }
+/* Before the match: the landscape over the whole window, with the start button on it. */
+body.chosen:has(#restart:disabled) { overflow: hidden; }
+body.chosen.three:has(#restart:disabled) #stage { height: 100dvh; margin: 0; }
+body.chosen:has(#restart:disabled) :is(.panel:not(.menu), #hud, #readout, #result, #touch) { display: none; }
+body.chosen #start:not(:disabled) { position: fixed; bottom: 12%; left: 50%; translate: -50% 0; z-index: 20; margin: 0;
+  padding: 0.9rem 2.5rem; font-size: 1.5rem; font-weight: 700; background: #ffd21f; color: #1b1d22; border: 0; border-radius: 8px;
+  box-shadow: 0 4px 24px #0009; cursor: pointer; }
+body.chosen:not(:has(#restart:disabled)) #start, body.chosen #start:disabled { display: none; }
+body.chosen:has(#restart:disabled) #status { position: fixed; bottom: 4%; left: 50%; translate: -50% 0; z-index: 20; width: max-content;
+  max-width: 90vw; text-shadow: 0 0 4px #000, 0 0 2px #000; }
+body.chosen p:has(> #start) { margin: 0; }
+/* As in the game: no buttons of the port over the battle screen, and the result screen speaks for itself. */
+body.chosen.hud #views { display: none; }
+body.chosen.hud #tutorial { top: 0.5rem; }
+body.chosen:has(#resultScreen:not([hidden])) #end { display: none; }

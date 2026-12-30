@@ -40,6 +40,7 @@ import { LOG_LINES, fading, type MessageLog } from './messages.js';
 import { RepairWindow, repairAvailable } from './repairWindow.js';
 import { pressResearch } from './researchMenu.js';
 import { SoundWindow } from './soundWindow.js';
+import { TutorialHud, type TutorialFace } from './tutorialHud.js';
 import type { PreviewWish } from '../render/previewPainter.js';
 
 /** What the screen needs from the page. */
@@ -55,6 +56,10 @@ export interface HudHost {
   fire(): void;
   answer(result: OrderResult, done: string): void;
   redraw(): void;
+  /** The running tutorial, if the match is one. */
+  tutorial?(): TutorialFace | undefined;
+  /** One of the two maps was pressed (the tutorials ask for it). */
+  mapPressed?(): void;
   /** Camera: to a castle, to a world point, and the direction it looks in (radians). */
   lookAtCastle(side: number): void;
   lookAt(x: number, z: number): void;
@@ -143,6 +148,7 @@ export class BattleHud {
   private goalOpen = false;
   private repairWindow!: RepairWindow;
   private soundWindow!: SoundWindow;
+  private tutorialHud!: TutorialHud;
   private buildWindow!: BuildWindow;
   /** What the left list shows on a buy page, and the entry under the mouse. */
   private listed: readonly BuyEntry[] = [];
@@ -168,6 +174,7 @@ export class BattleHud {
   remove(): void {
     this.hold.stop();
     this.soundWindow.release();
+    this.tutorialHud.remove();
     this.buildWindow.show(undefined);
     this.root.remove();
     this.art.release();
@@ -326,6 +333,7 @@ export class BattleHud {
     this.buildPanels();
     this.buildWindow = new BuildWindow(this.root, this.art, (wish) => this.host.preview(wish));
     this.buildGoal();
+    this.buildTutorial();
     this.soundWindow = new SoundWindow(this.root, this.art, settings);
     this.paint.push(() => this.soundWindow.refresh(this.screen === 'sound'));
     this.repairWindow = new RepairWindow(this.root, this.art, (result, done) => this.host.answer(result, done));
@@ -1019,6 +1027,11 @@ export class BattleHud {
     if (bar.end === undefined) to.drawImage(this.art.sheets[sheet].image, x, y, w, h, BAR_WIDTH + 8, 5, w, h);
   }
 
+  private buildTutorial(): void {
+    this.tutorialHud = new TutorialHud(this.root, this.art, () => this.refresh());
+    this.paint.push(() => this.tutorialHud.paint(this.host.tutorial?.()));
+  }
+
   private buildGoal(): void {
     const { y: top, size: [width, height] } = L.GOAL_WINDOW;
     const window_ = box(this.root, 'window');
@@ -1176,6 +1189,7 @@ export class BattleHud {
   private pickOwn(x: number, y: number): void {
     const cell = ownMapCell(x, y), controls = this.host.controls(), game = this.host.game();
     if (!cell || !controls || !game) return;
+    this.host.mapPressed?.();
     const me = castleOf(game, this.me);
     const [b, c] = cell;
     const index = me.cells.findIndex((it) => {
@@ -1192,6 +1206,7 @@ export class BattleHud {
   private pickEnemy(x: number, y: number): void {
     const enemy = this.faced(), game = this.host.game();
     if (!enemy || !game) return;
+    this.host.mapPressed?.();
     const at = castleGridToWorld(enemy.castle.start, ...mapToGrid(enemy.turn, x, y));
     const controls = this.host.controls();
     if (this.screen !== 'weapon' || !controls || !this.weapon()) {

@@ -132,6 +132,30 @@ export async function openBundle(source: BlobSource): Promise<Bundle> {
   return { header, source, payload };
 }
 
+/** The content of an asset from its stored bytes. */
+export async function decodeAsset(a: BundleAsset, bytes: Blob): Promise<Blob> {
+  if (a.codec === undefined) return bytes;
+  if (a.codec === 'tga-webp') {
+    // lossless WebP of the pixels: decode, then rebuild the file from its header, pixels and footer
+    const tga = a.tga!;
+    const image = await imageDecoder(bytes);
+    if (image.width !== tga.width || image.height !== tga.height) throw new BundleError(`${a.id}: picture is ${image.width}x${image.height}`);
+    const file = buildTga({ head: fromHex(tga.head), foot: fromHex(tga.foot), width: tga.width, height: tga.height, bpp: tga.bpp, rgba: image.rgba });
+    if (file.length !== a.size) throw new BundleError(`${a.id}: ${file.length} bytes rebuilt, expected ${a.size}`);
+    return new Blob([file as BlobPart]);
+  }
+  if (a.codec === 'tex-webp') {
+    // a texture set with its 24-bit pictures as lossy WebP (src/tex.ts): rebuilt into the file the page reads.
+    // Lossy, so it is not byte-equal to the original: the size is what the header says the rebuilt file has.
+    const file = await unpackTex(new Uint8Array(await bytes.arrayBuffer()), imageDecoder);
+    return new Blob([file as BlobPart]);
+  }
+  // zlib stream: the content is the decompressed bytes, checked against the size the header declares
+  const out = await new Response(bytes.stream().pipeThrough(new DecompressionStream('deflate'))).blob();
+  if (out.size !== a.size) throw new BundleError(`${a.id}: ${out.size} bytes after decompression, expected ${a.size}`);
+  return out;
+}
+
 /**
  * The assets that a set of bundles resolve to. Bundles are applied by `layer` (then in the given order). A later asset
  * replaces an earlier one with the same id or the same path, so an override may name a file by either.
@@ -150,29 +174,7 @@ export function resolveBundles(bundles: readonly Bundle[]): ResolvedAsset[] {
       if (same !== undefined) { byId.delete(a.id); idOfPath.delete(same.path); }
       const from = payload + a.off;
       const stored = a.len ?? a.size;
-      const load = async (): Promise<Blob> => {
-        const bytes = source.slice(from, from + stored);
-        if (a.codec === undefined) return bytes;
-        if (a.codec === 'tga-webp') {
-          // lossless WebP of the pixels: decode, then rebuild the file from its header, pixels and footer
-          const tga = a.tga!;
-          const image = await imageDecoder(bytes);
-          if (image.width !== tga.width || image.height !== tga.height) throw new BundleError(`${a.id}: picture is ${image.width}x${image.height}`);
-          const file = buildTga({ head: fromHex(tga.head), foot: fromHex(tga.foot), width: tga.width, height: tga.height, bpp: tga.bpp, rgba: image.rgba });
-          if (file.length !== a.size) throw new BundleError(`${a.id}: ${file.length} bytes rebuilt, expected ${a.size}`);
-          return new Blob([file as BlobPart]);
-        }
-        if (a.codec === 'tex-webp') {
-          // a texture set with its 24-bit pictures as lossy WebP (src/tex.ts): rebuilt into the file the page reads.
-          // Lossy, so it is not byte-equal to the original: the size is what the header says the rebuilt file has.
-          const file = await unpackTex(new Uint8Array(await bytes.arrayBuffer()), imageDecoder);
-          return new Blob([file as BlobPart]);
-        }
-        // zlib stream: the content is the decompressed bytes, checked against the size the header declares
-        const out = await new Response(bytes.stream().pipeThrough(new DecompressionStream('deflate'))).blob();
-        if (out.size !== a.size) throw new BundleError(`${a.id}: ${out.size} bytes after decompression, expected ${a.size}`);
-        return out;
-      };
+      const load = (): Promise<Blob> => decodeAsset(a, source.slice(from, from + stored));
       byId.set(a.id, {
         id: a.id,
         path: a.path,

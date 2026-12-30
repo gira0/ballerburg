@@ -2,10 +2,11 @@
 // panel and reads the clips from the Sound folder and the tables from the EXE that the page's pickers already get.
 // It follows the match's events and ticks (speechMatch.ts). Without the files everything is silent.
 
+import { mediaUrl } from './hostedBundle.js';
 import { relativeKey } from './assetFolder.js';
 import { TUTORIAL_CHAPTER } from './campaign/goals.js';
 import { type Game } from './play.js';
-import { settings } from './settings.js';
+import { settings, masterGain } from './settings.js';
 import { VOLUME_STEPS, effectGain } from './sounds.js';
 import { tutorialRecord } from './talkingHead.js';
 import { MatchSpeech } from './speechMatch.js';
@@ -63,7 +64,7 @@ export function mountSpeech(
   settings.follow((s) => {
     volume.value = String(s.speech);
     level.value = String(s.comments);
-    voice.volume = effectGain(s.speech);
+    voice.volume = masterGain(s.volume) * effectGain(s.speech);
   });
 
   function newGate(): void {
@@ -85,7 +86,7 @@ export function mountSpeech(
     if (file === undefined) return;
     release();
     page.onLine?.(record ?? null);
-    voice.src = URL.createObjectURL(file);
+    voice.src = mediaUrl(file);
     spoken.push(path);
     if (spoken.length > 200) spoken.shift();
     voice.play().catch((e: Error) => {
@@ -97,7 +98,8 @@ export function mountSpeech(
   soundFolder.addEventListener('change', () => {
     clips = new Map();
     for (const f of soundFolder.files ?? []) {
-      const key = relativeKey(f.webkitRelativePath).toLowerCase();
+      // Picked alone, the Sound folder is the root; the bundle and the game folder have it as a folder.
+      const key = relativeKey(f.webkitRelativePath).toLowerCase().replace(/^sound\//, '');
       if (/^speech\/.+\.mp3$/.test(key)) clips.set(key, f);
     }
     part('status').textContent = clips.size > 0 ? `${clips.size} speech clips found.` : 'No speech clips in that folder.';

@@ -65,6 +65,8 @@ class Pupil {
       };
     });
     await this.press('#start');
+    // The steps below use the page's own buttons: leave the game's battle screen where it is shown.
+    if (await this.page.evaluate(() => document.body.classList.contains('hud'))) await this.press('#hudBtn');
     const now = await this.lesson();
     assert.deepEqual([now.tutorial, now.step, now.card], [tutorial, 0, false]);
     await this.picture(`${tutorial}-start`);

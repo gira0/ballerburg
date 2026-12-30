@@ -142,6 +142,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   import { loadProfiles } from '../src/campaign/profiles.js';
   import { parseHmm } from '../src/levelFiles.js';
   import { levelToRgba, VIEW_SIZE } from '../src/levelView.js';
+  import { mountVolume } from '../src/ui/volumeControl.js';
   import { mountSounds } from '../src/soundPlayer.js';
   import { GameFiles } from '../src/render/gameFiles.js';
   import { BattleStage } from '../src/ui/battleStage.js';
@@ -184,6 +185,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   let files = null, folderBase = '', levels = [], layoutDoc = null, tables = null;
   let link = null, client = null, player = null, picture = null;
   let clock = 0, shownStatus = '';
+  mountVolume();
   const sounds = mountSounds($('sound'), $('folder'), $('exe'));
   mountOptionsButton($('sound')); // P8.5i
   settings.follow((s) => {

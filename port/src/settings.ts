@@ -72,6 +72,8 @@ export interface Settings {
   readonly effects: number;
   readonly music: number;
   readonly speech: number;
+  /** Master volume 0..100 over all sound and films; the port's own. */
+  readonly volume: number;
   /** How much the advisors comment, 0..MAX_COMMENT_LEVEL. */
   readonly comments: number;
   readonly detail: Detail;
@@ -81,7 +83,10 @@ export interface Settings {
 const DEFAULT_KEYS = Object.fromEntries(Object.entries(ACTIONS).map(([action, a]) => [action, a.key])) as Keys;
 
 /** Placeholder volumes: the game keeps its own in settings.dat. */
-export const DEFAULTS: Settings = { effects: 4, music: 4, speech: 4, comments: MAX_COMMENT_LEVEL, detail: 'high', keys: DEFAULT_KEYS };
+export const DEFAULTS: Settings = { effects: 4, music: 4, speech: 4, volume: 50, comments: MAX_COMMENT_LEVEL, detail: 'high', keys: DEFAULT_KEYS };
+
+/** What the master volume multiplies every sound with: squared, so that the slider's middle sounds like half. */
+export const masterGain = (volume: number): number => (volume / 100) ** 2;
 
 /** Keys that keep their meaning: Escape cancels, Enter also fires, Tab moves between controls. */
 const RESERVED = new Set(['Escape', 'Enter', 'Tab', 'Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock', 'Dead', 'Unidentified']);
@@ -121,7 +126,7 @@ export function parseSettings(text: string | null | undefined): Settings {
     const value: unknown = JSON.parse(text ?? '{}');
     if (typeof value === 'object' && value !== null) stored = value as Record<string, unknown>;
   } catch { /* not JSON: the defaults */ }
-  const step = (name: 'effects' | 'music' | 'speech' | 'comments', max: number): number => {
+  const step = (name: 'effects' | 'music' | 'speech' | 'volume' | 'comments', max: number): number => {
     const v = stored[name];
     return typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(max, Math.round(v))) : DEFAULTS[name];
   };
@@ -143,6 +148,7 @@ export function parseSettings(text: string | null | undefined): Settings {
     effects: step('effects', VOLUME_STEPS),
     music: step('music', VOLUME_STEPS),
     speech: step('speech', VOLUME_STEPS),
+    volume: step('volume', 100),
     comments: step('comments', MAX_COMMENT_LEVEL),
     detail: DETAILS.find((d) => d === stored.detail) ?? DEFAULTS.detail,
     keys,
