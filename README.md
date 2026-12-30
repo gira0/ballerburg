@@ -24,7 +24,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 | P6 Networking & side programs | `██████████████████░░` | 20/22 |
 | P7 Dynamic verification | `███████████████████░` | 14/15 |
 
-**Port (P8): 208 / 224 tasks done (92%)** `████████████████████████████░░`
+**Port (P8): 210 / 226 tasks done (92%)** `████████████████████████████░░`
 
 **C reconstruction (P9): 26 / 26 tasks done (100%)** `██████████████████████████████`
 
@@ -655,6 +655,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 - ✅ `P8.5fhb` Port: player names in network records (name exchange in the LAN handshake, protocol bump; records.ts roundOf)
 - ✅ `P8.5g` Port: tutorials 1 to 3 playable (step ladder, prompts and hint speech from the player's own files)
 - ✅ `P8.5ga` Port: tutorial 2 to its end card with the zeppelin on the page (after PR 540: run port/scripts/tutorial-check.cjs)
+- ✅ `P8.5gb` Port: tutorial question mark, task text and help card on the battle screen, drawn as in the original
 - ✅ `P8.5h` Port: HotSeat, two people on one device (turn-change box, view, orders and speech of the side on turn)
 - ✅ `P8.5ha` Port: the game's options page (own rules) for HotSeat, after P8.5fb
 - ✅ `P8.5haa` Port: browser check of the HotSeat options box and its Own rules start (menu page)
@@ -693,6 +694,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 - ⬜ `P8.7ca` Try the offline install on real devices: install on desktop and phone, Firefox and Safari (PNG icon for iOS), start.cmd on Windows
 - ✅ `P8.7d` Speed measurements and limits of the port
 - ⬜ `P8.7da` Frame rates and load times on real hardware (desktop and phone); decide whether castle triangles need reducing
+- ✅ `P8.7f` Port: hosted build loads game files on demand (lazy loading), so the first visit does not download the whole bundle; reported by a tester on a metered connection
 
 </details>
 
