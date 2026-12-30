@@ -94,8 +94,9 @@ export function keepFiles(
 
   for (const [slot, input] of Object.entries(inputs) as [Slot, HTMLInputElement][]) {
     // Capture: the page's own listeners must already see the new pick.
-    input.addEventListener('change', () => {
-      if (restoring) return;
+    input.addEventListener('change', (event) => {
+      // The files of the hosted site (src/hostedPage.ts) are not a pick: nothing to keep, and they stay in place.
+      if (restoring || (event as CustomEvent).detail === 'hosted') return;
       delete (input as { files?: unknown }).files;
       chosenHere.add(slot);
       const files = wantedFiles(slot, input.files ?? []);

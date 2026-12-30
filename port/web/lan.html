@@ -85,7 +85,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
 <div id="status" role="status">Choose the cpr folder and Ballerburg.exe.</div>
 <div id="hud"></div>
 <div id="stage">
-  <canvas id="battle" tabindex="0" aria-label="3D view of the match. Drag to turn, right drag to move, wheel to zoom. Click your weapon, then a target."></canvas>
+  <canvas id="battle" tabindex="0" aria-label="3D view of the match. Drag to move, right drag to turn, wheel to zoom. Click your weapon, then a target."></canvas>
   <canvas id="view" width="512" height="512" tabindex="0"></canvas>
   <div id="views">
     <button id="lookMine">My castle</button>
@@ -142,6 +142,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   import { loadProfiles } from '../src/campaign/profiles.js';
   import { parseHmm } from '../src/levelFiles.js';
   import { levelToRgba, VIEW_SIZE } from '../src/levelView.js';
+  import { mountVolume } from '../src/ui/volumeControl.js';
   import { mountSounds } from '../src/soundPlayer.js';
   import { GameFiles } from '../src/render/gameFiles.js';
   import { BattleStage } from '../src/ui/battleStage.js';
@@ -184,6 +185,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   let files = null, folderBase = '', levels = [], layoutDoc = null, tables = null;
   let link = null, client = null, player = null, picture = null;
   let clock = 0, shownStatus = '';
+  mountVolume();
   const sounds = mountSounds($('sound'), $('folder'), $('exe'));
   mountOptionsButton($('sound')); // P8.5i
   settings.follow((s) => {

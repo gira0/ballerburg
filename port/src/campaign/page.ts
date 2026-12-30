@@ -27,6 +27,8 @@ export interface LevelPage {
   follow(game: Game | null): void;
   /** What the result screen needs to know about the finished match (P8.4r). */
   outcome(): Outcome;
+  /** The text of the battle screen's goal window; `word` looks up a phrase of ml_phrasen.dat. */
+  goalText(word: (index: number) => string): string;
 }
 
 export interface Outcome {
@@ -49,6 +51,19 @@ export function choiceName(c: Choice): string {
 const ACTION_GOALS = {
   win: ['Destroy every enemy weapon.'], lose: ['You lose your last weapon.', 'You destroy an enemy palace.'],
 };
+
+/** Phrase of the briefing of mission 1 of the first campaign; the 32 follow each other (table 0x53602c, 0x455c70). */
+const BRIEFING = 530;
+
+/**
+ * A mission has the game's own briefing, as the original's goal window (0x455c70). Elsewhere it is the panel's lines,
+ * each on its own: the window knows the game's codes, so "@n" breaks a line.
+ */
+export function goalWindowText(choice: Choice | undefined, lines: readonly string[], word: (index: number) => string): string {
+  const briefing = choice?.kind === 'mission'
+    ? word(BRIEFING + (choice.mission.chapter - 1) * LEVELS + choice.mission.level - 1) : '';
+  return briefing || lines.join(' @n');
+}
 
 const levelId = (map: number): string => `Level${String(map).padStart(2, '0')}`;
 
@@ -175,6 +190,9 @@ export function mountLevel(
 
   follow(null);
   return {
+    goalText: (word) => goalWindowText(choice,
+      Array.from(panel.querySelectorAll('h3, strong, li'), (e) => e.textContent ?? ''), word),
+
     async load(files, base, castles) {
       if (choice === undefined) return undefined;
       plan = undefined;

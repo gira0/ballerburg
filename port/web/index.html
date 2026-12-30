@@ -119,6 +119,7 @@
   body.hud.chosen #help, body.hud.chosen #log, body.hud.chosen #chosenLevel { display: none; }
   body.hud #views { right: auto; max-width: 18rem; }
   body.hud #weaponLook, body.hud #hitLook { display: none; }
+  body.hud #tutorial { display: none; } /* the battle screen has the game's own (src/ui/tutorialHud.ts) */
   body.hud .menu { bottom: 16rem; max-height: calc(100dvh - 18rem); right: 15rem; }
 </style>
 </head>
@@ -154,7 +155,7 @@ Files are read here in your browser and never uploaded.<br>
   <button id="restart" disabled>Restart</button>
 </p>
 <div id="stage">
-  <canvas id="battle" tabindex="0" aria-label="3D view of the match. Drag to turn, right drag to move, wheel to zoom. Click your weapon, then a target."></canvas>
+  <canvas id="battle" tabindex="0" aria-label="3D view of the match. Drag to move, right drag to turn, wheel to zoom. Click your weapon, then a target."></canvas>
   <canvas id="view" width="512" height="512" tabindex="0"></canvas>
   <div id="views">
     <button data-look="0">My castle</button>
@@ -201,7 +202,7 @@ free play here.</p>
 <p>3D picture: click or tap one of your weapons, then a target, then Fire. The white line shows the way of the shot. Click or tap
 one of your buildings to repair it or tear it down; damaged ones have a yellow or red ground. To buy, choose a piece and press
 Choose place: green ground is free. With the mouse a click builds one piece (with Shift held you go on building); on a touch screen tap the place, then Build here.
-Drag to turn the view, Shift and drag or two fingers to move it, the wheel or two fingers to zoom. A right click goes back. A click on the small
+Drag to move the view (with one finger: to turn it), right drag to turn it, Shift and drag or two fingers to move it, the wheel or two fingers to zoom. A right click goes back. A click on the small
 map goes there.</p>
 <p>A zeppelin has to be researched first. It takes no place: it hovers over your palace. Choose it, load a bomb with Fire, then click where it should fly or
 turn it with &larr; &rarr;; &uarr; or Fly starts it and &darr; or Stop halts it. Fire drops the bomb, and the zeppelin comes home
@@ -263,6 +264,7 @@ buttons to adjust, then tap Fire.</p>
   import { TYPE_ZEPPELIN } from '../src/sim/zeppelin.js';
   import { WORLD_PER_UNIT } from '../src/render/terrainMesh.js';
   import { mountSounds } from '../src/soundPlayer.js';
+  import { mountVolume } from '../src/ui/volumeControl.js';
   import { mountVideos } from '../src/videoPlayer.js';
   import { mountHeads } from '../src/ui/headView.js';
   import { chapterEndClip } from '../src/videos.js';
@@ -273,6 +275,8 @@ buttons to adjust, then tap Fire.</p>
   import { teamColour } from '../src/ui/hudNames.js';
   import { SHAPE_TRANSPORTER, airTargets } from '../src/sim/airTargets.js';
   import { keepFiles } from '../src/fileShelf.js';
+  import { startWhenReady, useHostedFiles } from '../src/hostedPage.js';
+  import { LoadingScreen, TUTORIAL_PICTURE } from '../src/ui/loadingScreen.js';
   import { GameFiles } from '../src/render/gameFiles.js';
   import { BattleStage } from '../src/ui/battleStage.js';
   import { effectsText, paintMagic } from '../src/ui/magicMenu.js';
@@ -315,11 +319,14 @@ buttons to adjust, then tap Fire.</p>
   let fired = null; // last shot
   let pointer = null; // cell under the mouse
   let game = null; // the match (play.ts), null until Start match
+  /** The game's loading screen of the hosted site, over the page until the match is shown. */
+  const cover = document.documentElement.hasAttribute('data-loading') ? new LoadingScreen() : undefined;
   let clock = 0; // time up to which the match has run, in milliseconds
   const $ = (id) => document.getElementById(id);
   const weaponSelect = $('weapon');
   const buySelect = $('buy');
   const sounds = mountSounds($('sound'), folderInput, exeInput); // P8.4b
+  mountVolume();
   const videos = mountVideos($('videos')); // P8.4g
   const options = mountOptionsButton($('sound')); // P8.5i
   settings.follow((s) => {
@@ -342,6 +349,7 @@ buttons to adjust, then tap Fire.</p>
     panel: $('tutorial'), exeInput, search: location.search, slot: () => slot(), aim: () => degrees(aim.heading / 4096),
     look: () => (three() && stage?.camera ? degrees(stage.camera.yaw / (2 * Math.PI)) : undefined),
     say: (clip) => sounds.speech.say(clip), open: (href) => shelf.open(href),
+    screen: () => (document.body.classList.contains('hud') ? hud?.screen : undefined),
   });
   const score = mountScore($('score')); // P8.5ff
   const gameFiles = new GameFiles(); // the 3D picture's files, from all three inputs
@@ -655,6 +663,7 @@ buttons to adjust, then tap Fire.</p>
     controls: () => stage?.controls,
     slot,
     chooseSlot(at) {
+      if (at !== slot()) tutorial.did('weapon');
       weaponSelect.value = String(at);
       chooseWeapon();
       draw();
@@ -665,10 +674,20 @@ buttons to adjust, then tap Fire.</p>
     fire,
     answer,
     redraw: () => draw(),
-    lookAtCastle: (side) => stage?.lookAtCastle(side),
+    lookAtCastle(side) {
+      stage?.lookAtCastle(side);
+      tutorial.did(side === (game?.me ?? HUMAN) ? 'castle' : 'hit view');
+    },
+    mapPressed: () => tutorial.did('map'),
     lookAt: (x, z) => stage?.camera?.lookAt(x / WORLD_PER_UNIT, z / WORLD_PER_UNIT),
-    lookAtWeapon: () => stage?.views?.weapon(slot()),
-    showHit: (on) => stage?.showHit(slot(), on),
+    lookAtWeapon() {
+      stage?.views?.weapon(slot());
+      tutorial.did('weapon view');
+    },
+    showHit(on) {
+      stage?.showHit(slot(), on);
+      if (on) tutorial.did('hit view');
+    },
     wideView: () => stage?.views?.wide ?? false,
     switchWide() {
       if (stage?.views) stage.views.wide = !stage.views.wide;
@@ -681,7 +700,8 @@ buttons to adjust, then tap Fire.</p>
     },
     preview: (wish) => { if (stage) stage.preview.wish = wish; },
     lookFromTower: (rival) => (rival === undefined ? stage?.views?.back() : stage?.views?.tower(rival)),
-    goal: () => ($('chosenLevel').hidden ? '' : $('chosenLevel').textContent.trim()),
+    tutorial: () => tutorial.face(),
+    goal: () => ($('chosenLevel').hidden ? '' : chosenLevel.goalText((index) => hudArt.word(index))),
     get log() { return logs[game?.me ?? HUMAN]; },
     person: (side) => (!game.names && side === HUMAN && playerName()) || sideName(game, side),
     restart: () => startMatch(),
@@ -697,8 +717,7 @@ buttons to adjust, then tap Fire.</p>
 
   /** Shows the battle screen while a match is on, on a screen that has room for it. */
   function updateHud() {
-    // A tutorial follows the page's own buttons, so it keeps the panel view.
-    const offered = game !== null && hudArt !== null && !tutorial.state();
+    const offered = game !== null && hudArt !== null;
     const wanted = offered && three() && !plain && hudFits();
     document.body.classList.toggle('playing', offered);
     document.body.classList.toggle('hud', wanted);
@@ -1310,6 +1329,9 @@ buttons to adjust, then tap Fire.</p>
   }
 
   async function loadLevel(id) {
+    // A tutorial has a picture of its own, whatever map it is on.
+    const tutor = Number(new URLSearchParams(location.search).get('tutorial'));
+    void cover?.show(tutor ? TUTORIAL_PICTURE + tutor : levelNumber(id)).catch((e) => console.warn(`loading screen: ${e.message}`));
     const token = ++loadToken;
     const pair = levels.find((l) => l.id === id);
     picture = null;
@@ -1383,6 +1405,18 @@ buttons to adjust, then tap Fire.</p>
     folder: folderInput, exe: exeInput, graphics: $('graphics'), sound: $('sound').querySelector('[data-sound="folder"]'),
     videos: $('videos'), heads: $('heads'),
   }, $('kept'));
+  // The hosted site offers the files itself (scripts/pages.mjs).
+  if (document.documentElement.hasAttribute('data-hosted')) {
+    await shelf.restored;
+    await useHostedFiles({
+      folder: folderInput, exe: exeInput, graphics: $('graphics'), sound: $('sound').querySelector('[data-sound="folder"]'),
+      videos: $('videos'), heads: $('heads'),
+    }, cover);
+    if (cover) {
+      startWhenReady(cover);
+      cover.finish(() => document.body.classList.contains('three') && !$('restart').disabled);
+    }
+  }
 </script>
 </body>
 </html>

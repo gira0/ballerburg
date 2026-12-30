@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  ACTIONS, DEFAULTS, STORAGE_KEY, SettingsStore, actionFor, bindKey, keyName, parseSettings, type Action, type TextStore,
+  ACTIONS, DEFAULTS, STORAGE_KEY, SettingsStore, actionFor, bindKey, keyName, masterGain, parseSettings, type Action, type TextStore,
 } from '../src/settings.js';
 import { VOLUME_STEPS, effectGain } from '../src/sounds.js';
 import { AIM_STEPS } from '../src/touch.js';
@@ -82,4 +82,11 @@ test('a store that refuses still keeps the options for the page', () => {
   const store = new SettingsStore({ getItem: refuse, setItem: refuse });
   store.update({ speech: 0 });
   assert.equal(store.current.speech, 0);
+});
+
+test('the master volume starts at half, stays within 0..100 and scales by its square', () => {
+  assert.equal(parseSettings('{}').volume, 50);
+  assert.equal(parseSettings('{"volume":140}').volume, 100);
+  assert.equal(parseSettings('{"volume":0}').volume, 0);
+  assert.equal(masterGain(50), 0.25);
 });

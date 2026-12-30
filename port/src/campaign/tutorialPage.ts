@@ -13,6 +13,7 @@ import {
   type TutorialView,
 } from './tutorial.js';
 import { entryFiles } from './userRecords.js';
+import type { TutorialFace } from '../ui/tutorialHud.js';
 
 /** What the lessons are about, for the menu. */
 export const TUTORIAL_TOPICS = ['Aiming and firing', 'Buildings and weapons', 'Research and magic'] as const;
@@ -88,6 +89,8 @@ export interface TutorialHost {
   say(clip: string): void;
   /** Goes to another page. */
   open(href: string): void;
+  /** The screen of the game's battle screen while that is shown, else undefined. It then says what the player looks at. */
+  screen?(): string | undefined;
 }
 
 export interface TutorialPage {
@@ -98,6 +101,8 @@ export interface TutorialPage {
   did(what: Deed): void;
   /** The buy list shows a piece of this type. */
   buying(type: number): void;
+  /** What the game's battle screen shows of the tutorial. */
+  face(): TutorialFace | undefined;
   /** The match waits while the card is open. */
   readonly paused: boolean;
   /** For the headless checks. */
@@ -111,6 +116,8 @@ export function mountTutorial(host: TutorialHost): TutorialPage {
   let run: TutorialRun | undefined;
   let picked: { read(entry: string): File | undefined; phrases: Uint8Array; offsets: Uint8Array } | undefined;
   let shown = -1;
+  /** The card of the game's battle screen is open. */
+  let onScreen = false;
   let picture = '';
   const view: Omit<TutorialView, 'camera' | 'aim'> = { screen: 'castle', hitView: false, buying: undefined };
 
@@ -154,34 +161,49 @@ export function mountTutorial(host: TutorialHost): TutorialPage {
   }
 
   function openCard(): void {
-    if (run === undefined || card.open) return;
+    if (run === undefined || card.open || onScreen) return;
+    mark.classList.remove('flash');
+    if (host.screen?.() !== undefined) {
+      onScreen = true;
+      return;
+    }
     const text = textOf(run.step);
     heading.textContent = text.task;
     help.textContent = text.help;
     const file = picked?.read(cardPicture(run.tutorial, run.step));
     URL.revokeObjectURL(picture);
-    picture = file ? URL.createObjectURL(file) : '';
+    picture = '';
     image.hidden = file === undefined;
-    if (file) image.src = picture;
-    else image.removeAttribute('src');
-    mark.classList.remove('flash');
+    image.removeAttribute('src');
+    // Read first: a file of the hosted site is fetched only now.
+    void file?.arrayBuffer().then((bytes) => {
+      if (picked?.read(cardPicture(run!.tutorial, run!.step)) !== file) return;
+      URL.revokeObjectURL(picture);
+      picture = URL.createObjectURL(new Blob([bytes], { type: file.type }));
+      image.src = picture;
+    }, (e: Error) => console.warn(`tutorial picture: ${e.message}`));
     card.showModal();
     card.scrollTop = 0;
   }
 
   mark.addEventListener('click', openCard);
   leave.addEventListener('click', () => host.open('menu.html'));
-  onward.addEventListener('click', () => {
+  const goOn = (): void => {
     if (run?.done) host.open(run.tutorial < TUTORIALS ? `index.html?tutorial=${run.tutorial + 1}` : 'menu.html');
-    else card.close();
-  });
+    else if (onScreen) {
+      onScreen = false;
+      closed();
+    } else card.close();
+  };
+  onward.addEventListener('click', goOn);
   // Also reached with the Escape key.
-  card.addEventListener('close', () => {
+  card.addEventListener('close', closed);
+  function closed(): void {
     if (run === undefined) return;
     run.deeds.helpRead = true;
     // After the first cards the game shows the castle, whatever was open before (0x45befb).
     if (run.tutorial === 1 && run.step <= 1) did('castle');
-  });
+  }
 
   host.exeInput.addEventListener('change', async () => {
     const file = host.exeInput.files?.[0];
@@ -214,6 +236,7 @@ export function mountTutorial(host: TutorialHost): TutorialPage {
     start(game) {
       run = undefined;
       shown = -1;
+      onScreen = false;
       Object.assign(view, { screen: 'castle', hitView: false, buying: undefined });
       const { match } = game;
       panel.hidden = match.chapter !== TUTORIAL_CHAPTER;
@@ -231,7 +254,12 @@ export function mountTutorial(host: TutorialHost): TutorialPage {
         const own = match.sim.castles[HUMAN]!;
         const aim = own.weapons[host.slot()] ? headingStep(Math.round((host.aim() * 4096) / 360), own.start.type) : undefined;
         const camera = cameraWay(host.look() ?? host.aim());
-        const heard = mine.tick(match.sim.clock - 1, sceneOf(game, host.slot()), { ...view, aim, camera });
+        const at = host.screen?.();
+        const onHud: Partial<TutorialView> = at === undefined ? {} : {
+          screen: at === 'weapon' || at === 'castle' ? at : 'other' as const,
+          buying: at === 'weapons' || at === 'buildings' ? at : undefined,
+        };
+        const heard = mine.tick(match.sim.clock - 1, sceneOf(game, host.slot()), { ...view, aim, camera, ...onHud });
         if (heard.clip !== undefined) host.say(heard.clip);
         show();
         if (heard.card) openCard();
@@ -240,7 +268,18 @@ export function mountTutorial(host: TutorialHost): TutorialPage {
     },
     did,
     buying(type) { view.buying = isWeapon(type) ? 'weapons' : 'buildings'; },
-    get paused() { return card.open; },
-    state: () => run === undefined ? null : { tutorial: run.tutorial, step: run.step, task: task.textContent ?? '', card: card.open },
+    face() {
+      if (run === undefined) return undefined;
+      const text = textOf(run.step);
+      // The last step keeps the game's own words here; the line of the page says who won.
+      const own = picked ? tutorialText(picked.phrases, picked.offsets, run.tutorial, run.step) : text;
+      return {
+        step: Math.min(run.step + 1, WON_STEP), task: own.task, help: text.help,
+        picture: picked?.read(cardPicture(run.tutorial, run.step)), card: onScreen,
+        open: openCard, next: goOn, leave: () => host.open('menu.html'),
+      };
+    },
+    get paused() { return card.open || (onScreen && host.screen?.() !== undefined); },
+    state: () => run === undefined ? null : { tutorial: run.tutorial, step: run.step, task: task.textContent ?? '', card: card.open || onScreen },
   };
 }

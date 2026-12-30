@@ -1,0 +1,1 @@
+{"t": "Port: hosted build loads game files on demand (lazy loading), so the first visit does not download the whole bundle; reported by a tester on a metered connection", "s": "done"}
