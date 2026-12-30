@@ -72,7 +72,9 @@ export function mountVideos(input: HTMLInputElement): PageVideos {
 
       settings.follow((v) => { if (!over) video.volume = masterGain(v.volume); });
       const begin = (): void => {
-        video.src = url;
+        // A blob: URL or a content-named file of the server: encoding leaves both as they are, and shows that no text
+        // of the page can become markup here (CodeQL js/xss-through-dom).
+        video.src = encodeURI(url);
         video.play().catch((e: Error) => {
           if (over) return;
           if (e.name !== 'NotAllowedError') { end('failed'); return; }
