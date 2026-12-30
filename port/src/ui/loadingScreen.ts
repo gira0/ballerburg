@@ -13,6 +13,8 @@ const LEVELS = ['ga01', 'ga02', 'ga03', 'ga04', 'ga05', 'ga06', 'a01', 'wi07', '
 export const TUTORIAL_PICTURE = 27;
 
 const WORD = 'Lädt...';
+/** The port's own: a browser plays no sound on a page that was not clicked. */
+const ASK = 'Klick zum Start';
 /** How long a match or menu may take before the page is shown as it is. */
 const PATIENCE_MS = 90_000;
 
@@ -20,7 +22,9 @@ export class LoadingScreen {
   private readonly root = document.createElement('div');
   private readonly canvas = canvasOf(1024, 768);
   private files: GameFiles | undefined;
-  private base: { background: ImageBitmap; map: Picture; glow: Picture; plate: Picture; word: Picture } | undefined;
+  private base: { background: ImageBitmap; map: Picture; glow: Picture; plate: Picture; letters: Picture; font: GameFont } | undefined;
+  private text = WORD;
+  private asking = false;
   private level: number | undefined;
   private shot: ImageBitmap | undefined;
 
@@ -44,13 +48,8 @@ export class LoadingScreen {
       files.record('Images\\MenuItems\\mainmenu_bck.jpg').then(jpeg),
       sheet('1024Karte'), sheet('Loading_glow'), sheet('mainbuttons01'), tga('Fonts\\1024Font_14_outline'),
     ]);
-    // The outlined letters as they are: a tint would colour the outline too.
-    const picture = pictureOf(letters);
-    const line = new GameFont(letters, FONTS.normal).line(WORD);
-    const word = canvasOf(line.glyphs.reduce((w, g) => Math.max(w, g.x + g.width), 1), FONTS.normal.height);
-    for (const g of line.glyphs) word.getContext('2d')!.drawImage(picture, g.source, 0, g.width, word.height, g.x, 0, g.width, word.height);
     this.files = files;
-    this.base = { background, map, glow, plate, word };
+    this.base = { background, map, glow, plate, letters: pictureOf(letters), font: new GameFont(letters, FONTS.normal) };
     this.draw();
     if (this.level !== undefined) await this.show(this.level);
   }
@@ -70,10 +69,31 @@ export class LoadingScreen {
     let quiet = 0;
     const timer = setInterval(() => {
       quiet = ready() && loadingFiles() === 0 ? quiet + 1 : 0;
-      if (quiet < 4 && Date.now() - since < PATIENCE_MS) return;
+      // However long the player takes to click, the screen stays.
+      if (this.asking || (quiet < 4 && Date.now() - since < PATIENCE_MS)) return;
       clearInterval(timer);
       this.remove();
     }, 200);
+  }
+
+  /** Waits for a click or a key, then calls `go` from inside it, so that the browser lets the page play sound. */
+  ask(go: () => void): void {
+    this.asking = true;
+    this.text = ASK;
+    this.root.setAttribute('aria-label', ASK);
+    this.root.style.cursor = 'pointer';
+    this.draw();
+    const listening = new AbortController();
+    const answer = (): void => {
+      listening.abort();
+      this.asking = false;
+      this.text = WORD;
+      this.root.style.cursor = '';
+      this.draw();
+      go();
+    };
+    this.root.addEventListener('click', answer, { signal: listening.signal });
+    window.addEventListener('keydown', answer, { signal: listening.signal });
   }
 
   fail(text: string): void {
@@ -87,7 +107,7 @@ export class LoadingScreen {
 
   private draw(): void {
     if (!this.base) return;
-    const { background, map, glow, plate, word } = this.base;
+    const { background, map, glow, plate, letters, font } = this.base;
     const to = this.canvas.getContext('2d')!;
     to.drawImage(background, 0, 0, 1024, 768);
     if (this.shot) {
@@ -96,7 +116,10 @@ export class LoadingScreen {
     }
     to.drawImage(glow, 0, 0, 295, 132, 364, 318, 295, 132);
     to.drawImage(plate, 4, 152, 241, 66, 391, 351, 241, 66);
-    to.drawImage(word, 512 - Math.round(word.width / 2), 374);
+    // The outlined letters as they are: a tint would colour the outline too.
+    const { glyphs, width } = font.line(this.text);
+    const height = FONTS.normal.height;
+    for (const g of glyphs) to.drawImage(letters, g.source, 0, g.width, height, 512 - Math.round(width / 2) + g.x, 374, g.width, height);
   }
 }
 

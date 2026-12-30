@@ -275,7 +275,7 @@ buttons to adjust, then tap Fire.</p>
   import { teamColour } from '../src/ui/hudNames.js';
   import { SHAPE_TRANSPORTER, airTargets } from '../src/sim/airTargets.js';
   import { keepFiles } from '../src/fileShelf.js';
-  import { useHostedFiles } from '../src/hostedPage.js';
+  import { startWhenReady, useHostedFiles } from '../src/hostedPage.js';
   import { LoadingScreen, TUTORIAL_PICTURE } from '../src/ui/loadingScreen.js';
   import { GameFiles } from '../src/render/gameFiles.js';
   import { BattleStage } from '../src/ui/battleStage.js';
@@ -1412,7 +1412,10 @@ buttons to adjust, then tap Fire.</p>
       folder: folderInput, exe: exeInput, graphics: $('graphics'), sound: $('sound').querySelector('[data-sound="folder"]'),
       videos: $('videos'), heads: $('heads'),
     }, cover);
-    cover?.finish(() => document.body.classList.contains('three') && !$('restart').disabled);
+    if (cover) {
+      startWhenReady(cover);
+      cover.finish(() => document.body.classList.contains('three') && !$('restart').disabled);
+    }
   }
 </script>
 </body>

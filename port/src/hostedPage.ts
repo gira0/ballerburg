@@ -1,7 +1,7 @@
 // What a page of the hosted site does with the server's files: hands them to its file inputs, and says when it is
 // waiting for some.
 import { browserStore, wantedFiles, type Slot } from './fileShelf.js';
-import { hostedFiles, watchLoading } from './hostedBundle.js';
+import { hostedFiles, loadingFiles, watchLoading } from './hostedBundle.js';
 import type { LoadingScreen } from './ui/loadingScreen.js';
 
 /** Fills the inputs; false when the server offers no files. */
@@ -40,4 +40,48 @@ function showLoading(): void {
       note.remove();
     } else timer ??= setTimeout(() => document.body.append(note), 400);
   });
+}
+
+/**
+ * The game has no "Start match" button: a match chosen in the menu starts by itself once the 3D picture and the files
+ * are there. Where the browser would keep it silent, it starts at the player's click instead.
+ */
+export function startWhenReady(screen: LoadingScreen): void {
+  const start = document.getElementById('start') as HTMLButtonElement;
+  const restart = document.getElementById('restart') as HTMLButtonElement;
+  let ready = false;
+  const watch = new MutationObserver(go);
+  function go(): void {
+    if (ready || start.disabled || !restart.disabled || !document.body.classList.contains('three')) return;
+    ready = true;
+    watch.disconnect();
+    // The match says its first line at once: what that needs (the speech tables of the EXE) has to be there.
+    void quiet().then(soundAllowed).then((yes) => (yes ? start.click() : screen.ask(() => start.click())));
+  }
+  watch.observe(document.body, { subtree: true, attributes: true });
+  go();
+}
+
+/** Settles once no file has been on its way for a moment. */
+function quiet(): Promise<void> {
+  return new Promise((done) => {
+    let calm = 0;
+    const timer = setInterval(() => {
+      calm = loadingFiles() === 0 ? calm + 1 : 0;
+      if (calm < 3) return;
+      clearInterval(timer);
+      done();
+    }, 200);
+  });
+}
+
+/** Whether the browser lets this page play sound already: a refused context never gets to run. */
+async function soundAllowed(): Promise<boolean> {
+  const context = new AudioContext();
+  const allowed = await Promise.race([
+    context.resume().then(() => true, () => false),
+    new Promise<boolean>((done) => setTimeout(() => done(false), 500)),
+  ]);
+  void context.close();
+  return allowed;
 }
