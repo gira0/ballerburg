@@ -701,7 +701,7 @@ buttons to adjust, then tap Fire.</p>
     preview: (wish) => { if (stage) stage.preview.wish = wish; },
     lookFromTower: (rival) => (rival === undefined ? stage?.views?.back() : stage?.views?.tower(rival)),
     tutorial: () => tutorial.face(),
-    goal: () => ($('chosenLevel').hidden ? '' : $('chosenLevel').textContent.trim()),
+    goal: () => ($('chosenLevel').hidden ? '' : chosenLevel.goalText((index) => hudArt.word(index))),
     get log() { return logs[game?.me ?? HUMAN]; },
     person: (side) => (!game.names && side === HUMAN && playerName()) || sideName(game, side),
     restart: () => startMatch(),
