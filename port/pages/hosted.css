@@ -23,3 +23,5 @@ body.chosen p:has(> #start) { margin: 0; }
 body.chosen.hud #views { display: none; }
 body.chosen.hud #tutorial { top: 0.5rem; }
 body.chosen:has(#resultScreen:not([hidden])) #end { display: none; }
+html[data-loading] body { background: #000; }
+html[data-loading] body > :not(#loadingScreen) { visibility: hidden; }

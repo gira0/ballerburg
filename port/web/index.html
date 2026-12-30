@@ -276,6 +276,7 @@ buttons to adjust, then tap Fire.</p>
   import { SHAPE_TRANSPORTER, airTargets } from '../src/sim/airTargets.js';
   import { keepFiles } from '../src/fileShelf.js';
   import { useHostedFiles } from '../src/hostedPage.js';
+  import { LoadingScreen, TUTORIAL_PICTURE } from '../src/ui/loadingScreen.js';
   import { GameFiles } from '../src/render/gameFiles.js';
   import { BattleStage } from '../src/ui/battleStage.js';
   import { effectsText, paintMagic } from '../src/ui/magicMenu.js';
@@ -318,6 +319,8 @@ buttons to adjust, then tap Fire.</p>
   let fired = null; // last shot
   let pointer = null; // cell under the mouse
   let game = null; // the match (play.ts), null until Start match
+  /** The game's loading screen of the hosted site, over the page until the match is shown. */
+  const cover = document.documentElement.hasAttribute('data-loading') ? new LoadingScreen() : undefined;
   let clock = 0; // time up to which the match has run, in milliseconds
   const $ = (id) => document.getElementById(id);
   const weaponSelect = $('weapon');
@@ -1326,6 +1329,9 @@ buttons to adjust, then tap Fire.</p>
   }
 
   async function loadLevel(id) {
+    // A tutorial has a picture of its own, whatever map it is on.
+    const tutor = Number(new URLSearchParams(location.search).get('tutorial'));
+    void cover?.show(tutor ? TUTORIAL_PICTURE + tutor : levelNumber(id)).catch((e) => console.warn(`loading screen: ${e.message}`));
     const token = ++loadToken;
     const pair = levels.find((l) => l.id === id);
     picture = null;
@@ -1405,7 +1411,8 @@ buttons to adjust, then tap Fire.</p>
     await useHostedFiles({
       folder: folderInput, exe: exeInput, graphics: $('graphics'), sound: $('sound').querySelector('[data-sound="folder"]'),
       videos: $('videos'), heads: $('heads'),
-    });
+    }, cover);
+    cover?.finish(() => document.body.classList.contains('three') && !$('restart').disabled);
   }
 </script>
 </body>

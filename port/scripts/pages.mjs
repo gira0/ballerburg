@@ -24,7 +24,7 @@ const write = (path, data) => {
 function covered(data) {
   const html = data.toString('utf8');
   if (!html.includes('<html lang="en">') || !html.includes('</head>')) throw new Error('web/menu.html: nowhere to cover');
-  const style = '<style>html[data-cover] body { background: #1b1d22 } html[data-cover] body > :is(h1, section, p) { visibility: hidden }</style>';
+  const style = '<style>html[data-cover] body { background: #000 } html[data-cover] body > :is(h1, section, p) { visibility: hidden }</style>';
   return html.replace('<html lang="en">', '<html lang="en" data-hosted data-cover>').replace('</head>', `${style}</head>`);
 }
 

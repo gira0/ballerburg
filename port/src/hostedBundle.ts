@@ -17,6 +17,8 @@ type Fetch = (url: string) => Promise<Response>;
 /** Told how many files are on their way whenever that changes. */
 let watcher: (pending: number) => void = () => {};
 let pending = 0;
+/** How many files are on their way. */
+export const loadingFiles = (): number => pending;
 export function watchLoading(watch: (pending: number) => void): void { watcher = watch; }
 
 /**
