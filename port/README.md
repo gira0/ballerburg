@@ -10,26 +10,24 @@ npm test          # needs no game files: replays tools_src/golden/shots.json
 npm run assets    # needs extracted/ (./setup.sh), Python with Pillow and, for the videos, ffmpeg; writes ../extracted_out/port/
 ```
 
-## Private test site on Cloudflare Pages
+## Private test site on Cloudflare Workers
 
-The site holds your copy of the game, so it is behind a password (`pages/_worker.js`, HTTP Basic Auth, any user name).
+The site holds your copy of the game, so it is behind a password (`site/worker.js`, HTTP Basic Auth, any user name).
 
 ```sh
-npm run bundle && npm run pages                  # writes ../extracted_out/pages
-cd ../extracted_out/pages
+npm run bundle && npm run site                   # writes ../extracted_out/site
+cd ../extracted_out/site
 npx wrangler login
-npx wrangler pages project create <name> --production-branch=main
-npx wrangler pages secret put SITE_PASSWORD --project-name=<name>
-npx wrangler pages deploy site --project-name=<name> --branch=main
+npx wrangler deploy --name <name>                # answers 503 until the password is set
+npx wrangler secret put SITE_PASSWORD --name <name>   # takes effect at once
 ```
 
 Each game file is uploaded on its own and the page fetches it when it needs it (P8.7f), so a visit does not download
-everything. Each fetch counts as one request of the free plan.
+everything.
 
-The folder `site/` is the whole upload. Upload it to a **Pages** project with `deploy`: dragging it into the dashboard
-can create a Worker on `workers.dev` instead, which does not run `_worker.js` and serves the game **without a password**. After setting or
-changing the secret, deploy again. In the dashboard set the project's Settings > Runtime > Fail open / closed to **fail closed**:
-otherwise the files are served without the password once the free plan's daily requests are used up.
+`site/wrangler.jsonc` sets `run_worker_first`, so the password is checked before any file. Without that setting the
+files are served **without a password**; `test/siteWorker.test.ts` checks it. Every fetch therefore runs the Worker and
+counts as one request of the free plan. Once the day's requests are used up, the site answers 429 and serves nothing.
 
 What exists:
 

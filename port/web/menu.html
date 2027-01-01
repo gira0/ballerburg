@@ -252,8 +252,8 @@
       $('status').textContent = `That is not a Ballerburg bundle: ${error.message}`;
     }
   });
-  // A bundle offered by the server (scripts/pages.mjs) is loaded by itself, once per browser and bundle.
-  // The hosted build starts with the plain page covered (scripts/pages.mjs), so that it does not flash up.
+  // A bundle offered by the server (scripts/site.mjs) is loaded by itself, once per browser and bundle.
+  // The hosted build starts with the plain page covered (scripts/site.mjs), so that it does not flash up.
   const uncover = () => document.documentElement.removeAttribute('data-cover');
   async function menuUp() {
     // The player, or a row of the game's menu (HotSeat), asked for the plain page.
