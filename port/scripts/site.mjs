@@ -36,7 +36,14 @@ function plainGame(data) {
   return html.replace('<html lang="en">', '<html lang="en" data-hosted>').replace('</head>', `<style>${readFileSync(`${port}site/hosted.css`, 'utf8')}</style>\n<script>${readFileSync(`${port}site/autostart.js`, 'utf8')}</script></head>`);
 }
 
-const changed = { 'web/menu.html': covered, 'web/index.html': plainGame };
+// The network page only has to know that the server has the files (web/lan.html).
+function hosted(data) {
+  const html = data.toString('utf8');
+  if (!html.includes('<html lang="en">')) throw new Error('web/lan.html: cannot mark the hosted page');
+  return html.replace('<html lang="en">', '<html lang="en" data-hosted>');
+}
+
+const changed = { 'web/menu.html': covered, 'web/index.html': plainGame, 'web/lan.html': hosted };
 for (const [path, { data, browser }] of buildFiles()) {
   if (!browser && path !== 'sw.js') continue;
   write(`public/${path}`, changed[path]?.(data) ?? data);

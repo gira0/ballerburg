@@ -55,32 +55,44 @@
   body.hud #chat { position: fixed; z-index: 2; left: 0.5rem; top: 5.5rem; width: 16rem; margin: 0; background: #22252bb3; }
   body.hud #status { position: fixed; z-index: 2; left: 50%; top: 3rem; transform: translateX(-50%); margin: 0; pointer-events: none;
     text-shadow: 0 0 4px #000, 0 0 2px #000; }
+  #link { width: min(24rem, 100%); }
+  body.invited #setup .own { display: none; }
+  body.match #inviteRow { display: none; }
+  /* The hosted site has the files itself (scripts/site.mjs): nothing to pick, and in the match only the match. */
+  html[data-hosted] :is(.pick, #intro) { display: none; }
+  html[data-hosted] body:not(.match) { max-width: 36rem; margin: 2rem auto; padding: 0 1rem; }
+  html[data-hosted] body.match > h1, html[data-hosted] body.match #setup { display: none; }
+  html[data-hosted] body.hud { margin: 0; overflow: hidden; }
+  html[data-hosted] body.hud > h1, html[data-hosted] body.hud :is(#hud, #log) { display: none; }
 </style>
 </head>
 <body>
 <h1>Network match</h1>
-<p>2 to 4 players, each with their own copy of the game. Files are read in your browser and never uploaded; only
+<p id="intro">2 to 4 players, each with their own copy of the game. Files are read in your browser and never uploaded; only
 orders and a fingerprint of the level data go to the relay. No game art is on this page.</p>
 <div class="panel" id="setup">
-  <div>1. The folder <code>extracted_out/port/cpr</code> from <code>npm run assets</code>: <input type="file" id="folder" webkitdirectory></div>
-  <div>2. Your <code>Ballerburg.exe</code>: <input type="file" id="exe" accept=".exe"></div>
-  <div>For the 3D picture, optional: the <code>Graphics</code> folder of the installed game:
+  <div class="pick">1. The folder <code>extracted_out/port/cpr</code> from <code>npm run assets</code>: <input type="file" id="folder" webkitdirectory></div>
+  <div class="pick">2. Your <code>Ballerburg.exe</code>: <input type="file" id="exe" accept=".exe"></div>
+  <div class="pick">For the 3D picture, optional: the <code>Graphics</code> folder of the installed game:
     <input type="file" id="graphics" webkitdirectory></div>
-  <div>For the advisors who talk in the compass of the battle screen, optional: the <code>Videos</code> folder of the installed game:
+  <div class="pick">For the advisors who talk in the compass of the battle screen, optional: the <code>Videos</code> folder of the installed game:
     <input type="file" id="heads" webkitdirectory></div>
   <div id="graphicsNote"></div>
-  <div>Relay: <input type="text" id="relay"></div>
-  <div>3. New room <input type="text" id="room" value="castle" maxlength="32"> on level <select id="level" disabled></select>
+  <div class="pick">Relay: <input type="text" id="relay"></div>
+  <div class="own">New room <input type="text" id="room" value="castle" maxlength="32"> on level <select id="level" disabled></select>
     for <select id="seats"><option>2</option><option>3</option><option>4</option></select> players
-    <button id="create" disabled>Create or join</button></div>
-  <div>Mode <select id="mode"><option value="0">Action</option><option value="1" selected>Schnellspiel</option><option value="2">Taktik</option><option value="3">Strategie</option></select>,
+    <button id="create" disabled>Create or join</button>
+    <button id="invite" disabled title="A room only your link leads to">Invite a friend</button></div>
+  <div class="own">Mode <select id="mode"><option value="0">Action</option><option value="1" selected>Schnellspiel</option><option value="2">Taktik</option><option value="3">Strategie</option></select>,
     time limit <select id="minutes"><option value="0">none</option><option>10</option><option>15</option><option>30</option><option>45</option><option>60</option></select> minutes,
     start gold <select id="gold"><option>500</option><option selected>1500</option><option>3000</option><option>10000</option></select></div>
-  <div>Computer castles <select id="computers"><option>0</option><option>1</option><option>2</option></select>
+  <div class="own">Computer castles <select id="computers"><option>0</option><option>1</option><option>2</option></select>
     at level <select id="cpuLevel"></select></div>
-  <div>or join a waiting room: <button id="refresh">List rooms</button> <span id="rooms"></span></div>
+  <div class="own">or join a waiting room: <button id="refresh">List rooms</button> <span id="rooms"></span></div>
   <div id="backRow" hidden>You were in a running match: <button id="back" disabled>Back into the match</button></div>
 </div>
+<div class="panel" id="inviteRow" hidden>Send this link to your friend: <input type="text" id="link" readonly>
+  <button id="copy">Copy</button></div>
 <div class="panel" id="lobby" hidden></div>
 <div id="status" role="status">Choose the cpr folder and Ballerburg.exe.</div>
 <div id="hud"></div>
@@ -150,6 +162,8 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   import { CELL, loadCollisionTables } from '../src/collision.js';
   import { cellToWorld, headingToward } from '../src/aim.js';
   import { findLevels, relativeKey } from '../src/assetFolder.js';
+  import { useHostedFiles } from '../src/hostedPage.js';
+  import { inviteLink, newRoomName, parseInvite } from '../src/net/invite.js';
   import { levelNumber, VIEW_CENTRE } from '../src/castles.js';
   import { parseLayoutDoc } from '../src/castleLayout.js';
   import { PALACE_TYPE } from '../src/match.js';
@@ -185,6 +199,9 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   let files = null, folderBase = '', levels = [], layoutDoc = null, tables = null;
   let link = null, client = null, player = null, picture = null;
   let clock = 0, shownStatus = '';
+  const invite = parseInvite(location.search); // P8.6al
+  let invited = invite !== undefined, joinedLevel = null;
+  if (invited) document.body.classList.add('invited');
   mountVolume();
   const sounds = mountSounds($('sound'), $('folder'), $('exe'));
   mountOptionsButton($('sound')); // P8.5i
@@ -247,17 +264,23 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     await addGameFiles([...$('graphics').files]);
     const missing = gameFiles.missing();
     $('graphicsNote').textContent = missing.length > 0 ? `For the 3D picture, still choose: ${missing.join('; ')}.` : '3D picture ready.';
-    if (client?.sim) await loadThree(client.sim.data.level);
+    if (joinedLevel !== null) await loadThree(joinedLevel); // the files may arrive after the room was joined
   });
 
   const buttons = () => {
-    $('create').disabled = !ready() || client !== null;
+    $('create').disabled = $('invite').disabled = !ready() || client !== null;
     $('backRow').hidden = saved() === null || client !== null;
     $('back').disabled = !ready();
   };
   const setupChanged = () => {
     buttons();
     if (ready() && client === null) say('Create a room, or list the waiting rooms.');
+    if (ready() && invited) {
+      invited = false; // once: after a refusal the page does not keep asking
+      const seat = saved();
+      if (seat?.ticket.room === invite.room) $('back').click(); // the link opened again during the match
+      else join(invite.room, invite.level, invite.seats, invite.setup);
+    }
   };
 
   // This browser's seat in a running match, so that a reload or a closed tab does not lose it. The files must be chosen again.
@@ -328,6 +351,16 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   });
 
   $('create').addEventListener('click', () => join($('room').value, $('level').value, Number($('seats').value), chosenSetup()));
+  $('invite').addEventListener('click', () => {
+    const made = { room: newRoomName(), level: $('level').value, seats: Number($('seats').value), setup: chosenSetup() };
+    $('link').value = inviteLink(location.origin + location.pathname, made);
+    $('inviteRow').hidden = false;
+    join(made.room, made.level, made.seats, made.setup);
+  });
+  $('copy').addEventListener('click', () => {
+    $('link').select();
+    navigator.clipboard?.writeText($('link').value).then(() => say('Link copied.'), () => {});
+  });
 
   
   $('back').addEventListener('click', () => {
@@ -346,10 +379,12 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     const castles = total <= 4 && pair && lanCastles(layoutDoc, levelNumber(level), total);
     if (!castles) {
       say(total > 4 ? 'At most 4 castles, people and computers together.' : `Your folder has no ${level} with ${total} castles.`);
+      $('inviteRow').hidden = true;
       return;
     }
-    $('create').disabled = true;
+    $('create').disabled = $('invite').disabled = true;
     $('back').disabled = true;
+    joinedLevel = level;
     const [gridBytes, flagBytes] = await Promise.all([file(pair.grid), file(pair.flags)]);
     const data = { level, terrain: loadCollisionTables(gridBytes, flagBytes), shots: tables, castles };
     picture = new OffscreenCanvas(VIEW_SIZE, VIEW_SIZE);
@@ -382,6 +417,8 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
         gaveUp = false;
         client = null;
         player = null;
+        joinedLevel = null;
+        $('inviteRow').hidden = true;
         lobby.show(undefined);
         chat.enable(false);
         stageStarted = false;
@@ -598,6 +635,14 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+  // The hosted site offers the files itself (scripts/site.mjs).
+  if (document.documentElement.hasAttribute('data-hosted')) {
+    say('Loading the game files ...');
+    useHostedFiles({
+      folder: $('folder'), exe: $('exe'), graphics: $('graphics'), heads: $('heads'),
+      sound: $('sound').querySelector('[data-sound="folder"]'),
+    });
+  }
 
   // Scripted play for scripts/lan-smoke.cjs: the same calls the buttons make.
   window.ballerburgLan = {

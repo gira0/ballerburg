@@ -17,6 +17,7 @@ speak the original's protocol. Code: `port/server/`, `port/src/net/` ([P8.6a](..
 | Step | Rule |
 |---|---|
 | Join | `join {room, seats, level, data, setup, choice, ready}`: the first player sets 2 to 4 seats, the level, the data fingerprint and the match settings. A player with another level, fingerprint or settings is refused. The match starts when all seats are taken and everybody is ready (a join without `ready` is); `start` carries the seed, every seat's choice and the player's secret token. Nobody new can join a running match. |
+| Invite | A room whose name starts with `~` is not in the room list. The page makes such names at random and puts room, level, seats and settings into a link ([P8.6al](../../notes/P8.6al-invite-links.md)). |
 | Lobby | `list` answers with the rooms (name, level, settings, seats, taken, running). `lobby {taken, seats, players}` tells a waiting room who is there, with each one's choice and whether they are ready. `choose {choice, ready}` changes one's own until the match starts ([P8.6ai](../../notes/P8.6ai-network-page.md)). |
 | Chat | `chat {text}`: at once to everybody in the room, also while it waits; not part of the match. One line of up to 200 characters, without control or text-direction characters; 5 lines in 5 s per player. The original has text messages too, 0x14 in the lobby and 0x18 in the match ([P1.10j](../../notes/P1.10j-open-functions.md)). |
 | Order | `order {o}`: opaque to the relay, which stamps the sender's seat. It goes into the next turn. |

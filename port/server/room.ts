@@ -16,6 +16,7 @@ import {
   MIN_SEATS,
   NET_TURN_TICKS,
   PING_MS,
+  PRIVATE_ROOM,
   PROTOCOL_VERSION,
   SNAPSHOT_TURNS,
   TIMEOUT_MS,
@@ -286,7 +287,7 @@ export class Relay {
   private list(s: Session): void {
     send(s, {
       t: 'rooms',
-      rooms: [...this.rooms.values()].map((r) => ({
+      rooms: [...this.rooms.values()].filter((r) => !r.name.startsWith(PRIVATE_ROOM)).map((r) => ({
         room: r.name, level: r.level, setup: r.setup, seats: r.seats.length, taken: live(r).length, running: r.started,
       })),
     });

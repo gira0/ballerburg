@@ -57,6 +57,8 @@ export interface RoomInfo {
 
 /** Longest room name, level id and data fingerprint. */
 export const MAX_NAME = 32;
+/** A room whose name starts with this is joined by its invite link only: it is not in the room list (P8.6al). */
+export const PRIVATE_ROOM = '~';
 
 /** `choice` is a player's realm and team (net/choice.ts), opaque to the relay. The match starts when everybody is ready. */
 export interface LobbyChoice { choice: string; ready: boolean }
