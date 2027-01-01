@@ -17,7 +17,7 @@ if (!graphics) {
 (async () => {
   const dist = path.resolve(__dirname, '..', 'dist');
   const { startRelay } = await import(pathToFileURL(`${dist}/server/relay.js`));
-  const relay = await startRelay({ root: dist, turnMs: 4 });
+  const relay = await startRelay({ root: dist, turnMs: 2, pollMs: 2 });
   const browser = await chromium.launch({ args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const errors = [];
   const open = async () => {

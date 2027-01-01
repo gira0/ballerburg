@@ -1,12 +1,13 @@
 // Wire protocol of the port's multiplayer (P8.6a; docs/spec/network.md). JSON text frames over WebSocket.
 // The model follows the original LAN game (notes/P6.5-lan-messages.md): clients send orders, one sequencer
-// collects them and sends a turn packet every 8 ticks, and every peer runs them at the same tick. In the
+// collects them and sends a turn packet every 8 ticks, and every peer runs them at the same tick. The port
+// sends one every 2 ticks, so that orders take effect sooner (P8.6am). In the
 // port the sequencer is a relay server, not one of the players. The bytes are the port's own, not the EXE's.
 // Used by the server (port/server/) and by clients; no Node or DOM APIs here.
 
-export const PROTOCOL_VERSION = 8;
-/** Ticks covered by one turn packet (DAT_0052F078 = 8, P6.5 section 4). */
-export const NET_TURN_TICKS = 8;
+export const PROTOCOL_VERSION = 9;
+/** Ticks covered by one turn packet. The original's is 8 (DAT_0052F078, P6.5 section 4): half a second per order. */
+export const NET_TURN_TICKS = 2;
 /** Clients report a state hash every this many ticks (the original sends castle status every 0x20 ticks). */
 export const HASH_TICKS = 0x20;
 export const MIN_SEATS = 2;
@@ -28,7 +29,7 @@ export const QUIET_MS = 8000;
 /** A match that nobody is connected to is kept this long, so that everybody can reload or the relay can restart. */
 export const EMPTY_HOLD_MS = 600000;
 /** The relay asks for a match state every this many turns (33 s), so that it can bring anybody back by itself. */
-export const SNAPSHOT_TURNS = 64;
+export const SNAPSHOT_TURNS = 512 / NET_TURN_TICKS;
 /** Longest chat line, in UTF-16 units (the original's text messages end at 254 bytes, P6.5). */
 export const MAX_CHAT = 200;
 /** A player may send this many chat lines in CHAT_WINDOW_MS. */
@@ -111,7 +112,7 @@ export type ServerMsg =
   | { t: 'desync'; tick: number; seats: number[]; hashes: number[] }
   | { t: 'ping' };
 
-/** Turn `n` starts at tick n * 8. Apply `drops`, then `orders` in this order, then run 8 ticks. */
+/** Turn `n` starts at tick n * NET_TURN_TICKS. Apply `drops`, then `orders` in this order, then run those ticks. */
 export interface TurnMsg { t: 'turn'; n: number; drops: number[]; orders: [seat: number, order: unknown][] }
 
 /** True when the turn `n` ends on a tick where clients report a hash. */

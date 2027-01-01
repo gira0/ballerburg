@@ -33,7 +33,7 @@ export interface Peer {
 }
 
 export interface RelayOptions {
-  /** Time between turn packets. 8 ticks at about 15.3 ticks per second (P4.5k, unit unverified). */
+  /** Time between turn packets: NET_TURN_TICKS at about 15.3 ticks per second (P4.5k, unit unverified). */
   turnMs: number;
   /** Most turn packets a player may leave unacknowledged before the room waits for them. */
   maxLead: number;
@@ -66,8 +66,8 @@ export interface RoomStore {
 }
 
 const DEFAULTS: RelayOptions = {
-  turnMs: 520,
-  maxLead: 8,
+  turnMs: 65 * NET_TURN_TICKS,
+  maxLead: 64 / NET_TURN_TICKS,
   maxRooms: 64,
   holdMs: HOLD_MS,
   emptyHoldMs: EMPTY_HOLD_MS,
@@ -76,7 +76,7 @@ const DEFAULTS: RelayOptions = {
 };
 
 /** Turn packets kept for players who come back with their match: more than HOLD_MS and TIMEOUT_MS need. */
-const LOG_TURNS = 256;
+const LOG_TURNS = 2048 / NET_TURN_TICKS;
 const LOG_BYTES = 0x100000;
 /** Turns that no match state covers are kept up to these limits, in case no player ever sends one. */
 const MAX_LOG_TURNS = 8 * LOG_TURNS;
