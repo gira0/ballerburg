@@ -48,6 +48,8 @@ speak the original's protocol. Code: `port/server/`, `port/src/net/` ([P8.6a](..
 
 Run it: `cd port && npm run build && node dist/server/main.js`, then open the printed address in each browser
 (`HOST`, `PORT`, `TURN_MS`, `ROOMS_DIR`; this machine only by default). The relay also serves the page (`web/lan.html`).
+On the hosted site the same relay core runs as a Durable Object at `/relay`, behind the site's password
+([P8.6ak](../../notes/P8.6ak-hosted-relay.md)).
 The page shows the match on the 2D map and, with the `Graphics` folder, in 3D, with sounds and the speech of the player's own
 castle ([P8.6af](../../notes/P8.6af-network-3d-sound.md)). Every order a person can give is there for mouse and touch, on a plain panel with a plan of
 the castle or, with 3D and a mouse, on the game's battle screen ([P8.6ai](../../notes/P8.6ai-network-page.md)).
@@ -57,5 +59,5 @@ the castle or, with 3D and a mouse, on the game's battle screen ([P8.6ai](../../
 - The 3D picture and the sounds of the network page are checked in one headless browser only, not by a person.
 - A beaten player cannot watch the other castles as in the original's ghost mode (P8.6aj).
 - The relay cannot check a match state; a modified client can send a bad one, and a player brought back from it is refused.
-- No authentication, TLS or Internet hosting. A modified client can stop a room by reporting a wrong hash, and sees
+- The Node relay has no authentication or TLS; the hosted one has the site's password and TLS. A modified client can stop a room by reporting a wrong hash, and sees
   the whole match state, as every lockstep client does.
