@@ -1,6 +1,5 @@
-// The Cloudflare Pages worker (advanced mode) in front of every request: HTTP Basic Auth with the secret SITE_PASSWORD
-// (any user name). Without the secret nothing is served. It lies in the upload folder, so that no way of uploading can
-// leave it out.
+// The Cloudflare Worker in front of every request (wrangler.jsonc, run_worker_first): HTTP Basic Auth with the secret
+// SITE_PASSWORD (any user name). Without the secret nothing is served.
 export default { fetch: serve };
 
 async function serve(request, env) {
@@ -23,8 +22,30 @@ async function serve(request, env) {
   const path = new URL(request.url).pathname;
   if (path.startsWith('/bundle/') && served.ok) {
     response.headers.set('Cache-Control', path.endsWith('/manifest.json') ? 'no-cache' : 'private, max-age=31536000, immutable');
+    response.headers.set('Accept-Ranges', 'bytes');
+    return ranged(request, response);
   }
   return response;
+}
+
+/** Workers answers a Range request for a file with the whole file; some browsers need the part to play a film. */
+async function ranged(request, response) {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('Range') ?? '');
+  if (request.method !== 'GET' || response.status !== 200 || !match || (!match[1] && !match[2])) return response;
+  const [, from, to] = match;
+  if (from && to && Number(to) < Number(from)) return response;
+  const data = await response.arrayBuffer();
+  const size = data.byteLength;
+  const start = from ? Number(from) : Math.max(size - Number(to), 0);
+  const end = from && to ? Math.min(Number(to), size - 1) : size - 1;
+  const headers = new Headers(response.headers);
+  headers.delete('Content-Length');
+  if (start > end) {
+    headers.set('Content-Range', `bytes */${size}`);
+    return new Response(null, { status: 416, headers });
+  }
+  headers.set('Content-Range', `bytes ${start}-${end}/${size}`);
+  return new Response(data.slice(start, end + 1), { status: 206, headers });
 }
 
 /** Compares without leaking how many characters matched. */

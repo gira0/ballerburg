@@ -22,6 +22,14 @@ Goal: reverse-engineer the 2001 Ascaron PC game Ballerburg (32-bit x86 MFC/C++ P
 - Progress figure: function coverage (`tracker/coverage.json`, written by
   `tools_src/coverage_audit.py --record` after a batch of analysis PRs), shown beside the task count.
 
+## Cloudflare
+- Agent setup (from https://developers.cloudflare.com/agent-setup/prompt.md), once per machine:
+  `claude plugin marketplace add cloudflare/skills && claude plugin install cloudflare@cloudflare`, then `/reload-plugins`.
+  Use its skills and MCP servers, and check current docs, before answering from memory.
+- The private test site is a Cloudflare **Worker** with static assets, deployed with Wrangler (`port/README.md`;
+  Pages before). It holds game files: keep `run_worker_first` in `port/site/wrangler.jsonc` (without it the files are
+  served without the password), and keep the Worker's name and address out of this public repo.
+
 ## Getting the game media (cloud sessions)
 `gh release download` and `gh release view` use GraphQL, which is refused in cloud agent sessions
 (403). `./setup.sh` falls back to REST on its own; to fetch by hand use REST only:

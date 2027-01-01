@@ -13,7 +13,7 @@
     "assets": "tsc && node dist/src/assetsCli.js",
     "package": "tsc && node scripts/package.mjs",
     "bundle": "tsc && node dist/src/bundleCli.js",
-    "pages": "tsc && node scripts/pages.mjs"
+    "site": "tsc && node scripts/site.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
