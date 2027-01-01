@@ -1,0 +1,10 @@
+// The hosted site as one Cloudflare Worker with static assets. `npm run site` copies this next to the files.
+// run_worker_first must stay true: without it the files are served without the password.
+{
+  "name": "ballerburg", // choose your own with `--name`
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true }
+}

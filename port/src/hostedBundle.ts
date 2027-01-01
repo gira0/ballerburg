@@ -1,4 +1,4 @@
-// The game files as a web server offers them (scripts/pages.mjs): `bundle/manifest.json` lists the assets of the
+// The game files as a web server offers them (scripts/site.mjs): `bundle/manifest.json` lists the assets of the
 // bundle, and each one is a file of its own. The page gets File objects that fetch their content only when it is read,
 // so a visit downloads what it shows and no more (P8.7f). A server without the manifest offers nothing.
 import { decodeAsset, type BundleAsset } from './bundle.js';

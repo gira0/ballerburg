@@ -5,7 +5,7 @@ tools/
 extracted_out/
 # game-derived C lives in the private repo gira0/ballerburg-og
 decomp/
-site/
+/site/
 __pycache__/
 tracker/tracker.html
 *.ISO
@@ -14,3 +14,4 @@ tracker/tracker.html
 # port
 port/node_modules/
 port/dist/
+.wrangler/

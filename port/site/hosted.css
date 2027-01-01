@@ -1,4 +1,4 @@
-/* Added to the battle page of the hosted test site only (scripts/pages.mjs): opened from the menu, it shows the game
+/* Added to the battle page of the hosted test site only (scripts/site.mjs): opened from the menu, it shows the game
    and not the port's own setup page around it. #restart is disabled until a match runs. */
 body.chosen { margin: 0; }
 body.chosen > h1, body.chosen #setup, body.chosen #restart, body.chosen #help, body.chosen #log,
