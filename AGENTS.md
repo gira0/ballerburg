@@ -91,13 +91,25 @@ Claims are advisory: they only stop two workers starting the same task. A stale 
 may be taken over; say so in the new PR.
 
 ## Before opening a PR
-Always run the secret scan too, on the committed state, before every push that opens or updates a PR. It is the token
-grep and betterleaks that CI runs, and `scripts/check-pr.sh` does not include it. A finding in any commit fails it, so
-fix it before pushing (a new commit does not remove it from the history).
+Always run CI's checks too, on the committed state, before every push that opens or updates a PR:
+`scripts/check-pr.sh` covers only some of them. `.github/workflows/checks.yml` is the authority; if it gains a step, add
+it here. `shellcheck` and `actionlint` come from the system (`brew install shellcheck actionlint`).
 ```bash
-[ -x tools/betterleaks/bin/betterleaks ] || { python3 -m venv tools/betterleaks && tools/betterleaks/bin/pip install -q betterleaks-cli==2.0.3; }
-PATH="$PWD/tools/betterleaks/bin:$PATH" scripts/secret-scan.sh
+(
+  set -euo pipefail
+  [ -x tools/betterleaks/bin/betterleaks ] || { python3 -m venv tools/betterleaks && tools/betterleaks/bin/pip install -q betterleaks-cli==2.0.3; }
+  PATH="$PWD/tools/betterleaks/bin:$PATH" scripts/secret-scan.sh   # token grep + betterleaks
+  shellcheck -S warning scripts/*.sh
+  actionlint
+  python3 -I tools_src/explain_audit.py --check
+  # Port tests on a clean export of HEAD: a file that is ignored or not committed must not count.
+  d="$(mktemp -d)"
+  git archive HEAD | tar -x -C "${d:?}"
+  (cd "${d:?}/port" && npm ci --silent && npm test)
+  rm -rf -- "${d:?}"
+)
 ```
+A secret finding in any commit of any local branch fails the scan, and a new commit does not remove it.
 
 1. `git fetch origin && scripts/check-pr.sh` and fix every FAIL (game media, secrets, image metadata,
    tracker validity, generated/shared files untouched, notes evidence for every
