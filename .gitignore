@@ -14,3 +14,4 @@ tracker/tracker.html
 # port
 port/node_modules/
 port/dist/
+.wrangler/
