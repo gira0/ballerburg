@@ -197,7 +197,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   let stage = null, stageLevel = null, stageStarted = false;
   let listening = false; // sounds and speech follow this match
 
-  $('relay').value = location.protocol.startsWith('http') ? `ws://${location.host}` : 'ws://127.0.0.1:8787';
+  $('relay').value = location.protocol.startsWith('http') ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/relay` : 'ws://127.0.0.1:8787';
   for (let l = 1; l <= 10; l++) $('cpuLevel').add(new Option(l, l, l === DEFAULT_SETUP.cpuLevel, l === DEFAULT_SETUP.cpuLevel));
   const chosenSetup = () => Object.fromEntries(['mode', 'minutes', 'gold', 'computers', 'cpuLevel'].map((k) => [k, Number($(k).value)]));
   const settingsText = (s) => `${$('mode').options[s.mode].text}, ${s.gold} gold`
