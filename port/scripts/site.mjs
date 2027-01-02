@@ -1,5 +1,5 @@
 // Writes a Cloudflare Worker deployment into extracted_out/site: the page and the files of the bundle one by one in
-// public/, beside them the login worker and its wrangler.jsonc. public/ holds your copy of the game: keep it behind
+// public/, beside them the login worker, the network relay and wrangler.jsonc. public/ holds your copy of the game: keep it behind
 // the password and never commit it. `npm run site` after `npm run bundle`; see README.
 import { createHash } from 'node:crypto';
 import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readFileSync, readSync, rmSync, writeFileSync } from 'node:fs';
@@ -36,13 +36,24 @@ function plainGame(data) {
   return html.replace('<html lang="en">', '<html lang="en" data-hosted>').replace('</head>', `<style>${readFileSync(`${port}site/hosted.css`, 'utf8')}</style>\n<script>${readFileSync(`${port}site/autostart.js`, 'utf8')}</script></head>`);
 }
 
-const changed = { 'web/menu.html': covered, 'web/index.html': plainGame };
+// The network page only has to know that the server has the files (web/lan.html).
+function hosted(data) {
+  const html = data.toString('utf8');
+  if (!html.includes('<html lang="en">')) throw new Error('web/lan.html: cannot mark the hosted page');
+  return html.replace('<html lang="en">', '<html lang="en" data-hosted>');
+}
+
+const changed = { 'web/menu.html': covered, 'web/index.html': plainGame, 'web/lan.html': hosted };
 for (const [path, { data, browser }] of buildFiles()) {
   if (!browser && path !== 'sw.js') continue;
   write(`public/${path}`, changed[path]?.(data) ?? data);
 }
 write('public/index.html', '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=web/menu.html">\n');
-for (const name of ['worker.js', 'wrangler.jsonc']) copyFileSync(`${port}site/${name}`, `${out}${name}`);
+// The worker and the relay it runs, laid out as in port/ so that their imports hold.
+for (const path of ['site/worker.js', 'site/relay.js', 'site/store.js', 'dist/server/room.js', 'dist/src/net/protocol.js']) {
+  write(path, readFileSync(`${port}${path}`));
+}
+copyFileSync(`${port}site/wrangler.jsonc`, `${out}wrangler.jsonc`);
 
 // Every asset of the bundle becomes a file of its own, so that the page fetches only what it reads (P8.7f).
 const file = openSync(source, 'r');

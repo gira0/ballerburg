@@ -25,6 +25,12 @@ npx wrangler secret put SITE_PASSWORD --name <name>   # takes effect at once
 Each game file is uploaded on its own and the page fetches it when it needs it (P8.7f), so a visit does not download
 everything.
 
+The same Worker runs the network relay as a Durable Object at `/relay` (`site/relay.js`). Check it with
+`SITE_PASSWORD=… node scripts/hosted-relay-check.mjs https://<the site>`.
+
+To play with somebody, open `web/lan.html` on the site, press "Invite a friend" and send the link. The friend needs the
+site's password.
+
 `site/wrangler.jsonc` sets `run_worker_first`, so the password is checked before any file. Without that setting the
 files are served **without a password**; `test/siteWorker.test.ts` checks it. Every fetch therefore runs the Worker and
 counts as one request of the free plan. Once the day's requests are used up, the site answers 429 and serves nothing.

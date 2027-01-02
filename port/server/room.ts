@@ -3,7 +3,6 @@
 // anybody back, and with a RoomStore it keeps running matches over a restart.
 // It has no socket, timer or file of its own. The caller passes the time in milliseconds and calls poll() often.
 // The relay runs no game logic: orders and states are opaque to it, it only stamps orders with the sender's seat.
-import { randomUUID } from 'node:crypto';
 import {
   CHAT_BURST,
   CHAT_WINDOW_MS,
@@ -17,6 +16,7 @@ import {
   MIN_SEATS,
   NET_TURN_TICKS,
   PING_MS,
+  PRIVATE_ROOM,
   PROTOCOL_VERSION,
   SNAPSHOT_TURNS,
   TIMEOUT_MS,
@@ -230,7 +230,7 @@ export class Relay {
       return;
     }
     if (m.t === 'order') {
-      const bytes = Buffer.byteLength(data);
+      const bytes = byteLength(data);
       if (room.orderBytes + bytes > MAX_TURN_BYTES) return send(s, { t: 'rejected', why: 'turn full' });
       room.orderBytes += bytes;
       room.orders.push([s.seat, m.o]);
@@ -287,7 +287,7 @@ export class Relay {
   private list(s: Session): void {
     send(s, {
       t: 'rooms',
-      rooms: [...this.rooms.values()].map((r) => ({
+      rooms: [...this.rooms.values()].filter((r) => !r.name.startsWith(PRIVATE_ROOM)).map((r) => ({
         room: r.name, level: r.level, setup: r.setup, seats: r.seats.length, taken: live(r).length, running: r.started,
       })),
     });
@@ -337,7 +337,7 @@ export class Relay {
     room.started = true;
     room.nextTurnAt = now + this.options.turnMs;
     room.seed = this.options.seed();
-    room.tokens = room.seats.map(() => randomUUID());
+    room.tokens = room.seats.map(() => crypto.randomUUID());
     room.choices = room.seats.map((p) => p!.choice ?? null);
     this.save(room);
     for (const p of live(room)) {
@@ -603,9 +603,12 @@ function broadcast(room: Room, m: ServerMsg): void {
   for (const s of live(room)) s.peer.send(data);
 }
 
+const encoder = new TextEncoder();
+const byteLength = (data: string): number => encoder.encode(data).length;
+
 /** A well-formed client message, or undefined. */
 function parse(data: string, maxBytes: number): ClientMsg | undefined {
-  if (Buffer.byteLength(data) > maxBytes) return undefined;
+  if (byteLength(data) > maxBytes) return undefined;
   let m: unknown;
   try {
     m = JSON.parse(data);

@@ -40,3 +40,14 @@ test('byte ranges of the bundle', async () => {
   assert.deepEqual(await part('bytes=10-'), [416, 'bytes */10', '']);
   assert.deepEqual(await part('bytes=0-1,3-4'), [200, null, '0123456789']);
 });
+
+test('the relay takes only the logged in WebSocket of its own page', async () => {
+  const relayed = { ...env, RELAY: { getByName: () => ({ fetch: async () => new Response('relay') }) } };
+  const ask = async (headers: Record<string, string>): Promise<number> =>
+    (await worker.fetch(new Request('https://site.test/relay', { headers }), relayed)).status;
+  const login = { Authorization: `Basic ${btoa(`x:${right}`)}` };
+  assert.equal(await ask({ Upgrade: 'websocket' }), 401);
+  assert.equal(await ask(login), 426);
+  assert.equal(await ask({ ...login, Upgrade: 'websocket', Origin: 'https://other.test' }), 403);
+  assert.equal(await ask({ ...login, Upgrade: 'websocket', Origin: 'https://site.test' }), 200);
+});
