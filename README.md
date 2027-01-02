@@ -24,7 +24,7 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 | P6 Networking & side programs | `██████████████████░░` | 20/22 |
 | P7 Dynamic verification | `███████████████████░` | 14/15 |
 
-**Port (P8): 210 / 226 tasks done (92%)** `████████████████████████████░░`
+**Port (P8): 212 / 229 tasks done (92%)** `████████████████████████████░░`
 
 **C reconstruction (P9): 26 / 26 tasks done (100%)** `██████████████████████████████`
 
@@ -683,6 +683,9 @@ Game functions with at least a role line: 1034 of 1034 (100.0%). Counting any ci
 - ✅ `P8.6ah` Multiplayer: a seat survives a closed tab or a restarted browser
 - ✅ `P8.6ai` Multiplayer: the network page with everything the solo page can do (orders, lobby, battle screen)
 - ✅ `P8.6aj` Ghost mode of the network page: a beaten player watches the other castles (notes/P6.5b-ghost-view-reader.md, For the port)
+- ✅ `P8.6ak` Multiplayer: run the relay on the hosted site as a Durable Object
+- ✅ `P8.6al` Multiplayer: invite links, and the network page loads the game from the hosted site
+- 🟨 `P8.6am` network: orders, aiming and firing react sooner (shorter turn packets)
 - ⬜ `P8.7` Web build, input for touch, packaging
 - ✅ `P8.7a` Web build loads the user's own converted assets from a chosen folder
 - ✅ `P8.7aa` Level picker uses the loader's names (one-step shift, P2.4e) in the web page
