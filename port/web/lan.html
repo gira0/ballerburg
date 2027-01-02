@@ -276,6 +276,19 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     if (joinedLevel !== null) await loadThree(joinedLevel); // the files may arrive after the room was joined
   });
 
+  // The list of levels holds those with enough castles for the people and computers chosen.
+  function fitLevels() {
+    const total = Number($('seats').value) + Number($('computers').value);
+    const fitting = layoutDoc ? levels.filter((l) => lanCastles(layoutDoc, levelNumber(l.id), total)) : [];
+    const shown = (fitting.length > 0 ? fitting : levels).map((l) => l.id);
+    if (shown.join() === [...$('level').options].map((o) => o.value).join()) return;
+    const was = $('level').value;
+    $('level').replaceChildren(...shown.map((id) => new Option(id, id)));
+    if (shown.includes(was)) $('level').value = was;
+  }
+  // On the document, so that it runs after the network screen has set the two numbers from its rows.
+  document.addEventListener('change', fitLevels);
+
   const buttons = () => {
     $('create').disabled = $('invite').disabled = !ready() || client !== null;
     $('backRow').hidden = saved() === null || client !== null;
@@ -326,7 +339,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
       folderBase = found.base;
       levels = found.pairs;
     }
-    $('level').replaceChildren(...levels.map((l) => new Option(l.id, l.id)));
+    fitLevels();
     $('level').disabled = levels.length === 0;
     if (levels.length === 0) say('That folder has no levels or no castle_layouts.json. Run npm run assets and choose extracted_out/port/cpr.');
     setupChanged();
@@ -397,6 +410,11 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     $('create').disabled = $('invite').disabled = true;
     $('back').disabled = true;
     joinedLevel = level;
+    // A guest's screen shows the room's level and settings, not the guest's own.
+    for (const k of ['mode', 'minutes', 'gold', 'computers', 'cpuLevel']) $(k).value = String(setup[k]);
+    $('seats').value = String(seats);
+    fitLevels();
+    $('level').value = level;
     const [gridBytes, flagBytes] = await Promise.all([file(pair.grid), file(pair.flags)]);
     const data = { level, terrain: loadCollisionTables(gridBytes, flagBytes), shots: tables, castles };
     picture = new OffscreenCanvas(VIEW_SIZE, VIEW_SIZE);
