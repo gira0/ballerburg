@@ -88,6 +88,9 @@ export type ClientMsg =
   | { t: 'over' }
   | { t: 'leave' };
 
+/** Why a waiting guest is sent away when the room's creator goes. */
+export const HOST_LEFT = 'the host left the game';
+
 export type ServerMsg =
   | { t: 'joined'; seat: number; seats: number }
   /** Sent to a waiting room when somebody comes, goes or chooses. `players` has one entry per seat, null for a free one. */

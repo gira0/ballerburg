@@ -182,8 +182,10 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   import { mountLanMatch } from '../src/ui/lanMatch.js';
   import { mountLobby } from '../src/ui/lanLobby.js';
   import { mountSkin } from '../src/ui/gameSkin.js'; // P8.6an
+  import { mountLanScreen } from '../src/ui/lanScreen.js'; // P8.6ao
   import { paintMagic } from '../src/ui/magicMenu.js';
   import { NetClient } from '../src/net/client.js';
+  import { HOST_LEFT } from '../src/net/protocol.js';
   import { LanLink } from '../src/net/lanLink.js';
   import { LanPlayer } from '../src/net/lanPlayer.js';
   import { LanSim, lanCastles, lanDigest } from '../src/net/lanSim.js';
@@ -211,6 +213,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   });
   const gameFiles = new GameFiles(); // the 3D picture's files, from all three inputs
   const skin = mountSkin();
+  const screen = mountLanScreen();
   const heads = mountHeads($('heads'), $('exe'), gameFiles); // P8.4j
   sounds.speech.onLine = (record) => heads.line(record);
   let stage = null, stageLevel = null, stageStarted = false;
@@ -273,6 +276,19 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     if (joinedLevel !== null) await loadThree(joinedLevel); // the files may arrive after the room was joined
   });
 
+  // The list of levels holds those with enough castles for the people and computers chosen.
+  function fitLevels() {
+    const total = Number($('seats').value) + Number($('computers').value);
+    const fitting = layoutDoc ? levels.filter((l) => lanCastles(layoutDoc, levelNumber(l.id), total)) : [];
+    const shown = (fitting.length > 0 ? fitting : levels).map((l) => l.id);
+    if (shown.join() === [...$('level').options].map((o) => o.value).join()) return;
+    const was = $('level').value;
+    $('level').replaceChildren(...shown.map((id) => new Option(id, id)));
+    if (shown.includes(was)) $('level').value = was;
+  }
+  // On the document, so that it runs after the network screen has set the two numbers from its rows.
+  document.addEventListener('change', fitLevels);
+
   const buttons = () => {
     $('create').disabled = $('invite').disabled = !ready() || client !== null;
     $('backRow').hidden = saved() === null || client !== null;
@@ -306,6 +322,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     if (picked.length === 0) return;
     await addGameFiles(picked);
     void skin.load(gameFiles);
+    void screen.load(gameFiles);
     if ($('graphics').files.length > 0) noteGraphics(); // the folder may be what was still missing
     files = new Map(picked.map((f) => [relativeKey(f.webkitRelativePath), f]));
     const manifests = new Map();
@@ -322,7 +339,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
       folderBase = found.base;
       levels = found.pairs;
     }
-    $('level').replaceChildren(...levels.map((l) => new Option(l.id, l.id)));
+    fitLevels();
     $('level').disabled = levels.length === 0;
     if (levels.length === 0) say('That folder has no levels or no castle_layouts.json. Run npm run assets and choose extracted_out/port/cpr.');
     setupChanged();
@@ -393,6 +410,11 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     $('create').disabled = $('invite').disabled = true;
     $('back').disabled = true;
     joinedLevel = level;
+    // A guest's screen shows the room's level and settings, not the guest's own.
+    for (const k of ['mode', 'minutes', 'gold', 'computers', 'cpuLevel']) $(k).value = String(setup[k]);
+    $('seats').value = String(seats);
+    fitLevels();
+    $('level').value = level;
     const [gridBytes, flagBytes] = await Promise.all([file(pair.grid), file(pair.flags)]);
     const data = { level, terrain: loadCollisionTables(gridBytes, flagBytes), shots: tables, castles };
     picture = new OffscreenCanvas(VIEW_SIZE, VIEW_SIZE);
@@ -428,6 +450,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
         joinedLevel = null;
         $('inviteRow').hidden = true;
         lobby.show(undefined);
+        screen.room(undefined);
         chat.enable(false);
         stageStarted = false;
         document.body.classList.remove('match');
@@ -463,7 +486,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
       return;
     }
     if (client.refused) {
-      say(`Refused: ${client.refused}.`);
+      say(client.refused === HOST_LEFT ? 'The host left the game.' : `Refused: ${client.refused}.`);
       localStorage.removeItem(SAVED);
       link.close();
       return;
@@ -479,7 +502,9 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
       document.body.classList.add('match');
       startThree();
     }
-    lobby.show(client.sim || client.seat < 0 ? undefined : { seat: client.seat, players: client.lobby, computers: link.computers });
+    const waiting = client.sim || client.seat < 0 ? undefined : { seat: client.seat, players: client.lobby, computers: link.computers };
+    lobby.show(waiting);
+    screen.room(waiting);
     for (const line of client.chats.splice(0)) {
       const who = line.seat === client.seat ? 'You' : `Player ${line.seat + 1} (${NAMES[line.seat]})`;
       chat.add(who, COLOURS[line.seat][0], line.text);
@@ -646,10 +671,11 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   // The hosted site offers the files itself (scripts/site.mjs).
   if (document.documentElement.hasAttribute('data-hosted')) {
     say('Loading the game files ...');
+    const uncover = () => document.documentElement.removeAttribute('data-cover');
     useHostedFiles({
       folder: $('folder'), exe: $('exe'), graphics: $('graphics'), heads: $('heads'),
       sound: $('sound').querySelector('[data-sound="folder"]'),
-    });
+    }).then((found) => { if (!found) uncover(); }, (err) => { uncover(); say(`No game files: ${err.message}`); });
   }
 
   // Scripted play for scripts/lan-smoke.cjs: the same calls the buttons make.

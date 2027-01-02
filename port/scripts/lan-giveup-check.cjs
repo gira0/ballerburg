@@ -38,7 +38,7 @@ if (!graphics) {
     await first.click('#create');
     await first.waitForFunction(() => /1 of 2/.test(document.getElementById('status').textContent));
     const second = await open();
-    await second.click('#refresh');
+    await second.click('#lanFind');
     await second.click('#rooms button');
     for (const page of [first, second]) {
       await page.waitForFunction(() => document.querySelectorAll('#roster li').length === 2);

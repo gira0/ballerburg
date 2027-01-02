@@ -213,7 +213,7 @@ async function giveOrders({ page, touch, seat }, other) {
     const refusal = await other.textContent('#status');
 
     const second = await open({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 780 } });
-    await second.click('#refresh');
+    await second.click('#lanFind');
     await second.click('#rooms button');
     const tabs = [first, second];
     // The lobby: realm, team, and nobody starts before both are ready.
