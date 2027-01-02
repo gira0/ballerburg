@@ -182,6 +182,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   import { mountLanMatch } from '../src/ui/lanMatch.js';
   import { mountLobby } from '../src/ui/lanLobby.js';
   import { mountSkin } from '../src/ui/gameSkin.js'; // P8.6an
+  import { mountLanScreen } from '../src/ui/lanScreen.js'; // P8.6ao
   import { paintMagic } from '../src/ui/magicMenu.js';
   import { NetClient } from '../src/net/client.js';
   import { LanLink } from '../src/net/lanLink.js';
@@ -211,6 +212,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   });
   const gameFiles = new GameFiles(); // the 3D picture's files, from all three inputs
   const skin = mountSkin();
+  const screen = mountLanScreen();
   const heads = mountHeads($('heads'), $('exe'), gameFiles); // P8.4j
   sounds.speech.onLine = (record) => heads.line(record);
   let stage = null, stageLevel = null, stageStarted = false;
@@ -306,6 +308,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     if (picked.length === 0) return;
     await addGameFiles(picked);
     void skin.load(gameFiles);
+    void screen.load(gameFiles);
     if ($('graphics').files.length > 0) noteGraphics(); // the folder may be what was still missing
     files = new Map(picked.map((f) => [relativeKey(f.webkitRelativePath), f]));
     const manifests = new Map();
@@ -428,6 +431,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
         joinedLevel = null;
         $('inviteRow').hidden = true;
         lobby.show(undefined);
+        screen.room(undefined);
         chat.enable(false);
         stageStarted = false;
         document.body.classList.remove('match');
@@ -479,7 +483,9 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
       document.body.classList.add('match');
       startThree();
     }
-    lobby.show(client.sim || client.seat < 0 ? undefined : { seat: client.seat, players: client.lobby, computers: link.computers });
+    const waiting = client.sim || client.seat < 0 ? undefined : { seat: client.seat, players: client.lobby, computers: link.computers };
+    lobby.show(waiting);
+    screen.room(waiting);
     for (const line of client.chats.splice(0)) {
       const who = line.seat === client.seat ? 'You' : `Player ${line.seat + 1} (${NAMES[line.seat]})`;
       chat.add(who, COLOURS[line.seat][0], line.text);

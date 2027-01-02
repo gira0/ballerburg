@@ -133,6 +133,8 @@ const MOVIE_ROWS: readonly (readonly [number, string, string])[] = [
 
 const PANEL = { panel: true } as const;
 const LAN = { kind: 'open', href: 'lan.html' } as const;
+/** The original's second row asks for a game first (lanScreen.ts). */
+const LAN_JOIN = { kind: 'open', href: 'lan.html?join' } as const;
 /** HotSeat is a part of the plain page (its players, realms and landscape), so the row opens that part. */
 const HOTSEAT = { kind: 'open', href: 'menu.html?plain#hotseat' } as const;
 const OWN_RULES = { kind: 'open', href: 'own-rules.html' } as const;
@@ -166,7 +168,7 @@ const FIXED: Partial<Record<Page, readonly Row[]>> = {
   [PAGE.tutorials]: ['KAMPF', 'BAUEN', 'ZAUBER'].map((coin, i) => (
     { entry: 0x12 + i, coin, picture: small(`t0${i + 1}`), target: { kind: 'play', choice: { kind: 'tutorial', tutorial: i + 1 } } })),
   [PAGE.multiplayer]: [
-    { entry: 0x17, coin: 'HOTSEAT', target: HOTSEAT }, { entry: 0x2d, coin: 'NETZWERKNEU', target: LAN }, { entry: 0x2c, coin: 'NETZWERKDAZU', target: LAN },
+    { entry: 0x17, coin: 'HOTSEAT', target: HOTSEAT }, { entry: 0x2d, coin: 'NETZWERKNEU', target: LAN }, { entry: 0x2c, coin: 'NETZWERKDAZU', target: LAN_JOIN },
   ],
   [PAGE.extras]: [
     { entry: 0x2f, coin: 'MEDAILLEN', target: { page: PAGE.medals } }, { entry: 0x05, coin: 'REKORDE', target: { page: PAGE.records } },
