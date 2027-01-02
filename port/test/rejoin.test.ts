@@ -21,7 +21,14 @@ const reached = (w: World<never> | World<LanSim> | World, ticks: number) => (): 
 function assertEqual(w: World<LanSim> | World): void {
   const players = w.players as Player[];
   const tick = Math.max(...players.map((p) => p.client.ticks));
-  for (const p of players) while (p.client.ticks < tick && p.client.step());
+  // A turn packet may still be on its way to some player: let it arrive, without stepping anybody past `tick`.
+  const frozen = players.map((p) => p.frozen);
+  for (const p of players) p.frozen = true;
+  (w as World).run(() => {
+    for (const p of players) while (p.client.ticks < tick && p.client.step());
+    return players.every((p) => p.client.ticks === tick);
+  }, undefined, 10_000);
+  players.forEach((p, i) => (p.frozen = frozen[i]!));
   assert.deepEqual(new Set(players.map((p) => p.client.ticks)), new Set([tick]));
   assert.equal(new Set(players.map((p) => p.client.sim!.hash())).size, 1);
   for (const p of players) {

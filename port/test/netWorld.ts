@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { Relay, type RelayOptions, type RoomRecord, type RoomStore } from '../server/room.js';
 import { NetClient, type LockstepSim, type SimFactory } from '../src/net/client.js';
-import type { LobbyChoice } from '../src/net/protocol.js';
+import { NET_TURN_TICKS, type LobbyChoice } from '../src/net/protocol.js';
 import { TestSim } from '../src/net/testSim.js';
 
 export const TICK_MS = 65;
@@ -57,7 +57,7 @@ export class World<S extends LockstepSim = TestSim> {
   private readonly queue = new Map<number, (() => void)[]>();
 
   constructor(private readonly factory = ((seed: number, n: number, state?: string) => new TestSim(seed, n, state)) as unknown as SimFactory<S>, options: Partial<RelayOptions> = {}) {
-    this.relayOptions = { turnMs: 8 * TICK_MS, seed: () => 1234, ...options };
+    this.relayOptions = { turnMs: NET_TURN_TICKS * TICK_MS, seed: () => 1234, ...options };
     this.relay = new Relay(this.relayOptions);
   }
 

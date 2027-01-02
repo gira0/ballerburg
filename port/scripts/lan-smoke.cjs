@@ -179,7 +179,7 @@ async function giveOrders({ page, touch, seat }, other) {
 (async () => {
   const dist = path.resolve(__dirname, '..', 'dist');
   const { startRelay } = await import(pathToFileURL(`${dist}/server/relay.js`));
-  const relay = await startRelay({ root: dist, turnMs: 4 });
+  const relay = await startRelay({ root: dist, turnMs: 2, pollMs: 2 });
   const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
   const errors = [];
   const open = async (options) => {
@@ -279,7 +279,8 @@ async function giveOrders({ page, touch, seat }, other) {
       }
       if (states.every((s) => s.over) || states.some((s) => s.desync)) break;
       if (Date.now() - started > 600000) throw new Error(`not over after 10 minutes: ${JSON.stringify(states)}`);
-      await first.waitForTimeout(200);
+      // Often: the match runs many times faster than at home, and an impact only shows for some ticks.
+      await first.waitForTimeout(23);
     }
     if (shot) await first.screenshot({ path: shot, fullPage: true });
     const results = [];

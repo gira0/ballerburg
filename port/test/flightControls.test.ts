@@ -203,7 +203,9 @@ test('two players on the LAN fly and bomb with the same hash', () => {
       return;
     }
     const flight = castle.weapons[slot]!.flight!;
-    const goal = cellCentre(enemy.cells.find((c) => c?.type === 0x1d)!);
+    const palace = enemy.cells.find((c) => c?.type === 0x1d);
+    if (!palace) return; // bombed away
+    const goal = cellCentre(palace);
     if (!flight.loaded) {
       if (p.client.ticks % 50 === 1) pilot.fire(slot, AIM);
     } else if (Math.hypot(flight.pos[0] - goal[0], flight.pos[2] - goal[1]) < 200) {
