@@ -45,7 +45,6 @@ const STYLE = `
 html.lanScreen body:not(.match) { overflow: hidden; }
 html.lanScreen body:not(.match) #lanScreen { display: flex; }
 html.lanScreen body:not(.match) #volume { z-index: 11; top: auto !important; left: auto !important; right: 0.3rem !important; bottom: 0.3rem !important; }
-#lanScreen #chat form button { display: none; }
 #lanScreen .board { position: relative; width: min(100vw, 133.333vh); aspect-ratio: 4 / 3; container-type: inline-size;
   font: 1.6cqw/1.35 Georgia, serif; color: ${WHITE}; }
 #lanScreen canvas.art { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -54,7 +53,7 @@ html.lanScreen body:not(.match) #volume { z-index: 11; top: auto !important; lef
 #lanScreen .clear:disabled { cursor: default; }
 #lanScreen .clear:focus-visible { opacity: 0.35; outline: 2px solid ${LIT}; }
 #lanScreen .gone { position: absolute; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; overflow: hidden; }
-#lanScreen .talk { display: flex; flex-direction: column; overflow: hidden; }
+#lanScreen .talk { display: flex; flex-direction: column; overflow: hidden; font-size: 1.3cqw; }
 #lanScreen .talk > * { margin: 0 !important; background: none !important; border: 0 !important; padding: 0 !important; }
 #lanScreen .talk > #chat { flex: 1; min-height: 0; display: flex; flex-direction: column; position: static; width: auto; }
 #lanScreen .talk > #chat[hidden], #lanScreen .talk > [hidden] { display: none; }
@@ -69,6 +68,12 @@ html.lanScreen body:not(.match) #volume { z-index: 11; top: auto !important; lef
 #lanScreen #inviteRow { display: flex; gap: 1cqw; align-items: center; }
 #lanScreen #rooms { display: flex; flex-direction: column; align-items: stretch; overflow-y: auto; }
 #lanScreen #rooms button { font: inherit; color: ${WHITE}; background: none; border: 0; text-align: left; cursor: pointer; }
+#lanScreen .choices { position: absolute; z-index: 2; overflow-y: auto; display: flex; flex-direction: column;
+  background: #272e2d; border: 2px solid #b39a5c; border-radius: 1cqw; box-shadow: 0 0.5cqw 2cqw #000c; }
+#lanScreen .choices button { font: inherit; color: ${WHITE}; background: none; border: 0; padding: 0.25cqw 1cqw; text-align: left;
+  white-space: nowrap; cursor: pointer; flex: none; }
+#lanScreen .choices button[aria-selected=true] { background: #b39a5c55; }
+#lanScreen .choices button:hover, #lanScreen .choices button:focus { color: ${LIT}; background: #12141c; outline: 0; }
 #lanScreen #rooms button:hover, #lanScreen #rooms button:focus-visible { color: ${LIT}; }
 `;
 
@@ -121,6 +126,77 @@ export function mountLanScreen(): LanScreen {
     const css = at === undefined ? '' : `left:${at.x / 8}%;top:${at.y / 6}%;width:${at.w / 8}%;height:${at.h / 6}%`;
     if (element.style.cssText.replace(/[\s;]/g, '') !== css.replace(/[\s;]/g, '')) element.style.cssText = css;
   }
+
+  // The browser's own drop-down cannot be styled, so a press on one of the boxes opens a list of the screen instead.
+  let choices: HTMLElement | undefined;
+  let listedFor: HTMLSelectElement | undefined;
+  function closeChoices(): void {
+    choices?.remove();
+    choices = undefined;
+  }
+  function openChoices(select: HTMLSelectElement): void {
+    closeChoices();
+    const list = document.createElement('div');
+    list.className = 'choices';
+    list.setAttribute('role', 'listbox');
+    list.setAttribute('aria-label', select.getAttribute('aria-label') ?? select.id);
+    const done = (): void => {
+      closeChoices();
+      select.focus();
+    };
+    for (const option of select.options) {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.setAttribute('role', 'option');
+      item.setAttribute('aria-selected', String(option.selected));
+      item.textContent = option.text;
+      item.addEventListener('click', () => {
+        done();
+        select.value = option.value;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      list.append(item);
+    }
+    list.addEventListener('keydown', (e) => {
+      const items = [...list.children] as HTMLButtonElement[];
+      const at = items.indexOf(document.activeElement as HTMLButtonElement);
+      if (e.key === 'ArrowDown') items[Math.min(at + 1, items.length - 1)]!.focus();
+      else if (e.key === 'ArrowUp') items[Math.max(at - 1, 0)]!.focus();
+      else if (e.key === 'Escape' || e.key === 'Tab') done();
+      else return;
+      e.preventDefault();
+    });
+    // Below its box, or above it near the bottom of the screen; never wider than what is left of the screen.
+    const at = select.offsetTop + select.offsetHeight, below = board.clientHeight - at;
+    const up = select.offsetTop > below;
+    list.style.minWidth = `${select.offsetWidth}px`;
+    list.style.maxHeight = `${Math.min(up ? select.offsetTop : below, board.clientHeight * 0.45)}px`;
+    if (up) list.style.bottom = `${board.clientHeight - select.offsetTop}px`;
+    else list.style.top = `${at}px`;
+    board.append(list);
+    list.style.left = `${Math.min(select.offsetLeft, board.clientWidth - list.offsetWidth)}px`;
+    choices = list;
+    listedFor = select;
+    (list.querySelector<HTMLElement>('[aria-selected=true]') ?? list.querySelector('button'))?.focus();
+  }
+  const listed = (target: EventTarget | null): HTMLSelectElement | undefined =>
+    target instanceof HTMLSelectElement && target.parentElement === board && !target.disabled ? target : undefined;
+  board.addEventListener('mousedown', (e) => {
+    const select = listed(e.target);
+    if (!select || e.button !== 0) return;
+    e.preventDefault();
+    openChoices(select);
+  });
+  board.addEventListener('keydown', (e) => {
+    const select = listed(e.target);
+    if (!select || !['Enter', ' '].includes(e.key)) return;
+    e.preventDefault();
+    openChoices(select);
+  });
+  addEventListener('pointerdown', (e) => {
+    if (!choices?.contains(e.target as Node)) closeChoices();
+  }, true);
+  addEventListener('resize', closeChoices);
 
   const own = (id: string, label: string, options: readonly (readonly [string, string])[]): HTMLSelectElement => {
     const select = document.createElement('select');
@@ -332,8 +408,8 @@ export function mountLanScreen(): LanScreen {
     if (!lobby) sheet.press(box(660, 511, 104, 27), word('search'));
     place(find, lobby ? undefined : box(660, 511, 104, 27));
 
-    sheet.calls.push({ kind: 'fill', colour: '#272e2d', x: 32, y: 469, w: 478, h: 102 });
-    place(talk, box(38, 473, 468, 96), false);
+    sheet.calls.push({ kind: 'fill', colour: '#272e2d', x: 32, y: 467, w: 488, h: 129 });
+    place(talk, box(38, 470, 476, 123), false);
     for (const id of ['status', 'lobbyNote', 'inviteRow', 'chat']) borrow($(id), talk);
     for (const element of [search, join, $('rooms')]) place(element, undefined);
   }
@@ -365,6 +441,7 @@ export function mountLanScreen(): LanScreen {
     queued = false;
     if (!art) return;
     if (document.body.classList.contains('match')) {
+      closeChoices();
       giveBack();
       return;
     }
@@ -376,6 +453,8 @@ export function mountLanScreen(): LanScreen {
     const dialog = searching && !lobby;
     if (dialog) paintSearch(sheet, art);
     else paintLobby(sheet, art, dots);
+    // A repaint leaves an open list alone, unless its box is gone or shut.
+    if (listedFor && (listedFor.disabled || !listedFor.classList.contains('at'))) closeChoices();
     observe();
     const mine = ++generation;
     await art.prepare(sheet.calls);
@@ -407,6 +486,7 @@ export function mountLanScreen(): LanScreen {
         art = found;
       } catch (error) {
         console.info(`No game screens: ${(error as Error).message}`);
+        document.documentElement.removeAttribute('data-cover'); // the plain page it is
         return;
       }
       const style = document.createElement('style');
@@ -414,6 +494,7 @@ export function mountLanScreen(): LanScreen {
       document.head.append(style);
       document.body.append(holder);
       document.documentElement.classList.add('lanScreen');
+      document.documentElement.removeAttribute('data-cover');
       document.addEventListener('change', schedule);
       // The queens by the game's names, in the list as on the screen.
       for (const option of $<HTMLSelectElement>('realm').options) option.text = art.phrase(PHRASE.queens + Number(option.value));

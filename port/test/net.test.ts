@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Relay } from '../server/room.js';
-import { TIMEOUT_MS } from '../src/net/protocol.js';
+import { HOST_LEFT, TIMEOUT_MS } from '../src/net/protocol.js';
 import { TestSim, type TestOrder } from '../src/net/testSim.js';
 import { TICK_MS, World, random, type Player } from './netWorld.js';
 
@@ -95,6 +95,22 @@ test('joining: seat count, running match and empty rooms', () => {
   a.close();
   b.client.leave();
   w.run(() => w.relay.roomCount === 0);
+});
+
+test('the creator leaving a waiting room ends it, and a guest leaving does not', () => {
+  const w = new World();
+  const host = w.add(3);
+  w.run(() => host.client.seat === 0);
+  const guest = w.add(3);
+  w.run(() => host.client.taken === 2);
+  guest.client.leave();
+  w.run(() => host.client.taken === 1);
+  const other = w.add(3);
+  w.run(() => other.client.taken === 2);
+  host.client.leave();
+  w.run(() => other.client.refused !== undefined);
+  assert.equal(other.client.refused, HOST_LEFT);
+  assert.equal(w.relay.roomCount, 0);
 });
 
 test('a connection that answers pings but never joins is closed', () => {

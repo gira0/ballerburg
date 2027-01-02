@@ -185,6 +185,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   import { mountLanScreen } from '../src/ui/lanScreen.js'; // P8.6ao
   import { paintMagic } from '../src/ui/magicMenu.js';
   import { NetClient } from '../src/net/client.js';
+  import { HOST_LEFT } from '../src/net/protocol.js';
   import { LanLink } from '../src/net/lanLink.js';
   import { LanPlayer } from '../src/net/lanPlayer.js';
   import { LanSim, lanCastles, lanDigest } from '../src/net/lanSim.js';
@@ -467,7 +468,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
       return;
     }
     if (client.refused) {
-      say(`Refused: ${client.refused}.`);
+      say(client.refused === HOST_LEFT ? 'The host left the game.' : `Refused: ${client.refused}.`);
       localStorage.removeItem(SAVED);
       link.close();
       return;
@@ -652,10 +653,11 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   // The hosted site offers the files itself (scripts/site.mjs).
   if (document.documentElement.hasAttribute('data-hosted')) {
     say('Loading the game files ...');
+    const uncover = () => document.documentElement.removeAttribute('data-cover');
     useHostedFiles({
       folder: $('folder'), exe: $('exe'), graphics: $('graphics'), heads: $('heads'),
       sound: $('sound').querySelector('[data-sound="folder"]'),
-    });
+    }).then((found) => { if (!found) uncover(); }, (err) => { uncover(); say(`No game files: ${err.message}`); });
   }
 
   // Scripted play for scripts/lan-smoke.cjs: the same calls the buttons make.

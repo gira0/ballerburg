@@ -8,6 +8,7 @@ import {
   CHAT_WINDOW_MS,
   EMPTY_HOLD_MS,
   HOLD_MS,
+  HOST_LEFT,
   MAX_CLIENT_BYTES,
   MAX_NAME,
   MAX_SEATS,
@@ -512,6 +513,13 @@ export class Relay {
     const { room } = s;
     if (room === undefined) return;
     if (!room.started) {
+      // The room is its creator's (seat 0): when they go, the others are told and let go.
+      if (s.seat === 0) {
+        for (const other of live(room)) {
+          send(other, { t: 'refused', why: HOST_LEFT });
+          this.detach(other);
+        }
+      }
       if (live(room).length === 0) this.rooms.delete(room.name);
       else waiting(room);
     } else if (forGood || s.finished || room.halted || this.options.holdMs <= 0) {

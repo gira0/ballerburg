@@ -40,7 +40,9 @@ function plainGame(data) {
 function hosted(data) {
   const html = data.toString('utf8');
   if (!html.includes('<html lang="en">')) throw new Error('web/lan.html: cannot mark the hosted page');
-  return html.replace('<html lang="en">', '<html lang="en" data-hosted>');
+  const style = '<style>html[data-cover] body { background: #000 } html[data-cover] body > * { visibility: hidden }'
+    + ' html[data-cover] body::after { content: "Loading ..."; position: fixed; right: .6rem; bottom: .6rem; color: #fff }</style>';
+  return html.replace('<html lang="en">', '<html lang="en" data-hosted data-cover>').replace('</head>', `${style}</head>`);
 }
 
 const changed = { 'web/menu.html': covered, 'web/index.html': plainGame, 'web/lan.html': hosted };
