@@ -59,7 +59,7 @@
   body.invited #setup .own { display: none; }
   body.match #inviteRow { display: none; }
   /* The hosted site has the files itself (scripts/site.mjs): nothing to pick, and in the match only the match. */
-  html[data-hosted] :is(.pick, #intro) { display: none; }
+  html[data-hosted] :is(.pick, #intro, #sound div:has(> [data-sound="folder"])) { display: none; }
   html[data-hosted] body:not(.match) { max-width: 36rem; margin: 2rem auto; padding: 0 1rem; }
   html[data-hosted] body.match > h1, html[data-hosted] body.match #setup { display: none; }
   html[data-hosted] body.hud { margin: 0; overflow: hidden; }
@@ -181,6 +181,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
   import { HudArt } from '../src/ui/hudArt.js';
   import { mountLanMatch } from '../src/ui/lanMatch.js';
   import { mountLobby } from '../src/ui/lanLobby.js';
+  import { mountSkin } from '../src/ui/gameSkin.js'; // P8.6an
   import { paintMagic } from '../src/ui/magicMenu.js';
   import { NetClient } from '../src/net/client.js';
   import { LanLink } from '../src/net/lanLink.js';
@@ -209,6 +210,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     for (const e of document.querySelectorAll('[data-keyname]')) e.textContent = keyName(s.keys[e.dataset.keyname]);
   });
   const gameFiles = new GameFiles(); // the 3D picture's files, from all three inputs
+  const skin = mountSkin();
   const heads = mountHeads($('heads'), $('exe'), gameFiles); // P8.4j
   sounds.speech.onLine = (record) => heads.line(record);
   let stage = null, stageLevel = null, stageStarted = false;
@@ -227,6 +229,11 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     path: relativeKey(f.webkitRelativePath || f.name),
     read: async () => new Uint8Array(await f.arrayBuffer()),
   })));
+
+  function noteGraphics() {
+    const missing = gameFiles.missing();
+    $('graphicsNote').textContent = missing.length > 0 ? `For the 3D picture, still choose: ${missing.join('; ')}.` : '3D picture ready.';
+  }
 
   /** Loads the 3D picture of the match's level, when its files are all there. The map stays without them. */
   async function loadThree(level) {
@@ -262,8 +269,7 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
 
   $('graphics').addEventListener('change', async () => {
     await addGameFiles([...$('graphics').files]);
-    const missing = gameFiles.missing();
-    $('graphicsNote').textContent = missing.length > 0 ? `For the 3D picture, still choose: ${missing.join('; ')}.` : '3D picture ready.';
+    noteGraphics();
     if (joinedLevel !== null) await loadThree(joinedLevel); // the files may arrive after the room was joined
   });
 
@@ -299,6 +305,8 @@ orders and a fingerprint of the level data go to the relay. No game art is on th
     const picked = [...$('folder').files];
     if (picked.length === 0) return;
     await addGameFiles(picked);
+    void skin.load(gameFiles);
+    if ($('graphics').files.length > 0) noteGraphics(); // the folder may be what was still missing
     files = new Map(picked.map((f) => [relativeKey(f.webkitRelativePath), f]));
     const manifests = new Map();
     for (const [key, f] of files) {

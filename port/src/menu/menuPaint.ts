@@ -59,8 +59,8 @@ const TIME_PICTURES = [
 const VERSION = { text: '(c) 2001 Ascaron, Version 1.00', colour: 'rgba(245,245,255,0.502)' };
 
 const art = (name: string): string => `Images\\MenuItems\\32Bit\\${name}.tga`;
-const BUTTONS = [1, 2, 3, 4, 5].map((n) => art(`mainbuttons0${n}`)) as [string, string, string, string, string];
-const FRAME = art('0640Karte');
+export const BUTTONS = [1, 2, 3, 4, 5].map((n) => art(`mainbuttons0${n}`)) as [string, string, string, string, string];
+export const FRAME = art('0640Karte');
 const page = (name: string): string => `Images\\MenuItems\\${name}.jpg`;
 
 class Sheet {
